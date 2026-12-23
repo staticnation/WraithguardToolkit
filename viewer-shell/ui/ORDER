@@ -62,6 +62,7 @@
 50_wg_editor_script.js
 50_wg_editor_lua.js
 50_wg_editor_uses.js
+50_wg_editor_reports.js
 50_wg_editor_tables.js
 50_wg_editor_build.js
 50_wg_editor_keys.js
@@ -116,6 +117,7 @@
 95_wg_play_services.js
 95_wg_play_fight.js
 95_wg_play_menus.js
+95_wg_play_map.js
 95_wg_play_chargen.js
 95_wg_play_rest.js
 95_wg_play_lua.js

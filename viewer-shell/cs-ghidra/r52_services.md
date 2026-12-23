@@ -22,10 +22,20 @@ Callers: barter tiles, training, travel, spells, repair, spellmaking, enchanting
 - An offer no worse for the merchant than the asking total is accepted without a roll.
 - Otherwise `percent` is: buying, `trunc(100*(asked - offered)/asked)`; selling, `trunc(100*(offered - asked)/offered)`.
 - Accepted when `rand 0..99 <= fBargainOfferBase + fBargainOfferMulti*percent + |trunc(pcH - npcH)|`, where `pcH = (fDispositionMod*(disp-50) + Mercantile + 0.1*Luck + 0.2*Personality) * fp_pc` and `npcH` is the same without the disposition part. No caps here. Buying and selling give the same chance (the difference is taken as an absolute value).
-- A creature accepts only the asking total.
+- A creature accepts only a percent of 0 (0x52ad30): the asking total, or less than one percent off it.
 - On a rolled success the player's Mercantile gets `percent * use value 0`.
 - After the offer (`ui_onBarter` 0x5a6f90) [M]: accepted and refused offers change disposition by `iBarterSuccessDisposition` / `iBarterFailDisposition`, recorded as temporary (undone at Goodbye). The merchant must have the barter gold, the player the gold.
 - Barter gold (`game_checkBarterGoldReset` 0x5a2f10, `resetBarterGold` 0x521af0) [M]: once it differs from the record's value, it returns to it when `fBarterGoldResetDelay` hours have passed since the stamp; checked when the barter window opens.
+
+- Restocking (`ui_MenuBarter_sub_5A6170` 0x5a6170, `Inventory::addItem` 0x498530; read 2026-12-23) [H]: a bought item is taken off
+  the seller's stack only when its count is above 0. **A negative (restocking) stack is never lowered**, so there is no moment
+  of restocking. The stack may be the merchant's own or its container's. Something sold onto a negative stack makes it
+  more negative: the stock is larger for good.
+- The barter window closes after an accepted offer. A merchant without the gold only refuses (`sBarterDialog2`); no lower offer of
+  its own was found.
+- The gold's stamp (0x5a2f10) [H]: set when the window opens with the record's gold and no stamp yet, and at a reset; reset
+  when `trunc(stamp + delay) <= trunc(24 * DaysPassed + GameHour)`. Spells and travel (0x616690, 0x6195f0) add their price to the gold
+  and set no stamp: paid before the first barter, it is lost at that window's opening. Ours stamps each payment.
 
 ## 3. Persuasion (`persuade` 0x529d10, `ui_onPersuade` 0x600230) [H for the arithmetic]
 
@@ -150,4 +160,16 @@ calls it for a record with the auto-calculate flag. `L` is the level less 1.
 - Services: the class's.
 
 In the program: `ordercore::autocalc`, used by the services windows and by the viewer's scene (the fight, AI, auto-equip).
-The spells are not picked.
+
+The spells (0x4d78f0 from 0x4d7d52; 0x4aa850, 0x4aa910, 0x4aac00, 0x4acb90) [H]. The record's own list is emptied first. Then
+every spell record in load order (not deleted, type 0), for an NPC:
+
+- Auto-calculated (SPDT flag 1); cost x `iAutoSpellTimesCanCast` at most its magicka; not among the race's spells.
+- Each effect about an attribute or a skill (the effect table's flags 2 and 1, 0x747d88): that value at least `iAutoSpellAttSkillMin`.
+- Its school: that of the effect with the least 2 x skill - effect cost (0x4aa700), the first of equals.
+- Chance: 2 x that school's skill - the spell's cost + Willpower / 5 + Luck / 10, at least `fAutoSpellChance`; 100 for "always succeeds".
+- Up to `iAutoSpell<School>Max` a school. Then only one dearer than the school's cheapest is taken and that cheapest goes; the
+  new cheapest is searched for in the whole list, not the school's.
+
+The player's branch differs (start spells, `fAutoPCSpellChance`, one count `iAutoPCSpellMax`).
+In the program: `ordercore::autocalc::spells`, for the scene (`world.rs`) and the services windows.

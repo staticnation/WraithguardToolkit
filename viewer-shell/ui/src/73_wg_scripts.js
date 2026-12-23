@@ -122,7 +122,7 @@ const WgScripts={
     fadeto:2, startscript:1, stopscript:1, setjournalindex:2, journal:2, messagebox:-1, lock:-1, unlock:0, activate:0,
     setdelete:1, additem:2, removeitem:2, playgroup:-1, loopgroup:-1, enableplayercontrols:0, disableplayercontrols:0,
     enablenamemenu:0, enableracemenu:0, enableclassmenu:0, enablebirthmenu:0, enablestatreviewmenu:0, enablestatsmenu:0, enableinventorymenu:0,
-    enablemagicmenu:0, enablemapmenu:0, enableplayerfighting:0, disableplayerfighting:0, enableplayermagic:0, disableplayermagic:0,
+    enablemagicmenu:0, enablemapmenu:0, enableteleporting:0, disableteleporting:0, enableplayerfighting:0, disableplayerfighting:0, enableplayermagic:0, disableplayermagic:0,
     enableplayerjumping:0, disableplayerjumping:0, enableplayerviewswitch:0, disableplayerviewswitch:0, enablevanitymode:0, disablevanitymode:0, enablerest:0,
     togglesky:0, setatstart:0, setfight:1, setflee:1, sethello:1, setalarm:1, modfight:1, modflee:1, modhello:1, modalarm:1, aiwander:-1, aitravel:-1, aiactivate:-1,
     aifollow:-1, aiescort:-1, forcegreeting:0, showmap:1, centeroncell:1, coc:1, cow:2, wakeuppc:0, showrestmenu:0, playbink:-1,
@@ -574,14 +574,16 @@ const WgScripts={
     }
     return this._firstIx.get(ref) || null;
   },
-  _instV:0,
+  _instV:0, _bound:new Map(),   // name -> the object a script last found under it
   target(ref, ctx){
     if(!ref) return ctx.self;
     if(ref==='player') return {player:true};
-    const it=this.firstOf(ref); if(it) return it;
+    const it=this.firstOf(ref); if(it){ this._bound.set(ref, it); return it; }
     // An object of the scene without a script.
     const r=this.refById(ref);
-    if(r) return {key:r.key, id:ref, ref:r};
+    if(r){ const b={key:r.key, id:ref, ref:r}; this._bound.set(ref, b); return b; }
+    // Named before and out of the loaded cells now: still that object, where it was (the game binds a script's references once).
+    const was=this._bound.get(ref); if(was) return was;
     // The game binds `ref->` once and kills the script when no such object is placed (r12 row 21); here it is said, once.
     const k=ctx.run.script+'|ref|'+ref;
     if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run.script, 'warn', ref+'-> is not in the scene (the game says "Unable to find referenced object" and stops the script)'); }
@@ -845,7 +847,8 @@ const WgScripts={
       }
       case 'getitemcount': { const A=this.actorOf(t); return A? A.items.get(String(a[0]).toLowerCase())||0 : 0; }
       case 'gethealth': { const A=this.actorOf(t); return A? A.hp : 0; }
-      case 'getspell': { const A=this.actorOf(t); return A && A.spells && A.spells.has(String(a[0]).toLowerCase())? 1 : 0; }
+      // What scripts gave it, or its record, race or the game's pick for an auto-calculated NPC did.
+      case 'getspell': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(), f=A && A.fight; return A && ((A.spells && A.spells.has(k)) || (f && (f.spells||[]).includes(k)) || (A.abil && A.abil.has(k)) || (A.cspells && A.cspells.has(k)))? 1 : 0; }
       // Effects in force (cs-ghidra/r10.md 2, r37.md 1): GetEffect, any of that effect on the actor whatever its source;
       // GetSpellEffects, any effect whose source is that spell. A spell the actor merely knows is not in force. Actors only.
       case 'geteffect': { const A=this.actorOnly(t), e=this.effectId(a[0]); return A && e>=0 && this.effectOn(A, e)? 1 : 0; }
@@ -1099,6 +1102,12 @@ const WgScripts={
         A.spells=A.spells||new Set();
         const k=String(a[0]).toLowerCase();
         if(fn==='addspell') A.spells.add(k); else A.spells.delete(k);
+        // What it can cast in a fight, its own list (the record's stays as it is).
+        if(A.fight && A.key!=='player'){
+          const l=(A.fight.spells||[]).filter(x=>x!==k), d=this.spellDefs.get(k);
+          if(fn==='addspell' && d && (d.kind===0 || d.kind===5)) l.push(k);
+          A.fight.spells=l;
+        }
         this.abilityChange(A, k, fn==='addspell');
         // An ability, blight, disease or curse is in force at once; RemoveSpell ends every effect whose source it is
         // (r43_script.md 2; GetEffect, GetSpellEffects).
@@ -1248,6 +1257,7 @@ const WgScripts={
         return;
       }
       case 'disableplayercontrols': this.controlsOff=true; did('DisablePlayerControls'); return;
+      case 'showmap': if(typeof WgPlayMap==='object') WgPlayMap.show(a[0]); did('ShowMap '+a[0]); return;
       // PlayBink "file" skip: the video over the whole window, Esc closing it when the second argument is not 0
       // (r50_play_research.md 1.2). The script stops here and goes on after the video (`binkWait`).
       case 'playbink': {
@@ -1265,6 +1275,9 @@ const WgScripts={
       case 'enablenamemenu': case 'enableracemenu': case 'enableclassmenu': case 'enablebirthmenu': case 'enablestatreviewmenu':
       case 'enablestatsmenu': case 'enableinventorymenu': case 'enablemagicmenu': case 'enablemapmenu': case 'enableplayerfighting':
       case 'disableplayerfighting': case 'enableplayermagic': case 'disableplayermagic': case 'enableplayerjumping': case 'disableplayerjumping':
+      // Mark, Recall and the Interventions refused, or not (the game's one byte for it: r52_misc.md 6).
+      case 'enableteleporting': if(typeof WgChargen==='object') WgChargen.off.delete('teleport'); did('EnableTeleporting'); return;
+      case 'disableteleporting': if(typeof WgChargen==='object') WgChargen.off.add('teleport'); did('DisableTeleporting'); return;
       case 'enableplayerviewswitch': case 'disableplayerviewswitch': case 'enablevanitymode': case 'disablevanitymode': case 'enablerest':
         if(typeof WgChargen==='object') WgChargen.script(fn);
         did(fn); return;
@@ -1302,7 +1315,7 @@ const WgScripts={
     const key=t.player? 'player' : t.key; if(!key) return null;
     let A=this.actors.get(key);
     if(A) return A;
-    const def=t.player? null : this.actorDefs.get(t.id);
+    const def=t.player? null : (typeof WgPlaySpawn==='object' && WgPlaySpawn.defOf(key, t.id)) || this.actorDefs.get(t.id);
     const st=(def && def.stats)||[100, 100, 100];
     const items=new Map(((def && def.items)||[]).filter(([, n])=>n).map(([i, n])=>[i, Math.abs(n)]));
     A={key, id:t.player? 'player' : t.id, tag:t.player? 'NPC_' : def? def.tag : '', t:t.player? {player:true} : t,
@@ -1349,6 +1362,7 @@ const WgScripts={
     // Its worn constant enchantments are on from load: equipping such an item starts its effects with no combat or
     // player test (cs-ghidra/r52_followups.md 1); a fight's end takes them off (`combatEnd`), the next fight puts them back.
     if(A.fight.enchFx || A.fight.resistEn){ A._enchOn=true; if(typeof WgCombat==='object' && WgCombat.enchApply) WgCombat.enchApply(this, A, true); }
+    if(typeof WgPlaySpawn==='object') WgPlaySpawn.made(A);
     if(!quiet) this.drawState();
     return A;
   },
@@ -2578,7 +2592,7 @@ const WgScripts={
   seedDisabled(rec){
     const play=typeof inPlayMode==='function' && inPlayMode();   // Play goes by the reference, not by the Preview's switch
     if(!rec || !rec.refs || (!play && typeof hideStartsDisabled==='function' && !hideStartsDisabled())) return;
-    for(const r of rec.refs) if((r.startsDisabled || (play && r.znam)) && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }
+    for(const r of rec.refs) if(r.startsDisabled && r.key && !this._seeded.has(r.key)){ this._seeded.add(r.key); this.disabled.add(r.key); }
   },
   /** The switch turned off: what only started disabled is shown again (a script's Disable stays). */
   unseedDisabled(){
@@ -3350,7 +3364,7 @@ const WgScripts={
     const ids=[...new Set(refs.map(([,r])=>String(r.id).toLowerCase()))].filter(id=>!this._asked.has(id));
     for(const id of ids) this._asked.add(id);
     let got={objects:{}, scripts:{}, start:[], globals:[]};
-    if(ids.length || (!this._globalsRead && !ahead)) try{ got=this.readScene(unpackTables(await Engine.bytes('scene_scripts',{ids}))); }
+    if(ids.length || (!this._globalsRead && !ahead)) try{ const p=Engine.bytes('scene_scripts',{ids}), on=(this._gathering=this._gathering||new Set()); on.add(p); let b; try{ b=await p; }finally{ on.delete(p); } got=this.readScene(unpackTables(b)); }
     catch(e){ for(const id of ids) this._asked.delete(id); this.say('', 'error', 'the scene\'s scripts did not load: '+String(e && e.message || e)); return; }
     if(!this.on && !ahead) return;
     /* What came back is kept even when the scene was built again meanwhile (the scripts,
@@ -3373,7 +3387,7 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.potionDefs||{})) this.potionDefs.set(id, x);
     if(got.magic && typeof WgMagic==='object') WgMagic.learn(got.magic);
     for(const [id, x] of Object.entries(got.spellFx||{})) this.spellFx.set(id, x);
-    if(ahead) return;
+    if(ahead){ if(this._gathering) await Promise.allSettled([...this._gathering]); return; }   // ids another gathering asked about
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
@@ -3612,7 +3626,7 @@ const WgScripts={
     }
     if(rebuild) App._scene=null;
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.forget();
-    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

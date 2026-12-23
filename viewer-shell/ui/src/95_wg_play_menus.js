@@ -1000,6 +1000,9 @@ const WgMenus={
       }));
     const all=wgEl('button', {'data-el':'MenuContents_takeallbutton'}, W('sTakeAll', 'Take All'));
     all.onclick=()=>{ for(const [id, n] of [...c.C.items]) if(!this.item(id).unknown) this.move(id, Math.abs(n), true); this.closeContainer(); };
+    // A body's own button takes everything first, whether or not the body can go (`ui_MenuContents_disposeCorpse` 0x5b7b60).
+    const P=typeof WgPlaySpawn==='object'? WgPlaySpawn : null, rid=c.body && P && c.C.dead? wgEl('button', {'data-el':'MenuContents_removebutton', style:'margin-right:auto'}, W('sDisposeofCorpse', 'Dispose of Corpse')) : null;
+    if(rid) rid.onclick=()=>{ all.onclick(); if(!P.dispose(c.C) && typeof WgPlay==='object') WgPlay.say(W('sDisposeCorpseFail', 'This body stays where it is.')); };
     const close=wgEl('button', {'data-el':'MenuContents_closebutton'}, W('sClose', 'Close'));
     close.onclick=()=>this.closeContainer();
     // The pack at the left, the container at the right, as the game opens its inventory beside it (r58_menus.md 4).
@@ -1008,7 +1011,7 @@ const WgMenus={
     wgSet(mine.body, wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_EncumbranceBar', A), wgEl('span', null, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
       pane(A.items, false, 'MenuInventory_scrollpane'));
     wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, pane(c.C.items, true, 'MenuContents_scrollpane'),
-      wgEl('div', {class:'gm-end'}, all, close));
+      wgEl('div', {class:'gm-end'}, rid, all, close));
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
     const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
     [...d.el.querySelectorAll('[data-keep]')].forEach((p, i)=>{ p.scrollLeft=at[i]||0; });
@@ -1017,77 +1020,8 @@ const WgMenus={
 
   /* ---- the map -------------------------------------------------------------------------------- */
 
-  mapMode:'local', mapZoom:{local:1, world:1},
-  /** Where a world position falls on a map of `w` x `h` pixels centered on (cx, cy) at `scale` pixels a unit; north up. */
-  mapPoint(pos, center, scale, w, h){ return [w/2+(pos[0]-center[0])*scale, h/2-(pos[1]-center[1])*scale]; },
-  playerPlace(){
-    const S=typeof WgScripts==='object'? WgScripts : null, R=App.R, sc=App._scene;
-    const pos=S && S.posOf? S.posOf({player:true}) : [0, 0, 0];
-    const c=sc && sc.centre, inside=!!(c && c.kind==='int');
-    const heading=R && R.cam && typeof WgPlay==='object' && WgPlay.headingFor? WgPlay.headingFor(R.cam.az) : 0;
-    const name=inside? String(c.name||'') : String((((sc && sc.cells)||[]).find(k=>k.gx===Math.floor(pos[0]/8192) && k.gy===Math.floor(pos[1]/8192))||{}).name||'');
-    return {pos, inside, heading, name};
-  },
-  map(style){
-    const W=(k, d)=>this.word(k, d), at=this.playerPlace();
-    const world=this.mapMode==='world';
-    const win=this.win('MenuMap', at.name||(at.inside? '' : W('sDefaultCellname', 'Wilderness')), style, {fill:true});
-    win.el.classList.add('map');
-    // The map fills the window; one button stands 10 from its bottom right corner (r58_menus.md 3).
-    const cv=wgEl('canvas', {width:420, height:300, 'data-el':world? 'MenuMap_world' : 'MenuMap_local', style:'display:block;width:100%;height:100%;background:rgb('+(world? '25,36,33' : '0,0,0')+');cursor:pointer'});
-    const sw=wgEl('button', {'data-el':'MenuMap_switch', style:'position:absolute;right:10px;bottom:10px;background:#000'}, world? W('sLocal', 'Local') : W('sWorld', 'World'));
-    sw.onclick=()=>{ this.mapMode=world? 'local' : 'world'; this.draw(); };
-    cv.addEventListener('wheel', e=>{ e.preventDefault(); const m=this.mapMode;
-      this.mapZoom[m]=Math.max(0.25, Math.min(8, this.mapZoom[m]*(e.deltaY<0? 1.25 : 0.8))); this.paintMap(cv); }, {passive:false});
-    wgSet(win.body, wgEl('div', {'data-el':'MenuMap_panel', style:'position:relative;flex:1;min-height:0'},
-      wgEl('div', {'data-el':world? 'MenuMap_world_pane' : 'MenuMap_map_pane', style:'position:absolute;inset:0'}, cv), sw,
-      wgEl('span', {'data-el':world? 'MenuMap_world_player' : 'MenuMap_local_player', hidden:''})));
-    win.el._sized=()=>{ const w=cv.clientWidth, h=cv.clientHeight; if(w>0 && h>0 && (cv.width!==w || cv.height!==h)){ cv.width=w; cv.height=h; } this.paintMap(cv); };
-    if(!this._compass) this.image('textures/compass.tga').then(u=>u && typeof WgLook==='object'? WgLook.img(u) : null).then(i=>{ if(i){ this._compass=i; if(this.open) this.paintMap(cv); } });
-    this.paintMap(cv);
-    // The world's tiles may still be on their way.
-    if(typeof CellMap==='object' && CellMap.load && !(CellMap.world && CellMap.world.done)) CellMap.load().then(()=>{ if(this.open) this.paintMap(cv); }).catch(()=>{});
-    return win.el;
-  },
-  /** The map's picture: the world's cell tiles (the cell map's own, 31_cellmap.js), in an interior the placed things;
-   *  the doors, and the player as an arrow along the heading. */
-  paintMap(cv){
-    const g=cv.getContext && cv.getContext('2d'); if(!g) return false;
-    const w=cv.width, h=cv.height, at=this.playerPlace(), world=this.mapMode==='world', C=8192;
-    g.clearRect(0, 0, w, h);
-    const inside=at.inside && !world;
-    // Local: about three cells across outdoors, 3000 units indoors. World: forty cells across.
-    const scale=(world? w/(40*C) : inside? w/3000 : w/(3*C))*this.mapZoom[this.mapMode];
-    const tiles=typeof CellMap==='object' && CellMap.world && CellMap.world.tiles;
-    let center=at.pos;
-    if(world && at.inside) center=this._lastOutside||[0, 0, 0];
-    else if(!at.inside) this._lastOutside=at.pos.slice();
-    if(!inside && tiles){
-      const x0=Math.floor((center[0]-w/2/scale)/C), x1=Math.floor((center[0]+w/2/scale)/C);
-      const y0=Math.floor((center[1]-h/2/scale)/C), y1=Math.floor((center[1]+h/2/scale)/C);
-      for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
-        const bm=tiles.get(x+','+y); if(!bm) continue;
-        const p=this.mapPoint([x*C, (y+1)*C], center, scale, w, h);
-        g.drawImage(bm, p[0], p[1], C*scale+0.5, C*scale+0.5);
-      }
-    }
-    if(!world){
-      for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]){
-        if(!r || !r.pos || (WgScripts.disabled && WgScripts.disabled.has(r.key)) || (typeof WgPlaySpawn==='object' && WgPlaySpawn.isList(r))) continue;
-        if(r.door){ const p=this.mapPoint(r.pos, center, scale, w, h); g.fillStyle='#e0c060'; g.fillRect(p[0]-3, p[1]-3, 6, 6); }
-        else if(inside){ const p=this.mapPoint(r.pos, center, scale, w, h); g.fillStyle='rgba(202,165,96,.35)'; g.fillRect(p[0]-1.5, p[1]-1.5, 3, 3); }
-      }
-    }
-    const p=this.mapPoint(world && at.inside? center : at.pos, center, scale, w, h);
-    g.save(); g.translate(p[0], p[1]); g.rotate(at.heading);
-    if(this._compass) g.drawImage(this._compass, -16, -16, 32, 32);
-    else{
-      g.fillStyle='#fff'; g.strokeStyle='#000';
-      g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
-    }
-    g.restore();
-    return true;
-  },
+  /** 95_wg_play_map.js. */
+  map(style){ return typeof WgPlayMap==='object'? WgPlayMap.window(style) : this.win('MenuMap', '', style).el; },
 
   /* ---- Menu Mode --------------------------------------------------------------------------- */
 
@@ -1278,5 +1212,5 @@ const WgMenus={
     while(this._notes.length) this._notes.shift().remove();
   },
   /** Another install or load order: the records are read again. */
-  forget(){ this.D=null; this._states=null; this._compass=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); if(typeof WgPlayBooks==='object') WgPlayBooks.reread(); },
+  forget(){ this.D=null; this._states=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); if(typeof WgPlayBooks==='object') WgPlayBooks.reread(); },
 };

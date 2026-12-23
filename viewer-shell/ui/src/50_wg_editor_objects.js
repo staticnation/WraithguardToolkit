@@ -245,7 +245,7 @@ Object.assign(WgEditor, {
     const own=(this._cols||{})[this.tag], have=own && own.columns && own.columns.length;
     const val=(r,i)=>{ const row=own.rows[r[0].toLowerCase()]; return row? row[i] : ''; };
     const defs=r=>r[3].map(i=>this.plugins[i]||'?');
-    const cols=[{label:'ID', kind:'id', get:r=>r[0]}, {label:'Count', kind:'num', get:r=>r[4], title:'How many are placed in the world'}];
+    const cols=[{label:'ID', kind:'id', get:r=>r[0]}, {label:'Count', kind:'num', get:r=>r[4], title:'How often it is used, as the Construction Set counts: placed in the world, in a leveled list, or carried (a stack counts whole, for each of its holder); a spell for each who knows it'}];
     if(have){
       const n=own.columns.length;
       own.columns.slice(0, n-2).forEach((c,i)=>cols.push({label:c.label, kind:c.kind, get:r=>val(r,i), title:c.title, path:c.path||null}));

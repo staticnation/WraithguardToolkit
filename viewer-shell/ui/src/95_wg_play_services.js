@@ -264,21 +264,14 @@ const WgPlaySvc={
           for(let i=0; i<count; i++){ if(i===0 || x.each) got=this.leveled(id, level); if(got) stock.set(got, (stock.get(got)||0)+1); }
         }else stock.set(id, (stock.get(id)||0)+count);
       }
-      m={id:w.id, gold:+n.gold||0, base:+n.gold||0, stamp:0, stock, items:stock};   // `items`: the holder of its copies (95_wg_play_menus.js `WgCopies`)
+      // Its restocking entries (negative counts): never lowered by a sale, raised for good by what is sold to it.
+      const fixed=new Set((n.inventory||[]).filter(([c, id])=>c<0 && (this.info(id)||{}).tag!=='LEVI').map(([, id])=>String(id).toLowerCase()));
+      m={id:w.id, fixed, gold:+n.gold||0, base:+n.gold||0, stamp:0, stock, items:stock};   // `items`: the holder of its copies (95_wg_play_menus.js `WgCopies`)
       this.merchants.set(key, m);
     }
     A.items=m.stock;
     if(m.gold!==m.base && this.hours()-m.stamp>=this.gm('fBarterGoldResetDelay')) m.gold=m.base;
     return m;
-  },
-  /** The record's restocking entries (negative counts) filled up: when the barter window opens, not on its redraws, so
-   *  what was bought stays gone while it is open. */
-  restock(){
-    const m=this.merchant();
-    for(const [count, id] of (this.data.speaker||{}).inventory||[]){
-      const k=String(id).toLowerCase(), x=this.info(k);
-      if(count<0 && !(x && x.tag==='LEVI')) m.stock.set(k, Math.max(m.stock.get(k)||0, -count));
-    }
   },
   /** What the merchant owns in the player's cell and sells too (`addMerchantItems` 0x6337c0): the contents of each
    *  container that is its own, and its own loose things that weigh something (no light that cannot be carried, not the
@@ -337,7 +330,8 @@ const WgPlaySvc={
     const K=typeof WgCopies==='object'? WgCopies : null, m=this.merchant();
     const cut=(H, have)=>{ if(K){ n-=K.take(H, id, n, H.items.get(id)>0 && K.state(H, id, true).act || (H._spare && H._spare.has(id))? 'f' : '', true).n; return; }
       const t=Math.min(n, have); n-=t; if(have>t) H.items.set(id, have-t); else H.items.delete(id); };
-    if(stock.get(id)>0) cut(m, stock.get(id));
+    if(m.fixed && m.fixed.has(id) && stock.get(id)>0) n-=Math.min(n, stock.get(id));   // 0x5a6170 takes nothing off such a stack
+    else if(stock.get(id)>0) cut(m, stock.get(id));
     for(const s of this.sources||[]){
       if(!(n>0)) break;
       if(s.C){
@@ -422,7 +416,8 @@ const WgPlaySvc={
     if(this.offeredStolen(P)) return false;
     if(offer<=0 && this.gold()< -offer){ this.note=this.word('sBarterDialog1', 'You don\'t have enough gold.'); this.draw(); return false; }
     if(offer>0 && m.gold<offer){ this.note=this.word('sBarterDialog2', 'The merchant doesn\'t have enough gold.'); this.draw(); return false; }
-    let ok=offer<=asked;
+    // Under one percent more counts as the asking total to a creature (`barterBargainAdjust` 0x52ad30: the percent is cut to 0).
+    let ok=offer<=asked || (this.isCreature() && this.haggleTarget(asked, offer).percent===0);
     if(!ok && !this.isCreature()){
       const h=this.haggleTarget(asked, offer);
       ok=Math.floor(this.rand()*100)<=h.target;
@@ -447,7 +442,7 @@ const WgPlaySvc={
     this.draw(); if(T.open) T.draw();
     return true;
   },
-  prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; this.restock(); },
+  prepareBarter(){ this.deal={buy:new Map(), sell:new Map()}; this.offer=null; this.note=''; },
   /** The filter of the merchant's window, the inventory's own five. */
   BARTER_FILTERS:[['all','MenuBarter_Wornfilter','sAllTab','All'], ['weapon','MenuBarter_WeaponFilter','sWeaponTab','Weapon'], ['apparel','MenuBarter_ApparelFilter','sApparelTab','Apparel'],
     ['magic','MenuBarter_MagicFilter','sMagicTab','Magic'], ['misc','MenuBarter_MiscFilter','sMiscTab','Misc']],

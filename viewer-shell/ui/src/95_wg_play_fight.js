@@ -234,6 +234,10 @@ const WgPlayFight={
     if(st.swing || st.draw || st.cast || st.away>0) return this.refused('Ready Weapon', st.swing? 'a swing is under way' : st.cast? 'a spell is being cast' : st.draw? 'the weapon is being drawn' : 'the weapon is being put away');
     if(st.drawn){
       st.drawn=false; st.away=0.5;
+      // The weapon group's Unequip Start to Stop, the thing out of the hand at its Detach (r39.md 4).
+      const K=typeof WgAnimPool==='object'? WgAnimPool.keys(this.ANIM, this.tool(A)? 'PickProbe' : WgCombat.stance(A).group) : null, k=n=>K && K.has(n)? K.get(n) : null;
+      const from=k('unequip start'), to=k('unequip stop');
+      if(from!=null && to>from){ st.sheathe={g:this.tool(A)? 'PickProbe' : WgCombat.stance(A).group, t:0, start:from, detach:k('unequip detach') ?? to, stop:to, keyed:true}; st.away=to-from; }
       // Put away: the thing's Down sound at the key press.
       if(!this.toolSound(A, false)) WgCombat.handled(S, A, WgCombat.weapon(A), false);
       return true;
@@ -241,6 +245,11 @@ const WgPlayFight={
     st.magic=false;
     this.toolSound(A, true);   // a lockpick or probe is to hand at once
     WgCombat.drawStart(S, A);
+    // Fists, a lockpick and a probe have an Equip stretch of their own, with nothing to attach.
+    if(!st.draw && typeof WgAnimPool==='object'){
+      const g=this.tool(A)? 'PickProbe' : 'HandToHand', K=WgAnimPool.keys(this.ANIM, g), a=K && K.get('equip start'), b=K && K.get('equip stop');
+      if(b>a){ st.drawn=false; st.draw={g, t:0, start:a, attach:a, stop:b, keyed:true}; }
+    }
     return true;
   },
   /** The readied lockpick's or probe's sound; false with none readied. */
@@ -930,6 +939,7 @@ const WgPlayFight={
     if(A.dead){ this.died(A); return; }
     if(A.out || A.down>0){ st.swing=null; st.cast=null; }
     if(st.away>0) st.away=Math.max(0, st.away-dt);
+    if(st.sheathe){ const d=st.sheathe; d.t+=dt; if(d.t>=d.detach-d.start) d.detached=true; if(d.t>=d.stop-d.start || st.drawn || st.draw) st.sheathe=null; }
     if(st.draw){ const d=st.draw; WgCombat.drawStep(S, A, dt); if(d.keyed) this.hear(S, d, d.g, d.start+d.t); }
     if(st.swing) this.swingStep(S, A, dt);
     if(st.cast) this.castStep(S, A, dt);
@@ -1092,7 +1102,7 @@ const WgPlayFight={
       row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated (until the inventory)', spellcheck:'false'})),
       row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
   },
-  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; no first-person body is drawn. The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
+  FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; the body plays them (95_wg_play_body.js). The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. A stolen thing marks every one like it, as the game does; who it is from knows it when it is offered, and paying a fine or jail takes it to the prison\'s stolen goods chest (any one: which prison is not kept).',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
     'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, an enchanted item is used or strikes with its own charge, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],

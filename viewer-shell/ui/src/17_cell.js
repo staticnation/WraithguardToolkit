@@ -282,8 +282,8 @@ const CellData={
                             // Wraithguard: its review mark, every plugin that supplied a
                             // version, and how far the load order moved it.
                             mark:r.mark||'', hist:r.hist||null, moved:+r.moved||0,
-                            // Wraithguard: its ZNAM, which the game takes as disabled; Play goes by it.
-                            znam:!!r.startsDisabled})),
+                            // Wraithguard: its ZNAM (`live`, `seedDisabled`; Play goes by it whatever the switch says).
+                            startsDisabled:!!r.startsDisabled})),
       // Wraithguard: who edits this cell's ground, and the merged-lands answer.
       landEditors: d.landEditors||[], landMerged: d.landMerged||null, reviewed:!!d.reviewed,
       // The alpha maps, built against every landscape in the load order — including

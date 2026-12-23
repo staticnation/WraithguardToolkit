@@ -292,7 +292,7 @@ const WgTalk={
     this.draw();
   },
   /** The words after % (or ^) the game fills in, in its own order: the first that the text begins with counts, any case
-   *  (`substituteTextMacros` 0x40be50, its table at 0x775b3c; cs-ghidra/r63_books.md 1). */
+   *  (`substituteTextMacros` 0x40be50, its table at 0x775b3c; cs-ghidra/r66_books.md 1). */
   MACROS:['name', 'race', 'class', 'faction', 'rank', 'cell', 'pcname', 'pcrace', 'pcclass', 'pcrank', 'nextpcrank', 'pccrimelevel', 'actionforward',
     'actionback', 'actionslideleft', 'actionslideright', 'actionuse', 'actionactivate', 'actionreadyitem', 'actionreadymagic', 'actioncrouch', 'actionrun',
     'actiontogglerun', 'actionautorun', 'actionjump', 'actionnextweapon', 'actionprevweapon', 'actionnextspell', 'actionprevspell', 'actiontogglepov',
@@ -535,7 +535,7 @@ const WgTalk={
     }
     // The stolen goods go to the prison's chest (`crimePrisonTime` 0x56a620).
     if(P && typeof WgPlayFight==='object' && WgPlayFight.confiscate) WgPlayFight.confiscate(P);
-    const where=this.prisonDoor();
+    const where=await this.prisonDoor();
     if(where && typeof WgPlay==='object' && WgPlay.goDoor) await WgPlay.goDoor(where);
     const lines=[this.fmt(plan.days===1? this.word('sNotifyMessage42', 'You have been in prison for 1 day.') : this.word('sNotifyMessage43', 'You have been in prison for %d days.'), plan.days)];
     const last=new Map(); for(const c of plan.changes) last.set(c.skill, c);
@@ -548,9 +548,11 @@ const WgTalk={
     this.message(lines);
     return plan;
   },
-  /** The nearest PrisonMarker of the loaded cells that leads somewhere: its door, or null (the game takes the nearest to the
-   *  player from the last exterior cell when indoors; only the loaded cells are searched here). */
-  prisonDoor(){
+  /** The prison marker's door as the game finds it (`WgPlay.marker`: any cell; cs-ghidra/r67_teleports.md 2), else the nearest of the loaded
+   *  cells, or null. */
+  async prisonDoor(){
+    const m=typeof WgPlay==='object' && WgPlay.marker? await WgPlay.marker('PrisonMarker') : null;
+    if(m && m.door) return m.door;
     const S=typeof WgScripts==='object'? WgScripts : null, sc=typeof App==='object' && App._scene;
     if(!S || !sc) return null;
     const me=S.posOf({player:true});
@@ -688,6 +690,7 @@ const WgTalk={
 #wgTalk .tx{flex:1;margin:4px}
 #wgTalk .tx .h{color:var(--wgt-header);margin-top:.5em}
 #wgTalk .tx p{margin:0}
+#wgTalk a:hover{text-decoration:none}
 #wgTalk .tx .ln{color:var(--wgt-link);cursor:pointer}
 #wgTalk .tx .ln:hover{color:var(--wgt-link-over)}
 #wgTalk .tx .ch{display:block;color:var(--wgt-answer);cursor:pointer}

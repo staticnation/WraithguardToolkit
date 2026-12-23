@@ -299,10 +299,10 @@ const WgLook={
 :root[data-gm~="thin"] :is(.gm-pane,.gm-box){padding:2px}
 :root[data-gm~="divider"] .gm-div{background:var(--gm-divider) repeat-x}
 :root[data-gm~="bar"] .wg-wbar i{background-image:var(--gm-bar);background-size:auto 100%;background-blend-mode:multiply;opacity:1}
-:root[data-gm~="button"] :is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:not(.gm-arrow){background:none;border:4px solid #8b7a4f;border-image:var(--gm-button) 4 repeat;padding:0 3px 1px;min-height:25px}
-:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button{color:var(--gm-normal)}
-:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:hover{color:var(--gm-normal-over)}
-:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:active{color:var(--gm-normal-pressed)}
+:root[data-gm~="button"] :is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:not(.gm-arrow,.bk-btn){background:none;border:4px solid #8b7a4f;border-image:var(--gm-button) 4 repeat;padding:0 3px 1px;min-height:25px}
+:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:not(.bk-btn){color:var(--gm-normal)}
+:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:not(.bk-btn):hover{color:var(--gm-normal-over)}
+:is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:not(.bk-btn):active{color:var(--gm-normal-pressed)}
 :is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button.on{color:var(--gm-active);background:none}
 :is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button.on:hover{color:var(--gm-active-over)}
 :is(.wg-win,#wgTalk,#wgTalkMsg,#wgSvc) button:disabled{color:var(--gm-disabled);opacity:.7}

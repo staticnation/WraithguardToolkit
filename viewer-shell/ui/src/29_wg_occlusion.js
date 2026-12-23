@@ -213,6 +213,7 @@ Object.assign(Renderer.prototype,{
    *  to test with (off, nothing read back yet, the scene changed since, too old). */
   _occFor(VP, key){
     key=key||'main';
+    if(this._mapView) return null;   // Play's map from above (06_gl.js `mapPicture`)
     if(this.occlusion===false){ this._occV=null; return null; }
     const S=this._occView(key);
     this._occPoll(S);

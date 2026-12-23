@@ -35,7 +35,7 @@ Read in `/CS-Ghidra/Morrowind.Original.exe`, 2026-12-23. H: read in the code; M:
 - `resolveLeveledSource` with a new source frees the old spawn: destroyed when it is dead or within 8192 units of the list,
   else only marked deleted. While saving or loading it is only marked. That is what the distance and the flag are for.
 - `expireCorpse` 0x4ebcf0 (a body cleared out of the loaded cells, or Dispose of Corpse) clears the link in the first case;
-  Dispose of Corpse deletes the body, and the next scan frees the list.
+  Dispose of Corpse only deletes the body, whose time runs on: the scan frees the list once it is up (M).
 
 ## 4. Corpses (H)
 
@@ -46,6 +46,12 @@ Read in `/CS-Ghidra/Morrowind.Original.exe`, 2026-12-23. H: read in the code; M:
   For a spawn 1 and 2 both delete it.
 - The exe's own fallback for both delays is 6 hours; the masters set 72. It counts game time and is looked at only as the
   cell comes in.
+
+- **Dispose of Corpse** (`ui_showContentsMenu`, button 0x5b7b60): offered for a dead actor, not for a container, a companion
+  or a pickpocketed one. It takes everything first (the same routine as Take All), whatever follows. Then the body is
+  deleted, unless its record is persistent: `sDisposeCorpseFail` shows and the emptied body stays. One that respawns still
+  lives again when its time is up (M: the scan reads the same stamp).
+- The Respawn flag is bit 0x4 of an NPC's FLAG and 0x2 of a creature's or container's.
 
 ## 5. Containers (H)
 

@@ -87,6 +87,11 @@ module.exports = async (t) => {
   t.ok(S.state.heard.length === 2 && J(B.topics()) === '["Balmora","Morag Tong"]', 'an answer heard twice is kept once; topics by name: ' + J(B.topics()));
   await B.journal();
   let jd = d.querySelector('[data-dlg="MenuJournal"]');
+  const mark = () => d.querySelector('[data-dlg="MenuJournal"] [data-el="MenuJournal_bookmark"]');
+  t.ok(mark().hidden, 'the bookmark is away until Options');
+  jd.querySelector('[data-el="MenuJournal_take"]').click();
+  t.ok(!mark().hidden && mark().querySelector('[data-topic]'), 'Options opens it on the topics');
+  jd = d.querySelector('[data-dlg="MenuJournal"]');
   jd.querySelector('[data-el="MenuJournal_button_bookmark_topics"]').click();
   jd = d.querySelector('[data-dlg="MenuJournal"]');
   const listed = [...jd.querySelectorAll('[data-el="MenuJournal_topics_list"] a')].map(a => a.textContent);
@@ -106,5 +111,11 @@ module.exports = async (t) => {
   jd.querySelector('[data-quest="The Test"]').click();
   jd = d.querySelector('[data-dlg="MenuJournal"]');
   t.ok(J([...jd.querySelectorAll('.bk-entry')].map(e => e.dataset.q)) === '["ms_test","ms_test"]', 'a quest\'s pages hold its entries alone');
+  t.ok(mark().hidden, 'a quest chosen puts the bookmark away');
+  jd.querySelector('[data-el="MenuBook_button_close"]').click();
+  t.ok(B.cur && !B.cur.view.quest, 'Close goes back to the journal');
+  d.querySelector('[data-dlg="MenuJournal"] [data-el="MenuBook_button_close"]').click();
+  t.ok(!B.cur, 'and then closes it');
+  t.ok(B.passed({ state: { globals: new w.Map() } }) === 1 && B.passed({ state: { globals: new w.Map([['dayspassed', { v: 0 }]]) } }) === 0, 'the first day is 1 with no DaysPassed, else what the last plugin says');
   B.close();
 };

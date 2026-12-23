@@ -56,6 +56,28 @@ pub struct NpcOpts {
     pub worn: Option<Vec<String>>,
     /// Who it is, in place of the record's: Play's character (`look`).
     pub look: Option<Look>,
+    /// Its body for the first person (`first`, after `look`; cs-ghidra/r62_first_person.md): the `.1st` skeleton and
+    /// animations, the parts [`first_part`] leaves, no race size, and a part [`CAMERA_PART`] at the skeleton's camera.
+    pub first: bool,
+    /// `roll=<id>*<count>|...`: what its leveled lists gave (Play rolls them, once an actor), in their place ([`rolled_items`]).
+    pub roll: Option<Vec<(String, i32)>>,
+}
+
+/// A roll as it is written: ids between `|`, each with `*<count>` when there are more than one.
+pub fn read_roll(text: &str) -> Vec<(String, i32)> {
+    text.split('|')
+        .filter(|x| !x.is_empty())
+        .map(|x| match x.rsplit_once('*') {
+            Some((id, n)) => n.parse().map_or((x.to_string(), 1), |n| (id.to_string(), n)),
+            None => (x.to_string(), 1),
+        })
+        .collect()
+}
+
+/// An inventory with its leveled lists taken out and what they gave put after the rest, as the game's own copy of an actor
+/// has it (`resolveLeveledLists` 0x49a190).
+pub fn rolled_items<'a>(t: &NpcTables, items: impl Iterator<Item = (&'a str, i32)>, roll: &[(String, i32)]) -> Vec<(String, i32)> {
+    items.filter(|(id, _)| !t.levi.contains_key(&id.to_ascii_lowercase())).map(|(id, n)| (id.to_string(), n)).chain(roll.iter().cloned()).collect()
 }
 
 /// A character that no record describes, asked for as `look&race=<id>&f&head=<id>&hair=<id>&worn=<id>|<id>`: its race, its sex
@@ -67,6 +89,9 @@ pub struct Look {
     pub head: String,
     pub hair: String,
 }
+
+/// The empty part a first-person body carries where its skeleton has the camera: the page puts it at the eye.
+pub const CAMERA_PART: &str = "__wg_camera";
 
 /// The NPC id and the options in a mesh path the page asked for.
 pub fn npc_request(path: &str) -> Option<(&str, NpcOpts)> {
@@ -81,6 +106,7 @@ pub fn npc_request(path: &str) -> Option<(&str, NpcOpts)> {
             "night" => o.night = true,
             "drawn" => o.drawn = true,
             g if g.starts_with("group=") && g.len() > 6 => o.group = Some(g[6..].to_string()),
+            r if r.starts_with("roll=") => o.roll = Some(read_roll(&r[5..])),
             "look" => {
                 o.look.get_or_insert_default();
             }
@@ -89,6 +115,7 @@ pub fn npc_request(path: &str) -> Option<(&str, NpcOpts)> {
                 let Some(l) = o.look.as_mut() else { continue };
                 match f.split_once('=').unwrap_or((f, "")) {
                     ("f", _) => l.female = true,
+                    ("first", _) => o.first = true,
                     ("race", v) => l.race = v.to_string(),
                     ("head", v) => l.head = v.to_string(),
                     ("hair", v) => l.hair = v.to_string(),
@@ -170,6 +197,8 @@ pub struct WearDef {
     pub clothing: bool,
     /// A light that can be carried: a torch.
     pub torch: bool,
+    /// A LOCK or PROB record: held as a weapon by Play's character only.
+    pub tool: bool,
     /// Any LIGH record, carriable or not: what the unpatched game's NPCs take out in the dark (cs-ghidra/r33.md).
     pub light: bool,
     /// AODT's or CTDT's type.
@@ -236,6 +265,8 @@ pub struct NpcTables {
     pub wear: HashMap<String, WearDef>,
     /// LEVI: a leveled item list's entries, (level, item id).
     pub levi: HashMap<String, Vec<(i32, String)>>,
+    /// LEVC: a leveled creature list's entries, ids as written.
+    pub levc: HashMap<String, Vec<String>>,
     /// SPEL: a spell's effects as `[effect id, attribute, magnitude low, magnitude high]`, for
     /// the abilities only (SPDT type 1: the constant effects) and only the effects whose
     /// numbers the Preview works with: Burden (7), Feather (8), Drain Attribute (17) and
@@ -264,6 +295,8 @@ pub struct NpcTables {
     pub creature_spells: HashMap<String, Vec<String>>,
     /// SPEL: every spell whole (type, cost, flags, effects), by lowercased id: what an actor can cast in a fight.
     pub spells: HashMap<String, SpellDef>,
+    /// SPEL ids in the order the load order first has them, which the pick for an auto-calculated NPC goes by.
+    pub spell_order: Vec<String>,
     /// ALCH: every potion's value and effects, by lowercased id: what an actor drinks in a fight (cs-ghidra/r40_combat.md 2.6).
     pub potions: HashMap<String, PotionDef>,
     /// ENCH: a constant-effect enchantment's (ENDT type 3) every effect whole, as `SpellDef::effects` has them; an
@@ -348,12 +381,17 @@ impl NpcTables {
                 b"LEVI" => {
                     self.levi.remove(&k);
                 }
+                b"LEVC" => {
+                    self.levc.remove(&k);
+                }
                 b"SPEL" => {
                     self.abilities.remove(&k);
                     self.spell_effects.remove(&k);
                     self.spell_target.remove(&k);
                     self.spell_fx.remove(&k);
-                    self.spells.remove(&k);
+                    if self.spells.remove(&k).is_some() {
+                        self.spell_order.retain(|x| *x != k);
+                    }
                 }
                 b"ENCH" => {
                     self.enchants.remove(&k);
@@ -382,6 +420,7 @@ impl NpcTables {
         self.npcs.extend(raw.tables.npcs);
         self.wear.extend(raw.tables.wear);
         self.levi.extend(raw.tables.levi);
+        self.levc.extend(raw.tables.levc);
         self.abilities.extend(raw.tables.abilities);
         self.spell_effects.extend(raw.tables.spell_effects);
         self.spell_target.extend(raw.tables.spell_target);
@@ -389,6 +428,7 @@ impl NpcTables {
         self.mgef.extend(raw.tables.mgef);
         self.enchants.extend(raw.tables.enchants);
         self.creature_spells.extend(raw.tables.creature_spells);
+        self.spell_order.extend(raw.tables.spell_order.into_iter().filter(|k| !self.spells.contains_key(k)));
         self.spells.extend(raw.tables.spells);
         self.potions.extend(raw.tables.potions);
         self.enchant_fx.extend(raw.tables.enchant_fx);
@@ -411,7 +451,7 @@ fn i32le(d: &[u8], at: usize) -> i32 {
 
 /// Whether `collect` reads this kind of record.
 pub fn wants(tag: Tag) -> bool {
-    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH" | b"BOOK" | b"CLAS" | b"SKIL")
+    matches!(&tag, b"BODY" | b"RACE" | b"NPC_" | b"ARMO" | b"CLOT" | b"WEAP" | b"LIGH" | b"LEVI" | b"LEVC" | b"SPEL" | b"ENCH" | b"CREA" | b"MGEF" | b"ALCH" | b"BOOK" | b"CLAS" | b"SKIL" | b"LOCK" | b"PROB")
 }
 
 /// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
@@ -442,6 +482,8 @@ fn collect_mgef(raw: &mut NpcRaw, body: &[u8]) {
         }
     }
     if let Some(i) = index {
+        // What the game knows of the effect itself (harmful, no attack of an actor's): never in the file.
+        bolt.flags |= ordercore::effects::flags(i) as i32;
         raw.tables.mgef.insert(i, bolt);
     }
 }
@@ -501,7 +543,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
     let mut b = BodyPartDef::default();
     let mut r = RaceDef::default();
     let mut n = NpcDef::default();
-    let mut w = WearDef { armor: &tag == b"ARMO", weapon: &tag == b"WEAP", clothing: &tag == b"CLOT", ..Default::default() };
+    let mut w = WearDef { armor: &tag == b"ARMO", weapon: &tag == b"WEAP", clothing: &tag == b"CLOT", tool: matches!(&tag, b"LOCK" | b"PROB"), ..Default::default() };
     let mut levi: Vec<(i32, String)> = Vec::new();
     // SPEL: whether it is an ability, and its effects that matter here.
     let (mut ability, mut effects): (bool, Vec<[i32; 4]>) = (false, Vec::new());
@@ -627,6 +669,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
             }
             // LEVI: each entry's item, then its level.
             b"INAM" if &tag == b"LEVI" => levi.push((0, cstring(s.data))),
+            b"CNAM" if &tag == b"LEVC" => levi.push((0, cstring(s.data))),
             b"INTV" if &tag == b"LEVI" && s.data.len() >= 2 => {
                 if let Some(e) = levi.last_mut() {
                     e.0 = i16::from_le_bytes([s.data[0], s.data[1]]) as i32;
@@ -679,13 +722,18 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
         b"LEVI" => {
             raw.tables.levi.insert(k, levi);
         }
+        b"LEVC" => {
+            raw.tables.levc.insert(k, levi.into_iter().map(|e| e.1).collect());
+        }
         b"SPEL" => {
             let kept = if ability { Vec::new() } else { timed };
             let others = effect_count - kept.len() as i32;
             raw.tables.spell_effects.insert(k.clone(), (others, kept));
             raw.tables.spell_target.insert(k.clone(), if ability { None } else { target });
             raw.tables.spell_fx.insert(k.clone(), if ability { Vec::new() } else { fx_ids });
-            raw.tables.spells.insert(k.clone(), spell);
+            if raw.tables.spells.insert(k.clone(), spell).is_none() {
+                raw.tables.spell_order.push(k.clone());
+            }
             raw.tables.abilities.insert(k, if ability { effects } else { Vec::new() });
         }
         b"BOOK" => {
@@ -750,7 +798,7 @@ const SLOTS: [(u8, i32); 13] =
 
 /// The slot (index into `SLOTS`) an item goes in, when it shows at all.
 fn slot_of(w: &WearDef) -> Option<u8> {
-    if w.weapon || w.torch || w.light {
+    if w.weapon || w.torch || w.light || w.tool {
         return None;
     }
     if w.armor {
@@ -839,26 +887,42 @@ fn is_beast(t: &NpcTables, npc: &NpcDef) -> bool {
 /// Who a mesh path (`__npc/...`) names, as its record or, after `look`, its options have it.
 pub fn def_of<'a>(t: &'a NpcTables, id: &str, opts: &NpcOpts) -> Option<std::borrow::Cow<'a, NpcDef>> {
     let record = t.npcs.get(&id.to_ascii_lowercase());
-    let Some(l) = &opts.look else { return record.map(std::borrow::Cow::Borrowed) };
+    let Some(l) = &opts.look else {
+        let Some(roll) = &opts.roll else { return record.map(std::borrow::Cow::Borrowed) };
+        return record.map(|r| {
+            let items = rolled_items(t, r.items.iter().map(|(n, i)| (i.as_str(), *n)), roll).into_iter().map(|(i, n)| (n, i)).collect();
+            std::borrow::Cow::Owned(NpcDef { items, ..r.clone() })
+        });
+    };
     Some(std::borrow::Cow::Owned(NpcDef {
         race: l.race.clone(),
         female: l.female,
         head: l.head.clone(),
         hair: l.hair.clone(),
         items: opts.worn.iter().flatten().map(|i| (1, i.clone())).collect(),
+        id: String::new(),
+        model: if opts.first { FIRST[l.female as usize].to_string() } else { record.map(|r| r.model.clone()).unwrap_or_default() },
         ..record.cloned().unwrap_or_default()
     }))
 }
 
 /// Which of the shared animation files an NPC plays by.
 pub fn person(t: &NpcTables, npc: &NpcDef) -> crate::models::Person {
-    crate::models::Person { beast: is_beast(t, npc), female: npc.female, argonian: npc.race.eq_ignore_ascii_case("argonian"), first: false }
+    crate::models::Person { beast: is_beast(t, npc), female: npc.female, argonian: npc.race.eq_ignore_ascii_case("argonian"), first: is_first(npc) }
 }
 
 /// [`person`] and the NPC's own model for a mesh path; the man's files when nothing is known of it.
 pub fn person_of(t: &NpcTables, path: &str) -> Option<(crate::models::Person, String)> {
     let (id, opts) = npc_request(path)?;
-    Some(def_of(t, id, &opts).map(|n| (person(t, &n), n.model.clone())).unwrap_or_default())
+    Some(def_of(t, id, &opts).map(|n| (person(t, &n), if is_first(&n) { String::new() } else { n.model.clone() })).unwrap_or_default())
+}
+
+/// The first-person skeletons (PickNpcAnimationFileName 0x4d5df0: by sex only, a beast's too).
+const FIRST: [&str; 2] = ["base_anim.1st.nif", "base_anim_female.1st.nif"];
+
+/// Whether [`def_of`] made the player's body for the first person: it stands on a first-person skeleton.
+fn is_first(npc: &NpcDef) -> bool {
+    npc.id.is_empty() && FIRST.contains(&npc.model.as_str())
 }
 
 /// The animation file an NPC stands on, in the game's order (PickNpcAnimationFileName 0x4d5df0,
@@ -902,6 +966,9 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
     let bytes = load(vfs, &file).or_else(|| load(vfs, &base))?;
     // The idle: from the `.kf` beside the skeleton, else the shared one for the kind.
     let mut kf = twin.as_deref().and_then(|p| crate::models::kf_beside(vfs, p)).filter(|k| k.idle().is_some());
+    if kf.is_none() && is_first(npc) {
+        kf = crate::models::idle_source(t.models.person_kfs(vfs, person(t, npc), None));
+    }
     if kf.is_none() {
         kf = t.models.xbase_kf(vfs, beast, npc.female).filter(|k| k.idle().is_some());
     }
@@ -927,7 +994,7 @@ fn skeleton_read(t: &NpcTables, vfs: &Vfs, npc: &NpcDef, beast: bool, group: Opt
 /// head, hair and skin wherever nothing covers. An empty id is a reserved, bare place.
 #[cfg(test)]
 fn choose(t: &NpcTables, npc: &NpcDef, beast: bool) -> [Option<String>; 27] {
-    choose_kit(t, npc, beast, None).chosen
+    choose_kit(t, npc, beast, None, false).chosen
 }
 
 /// A leveled item list as one item: the entry of the highest level the NPC has reached
@@ -966,7 +1033,11 @@ fn is_vampire(npc: &NpcDef) -> bool {
 /// strongest attack), passed in as item ids: the NPC is drawn in exactly those. `None` (an auto-calculated NPC, whose
 /// skills the game works out from its class and level): the best item of each slot by rating or value, and the most
 /// valuable weapon. Either way a shield is not drawn beside a two-handed weapon, a bow or a crossbow.
-fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&[String]>) -> Kit<'a> {
+///
+/// `first`: the player's body in the first person, each part put through [`first_part`]. A place whose first-person part
+/// is not there keeps what lies under it, as the game's layers do.
+fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&[String]>, first: bool) -> Kit<'a> {
+    let shown = |prt: usize, id: &str| if first { first_part(t, prt, id) } else { Some(id.to_string()) };
     let mut chosen: [Option<String>; 27] = Default::default();
     let mut prio = [0i32; 27];
     // The best item per slot, the best weapon and the first torch.
@@ -982,6 +1053,9 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
         // Arrows and bolts are not held; a thrown weapon is.
         if w.weapon && w.kind != 12 && w.kind != 13 && on(item) && (worn.is_some() || weapon.map(|c| w.rank > c.rank).unwrap_or(true)) {
             weapon = Some(w);
+        }
+        if w.tool && worn.is_some() && npc.id.is_empty() && on(item) {
+            weapon = weapon.or(Some(w));
         }
         // The game takes the FIRST light in inventory order (cs-ghidra/r30.md 5), not the best one, and in the unpatched
         // game a light that cannot be carried too (the Can Carry test is the Morrowind Code Patch's fix 134; r33.md).
@@ -1017,13 +1091,14 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             if prt >= 27 || p <= prio[prt] {
                 continue;
             }
-            prio[prt] = p;
             let id = if npc.female && !female.is_empty() { female } else { male };
-            chosen[prt] = Some(id.clone());
+            let Some(id) = shown(prt, id) else { continue };
+            prio[prt] = p;
+            chosen[prt] = Some(id);
         }
     }
     // Head and hair, from the record - a vampire's head from the race's vampire part.
-    if prio[PRT_HEAD] < 1 && is_vampire(npc) {
+    if !first && prio[PRT_HEAD] < 1 && is_vampire(npc) {
         let race = npc.race.to_ascii_lowercase();
         for want_female in [npc.female, false] {
             if let Some(b) = t.bodies.values().find(|b| {
@@ -1035,11 +1110,11 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             }
         }
     }
-    if prio[PRT_HEAD] < 1 && !npc.head.is_empty() {
+    if !first && prio[PRT_HEAD] < 1 && !npc.head.is_empty() {
         chosen[PRT_HEAD] = Some(npc.head.clone());
         prio[PRT_HEAD] = 1;
     }
-    if prio[PRT_HAIR] < 1 && !npc.hair.is_empty() {
+    if !first && prio[PRT_HAIR] < 1 && !npc.hair.is_empty() {
         chosen[PRT_HAIR] = Some(npc.hair.clone());
         prio[PRT_HAIR] = 1;
     }
@@ -1055,13 +1130,26 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             }
             for &prt in skin_prts(b.part) {
                 if prio[prt] < 1 {
+                    let Some(id) = shown(prt, &b.id) else { continue };
                     prio[prt] = 1;
-                    chosen[prt] = Some(b.id.clone());
+                    chosen[prt] = Some(id);
                 }
             }
         }
     }
     Kit { chosen, shield: best[12].filter(|w| w.parts.is_empty()), weapon, torch }
+}
+
+/// What a body part becomes in the first person (`setBodyPartForItem` 0x473cb0, cs-ghidra/r62_first_person.md 4): the chest
+/// and the hands are another record, the part's ID with `.1st`; the arms and the shield stay; nothing else shows. `None`:
+/// it is not put on. An empty ID (an item that bares a place) stays one.
+fn first_part(t: &NpcTables, prt: usize, id: &str) -> Option<String> {
+    match prt {
+        3 | 6 | 7 if id.is_empty() => Some(String::new()),
+        3 | 6 | 7 => Some(format!("{id}.1st")).filter(|i| t.bodies.contains_key(&i.to_ascii_lowercase())),
+        8..=14 => Some(id.to_string()),
+        _ => None,
+    }
 }
 
 /// Where a weapon hangs when it is not drawn - OpenMW's sheathing bones, which only a
@@ -1102,7 +1190,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     let skel_read = skeleton(t, vfs, npc, beast, opts.group.as_deref())?;
     let (skel, windows) = skel_read.as_ref().as_ref()?;
     let skel: &nif::Skeleton = skel;
-    let kit = choose_kit(t, npc, beast, opts.worn.as_deref());
+    let kit = choose_kit(t, npc, beast, opts.worn.as_deref(), opts.first);
     let chosen = &kit.chosen;
     let mut systems: Vec<nif::ParticleSystem> = Vec::new();
 
@@ -1210,7 +1298,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     if let Some(w) = kit.weapon.filter(|w| !w.model.is_empty()) {
         if opts.drawn {
             carry(&w.model, BONES[25], &mut out);
-        } else if let Some(bone) = sheath_bone(w.kind).filter(|b| skel.bone(b, nif::identity()).is_some()) {
+        } else if let Some(bone) = sheath_bone(w.kind).filter(|_| !w.tool).filter(|b| skel.bone(b, nif::identity()).is_some()) {
             let scabbard = sheath_of(&w.model);
             if !carry(&scabbard, bone, &mut out) {
                 carry(&w.model, bone, &mut out);
@@ -1220,8 +1308,15 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     if out.is_empty() {
         return None;
     }
-    // The race's size for the sex: weight across, height up.
-    if let Some(r) = race {
+    if opts.first {
+        let mut eye = DrawPart { name: CAMERA_PART.into(), pos: vec![0.0; 9], nrm: vec![0.0; 9], uv: vec![0.0; 6], idx: vec![0, 1, 2], ..Default::default() };
+        if nif::attach_to_bone(&mut eye, skel, "Camera", false) || nif::attach_to_bone(&mut eye, skel, "Head", false) {
+            out.push(eye);
+        }
+    }
+    // The race's size for the sex: weight across, height up. The first-person body has none (r62 1: its rotation is set
+    // whole each frame, with no size in it).
+    if let Some(r) = race.filter(|_| !opts.first) {
         let i = if npc.female { 1 } else { 0 };
         let (w, h) = (r.weight[i], r.height[i]);
         if w > 0.0 && h > 0.0 && ((w - 1.0).abs() > 1e-3 || (h - 1.0).abs() > 1e-3) {
@@ -1297,6 +1392,33 @@ mod tests {
         assert_eq!(file(&npc("Dark Elf", false, "")), "base_anim.nif");
         assert_eq!(file(&npc("Dark Elf", true, "")), "base_anim_female.nif");
         assert_eq!(file(&npc("Argonian", false, "own\\anim.nif")), "own\\anim.nif");
+    }
+
+    /// The first person's parts (cs-ghidra/r62_first_person.md 4).
+    #[test]
+    fn the_first_person_wears_its_own_chest_and_hands_and_no_head_or_legs() {
+        let mut t = NpcTables::default();
+        let mut body = |id: &str, part: u8, kind: u8| {
+            t.bodies.insert(id.to_ascii_lowercase(), BodyPartDef { id: id.into(), model: id.into(), race: "Breton".into(), part, kind, ..Default::default() });
+        };
+        for (id, part) in [("skin_chest", 3), ("skin_hand", 5), ("skin_arm", 8), ("skin_leg", 12), ("head", 0), ("skin_hand.1st", 5), ("skin_chest.1st", 3)] {
+            body(id, part, 0);
+        }
+        body("shirt", 3, 1);
+        body("glove", 5, 2);
+        body("glove.1st", 5, 2);
+        t.wear.insert("shirt".into(), WearDef { clothing: true, kind: 2, parts: vec![(3, "shirt".into(), String::new()), (11, "sleeve".into(), String::new())], ..Default::default() });
+        t.wear.insert("gauntlet".into(), WearDef { armor: true, kind: 6, parts: vec![(7, "glove".into(), String::new())], ..Default::default() });
+        let (id, opts) = npc_request("__npc/player?look&race=Breton&first&head=head&worn=shirt|gauntlet").unwrap();
+        assert!(opts.first && !npc_request("__npc/player?first").unwrap().1.first, "only after look");
+        let npc = def_of(&t, id, &opts).unwrap();
+        assert!(is_first(&npc) && person(&t, &npc).first && anim_file(&t, &npc, false) == "base_anim.1st.nif");
+        let c = choose_kit(&t, &npc, false, opts.worn.as_deref(), true).chosen;
+        let at = |i: usize| c[i].as_deref();
+        assert_eq!(at(3), Some("skin_chest.1st"), "the shirt has no first-person chest: the skin's shows");
+        assert_eq!((at(6), at(7)), (Some("skin_hand.1st"), Some("glove.1st")));
+        assert_eq!((at(11), at(13)), (Some("sleeve"), Some("skin_arm")));
+        assert_eq!((at(0), at(21)), (None, None));
     }
 
     #[test]
@@ -1394,7 +1516,7 @@ mod tests {
         };
         collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 14i32.to_le_bytes().to_vec()), (b"MEDT", medt(255, 100, 40, 1.5)), (b"BVFX", b"VFX_FireBolt\0".to_vec())]));
         collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 7i32.to_le_bytes().to_vec()), (b"MEDT", medt(0, 300, -4, 1.0))]));
-        assert_eq!(raw.tables.mgef[&14], Bolt { speed: 1.5, rgb: [255, 100, 40], model: "VFX_FireBolt".into(), ..Default::default() });
+        assert_eq!(raw.tables.mgef[&14], Bolt { speed: 1.5, rgb: [255, 100, 40], model: "VFX_FireBolt".into(), flags: 0x1f0, ..Default::default() }, "harmful by the game's own table");
         // School, base cost and flags (r39.md 3): MEDT's first three.
         let mut m = medt(1, 2, 3, 1.0);
         m[0..4].copy_from_slice(&2i32.to_le_bytes());
@@ -1402,7 +1524,7 @@ mod tests {
         m[8..12].copy_from_slice(&0x10i32.to_le_bytes());
         collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 23i32.to_le_bytes().to_vec()), (b"MEDT", m)]));
         let dh = &raw.tables.mgef[&23];
-        assert_eq!((dh.school, dh.base_cost, dh.flags), (2, 5.0, 0x10));
+        assert_eq!((dh.school, dh.base_cost, dh.flags), (2, 5.0, 0x1f0));
         assert_eq!(raw.tables.mgef[&7].rgb, [0, 255, 0], "a colour is kept in 0 to 255");
         assert_eq!(raw.tables.mgef[&7].model, "", "no BVFX: no model named");
         // WEAP: WPDT's speed, reach and the three attacks (min, max each), for the auto-equip and the fights.
@@ -1506,6 +1628,20 @@ mod tests {
     }
 
     #[test]
+    fn a_roll_stands_in_for_the_leveled_lists() {
+        let mut t = NpcTables::default();
+        t.levi.insert("random_axe".into(), vec![(1, "iron axe".into()), (9, "ebony axe".into())]);
+        t.npcs.insert("ulf".into(), NpcDef { items: vec![(1, "Random_Axe".into()), (2, "shirt".into())], ..Default::default() });
+        let of = |p: &str| {
+            let (id, o) = npc_request(p).unwrap();
+            def_of(&t, id, &o).unwrap().items.clone()
+        };
+        assert_eq!(of("__npc/ulf").len(), 2);
+        assert_eq!(of("__npc/ulf?night&roll=steel axe|arrow*20"), vec![(2, "shirt".to_string()), (1, "steel axe".into()), (20, "arrow".into())]);
+        assert_eq!(of("__npc/ulf?roll="), vec![(2, "shirt".to_string())]);
+    }
+
+    #[test]
     fn a_leveled_item_is_the_highest_the_npc_has_reached() {
         let mut t = NpcTables::default();
         t.levi.insert("random helm".into(), vec![(1, "iron_helm".into()), (5, "steel_helm".into()), (10, "inner list".into())]);
@@ -1583,7 +1719,7 @@ mod tests {
         t.wear.insert("lamp".into(), WearDef { light: true, rank: 7, model: "l\\lamp.nif".into(), ..Default::default() });
         t.wear.insert("shield".into(), WearDef { armor: true, kind: 0, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
         let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
-        let first = |items: &[&str]| choose_kit(&t, &npc(items), false, None).torch.map(|w| w.rank);
+        let first = |items: &[&str]| choose_kit(&t, &npc(items), false, None, false).torch.map(|w| w.rank);
         assert_eq!(first(&["weak", "strong"]), Some(1), "inventory order, not the best light");
         assert_eq!(first(&["strong", "weak"]), Some(50));
         assert_eq!(first(&["shield"]), None);
@@ -1605,7 +1741,7 @@ mod tests {
         let kit = |items: &[&str], worn: Option<&[&str]>| {
             let worn: Option<Vec<String>> = worn.map(|w| w.iter().map(|x| x.to_string()).collect());
             let n = npc(items);
-            let k = choose_kit(&t, &n, false, worn.as_deref());
+            let k = choose_kit(&t, &n, false, worn.as_deref(), false);
             (k.weapon.map(|w| w.kind), k.shield.map(|w| w.rank))
         };
         let all = ["dagger", "claymore", "shield", "big_shield"];

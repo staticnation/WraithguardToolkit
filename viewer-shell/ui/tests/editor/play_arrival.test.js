@@ -77,9 +77,29 @@ module.exports = async (t) => {
   P.third(false); wall = 5; P.third(true);
   t.ok(Math.abs(body.cam.dist - 15) < 1e-6, 'a wall behind: at once ' + body.cam.dist);
   vm.runInContext(src('95_wg_play_body.js') + ';var refMatrix=()=>[1,0,0,7,0,1,0,8,0,0,1,9];var WgScripts={posOf:()=>[0,0,0], rotOf:()=>[0,0,0]};', ctx);
-  t.ok(JSON.stringify(ctx.WgPlayBody.matrix()) === '[0,0,0,7,0,0,0,8,0,0,0,9]', 'no body round the eye');
+  t.ok(JSON.stringify(ctx.WgPlayBody.matrix({first:false})) === '[0,0,0,7,0,0,0,8,0,0,0,9]', 'no body round the eye');
   wall = 1e9; P.camStep();
-  t.ok(ctx.WgPlayBody.matrix()[0] === 1, 'and there again once the camera is out');
+  t.ok(ctx.WgPlayBody.matrix({first:false})[0] === 1, 'and there again once the camera is out');
+
+  // Mark, Recall and the Interventions (cs-ghidra/r67_teleports.md).
+  vm.runInContext('var WgChargen={off:new Set()};WgScripts.say=()=>{};WgScripts.rotOf=()=>[0,0,2];WgScripts.posOf=()=>[11,12,13];', ctx);
+  const went = [], said = [], asked = [], call = ctx.Engine.call;
+  P.goDoor = async (d, def, party) => { went.push([d, party]); return true; }; P.say = m => said.push(m);
+  ctx.Engine.call = async (c, a) => { asked.push([c, a]); return a.id === 'TempleMarker' ? 'null' : JSON.stringify({ cell: '', pos: [1, 2, 3], rot: [0, 0, 9], door: null }); };
+  P.on = true; P.session = { started: true };
+  ctx.App._scene = { origin: [0, 0], centre: { kind: 'int', name: 'Shrine' } };
+  await P.teleport('recall');
+  t.ok(!went.length && !said.length, 'no mark: nothing, and nothing said');
+  await P.teleport('mark'); ctx.App._scene = { origin: [0, 0], centre: { kind: 'ext', name: '' } };
+  await P.teleport('recall');
+  t.ok(JSON.stringify(went.pop()) === '[{"cell":"Shrine","pos":[11,12,13],"rot":[0,0,2]},null]', 'back to the mark, alone');
+  await P.teleport('divine');
+  t.ok(asked[0][0] === 'nearest_marker' && asked[0][1].room === '' && JSON.stringify(went.pop()[0]) === '{"cell":"","pos":[1,2,3],"rot":[0,0,2]}', 'to the marker, facing as before');
+  await P.teleport('almsivi');
+  t.ok(!went.length && !said.length, 'no marker: nothing');
+  ctx.WgChargen.off.add('teleport'); await P.teleport('recall');
+  t.ok(!went.length && said.length === 1, 'teleporting disabled: said, not done');
+  ctx.Engine.call = call; P.on = false;
 
   // An engine that did not answer leaves no mesh without collision for good.
   fail = true;

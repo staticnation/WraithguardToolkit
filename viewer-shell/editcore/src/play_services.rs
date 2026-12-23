@@ -90,7 +90,7 @@ const ITEM_TAGS: &[&str] = &[
 /// The record types the link reads: which plugins have which ids is read before the Editor is locked (`warm_ids`), the
 /// records themselves one at a time as they are asked for.
 pub const WARM: &[&str] = &[
-    "GMST", "NPC_", "CREA", "CLAS", "RACE", "SKIL", "SPEL", "WEAP", "ARMO", "CLOT", "MISC", "BOOK",
+    "GMST", "NPC_", "CREA", "CLAS", "RACE", "SKIL", "SPEL", "MGEF", "WEAP", "ARMO", "CLOT", "MISC", "BOOK",
     "INGR", "ALCH", "APPA", "LOCK", "PROB", "REPA", "LIGH", "LEVI",
 ];
 
@@ -255,6 +255,33 @@ pub fn auto_calc(
     (s.attributes, s.skills)
 }
 
+/// A magic effect's number by the name a record has it by, with or without spaces.
+fn effect_index(v: Option<&Value>) -> Option<i32> {
+    let name = text(v).replace(' ', "");
+    let is = |id: &&[u8]| id.strip_prefix(b"sEffect").is_some_and(|n| n.eq_ignore_ascii_case(name.as_bytes()));
+    crate::mwscript::data::EFFECT_IDS.iter().position(is).map(|i| i as i32)
+}
+
+/// A spell's record as the pick reads it (`ordercore::autocalc::Spell`): type, cost, flags, effects.
+fn spell_numbers(r: &Value) -> (i32, i32, i32, Vec<[i32; 8]>) {
+    let d = r.get("data");
+    let get = |k: &str| d.and_then(|d| d.get(k));
+    let on = flags(get("flags"));
+    let bit = |n: &str, b: i32| if on.iter().any(|f| f == n) { b } else { 0 };
+    let effects = r.get("effects").and_then(Value::as_array).into_iter().flatten().filter_map(|e| {
+        let n = |k: &str| num(e.get(k)) as i32;
+        let range = match text(e.get("range")) {
+            "OnTouch" => 1,
+            "OnTarget" => 2,
+            _ => 0,
+        };
+        let index = |i: Option<usize>| i.map_or(-1, |i| i as i32);
+        Some([effect_index(e.get("magic_effect"))?, index(skill_index(e.get("skill"))), index(attr_index(e.get("attribute"))), range, n("area"), n("duration"), n("min_magnitude"), n("max_magnitude")])
+    });
+    let kind = if text(get("spell_type")).eq_ignore_ascii_case("spell") { 0 } else { 1 };
+    (kind, num(get("cost")) as i32, bit("AUTO_CALCULATE", 1) | bit("ALWAYS_SUCCEEDS", 4), effects.collect())
+}
+
 /// What the game works out for an auto-calculated NPC, in place of what its record holds.
 pub(crate) struct AutoStats {
     pub attributes: [u8; 8],
@@ -345,6 +372,42 @@ impl Editor {
         out
     }
 
+    /// The spells the game gives an auto-calculated NPC in place of its record's (`ordercore::autocalc::spells`, which the
+    /// viewer's scene shares): ids in lower case. `gmst` a game setting by its id.
+    fn auto_spells(&self, attributes: [u8; 8], skills: [u8; 27], race: Option<&Value>) -> Vec<String> {
+        let gmst = |id: &str| self.record_of("GMST", id).as_ref().and_then(crate::dialogue_game::gmst_value).and_then(|v| v.as_f64());
+        let rules = autocalc::SpellRules::read(gmst);
+        let magicka = (f64::from(attributes[1]) * gmst("fNPCbaseMagickaMult").unwrap_or(2.0)) as i32;
+        let sheet = autocalc::Sheet { attributes, skills, health: 0, magicka, fatigue: 0 };
+        let last = |tag: &str, key: &str| {
+            let mut out: indexmap::IndexMap<String, Value> = indexmap::IndexMap::new();
+            for map in self.session.records_all(tag) {
+                for r in map.values() {
+                    let id = text(r.get(key)).to_lowercase();
+                    if crate::key::deletes(r) {
+                        out.shift_remove(&id);
+                    } else {
+                        out.insert(id, r.clone());
+                    }
+                }
+            }
+            out
+        };
+        const SCHOOLS: [&str; 6] = ["Alteration", "Conjuration", "Destruction", "Illusion", "Mysticism", "Restoration"];
+        let mut schools = std::collections::HashMap::new();
+        for r in last("MGEF", "effect_id").values() {
+            let d = r.get("data");
+            let school = text(d.and_then(|d| d.get("school")));
+            if let (Some(i), Some(s)) = (effect_index(r.get("effect_id")), SCHOOLS.iter().position(|n| n.eq_ignore_ascii_case(school))) {
+                schools.insert(i, (s, num(d.and_then(|d| d.get("base_cost")))));
+            }
+        }
+        let listed: Vec<(String, (i32, i32, i32, Vec<[i32; 8]>))> = last("SPEL", "id").iter().map(|(k, r)| (k.clone(), spell_numbers(r))).collect();
+        let list: Vec<autocalc::Spell> = listed.iter().map(|(_, (kind, cost, flags, effects))| autocalc::Spell { kind: *kind, cost: *cost, flags: *flags, effects }).collect();
+        let races: Vec<String> = race.and_then(|r| r.get("spells")).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_lowercase).collect();
+        autocalc::spells(&sheet, &list, |id| schools.get(&id).copied(), |at| races.contains(&listed[at].0), &rules).into_iter().map(|at| listed[at].0.clone()).collect()
+    }
+
     fn play_item(&self, id: &str) -> Option<Value> {
         let (tag, r) = ITEM_TAGS
             .iter()
@@ -411,6 +474,7 @@ impl Editor {
                     .iter()
                     .any(|f| f == "AUTO_CALCULATE");
             let stats = get("stats").filter(|s| s.is_object());
+            let mut picked = None;
             let (attributes, sk) = if creature {
                 let a: Vec<Value> = ATTRS
                     .iter()
@@ -423,18 +487,17 @@ impl Editor {
                     s.get("skills").cloned().unwrap_or(Value::Null),
                 )
             } else {
-                let class = self
-                    .record_of("CLAS", text(r.get("class")))
-                    .map(|c| class_of(&c))
-                    .unwrap_or_default();
+                let class_rec = self.record_of("CLAS", text(r.get("class")));
+                let class = class_rec.as_ref().map(class_of).unwrap_or_default();
                 let female = flags(r.get("npc_flags")).iter().any(|f| f == "FEMALE");
-                let (a, s) = auto_calc(
-                    self.record_of("RACE", text(r.get("race"))).as_ref(),
-                    female,
-                    &class,
-                    level,
-                    &skills,
-                );
+                let race = self.record_of("RACE", text(r.get("race")));
+                let (a, s) = auto_calc(race.as_ref(), female, &class, level, &skills);
+                // Only a seller of spells is asked for his; such an NPC's services are its class's.
+                let offers = |v: Option<&Value>| flags(v).iter().any(|f| f == "OFFERS_SPELLS");
+                let sells = offers(r.get("ai_data").and_then(|a| a.get("services"))) || offers(class_rec.as_ref().and_then(|c| c.get("data")).and_then(|d| d.get("services")));
+                if auto && sells {
+                    picked = Some(self.auto_spells(a, s, race.as_ref()));
+                }
                 (json!(a), json!(s))
             };
             for pair in r
@@ -445,14 +508,8 @@ impl Editor {
             {
                 want.push(text(pair.get(1)).to_string());
             }
-            let known: Vec<String> = r
-                .get("spells")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect();
+            let own = || r.get("spells").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+            let known: Vec<String> = picked.unwrap_or_else(own);
             want_spells.extend(known.iter().cloned());
             who = json!({
                 "id": text(r.get("id")), "name": text(r.get("name")), "creature": creature, "autoCalc": auto, "level": level,

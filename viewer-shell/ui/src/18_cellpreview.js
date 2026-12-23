@@ -1403,7 +1403,7 @@ async function _rebuildCellPreview(){
   const pendingSystems=[];                 // and the systems themselves, placed after the disposal
   // Wraithguard: Play's own view of the cell (95_wg_play_spawn.js): what each instance is, and the scripts read ahead of the meshes.
   const spawns=play && typeof WgPlaySpawn==='object'? WgPlaySpawn : null, refRuns=[], builtRefs=new Map(), refSystems=new Map();
-  const scriptsAhead=spawns && typeof WgScripts==='object' && WgScripts.gather? WgScripts.gather(cells).catch(()=>{}) : null;
+  const scriptsAhead=spawns? Promise.race([spawns.prepare(cells.flatMap(c=>c.refs||[])).catch(()=>{}), new Promise(r=>setTimeout(r, 6000))]) : null;
   /* Round 17y: in a room that is not a quasi-exterior, every lamp burns and every flame
      runs whatever the clock says - there is no sky to go dark under. A room flagged to
      behave like an exterior keeps the exterior's hours. */
@@ -1604,15 +1604,22 @@ async function _rebuildCellPreview(){
        assembled by the engine, a marker the viewer carries - are asked for by name. */
     const now=(askOrder || meshList.map((_,i)=>i)).filter(i=>!later.has(i));
     const loaded=new Array(meshList.length).fill(null);
-    (await loadMeshes(now.map(askFor),
+    // Wraithguard, Play: the people are asked for once what their leveled items gave is known; all else at once.
+    const npcAt=i=>{ const e=meshList[i][1][0]; return !!scriptsAhead && e.live && e.model===e.baseModel && e.model.startsWith(NPC_MESH_PREFIX); };
+    const people=scriptsAhead? now.filter(npcAt) : [], things=people.length? now.filter(i=>!npcAt(i)) : now;
+    const dressed=scriptsAhead && scriptsAhead.then(()=>{
+      meshList.forEach(([,list],i)=>{ if(!npcAt(i)) return; const e=list[0], a=CellData.actors.get(String(e.id||'').toLowerCase()); if(a) e.model=e.baseModel=spawns.actorModel(e.ref, a, cells); });
+      return people.length? loadMeshes(people.map(askFor)).then(r=>r.forEach((info,k)=>{ loaded[people[k]]=info; })) : null;
+    });
+    (await loadMeshes(things.map(askFor),
       (done,total)=>{
         Busy.show(T('busy.placing_objects'), T('busy.n_of_meshes',{done, total})+'\n'+LoadProf.live(), 0.5+0.35*done/Math.max(1,total));
         // And to the console every 10 bundles, so the numbers survive a hang or a crash.
         if(LoadProf.bundles%10===0) console.info('loading', done+'/'+total, LoadProf.live(), LoadProf.slow? LoadProf.slow.meshes.join(' | ') : '');
-      })).forEach((info,k)=>{ loaded[now[k]]=info; });
+      })).forEach((info,k)=>{ loaded[things[k]]=info; });
+    if(dressed) await dressed;
     if(stale()) return;
     if(later.size){ timing.later=later.size; restAsks=(askOrder||[]).filter(i=>later.has(i)).map(askFor); }
-    if(scriptsAhead){ await Promise.race([scriptsAhead, new Promise(r=>setTimeout(r, 3000))]); if(stale()) return; }
     timing.tBuild=performance.now();   // round 18cr: the scene from what arrived
     /* Wraithguard: what the loaded cells ask for and the setup does not have - meshes that
        did not load, and textures that did not - for the review tools' Missing files. */

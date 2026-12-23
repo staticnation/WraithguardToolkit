@@ -84,6 +84,73 @@ pub fn places_of(w: &World, ids: &HashSet<String>) -> Vec<Place> {
     out
 }
 
+/// The reference to `id` the game's teleports go to: the first Divine or Temple marker for an Intervention, the prison
+/// marker for jail (`findClosestReferenceOfObject` 0x4b96f0, `...2` 0x4b93f0; cs-ghidra/r67_teleports.md 2). Outside, the
+/// marker is looked for square by square: the player's own cell, then ring after ring round it, each from its south-west
+/// corner east, north, west and south again; it ends at a ring with no cell in it. From a room, that room and the rooms its doors
+/// lead to, door by door, are searched first; with none there, the squares round where the first door outside comes out.
+pub fn nearest_marker<'a>(w: &'a World, id: &str, room: Option<&str>, pos: [f32; 2]) -> Option<(String, &'a CellRef)> {
+    let id = id.to_ascii_lowercase();
+    let grid = |p: [f32; 2]| ((p[0].round() as i32) >> 13, (p[1].round() as i32) >> 13);
+    let Some(room) = room else { return marker_round(w, &id, grid(pos)) };
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out: Option<[f32; 2]> = None;
+    // The rooms still to look into, the next one last: each room's doors come before those of the room it was reached from.
+    let mut next = vec![crate::world::room_key(room)];
+    while let Some(key) = next.pop() {
+        if !seen.insert(key.clone()) {
+            continue;
+        }
+        let Some(r) = w.interiors.get(&key) else { continue };
+        let refs = in_order(&r.refs);
+        if let Some(hit) = refs.iter().find(|r| r.id.eq_ignore_ascii_case(&id)) {
+            return Some((r.name.clone(), hit));
+        }
+        let mut rooms = Vec::new();
+        for d in refs.iter().filter_map(|r| r.door.as_ref()) {
+            if d.cell.is_empty() {
+                out.get_or_insert([d.pos[0], d.pos[1]]);
+            } else {
+                rooms.push(crate::world::room_key(&d.cell));
+            }
+        }
+        next.extend(rooms.into_iter().rev());
+    }
+    marker_round(w, &id, grid(out?))
+}
+
+/// A cell's references as the game lists them: the persistent ones first, each lot in the order they were made.
+fn in_order(refs: &HashMap<RefNum, CellRef>) -> Vec<&CellRef> {
+    let mut v: Vec<&CellRef> = refs.values().filter(|r| !r.deleted).collect();
+    v.sort_by_key(|r| (r.temporary && r.door.is_none(), r.num.content_file, r.num.index));
+    v
+}
+
+fn marker_round<'a>(w: &'a World, id: &str, at: (i32, i32)) -> Option<(String, &'a CellRef)> {
+    let found = |g: (i32, i32)| w.cells.get(&g).and_then(|c| in_order(&c.refs).into_iter().find(|r| r.id.eq_ignore_ascii_case(id)));
+    w.cells.get(&at)?;
+    if let Some(r) = found(at) {
+        return Some((String::new(), r));
+    }
+    for n in 1.. {
+        let (mut x, mut y, mut any) = (at.0 - n, at.1 - n, false);
+        for (dx, dy) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
+            for _ in 0..2 * n {
+                any |= w.cells.contains_key(&(x, y));
+                if let Some(r) = found((x, y)) {
+                    return Some((String::new(), r));
+                }
+                x += dx;
+                y += dy;
+            }
+        }
+        if !any {
+            return None;
+        }
+    }
+    None
+}
+
 /// The meshes (as records name them) whose file names the texture `tex` - read from the
 /// files, every distinct mesh in the load order once, in parallel. A NIF names its
 /// textures as plain strings, so a case-blind search for the name is the answer without
@@ -173,6 +240,49 @@ pub fn conflicts(refs: &HashMap<RefNum, CellRef>, hist: &History, cell: &CellHis
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_marker_is_found_ring_by_ring_and_through_doors() {
+        use crate::esp::DoorDest;
+        let mk = |i: u32, id: &str, x: f32, y: f32, door: Option<(&str, f32, f32)>| {
+            let num = RefNum { content_file: 0, index: i };
+            let door = door.map(|(c, x, y)| DoorDest { pos: [x, y, 0.0], rot: [0.0; 3], cell: c.to_string() });
+            (num, CellRef { num, id: id.to_string(), pos: [x, y, 0.0], door, ..Default::default() })
+        };
+        let mut w = World::default();
+        for x in -3..=3 {
+            for y in -3..=3 {
+                let cell = gardenfell_world::world::Cell { name: String::new(), grid: (x, y), region: String::new(), water: None, refs: HashMap::new(), prov: Default::default() };
+                w.cells.insert((x, y), cell);
+            }
+        }
+        let mut put = |g: (i32, i32), r: (RefNum, CellRef)| {
+            w.cells.get_mut(&g).unwrap().refs.insert(r.0, r.1);
+        };
+        // Both one ring off: the south side is walked before the north, whichever is nearer in units.
+        put((0, 1), mk(1, "DivineMarker", 10.0, 8200.0, None));
+        put((1, -1), mk(2, "divinemarker", 16000.0, -8000.0, None));
+        put((3, 3), mk(3, "TempleMarker", 25000.0, 25000.0, None));
+        let hit = |w: &World, id: &str, room: Option<&str>, p: [f32; 2]| nearest_marker(w, id, room, p).map(|(c, r)| (c, r.num.index));
+        assert_eq!(hit(&w, "DivineMarker", None, [4096.0, 8000.0]), Some((String::new(), 2)));
+        assert_eq!(hit(&w, "DivineMarker", None, [4096.0, 9000.0]), Some((String::new(), 1)));
+        assert_eq!(hit(&w, "TempleMarker", None, [-20000.0, -20000.0]), Some((String::new(), 3)));
+        assert_eq!(hit(&w, "PrisonMarker", None, [0.0, 0.0]), None);
+        assert_eq!(hit(&w, "DivineMarker", None, [900_000.0, 0.0]), None);
+        // From a room: a marker behind its doors wins; else the square of the first door outside.
+        for (name, refs) in [
+            ("Cellar", vec![mk(10, "door", 0.0, 0.0, Some(("Hall", 0.0, 0.0)))]),
+            ("Hall", vec![mk(11, "door", 0.0, 0.0, Some(("cellar", 0.0, 0.0))), mk(12, "door", 0.0, 0.0, Some(("", 25000.0, 24000.0))), mk(13, "door", 0.0, 0.0, Some(("Shrine", 0.0, 0.0)))]),
+            ("Shrine", vec![mk(14, "DivineMarker", 5.0, 5.0, None)]),
+        ] {
+            let r = w.interiors.entry(crate::world::room_key(name)).or_default();
+            r.name = name.to_string();
+            r.refs = refs.into_iter().collect();
+        }
+        assert_eq!(hit(&w, "DivineMarker", Some("cellar"), [0.0, 0.0]), Some(("Shrine".to_string(), 14)));
+        assert_eq!(hit(&w, "TempleMarker", Some("Cellar"), [0.0, 0.0]), Some((String::new(), 3)));
+        assert_eq!(hit(&w, "TempleMarker", Some("Shrine"), [0.0, 0.0]), None);
+    }
 
     #[test]
     fn a_texture_is_matched_by_its_whole_name() {

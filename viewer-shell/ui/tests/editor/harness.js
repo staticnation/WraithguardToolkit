@@ -199,6 +199,7 @@ function page(opts = {}) {
            the engine's bytes. An answer that is not the list makes the bytes fail too, as the
            engine's would. */
         const lists={
+          editor_report:['editor_report', r=>Array.isArray(r) && [['rows','sssssddd',r.map(x=>[x.cell||'', x.name||'', x.id||'', x.key||'', x.what||'', ...(x.pos||[0,0,0])])]]],
           editor_tags_bytes:['editor_tags', r=>Array.isArray(r) && [['tags','su',r.map(x=>[x[0], x[1]|0])]]],
           cells_bytes:['cells', r=>r && Array.isArray(r.grid) && [
             ['grid','iissuu',r.grid.map(x=>[x[0]|0, x[1]|0, x[2]||'', x[3]||'', x[4]|0, x[5]|0])],

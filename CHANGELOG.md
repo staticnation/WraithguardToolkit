@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Editor: the Construction Set's reports** (`50_wg_editor_reports.js`, `commands/reports.rs`; `cs-ghidra/r49_cs_compare.md` 4.1).
+  The toolbar's Reports lists doors outside that lead nowhere, interiors with no way out, interiors with no north marker,
+  topics whose ID is an object's too, and cells whose land does not meet a neighbor's (with the side and the gap). A double
+  click goes there, a column's head sorts, Copy takes the whole list. Test: `reports_dom`.
+- **Editor: the Object Window's Count is a use count, as in the Construction Set** (`commands/reports.rs` `uses_of`; `r52_cs.md` 6).
+  Placed references, entries of leveled lists, what containers, NPCs and creatures carry, and spells for each who knows them.
+- **Play mode: the map is a picture of the place, as in the game** (`95_wg_play_map.js`, `06_gl.js` `mapPicture`,
+  `cs-ghidra/r64_maps.md`). Each cell is drawn once from above a moment after it stands, one at a time, and only what you have
+  walked shows. Doors are marked and say where they lead, an interior turns to its north marker, Detect effects mark what
+  they find, a double click writes a note, the map can be dragged. The HUD's box shows the same map; a click on it opens the
+  map. The world map has the game's colors by height, the cells you visited laid over it and squares with names on the
+  named ones; `ShowMap` works. Explored squares, notes and marks are kept between sessions. Test: `play_map`.
 - **Women and beasts move by their own animations** (`viewcore` `models.rs` `person_files`; `cs-ghidra/r44_anim.md` 3b), your
   character in Play too. A woman's file goes over the man's, an Argonian's swimming over the beasts' file, as in the game.
 - **Preview: flat light** (`06_gl.js` `opts.flatLight`, `p_flat`). A switch under Fog that lights everything the same from all sides
@@ -15,14 +27,23 @@
 - **Play mode: the dead are cleared or live again** after the load order's `fCorpseClearDelay` or `fCorpseRespawnDelay`, seen as
   their cell comes in. Actors dead from the start lie as bodies, not as a slab. Containers fill at the first turn of a month,
   then every `iMonthsToRespawn`, by the global `MonthsToRespawn`.
+- **Play mode: NPCs wear and carry what their leveled items rolled** (`95_wg_play_spawn.js` `rollFor`, `npc.rs` `roll=`).
+  Rolled once for each NPC at your level, then equipped by the game's own pass: the mesh, the fight's numbers and the body
+  agree. It was one fixed pick by the NPC's level to look at, and another roll to loot.
+- **Play mode: leveled spawns are kept in the session** left and taken up again: where each stood, its health and things, the
+  dead, and the lists that gave nothing. Starting from a save drops them. The Log says how many came in and how long it took.
+- **Fixed: "Hide ZNAM references" works again in the Preview** (`17_cell.js`): the flag was dropped as a cell was kept.
+- **Play mode: Dispose of Corpse** (`95_wg_play_spawn.js` `dispose`): takes everything, then the body goes, but not a persistent
+  one. NPCs and creatures with the Respawn flag now do live again; only containers' flag was read, so they were cleared.
 - **Play mode: Enable, Disable, taking, dropping and summoning show at once.** They waited for the scene to be built again.
   What a script can turn off is held back until that script has run once, so it no longer flashes. The Preview's switches for
   actors, corpses, drawn weapons and ZNAM no longer decide what Play shows. The Preview and the Editor are as they were.
-- **Play mode: rough first-person arms** (`95_wg_play_body.js` `armPart`, `matrix`; `cs-ghidra/r62_first_person.md`). The body's own
-  arms and the weapon in hand at the camera, following three quarters of the look up or down. They can cut into walls.
-- **Play mode: your own body in the third person, a first version** (`95_wg_play_body.js`). The character stands where you stand
-  with what it wears, turns with the look, walks, runs and sneaks, holds the drawn weapon and swings it. Not yet: first-person
-  arms, casts, blocks, hits, jumps, death, and women's and beasts' own animations. An error turns it off and leaves Play be.
+- **Play mode: your own two bodies** (`95_wg_play_body.js`, `viewcore` `npc.rs`, `06_gl.js` `setArms`; `cs-ghidra/r62_first_person.md`).
+  First person has the game's own arms: the first-person skeleton, chest and hands with the sleeves, gloves, armor and shield worn,
+  drawn over the world so they never cut into walls. Third person shows the whole character. Both stay loaded, so the
+  switch is at once. They draw and put away the weapon, wind up and release each attack's own swing, shoot, cast, block,
+  are hit and knocked down, jump, swim, sneak and die, in step with the fight. A lockpick or probe is held. Dying is
+  seen from outside. An error turns the bodies off and leaves Play be.
 - **Play mode: guild commands work** (`73_wg_scripts.js` `faction`, `factionOf`). `PCJoinFaction`, `PCRaiseRank`, `PCLowerRank`,
   `PCExpell`, `PCClearExpelled`, `SetPCFacRep`, `ModPCFacRep`, `GetPCRank`, `PCExpelled`, `GetPCFacRep` and `SameFaction` run from
   dialogue and scripts, by the game's own rules, on the one record that the stats window, ownership, dialogue and Lua mods
@@ -393,6 +414,12 @@
 
 ### Fixed
 
+- **Play mode: Mark, Recall, Divine and Almsivi Intervention** (`95_wg_play.js` `teleport`; `93_wg_magic.js`; the new command
+  `nearest_marker`, viewcore's `usage.rs`; `cs-ghidra/r67_teleports.md`). They work from spells, scrolls and potions as in the
+  game: the marker is searched for square by square round you, and from a room through its doors first, whichever plugin placed
+  it; you go alone; with no mark or no marker nothing happens. `DisableTeleporting` refuses them with the game's message. A
+  mark is kept with the session. Jail now finds its prison the same way, also outside the loaded cells. Not yet: the flash on
+  arrival (`VFX_Summon_end`), and the mark of a Morrowind save. Tests: `play_arrival`, `usage.rs`.
 - **Play mode: the view inside your own head after a door** (`95_wg_play.js` `camStep`; `95_wg_play_body.js` `inHead`). The third
   person's camera takes its distance at once when you arrive, against the new cell; with a wall right behind you the game
   pulls it to 15 units, and then your body is not drawn (ours: the game's own rule there is not read). Test: `play_arrival`.
@@ -409,6 +436,12 @@
   inside the rocks at Addamasartus (the land is 156 units under the door's marker), on the sea bed below the ship (1,083 units).
   There it could only turn and jump. Now the collision round the arrival is waited for before the screen clears, the old cell's no longer counts,
   the body stands still meanwhile, and people keep their height until the floor under them is in. Tests: `play_arrival`.
+- **Play mode and the Preview: spellcasters cast** (`ordercore::effects`, `npc.rs` `collect_mgef`). Whether an effect is harmful is
+  in the game's program, not in its record, and the record alone was read: no spell was ever an attack, so a mage drew his
+  dagger, and one struck by a spell did not count it as an attack. The game's own table is used now.
+- **Play mode and the Preview: auto-calculated NPCs have the spells the game picks for them** (`ordercore::autocalc::spells`,
+  `cs-ghidra/r52_services.md` 11), in fights, for `GetSpell` and at spell sellers. An NPC can use its race's powers too,
+  and `AddSpell` and `RemoveSpell` change what it casts.
 - **Play mode: enemies attack on sight** (`77_wg_ai.js` `fightNear`). The Preview's "Fight on sight" switch, off by default,
   held in Play too, so bandits stood idle until they were struck. In Play the game's Fight score always counts.
 - **Play mode: the dead stay down** (`92_wg_combat.js` `keep`, `18_cellpreview.js` `previewLieBox`, `06_gl.js` `_hitParts`). When
@@ -481,6 +514,13 @@
 - **Play mode: names and other words in books, papers, dialogue and message boxes** (`95_wg_play_talk.js` `fill`, `macro`). The
   release papers said %PCName: a book's text was never filled in. All 33 words the game knows are, by its own rules: ranks, the
   key of an action, a global variable's value, and ^ in place of %. In a book and a message box they speak of the player.
+- **Play mode: books, scrolls and the journal look as in the game** (`95_wg_play_books.js`; `cs-ghidra/r66_books.md`). The buttons were
+  blank lines: the menus' button frame lay over their pictures. The pages now stand on the install's own book and scroll
+  pictures at the game's sizes, enlarged with the view, and the wheel turns them. The journal has its Options button and
+  bookmark, and Close leads back from a topic or quest. As in the game, words after a book's last line break are not shown.
+- **Play mode: merchants' restocking goods** (`95_wg_play_services.js` `unstock`; `cs-ghidra/r52_services.md` 2). Such a stack never runs
+  down, and what is sold onto it makes it larger for good. A creature takes an offer less than one percent off its price.
+- **Scripts: an object named by a script stays known when its cell is left** (`73_wg_scripts.js` `target`): `GetPos` answered 0.
 - **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/r58_open.md` 25). It did nothing, so a
   script's own `PlaySound` played on. It now stops that sound. Tests: `scripts_r22`.
 - **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/r58_open.md` 30). A warning when

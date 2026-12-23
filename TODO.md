@@ -12,30 +12,30 @@ The plan and phases: `viewer-shell/PLAY_PLAN.md`, Static's answers in its sectio
 and `r58_menus.md` hold what the game does.
 
 **Player body** (`95_wg_play_body.js`, `cs-ghidra/r62_first_person.md`)
-- Third person: women's and beasts' own animations (`model_kfs`, `anim_pool_keys` take race and sex from the NPC
-  record, not the `look` name); casts, blocks, hits, jumps, death; each attack type's own swing keys.
-- First person: the real first-person skeleton, parts and `.1st` animations in place of the arms cut from the third
-  person body, drawn after the water with the depth cleared.
-- Inventory figure: click it to take things off, drag items onto it to wear them; a `figureFrame` test.
+- Both bodies play the fight's clips but have not been seen on the real install yet.
+- The arrow on the bow, the camera's own sway with the first-person clip, a carried torch's light and flame, werewolf
+  and vampire bodies, the shine of an enchantment.
+- Inventory figure, all read and nothing built (`cs-ghidra/r63_paper_doll.md`, how in its section 8): the game's pose, camera
+  and light, a skeleton's own background shapes, click to take off, drag on to wear; and its test.
+- The player has no head before the race menu has run, in the world and in the picture.
 
 **Leveled spawns** (`cs-ghidra/r65_leveled_spawns.md`)
-- Not yet run on the real install.
-- NPCs are dressed from their leveled items by the engine's fixed pick, not by the roll; Dispose of Corpse; spawns are not
-  in a saved session or read from a save.
-- `17_cell.js` drops a reference's ZNAM on the way to the Preview, so "Hide ZNAM references" does nothing there.
+- Not yet run on the real install: read the Log's "spawned ... in ... ms" and "NPCs with leveled items" lines there.
+- A save's own spawns and corpses are not read; a session keeps leveled spawns, not the placed actors' deaths.
+- A merchant's stock is rolled apart from what lies on the merchant's body.
 
 **Movement and doors**
 - To watch in Play: fatigue, which did not come back on 2026-12-22 (a Lua mod setting it every frame no longer undoes it);
   whether enemies come at the game's distance; whether bodies stay down after a door is opened.
 - Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors.
-- Mark, Recall and the Interventions do nothing when cast. `WgPlay.goDoor` without a party is their way there (r52_services.md 6).
+- Mark and Recall: a Morrowind save's own mark is not read; the flash on arriving by an Intervention (`VFX_Summon_end`).
 - Joystick bindings and mouse sensitivity are not read; the game's look speed is mouse counts x sensitivity
   (`r52_misc.md` 10).
 
 **HUD, menus and videos**
-- The compass frame has no local map and ignores an interior's north marker; the hand-to-hand icon's path is not read;
+- The hand-to-hand icon's path is not read;
   the enchantment mark on a magic item's HUD slot is not drawn.
-- The map as the game draws it (rendered local map, explored cells, notes and markers); pinning a window; the quantity
+- The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
   prompt on drop; using a potion or ingredient.
 - Two menus at once (`duet_plans/REVIEW.md` 17): Menu Mode opens under a video, beside the death panel and under a
   MessageBox, and one Esc can close two things.
@@ -54,7 +54,7 @@ and `r58_menus.md` hold what the game does.
   by worn things would raise.
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
 - The "always use best attack" option.
-- The prison marker outside the loaded cells; Stunted Magicka in jail's recovery.
+- Stunted Magicka in jail's recovery.
 - A tool wearing one use is written twice (`REVIEW.md` 27).
 
 **Dialogue, factions and services**
@@ -103,12 +103,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Leveled lists (r52 1): the CS's flags test (bit 3) before a list is sorted, whose meaning is not read.
   - **Decision (Static):** a file dropped from outside `Data Files\Meshes\` makes nothing, as in the CS (a mod
     manager's or OpenMW's data folder included): say if those should still make a record.
-  - The reports (r49 4.1), not in the Editor: Exterior Doors (exterior DOOR references with no load door), Interior
-    Doors (interiors with no load door), no North Marker, Dialogue Conflicts (a topic whose ID is also an object's),
-    Cells with Bad Land (edge heights that do not match a neighbour's).
-  - The CS's Count column (r52 6) is a use count, not only placed references: it also counts leveled list entries and
-    the items and spells of placed containers, NPCs and creatures. Needs viewcore's World to hold the leveled entries,
-    base inventories and spells, and `placed_counts` (`src/cellviewer/commands/editor.rs`) to add them.
 - **The CS's text tables** (`cs-ghidra/r59_text_tables.md`; `editcore/src/texttables.rs`): the Hint Guide (0x44b870,
   its format is not read).
 
@@ -174,8 +168,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   a call, as the game) holds only an actor drawn from its animation pool (the game holds any animated reference for
   that frame, `r52_anim.md` 6).
 - Attributes and skills of the player outside a save, and creatures' 27 skills: the Preview has no values for them
-  (stand-ins and 0, logged). Auto-calculated NPCs have theirs; the spells the game picks for them (0x4d78f0) are not
-  given.
+  (stand-ins and 0, logged). Auto-calculated NPCs have theirs.
 
 ## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
 
@@ -327,3 +320,5 @@ Open questions and Static's decisions, not gaps:
 - First person: encumbrance from what the body wears rather than a slider.
 - glam (`viewer-shell/GLAM-PLAN.md`): a benchmark and a test on a
   real skinned fixture (Robin's `fixture/`).
+
+**Dialogue, left on 2026-12-23:** the "all topics" switch belongs in Play's options, not the dialogue window; the pressed colors of links and choices; `AF_SaveTarhielCheck` (AFFresh.esm) wrote its journal entry because `GetPos` of an object in no loaded cell answers 0 (likely; fixed only for objects a script has found once: `73_wg_scripts.js` `target`), and `Disable` on such an object, as the `Startup` script does by the dozen, is lost instead of kept for when its cell loads; clickable words in the journal; the book and scroll sounds; the barter gold's stamp and the window closing after an accepted offer (`r52_services.md` 2).

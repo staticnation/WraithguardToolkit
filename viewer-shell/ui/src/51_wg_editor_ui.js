@@ -795,6 +795,14 @@ const WgUI={
       b.onclick=()=>WgFlow.showSearch();
       g.appendChild(b);
     }
+    // The Construction Set's reports (50_wg_editor_reports.js).
+    if(!t.querySelector('#edReportsBtn') && WgEditor.reportMenu){
+      const b=document.createElement('button');
+      b.className='btn sm edTb'; b.id='edReportsBtn'; b.dataset.glyph='\u2261'; b.textContent='Reports';
+      b.title='The Construction Set\'s reports: doors that lead nowhere, interiors with no way out or no north marker, topics named as objects, land that does not meet';
+      b.onclick=()=>WgEditor.reportMenu(b);
+      g.appendChild(b);
+    }
     // Test in OpenMW: the pool as a scratch plugin, the game started on it here.
     if(!t.querySelector('#edTestBtn') && WgEditor.links().editTestRun){
       const b=document.createElement('button');

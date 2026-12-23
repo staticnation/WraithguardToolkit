@@ -258,6 +258,7 @@ const WgCombat={
   },
   /** How long a knockdown lies: its KnockDown group's length (r39.md 1), or `KNOCKED`. */
   downFor(A){
+    if(A.key==='player' && typeof WgPlayBody==='object') return WgPlayBody.length('KnockDown')||this.KNOCKED;
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key), lib=L && typeof WgAnimPool==='object' && WgAnimPool.ready.get(L.base);
     const g=lib && lib.knockdown;
     return g && +g[0]>0? +g[0] : this.KNOCKED;
@@ -549,6 +550,7 @@ const WgCombat={
   },
   /** A reaction on the whole body, held on its last frame when `hold` (a knockdown) or `death`. */
   react(S, D, group, hold){
+    if(D.key==='player') return typeof WgPlayBody==='object' && WgPlayBody.react(D, group, hold);
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(D.key);
     if(!L || !L.pool || typeof WgAnimPool!=='object' || WgAnimPool.keys(L.base, group)==null) return false;
     const now=(App.R && App.R._uvSecs)||0, len=WgAnimPool.ready.get(L.base)[group.toLowerCase()][0];
@@ -679,16 +681,17 @@ const WgCombat={
   },
   /** The best attack spell's score (r39.md 3): of its spells of type 0 with a harmful effect and none the AI never casts
    *  to attack (flag 0x10000), that it can pay for: mult x cost x its cast chance, mult fAIRangeMagicSpellMult with a
-   *  Target effect, else fAIMagicSpellMult; a tie to the later. */
+   *  Target effect, else fAIMagicSpellMult; a tie to the later. None in force on itself already, and none with a Target
+   *  effect at one in the water. */
   spellPick(A){
-    let best=null, bestS=0;
+    let best=null, bestS=0; const now=this.clock(), W=typeof WgAI==='object'? WgAI : null, wet=!!(A.combat && W && W.swimming && W.swimming(A.combat.player? {t:A.combat, key:'player'} : {t:A.combat}));
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S) return null;
     for(const k of (A.fight && A.fight.spells)||[]){
       const sp=S.spellDefs.get(k); if(!sp || sp.kind!==0 || !sp.effects.length) continue;
       const info=sp.effects.map(e=>S.mgefInfo.get(e[0])||{flags:0});
       if(!info.some(i=>i.flags&0x10) || info.some(i=>i.flags&0x10000)) continue;
-      if(sp.cost>(+A.mp||0)) continue;
-      const target=sp.effects.some(e=>e[2]===2);
+      if(sp.cost>(+A.mp||0) || (A._inForce && A._inForce.get(k)>now)) continue;
+      const target=sp.effects.some(e=>e[2]===2); if(target && wet) continue;
       const sc=this.g(target? 'fAIRangeMagicSpellMult' : 'fAIMagicSpellMult')*sp.cost*this.castChance(A, k);
       if(sc>=bestS && sc>0){ bestS=sc; best=k; }
     }

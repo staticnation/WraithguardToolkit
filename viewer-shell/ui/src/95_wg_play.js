@@ -192,7 +192,7 @@ const WgPlay={
     }catch(_){}
   },
   /** A game setting's word (the load order's), else the game's English. */
-  WORDS:{sTo:'to', sLockLevel:'Lock Level', sUnlocked:'Unlocked', sTrapped:'Trapped', sKeyUsed:'used to open lock'},
+  WORDS:{sTo:'to', sLockLevel:'Lock Level', sUnlocked:'Unlocked', sTrapped:'Trapped', sKeyUsed:'used to open lock', sTeleportDisabled:'You cannot teleport from here'},
   word(k){ return (this._words && this._words[k]) || this.WORDS[k]; },
   /** What stands under the crosshair within reach of the head: the Preview's pick, or null. */
   target(){
@@ -389,6 +389,27 @@ const WgPlay={
     if(typeof WgPlaySplash==='object' && WgPlaySplash.shown) WgPlaySplash.progress(Math.max(0.1, frac));
   },
 
+  /** Mark, Recall and the Interventions (0x463580, 0x463650, 0x463820, 0x463900; cs-ghidra/r67_teleports.md). Refused with a
+   *  message while teleporting is off. Mark keeps the place, the facing and the cell; Recall with no mark, and an
+   *  Intervention that finds no marker, do nothing and say nothing. An Intervention keeps the way the player faces. The player goes
+   *  alone. */
+  async teleport(what){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !this.session) return false;
+    if(typeof WgChargen==='object' && WgChargen.off.has('teleport')){ this.say(this.word('sTeleportDisabled')); return false; }
+    const at=S.posOf({player:true}), rz=S.rotOf({player:true})[2], c=App._scene && App._scene.centre, room=c && c.kind==='int'? String(c.name||'') : '';
+    if(what==='mark'){ this.session.mark={cell:room, pos:at, rot:[0, 0, rz]}; S.say('', 'do', 'Mark: '+(room||'outside')+' '+at.map(Math.round).join(', ')); return true; }
+    if(what==='recall') return this.session.mark? this.goDoor(this.session.mark) : false;
+    const m=await this.marker(what==='divine'? 'DivineMarker' : 'TempleMarker');
+    return m && this.on? this.goDoor({cell:m.cell, pos:m.pos, rot:[0, 0, rz]}) : false;
+  },
+  /** The marker the game goes to from here (`nearest_marker`, viewcore's usage.rs), or null. */
+  async marker(id){
+    const at=WgScripts.posOf({player:true}), c=App._scene && App._scene.centre;
+    try{
+      const r=await Engine.call('nearest_marker', {id, room:c && c.kind==='int'? String(c.name||'') : '', x:at[0], y:at[1]});
+      return typeof r==='string'? JSON.parse(r) : r||null;
+    }catch(e){ if(typeof WgLog==='object' && WgLog.add) WgLog.add('Play: '+id+' was not looked up: '+String((e && e.message)||e), 'warn'); return null; }
+  },
   /** A script's Position or PositionCell on the player (73_wg_scripts.js): `pos` in world units, `deg` the
    *  heading in degrees, `cell` PositionCell's name (null for Position). False outside a Play session. */
   scriptMove(pos, deg, cell){
@@ -568,11 +589,12 @@ const WgPlay={
 
   /** The player's heading (the ESM's: clockwise from north, +Y) from the camera's `az`; the inverse of `azFor`. */
   headingFor(az){ return Math.atan2(-Math.cos(az), -Math.sin(az)); },
-  /** The compass arrow turned to the player's heading (the game's local map is north up outdoors). */
+  /** The arrow turned to the player's heading on the map under it (95_wg_play_map.js): north up, an interior's by its marker. */
   drawCompass(){
     const i=this._hud && this._hud.querySelector('.map img'), R=App.R;
     if(!i || !R || !R.cam) return;
-    const a=this.headingFor(R.cam.az);
+    const map=typeof WgPlayMap==='object'? WgPlayMap : null; if(map) map.hud();
+    const a=this.headingFor(R.cam.az)-(map? map.north() : 0);
     if(a!==this._heading || !i.style.transform){ this._heading=a; i.style.transform='translate(-50%,-50%) rotate('+a.toFixed(4)+'rad)'; }
   },
   compassLoop(){
@@ -720,7 +742,7 @@ const WgPlay={
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
     const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year, toRespawn:st.toRespawn,
-      form:this.session? this.session.form : null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : []};
+      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : []};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
   },
@@ -735,7 +757,9 @@ const WgPlay={
     if(Array.isArray(snap.heard)) st.heard=snap.heard.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
     for(const k of ['day','month','year','toRespawn']) if(snap[k]!=null) st[k]=snap[k];
     if(Array.isArray(snap.booksRead) && typeof WgPlayBooks==='object') for(const k of snap.booksRead) WgPlayBooks.read.add(String(k).toLowerCase());
+    if(typeof WgPlaySpawn==='object') WgPlaySpawn.load(snap.spawns);
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
+    if(this.session && snap.mark && Array.isArray(snap.mark.pos) && !this.session.mark) this.session.mark=snap.mark;
     return snap;
   },
 
@@ -806,8 +830,10 @@ const WgPlay={
     if(typeof WgChargen==='object') WgChargen.reset();
     const plan=this.startPlan(form);
     this._doors.clear();
-    this.session={form:Object.assign({}, form), started:true, plan};
+    // A place marked before stays marked, but not into a save's game.
+    this.session={form:Object.assign({}, form), started:true, plan, mark:(!(form && form.carry) && this.session && this.session.mark)||null};
     this._playWalk=null; this._playSwitches=null;
+    if(form && form.carry && typeof WgPlaySpawn==='object') WgPlaySpawn.renew();   // a save is another world
     // Play left while this waits (the cell, the intro): nothing more is put on the Preview.
     const gen=this._gen, left=()=>{ if(gen===this._gen) return false; this.session.started=false; return true; };
     this.spawn(plan);
@@ -832,6 +858,7 @@ const WgPlay={
     this.carry(plan.carry);
     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
     if(typeof WgPlayBooks==='object') WgPlayBooks.forget();   // a new game has read no books
+    if(form && form.carry && typeof WgPlayMap==='object') WgPlayMap.forget();   // another character's map
     if(this._card) this._card.hidden=true;
     this.hud();
     this.begin();
@@ -1107,6 +1134,7 @@ const WgPlay={
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
     if(typeof WgMenus==='object') WgMenus.end();
+    if(typeof WgPlayMap==='object') WgPlayMap.leave();
     if(this._timer){ clearInterval(this._timer); this._timer=0; }
   },
   /** Play's hold on the walking body let go. */
@@ -1144,6 +1172,7 @@ const WgPlay={
     if(this.on && fly && fly.keys && ((typeof WgScripts==='object' && WgScripts.controlsOff) || (typeof WgMenus==='object' && WgMenus.holds()))) for(const k of Object.keys(fly.keys)) delete fly.keys[k];
     if(this.on) this.syncFatigue((typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null);
     if(this.on && typeof WgMenus==='object') WgMenus.encumber();
+    if(this.on && typeof WgPlayMap==='object') WgPlayMap.step();
     if(this.on && this._hud && !this._hud.hidden){ this.drawHud(); this.drawTip(); }
   },
   drawTip(){
@@ -1307,7 +1336,7 @@ const WgPlay={
     'Services: the windows are a plain frame with the install\'s menu border and colors, not the game\'s layout or fonts. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. Play keeps one condition for all copies of an item, so a repair mends them together. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The frame round the compass holds no local map yet, and an interior\'s north marker does not turn the arrow. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry; elsewhere the game\'s defaults. Joystick bindings and the mouse sensitivity are not read.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The race menu shows the head and hair ids, not the head itself; the menus are a plain layout in the install\'s border and colors. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
@@ -1327,7 +1356,7 @@ const WgPlay={
       for(const [w, hh, l, t] of [[2, 8, -1, -12], [2, 8, -1, 4], [8, 2, -12, -1], [8, 2, 4, -1]]){
         const b=document.createElement('b'); b.style.cssText='width:'+w+'px;height:'+hh+'px;left:'+l+'px;top:'+t+'px'; xh.appendChild(b);
       }
-      for(const [cls, title] of [['map','Compass'], ['sneak','Sneaking unnoticed']]){
+      for(const [cls, title] of [['map','Map'], ['sneak','Sneaking unnoticed']]){
         const f=this.frameEl(cls, title), img=document.createElement('img'); img.alt=''; img.hidden=true; f.appendChild(img); h.appendChild(f);
       }
       h.querySelector('.sneak').hidden=true;

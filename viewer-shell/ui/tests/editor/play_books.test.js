@@ -101,6 +101,16 @@ module.exports = async (t) => {
   t.ok(J(w.WgScripts.crimes) === '[["Theft",30]]', 'an owned book taken is a theft of its value: ' + J(w.WgScripts.crimes));
   t.ok(!B.cur && !d.querySelector('[data-dlg="MenuBook"]'), 'and the book closes');
 
+  // ---- the game shows no words after the last BR or P, only pictures; a P is the line's end and an empty line
+  t.ok(B.shown('One.<BR>Two.<P>Three <IMG SRC="a.dds"> four') === 'One.<BR>Two.<P><IMG SRC="a.dds">' && B.shown('No break') === '', 'what is shown: ' + B.shown('One.<BR>Two.<P>Three <IMG SRC="a.dds"> four'));
+  t.ok(J(B.build(B.parse('One.<P>Two.<BR><P>Three.<BR>')).filter(x => x.className).map(x => x.className)) === '["bk-p","bk-p two"]', 'a P after a line, a P after none');
+
+  // ---- the window: the game's sizes, larger with the view, never over its height
+  Object.defineProperty(M.view(), 'clientWidth', { value: 1600, configurable: true }); Object.defineProperty(M.view(), 'clientHeight', { value: 1200, configurable: true });
+  t.ok(B.scale(false) === 2.25 && B.scale(true) === 2.5, '0.9 and 1 of the width over 640: ' + J([B.scale(false), B.scale(true)]));
+  Object.defineProperty(M.view(), 'clientHeight', { value: 408, configurable: true });
+  t.ok(Math.abs(B.scale(false) - 0.96) < 1e-9, 'held to the height');
+
   // ---- a scroll: one sheet
   t.ok(M.open_({ id: 'sc_note', refKey: 'ref2', key: 'ref2' }), 'a scroll in the world opens');
   await tick();

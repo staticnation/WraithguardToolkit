@@ -28,7 +28,7 @@ const DATA = () => ({
 
 module.exports = async (t) => {
   const J = JSON.stringify, said = [];
-  const { w, d, toasts } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js'], html: '<div id="vpwrap"></div>',
+  const { w, d, toasts } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js', 'src/95_wg_play_map.js'], html: '<div id="vpwrap"></div>',
     engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
   w.eval(`var VFS={read:async()=>null}; var WgWalk={st:{encumbrance:0}};
     var WgScripts={actors:new Map(), placed:[], _placeN:0, weapons:new Map(), actorOf(){ let A=this.actors.get('player'); if(!A){ A={attr:[40,50,50,50,50,50,50,50], items:new Map(), equipped:new Set(), pcSkills:new Array(27).fill(30)}; this.actors.set('player', A); } return A; },
@@ -145,8 +145,7 @@ module.exports = async (t) => {
   d.querySelector('[data-el="MenuMagic_item"]').click();
   t.ok(A.readyMagic.kind === 'item' && A.readySpell === null, 'an enchanted item readied instead');
 
-  // ---- the map: north up, the player at the middle
-  t.ok(J(M.mapPoint([100, 200], [0, 0], 1, 400, 300)) === '[300,-50]', 'east right, north up');
+  // ---- the map's window (its drawing: play_map.test.js)
   M.draw();
   for (const n of ['MenuMap', 'MenuMap_panel', 'MenuMap_local', 'MenuMap_map_pane', 'MenuMap_switch', 'MenuMap_local_player']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
   d.querySelector('[data-el="MenuMap_switch"]').click();

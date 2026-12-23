@@ -113,6 +113,128 @@ pub fn sheet(race: &Race, class: &Class, level: i64, skills: &[Skill; 27], magic
     }
 }
 
+/// A spell as the pick reads it: type 0 a spell, its stored cost, SPDT's flags (1 auto-calculated, 4 always succeeds)
+/// and its effects: id, skill, attribute, range, area, duration, least, most.
+#[derive(Clone, Copy, Debug)]
+pub struct Spell<'a> {
+    pub kind: i32,
+    pub cost: i32,
+    pub flags: i32,
+    pub effects: &'a [[i32; 8]],
+}
+
+/// The pick's game settings: `fAutoSpellChance`, `iAutoSpellTimesCanCast`, `iAutoSpellAttSkillMin`, the six
+/// `iAutoSpell<School>Max` in the schools' order (Alteration, Conjuration, Destruction, Illusion, Mysticism,
+/// Restoration) and `fEffectCostMult`. The defaults are the game's own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpellRules {
+    pub chance: f64,
+    pub times: i64,
+    pub least: i64,
+    pub most: [i64; 6],
+    pub cost_mult: f64,
+}
+
+impl Default for SpellRules {
+    fn default() -> Self {
+        SpellRules { chance: 50.0, times: 3, least: 70, most: [5; 6], cost_mult: 0.5 }
+    }
+}
+
+impl SpellRules {
+    /// The settings as `get` has them, by their lowercase ids.
+    pub fn read(get: impl Fn(&str) -> Option<f64>) -> Self {
+        let d = SpellRules::default();
+        let whole = |k: &str, or: i64| get(k).map_or(or, |v| v as i64);
+        const MOST: [&str; 6] = [
+            "iautospellalterationmax",
+            "iautospellconjurationmax",
+            "iautospelldestructionmax",
+            "iautospellillusionmax",
+            "iautospellmysticismmax",
+            "iautospellrestorationmax",
+        ];
+        SpellRules {
+            chance: get("fautospellchance").unwrap_or(d.chance),
+            times: whole("iautospelltimescancast", d.times),
+            least: whole("iautospellattskillmin", d.least),
+            most: std::array::from_fn(|i| whole(MOST[i], d.most[i])),
+            cost_mult: get("feffectcostmult").unwrap_or(d.cost_mult),
+        }
+    }
+}
+
+/// The skill each school is cast with, in the schools' order.
+const SCHOOL_SKILL: [usize; 6] = [11, 13, 10, 12, 14, 15];
+
+/// The spells the game gives an auto-calculated NPC (`calcActorAutoSpells` 0x4d78f0; `cs-ghidra/r52_services.md` 11), as
+/// places in `spells`, which are in the order the load order first has them. They take the place of the record's own.
+/// `school` is an effect's school (0..6) and base cost by its id (MGEF); `has` whether the race gives the spell already.
+///
+/// A spell is taken when it is of type 0 and auto-calculated, the NPC's magicka pays for it `times` over, every skill or
+/// attribute that its effects are about is at least `least`, and its chance is at least `chance`: 2 x the skill of its
+/// hardest effect's school, less its cost, plus Willpower / 5 and Luck / 10. A school with its number of spells takes only
+/// one dearer than its cheapest, which goes; the next cheapest is then looked for among all the NPC has, whatever the
+/// school (the game's own slip).
+pub fn spells(sheet: &Sheet, spells: &[Spell], school: impl Fn(i32) -> Option<(usize, f64)>, has: impl Fn(usize) -> bool, rules: &SpellRules) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    let mut full: [bool; 6] = std::array::from_fn(|i| rules.most[i] < 1);
+    let mut count = [0i64; 6];
+    let mut cheapest: [(i64, Option<usize>); 6] = [(i64::from(i32::MAX), None); 6];
+    'spells: for (at, s) in spells.iter().enumerate() {
+        let cost = i64::from(s.cost);
+        if s.kind != 0 || s.flags & 1 == 0 || cost * rules.times > i64::from(sheet.magicka) || has(at) {
+            continue;
+        }
+        let mut hardest: Option<(f64, usize)> = None;
+        for &[id, skill, attribute, range, area, duration, lo, hi] in s.effects {
+            let flags = crate::effects::flags(id);
+            let of = |list: &[u8], i: i32| usize::try_from(i).ok().and_then(|i| list.get(i)).copied();
+            let value = if flags & crate::effects::ATTRIBUTE != 0 {
+                of(&sheet.attributes, attribute)
+            } else if flags & crate::effects::SKILL != 0 {
+                of(&sheet.skills, skill)
+            } else {
+                None
+            };
+            if value.is_some_and(|v| i64::from(v) < rules.least) {
+                continue 'spells;
+            }
+            let Some((sch, base)) = school(id).filter(|x| x.0 < 6) else { continue };
+            let lasts = if flags & crate::effects::ONCE == 0 { duration } else { duration.max(1) };
+            let each = base * 0.05 * f64::from(area) + base * 0.1 * f64::from(lo + hi) * 0.5 * f64::from(lasts);
+            let each = if range == 2 { each * 1.5 } else { each } * rules.cost_mult;
+            let left = 2.0 * f64::from(sheet.skills[SCHOOL_SKILL[sch]]) - each;
+            if hardest.is_none_or(|(v, _)| left < v) {
+                hardest = Some((left, sch));
+            }
+        }
+        let Some((_, sch)) = hardest else { continue };
+        if full[sch] && cost <= cheapest[sch].0 {
+            continue;
+        }
+        let chance = 2.0 * f64::from(sheet.skills[SCHOOL_SKILL[sch]]) - cost as f64 + 0.2 * f64::from(sheet.attributes[2]) + 0.1 * f64::from(sheet.attributes[7]);
+        if s.flags & 4 == 0 && chance < rules.chance {
+            continue;
+        }
+        out.push(at);
+        if full[sch] {
+            out.retain(|x| Some(*x) != cheapest[sch].1);
+            // The first of the cheapest, as the game's search keeps it.
+            if let Some(&least) = out.iter().min_by_key(|x| spells[**x].cost) {
+                cheapest[sch] = (i64::from(spells[least].cost), Some(least));
+            }
+        } else {
+            count[sch] += 1;
+            if cost < cheapest[sch].0 {
+                cheapest[sch] = (cost, Some(at));
+            }
+            full[sch] = count[sch] == rules.most[sch];
+        }
+    }
+    out
+}
+
 /// An auto-calculated NPC's reputation, which the game puts in place of the record's: none
 /// without a faction, else `iAutoRepFacMod` x (rank + 1) + `iAutoRepLevMod` x (level - 1), in a
 /// byte.
@@ -126,6 +248,35 @@ pub fn reputation(faction: &str, rank: i64, level: i64, per_rank: i64, per_level
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /* A mage of Destruction 50 and Alteration 20, Willpower 50, Luck 40, 60 magicka: which of a list he gets. */
+    #[test]
+    fn the_spells_a_mage_gets() {
+        let mut m = Sheet { attributes: [40, 60, 50, 40, 40, 40, 40, 40], skills: [5; 27], health: 40, magicka: 60, fatigue: 170 };
+        (m.skills[10], m.skills[11]) = (50, 20);
+        let fire = |most: i32| [[14, -1, -1, 2, 0, 1, 1, most]];
+        let (f1, f2, f3) = (fire(5), fire(9), fire(12));
+        let drain_luck = [[17, -1, 7, 1, 0, 5, 1, 2]];
+        let shield = [[3, -1, -1, 0, 0, 5, 5, 5]];
+        let s = |cost: i32, flags: i32, effects| Spell { kind: 0, cost, flags, effects };
+        let list = [s(5, 1, &f1[..]), s(6, 0, &f1[..]), s(21, 1, &f1[..]), s(8, 1, &f2[..]), s(5, 1, &drain_luck[..]), s(4, 1, &shield[..]), s(12, 1, &f3[..]), Spell { kind: 5, ..s(1, 1, &f1[..]) }];
+        let mgef = |id: i32| match id {
+            3 => Some((0, 2.0)),
+            14 | 17 => Some((2, 5.0)),
+            _ => None,
+        };
+        let mut rules = SpellRules { chance: 50.0, ..Default::default() };
+        // Not one that is not auto-calculated, dearer than a third of his magicka, against a Luck under 70, or a power.
+        // Alteration: 40 - 4 + 10 + 4 is 50, just enough.
+        assert_eq!(spells(&m, &list, mgef, |_| false, &rules), vec![0, 3, 5, 6]);
+        rules.chance = 51.0;
+        assert_eq!(spells(&m, &list, mgef, |at| at == 3, &rules), vec![0, 6], "the shield is too hard, the race has the other");
+        // One Destruction spell: a dearer one takes the cheaper one's place.
+        rules.most[2] = 1;
+        assert_eq!(spells(&m, &list, mgef, |_| false, &rules), vec![6]);
+        rules.most[2] = 0;
+        assert!(spells(&m, &list[..1], |_| None, |_| false, &rules).is_empty(), "no school known, no spell");
+    }
 
     /* Level 5 (4 past the first), race 40s with Destruction +10; a magic class favoring
        Intelligence and Willpower, major Destruction (10) and Long Blade (5), minor Sneak (19). */

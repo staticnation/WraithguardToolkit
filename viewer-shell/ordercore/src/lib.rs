@@ -41,6 +41,7 @@ pub mod autocalc;
 pub mod cells;
 pub mod cfg;
 pub mod derive;
+pub mod effects;
 pub mod export;
 pub mod graph;
 pub mod inputs;

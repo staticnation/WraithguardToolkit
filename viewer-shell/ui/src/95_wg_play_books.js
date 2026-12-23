@@ -8,9 +8,9 @@
      FACE, B and IMG SRC / WIDTH / HEIGHT. `parse` reads it into a tree of those tags alone and
      `build` makes elements of it with `wgEl`: any other tag is dropped and its text stays text.
      Pictures come from `BookArt\` through the menus' own texture reader.
-   - The page layout was not read in the exe: two facing pages for a book and one sheet for a
-     scroll, at sizes of Wraithguard's own (`PAGE`, marked on the Fidelity card). The buttons are
-     the install's `Tx_menubook_*` art where it has them, the GMST words where it does not.
+   - The layout is the exe's (cs-ghidra/r66_books.md 2, 3): a book of 595 x 408 with two pages of 250 x 328, a scroll
+     of 512 x 335, on the install's own pictures and enlarged with the view. The buttons are the install's
+     `Tx_menubook_*` art where it has them, the GMST words where it does not.
    - Element names are the game's (cs-ghidra/r46_tables_names.tsv): MenuBook, MenuScroll.
    - Take, in the world: Play's take path (`WgMenus.take`), a theft when the book is owned.
    - A skill book raises its skill by one point the first time it is read in the session.
@@ -24,8 +24,14 @@
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
 const WgPlayBooks={
-  /** The page sizes, Wraithguard's own (the exe's book layout is unread): a book's page, a scroll's sheet. */
-  PAGE:{w:260, h:340, gap:36, scrollW:420, scrollH:460},
+  /** The exe's sizes (`ui_buildBookMenu` 0x5ab6c0, `ui_buildScrollMenu` 0x613060): a book's window, its pages (`x`, `y` of
+   *  the left one, `gap` to the right one) and the part of its picture its model shows; a scroll's window and text. */
+  PAGE:{W:595, H:408, x:37, y:23, w:250, h:328, gap:24, uv:[0.099, 0.901], scrollW:512, scrollH:335, scrollText:[32, 43, 384, 254]},
+  /** Each button's picture at its own size (the top left of a 64 x 32 texture), and the scroll's two. */
+  ART:{take:[40, 24], prev:[41, 24], next:[42, 24], close:[45, 24], options:[62, 24], topics:[55, 24], quests:[55, 24], cancel:[57, 24], quests_active:[72, 24], quests_all:[98, 24]},
+  /** The journal's own colors, the stock [FontColor] where the install's cannot be read. */
+  COLORS:{journal_link:[37,49,112], journal_link_over:[58,77,175], journal_link_pressed:[112,126,207], journal_topic:[0,0,0], journal_topic_over:[58,77,175],
+    journal_finished_quest:[60,60,60], journal_finished_quest_over:[100,100,100]},
   /** The tags the game's book text has, and the attributes each keeps. */
   TAGS:{br:[], p:[], div:['align'], font:['color', 'size', 'face'], b:[], img:['src', 'width', 'height']},
   /** Tags whose text is not shown either (they are no book markup). */
@@ -94,14 +100,22 @@ const WgPlayBooks={
     if(p.length && p[0].toLowerCase()==='bookart') p.shift();
     return p.length? 'bookart\\'+p.join('\\') : '';
   },
-  /** The tree as elements (made with `wgEl`, so text stays text). */
+  /** What the game shows of a book's text: a line is put on the page when the BR or P after it is met, so words after the
+   *  last one never are (`ui_htmlFormatter_parseHTMLSource` 0x5aca60; its pictures are). Pure. */
+  shown(src){
+    const s=String(src==null? '' : src), re=/<(?:br|p)\b[^<>]*>/gi; let end=0, m;
+    while((m=re.exec(s))) end=m.index+m[0].length;
+    return s.slice(0, end)+(s.slice(end).match(/<img\b[^<>]*>/gi)||[]).join('');
+  },
+  /** The tree as elements (made with `wgEl`, so text stays text). A P is two line breaks: the line's end and an empty one,
+   *  or two empty ones with no line before it. */
   build(nodes){
-    const out=[];
+    const out=[], ended=()=>{ const x=out[out.length-1]; return x==null || (typeof x==='string'? !x.trim() : /^(BR|DIV)$/i.test(x.tagName||'')); };
     for(const n of nodes||[]){
       if(typeof n==='string'){ out.push(n); continue; }
       const a=n.attrs||{}, kids=this.build(n.kids);
       if(n.tag==='br') out.push(wgEl('br'));
-      else if(n.tag==='p') out.push(wgEl('div', {class:'bk-p'}));
+      else if(n.tag==='p') out.push(wgEl('div', {class:'bk-p'+(ended()? ' two' : '')}));
       else if(n.tag==='b') out.push(wgEl('b', null, kids));
       else if(n.tag==='div'){
         const al=String(a.align||'').toLowerCase();
@@ -158,7 +172,7 @@ const WgPlayBooks={
     await M.load();
     const k=String(id||'').toLowerCase(), r=M.item(k);
     const src=await this.text(k);
-    this.cur={id:k, r, scroll:!!r.scroll, o:o||null, page:0, pages:1, tree:this.parse(this.expand(src||'', true))};
+    this.cur={id:k, r, scroll:!!r.scroll, o:o||null, page:0, pages:1, tree:this.parse(this.expand(this.shown(src), true))};
     this.teach(k, r);
     this.draw();
     return true;
@@ -211,8 +225,9 @@ const WgPlayBooks={
   /** The text with its macros filled (95_wg_play_talk.js `fill`): for the one speaking while a conversation is up, else for
    *  the player, as a book's are. */
   expand(text, book){ const T=typeof WgTalk==='object' && WgTalk.fill? WgTalk : null; return T? T.fill(text, !book && T.open && !T._msg? T.who : null) : String(text); },
-  /** The days passed (the `DaysPassed` global), for the entry's date. */
-  passed(S){ const g=S.state.globals && S.state.globals.get && S.state.globals.get('dayspassed'); return Math.trunc(+((g && typeof g==='object')? g.v : g)||0); },
+  /** The days passed for the entry's date: the `DaysPassed` global as it stands (`JournalHTML::update` 0x415150). The game starts
+   *  it at the last plugin's value, and at 1 where no plugin has it (cs-ghidra/r66_books.md 4). */
+  passed(S){ const g=S.state.globals && S.state.globals.get && S.state.globals.get('dayspassed'), v=g && typeof g==='object'? g.v : g; return v==null? 1 : Math.trunc(+v||0); },
   /** A script's `Journal <quest> <index>` (73_wg_scripts.js): the entry the game takes, logged once with today's date. Null
    *  when the topic has none of that index (nothing is logged; the index is still raised: r14 4) or it is logged already. */
   async entry(quest, index){
@@ -227,7 +242,7 @@ const WgPlayBooks={
     if(this.cur && this.cur.journal) this.draw();
     return rec;
   },
-  /** The date line over an entry: the day, the month's GMST name and the days passed (as the rest menu writes it). */
+  /** The date line over an entry: the day, the month's GMST name, then sDay and the days passed in parentheses. */
   dateOf(e){
     const m=typeof WgPlayRest==='object' && WgPlayRest.MONTHS? WgPlayRest.MONTHS[(+e.month||0)%12] : '';
     return (+e.day||1)+' '+this.word('sMonth'+m, m)+' ('+this.word('sDay', 'Day')+' '+(+e.passed||0)+')';
@@ -262,7 +277,7 @@ const WgPlayBooks={
   /** Opens the journal at its last spread. */
   async journal(){
     const M=this.M(); if(!M) return false;
-    this.cur={journal:true, page:0, pages:1, undated:[], view:{}, list:null, active:true, names:new Map()};
+    this.cur={journal:true, page:0, pages:1, undated:[], view:{}, list:null, kind:'topics', active:true, names:new Map()};
     const c=this.cur;
     c.undated=await this.undated();
     await this.names(c);
@@ -315,16 +330,13 @@ const WgPlayBooks={
     return [...by.values()].sort((a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'}));
   },
   questOf(name){ const q=this.quests().find(x=>x.name.toLowerCase()===String(name).toLowerCase()); return q? [...q.topics] : []; },
-  /** The bookmark: Topics, Quests (Active / All) and Cancel; the list it opens beside the pages. */
+  /** The bookmark that the Options button puts over the right page (0x5d59d0): the topics by letter or the quests with the
+   *  Active or All button over them, then Topics, Quests and Cancel. */
   bookmark(){
     const c=this.cur, W=(k, d)=>this.word(k, d);
-    const b=(el, art, word, f)=>{ const x=this.button(el, art, word); x.onclick=f; return x; };
-    const row=wgEl('div', {class:'gm-row bk-marks', 'data-el':'MenuJournal_bookmark_layout'},
-      b('MenuJournal_button_bookmark_topics', 'topics', W('sTopics', 'Topics'), ()=>this.show_list('topics')),
-      b('MenuJournal_button_bookmark_quests', 'quests', W('sQuests', 'Quests'), ()=>this.show_list('quests')),
-      c.view.topic || c.view.quest? b('MenuJournal_button_bookmark_cancel', 'cancel', W('sCancel', 'Cancel'), ()=>{ c.view={}; c.list=null; c.page=0; this.draw(); this.turn(1e6); }) : null);
-    if(!c.list) return row;
-    let items;
+    const b=(el, art, word, f, off)=>{ const x=this.button(el, art, word); x.onclick=f; if(off) x.hidden=true; return x; };
+    const quests=c.list==='quests', all=()=>{ c.active=!c.active; this.draw(); };
+    let items=null;
     if(c.list==='topics'){
       const names=this.topics(), letters=[...new Set(names.map(n=>this.letterOf(n)))];
       items=[wgEl('div', {class:'bk-letters', 'data-el':'MenuJournal_topics_index_1'}, letters.map(l=>{
@@ -332,17 +344,30 @@ const WgPlayBooks={
       wgEl('div', {class:'bk-list gm-sb', 'data-el':'MenuJournal_topics_list'}, names.map((n, i)=>{
         const l=this.letterOf(n), first=i===0 || this.letterOf(names[i-1])!==l;
         const a=wgEl('a', {'data-topic':n, 'data-first':first? l : null}, n); a.onclick=()=>this.open_view({topic:n}); return a; }))];
-    }else{
-      const all=this.quests(), shown=c.active? all.filter(q=>!q.finished) : all;
-      items=[wgEl('div', {class:'gm-row'},
-        b('MenuJournal_button_bookmark_quests_active', 'quests_active', W('sQuestsActive', 'Active'), ()=>{ c.active=true; this.draw(); }),
-        b('MenuJournal_button_bookmark_quests_all', 'quests_all', W('sQuestsAll', 'All'), ()=>{ c.active=false; this.draw(); })),
-      wgEl('div', {class:'bk-list gm-sb', 'data-el':'MenuJournal_topics_list'}, shown.map(q=>{
-        const a=wgEl('a', {'data-quest':q.name, class:q.finished? 'done' : null}, q.name); a.onclick=()=>this.open_view({quest:q.name}); return a; }))];
+    }else if(quests){
+      const shown=c.active? this.quests().filter(q=>!q.finished) : this.quests();
+      items=wgEl('div', {class:'bk-list gm-sb', 'data-el':'MenuJournal_topics_list'}, shown.map(q=>{
+        const a=wgEl('a', {'data-quest':q.name, class:q.finished? 'done' : null}, q.name); a.onclick=()=>this.open_view({quest:q.name}); return a; }));
     }
-    return wgEl('div', {class:'bk-side', 'data-el':'MenuJournal_bookmark'}, row, items);
+    const el=wgEl('div', {class:'bk-side', 'data-el':'MenuJournal_bookmark'},
+      b('MenuJournal_button_bookmark_quests_active', 'quests_active', W('sQuestsActive', 'Active'), all, !quests || !c.active),
+      b('MenuJournal_button_bookmark_quests_all', 'quests_all', W('sQuestsAll', 'All'), all, !quests || c.active),
+      wgEl('div', {class:'bk-lay', 'data-el':'MenuJournal_bookmark_layout'}, items),
+      wgEl('div', {class:'bk-two'},
+        b('MenuJournal_button_bookmark_topics', 'topics', W('sTopics', 'Topics'), ()=>this.show_list('topics')),
+        b('MenuJournal_button_bookmark_quests', 'quests', W('sQuests', 'Quests'), ()=>this.show_list('quests'))),
+      b('MenuJournal_button_bookmark_cancel', 'cancel', W('sCancel', 'Cancel'), ()=>{ c.list=null; this.draw(); }));
+    el.hidden=!c.list;
+    this.backed(el, 'tx_menubook_bookmark');
+    return el;
   },
-  show_list(kind){ const c=this.cur; if(!c || !c.journal) return; c.list=c.list===kind? null : kind; this.draw(); },
+  show_list(kind){ const c=this.cur; if(!c || !c.journal) return; c.list=c.kind=kind; this.draw(); },
+  /** The Close button: from a topic's or a quest's pages back to the journal's last ones (0x5d6a10), else the window closes. */
+  leave(){
+    const c=this.cur;
+    if(c && c.journal && (c.view.topic || c.view.quest)){ c.view={}; c.list=null; c.page=0; this.draw(); this.turn(1e6); return; }
+    this.close();
+  },
   /** One topic's or one quest's pages, from its first spread. */
   open_view(v){ const c=this.cur; if(!c || !c.journal) return; c.view=v; c.list=null; c.page=0; this.draw(); },
   /** The Journal key: the journal opens, or closes when it is up. Not over another window, a conversation or Menu Mode's
@@ -363,42 +388,75 @@ const WgPlayBooks={
     if(typeof WgLook==='object') Promise.all(['idle', 'over', 'pressed'].map(s=>WgLook.pic('tx_menubook_'+art+'_'+s))).then(l=>{
       if(!l[0]) return;
       b.classList.add('art');
-      const u=p=>p? 'url("'+p.url+'")' : 'none';
-      b.style.cssText='width:'+l[0].w+'px;height:'+l[0].h+'px;--bk-idle:'+u(l[0])+';--bk-over:'+u(l[1]||l[0])+';--bk-pressed:'+u(l[2]||l[1]||l[0]);
+      const u=p=>p? 'url("'+p.url+'")' : 'none', [w, h]=this.ART[art]||[l[0].w, l[0].h];
+      b.style.cssText='width:'+w+'px;height:'+h+'px;--bk-idle:'+u(l[0])+';--bk-over:'+u(l[1]||l[0])+';--bk-pressed:'+u(l[2]||l[1]||l[0]);
     }).catch(()=>{});
     return b;
+  },
+  /** `el` on the install's picture `name` (the part `uv` of its width), its paper's plain color where there is none. */
+  backed(el, name, uv){
+    if(typeof WgLook!=='object') return;
+    WgLook.pic(name).then(p=>{
+      if(!p) return;
+      el.classList.add('art');
+      const k=uv? 1/(uv[1]-uv[0]) : 1;
+      el.style.backgroundImage='url("'+p.url+'")';
+      if(uv){ el.style.backgroundSize=(100*k)+'% 100%'; el.style.backgroundPosition=(100*uv[0]/(1-(uv[1]-uv[0])))+'% 0'; }
+    }).catch(()=>{});
+  },
+  /** How much larger than its own pixels the window is drawn: the game brings a book to 0.9 and a scroll to 1 of 640 units
+   *  over the view's width (0x5ac2a0, 0x6138a0). On a view so wide that this would go over its height, the height decides. */
+  scale(scroll){
+    const M=this.M(), v=M && M.view && M.view(), P=this.PAGE, w=(v && v.clientWidth)||0, h=(v && v.clientHeight)||0;
+    if(!(w>0 && h>0)) return 1;
+    return Math.max(0.5, Math.min((scroll? 1 : 0.9)*w/640, 0.96*h/(scroll? P.scrollH : P.H)));
   },
   draw(){
     const c=this.cur, M=this.M(); if(!c || !M) return null;
     this.styles();
-    const P=this.PAGE, name=this.nameOf(c);
+    const P=this.PAGE, name=this.nameOf(c), k=this.scale(c.scroll);
     for(const n of ['MenuBook', 'MenuScroll', 'MenuJournal']) if(n!==name) M.undialog(n);
     const close=this.button(c.scroll? 'MenuScroll_Close' : 'MenuBook_button_close', 'close', this.word('sClose', 'Close'));
-    close.onclick=()=>this.close();
+    close.onclick=()=>this.leave();
     const take=c.o? this.button(c.scroll? 'MenuBook_PickupButton' : 'MenuBook_button_take', 'take', this.word('sTake', 'Take')) : null;
     if(take) take.onclick=()=>this.take();
     const flow=wgEl('div', {class:'bk-flow', 'data-el':c.journal? 'MenuJournal_text' : c.scroll? 'MenuScroll_text' : 'MenuBook_hypertext'}, c.journal? this.pages() : this.build(c.tree));
-    let win;
+    const box=(x, y, w, h)=>'left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';
+    let sheet;
     if(c.scroll){
-      flow.style.cssText='width:'+P.scrollW+'px;height:'+P.scrollH+'px';
-      win=wgEl('div', {class:'wg-win fix wg-book scroll', 'data-el':'MenuScroll', role:'dialog', 'aria-label':c.r.n||c.id},
-        flow, wgEl('div', {class:'gm-end bk-bar'}, take, close));
+      const [x, y, w, h]=P.scrollText;
+      flow.style.cssText=box(x, y, w+27, h); flow.classList.add('gm-sb');
+      sheet=wgEl('div', {class:'bk-sheet', style:box(0, 0, P.scrollW, P.scrollH)}, flow, wgEl('div', {class:'bk-bar'}, take || wgEl('span'), close));
+      this.backed(sheet, 'scroll');
     }else{
-      flow.style.cssText='width:'+(2*P.w+P.gap)+'px;height:'+P.h+'px;column-width:'+P.w+'px;column-gap:'+P.gap+'px';
+      flow.style.cssText=box(P.x, P.y, 2*P.w+P.gap, P.h)+';column-width:'+P.w+'px;column-gap:'+P.gap+'px';
       const prev=this.button('MenuBook_button_prev', 'prev', this.word('sPrev', 'Prev')), next=this.button('MenuBook_button_next', 'next', this.word('sNext', 'Next'));
       prev.onclick=()=>this.turn(-1); next.onclick=()=>this.turn(1);
-      win=wgEl('div', {class:'wg-win fix wg-book'+(c.journal? ' journal' : ''), 'data-el':name, role:'dialog', 'aria-label':c.journal? this.word('sJournal', 'Journal') : c.r.n||c.id},
-        c.journal? this.bookmark() : null,
-        wgEl('div', {class:'bk-pages'}, flow),
-        wgEl('div', {class:'gm-row bk-bar'},
-          wgEl('div', {'data-el':'MenuBook_buttons_left', class:'gm-row'}, prev, wgEl('span', {'data-el':'MenuBook_page_number_1', class:'bk-n'})),
-          wgEl('div', {'data-el':'MenuBook_buttons_right', class:'gm-row'}, wgEl('span', {'data-el':'MenuBook_page_number_2', class:'bk-n'}), take, close, next)));
+      let first=take;
+      if(c.journal){ first=this.button('MenuJournal_take', 'options', this.word('sOptions', 'Options')); first.onclick=()=>this.show_list(c.kind); }
+      const row=(el, x, ...kids)=>wgEl('div', {'data-el':el, class:'bk-row', style:box(x, P.y+P.h+3, 289, 28)}, kids);
+      const num=el=>wgEl('span', {'data-el':el, class:'bk-n'});
+      sheet=wgEl('div', {class:'bk-sheet', style:box(0, 0, P.W, P.H)}, flow,
+        row('MenuBook_buttons_left', 8, wgEl('div', null, first), num('MenuBook_page_number_1'), wgEl('div', null, prev)),
+        row('MenuBook_buttons_right', 298, wgEl('div', null, next), num('MenuBook_page_number_2'), wgEl('div', null, close)),
+        c.journal? this.bookmark() : null);
+      if(c.journal && c.list) sheet.querySelectorAll('.bk-row').forEach(x=>x.style.visibility='hidden');
+      this.backed(sheet, 'tx_menubook', P.uv);
     }
+    sheet.style.transform=k===1? '' : 'scale('+k+')';
+    const size=c.scroll? [P.scrollW, P.scrollH] : [P.W, P.H];
+    const win=wgEl('div', {class:'wg-win fix wg-book'+(c.scroll? ' scroll' : c.journal? ' journal' : ''), 'data-el':name, role:'dialog', style:'width:'+size[0]*k+'px;height:'+size[1]*k+'px',
+      'aria-label':c.journal? this.word('sJournal', 'Journal') : c.r.n||c.id}, sheet);
     M.dialog(name, '', null, '', win);
     c.el=win;
+    this.paint(win);
     if(!c.scroll) this.place();
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     return win;
+  },
+  paint(el){
+    const c=Object.assign({}, this.COLORS, typeof WgPlay==='object' && WgPlay._ini || {});
+    for(const k of Object.keys(this.COLORS)) if(Array.isArray(c[k])) el.style.setProperty('--bk-'+k.slice(8).replace(/_/g, '-'), 'rgb('+c[k].join(',')+')');
   },
   /** The spread shown: the flow's columns are the pages; its page numbers and the turning buttons follow. */
   place(){
@@ -424,6 +482,11 @@ const WgPlayBooks={
     if(e.code==='Escape'){ e.preventDefault(); e.stopPropagation(); this.close(); }
     else if(!c.scroll && (e.code==='ArrowRight' || e.code==='ArrowLeft')){ e.preventDefault(); this.turn(e.code==='ArrowRight'? 1 : -1); }
   },
+  /** The wheel turns a book's pages (its ScrollUp and ScrollDown), not over the bookmark's list. */
+  wheel(e){
+    const c=this.cur; if(!c || c.scroll || !c.el || !c.el.contains(e.target) || (e.target.closest && e.target.closest('.bk-side'))) return;
+    e.preventDefault(); e.stopPropagation(); this.turn(e.deltaY>0? 1 : -1);
+  },
   /** A new game: nothing open, nothing read. */
   forget(){ if(this.cur) this.close(); this.read.clear(); },
   /** Another install or load order: the texts are read again. */
@@ -433,31 +496,46 @@ const WgPlayBooks={
     if(typeof document!=='object' || document.getElementById('wgBookCss')) return;
     const st=document.createElement('style'); st.id='wgBookCss';
     st.textContent=`
-.wg-book{background:#e8dcbc;color:#1c140a;padding:18px 22px 10px;max-width:96vw;max-height:90vh;box-sizing:border-box}
-.wg-book .bk-pages{overflow:hidden}
-.wg-book .bk-flow{column-fill:auto;overflow:hidden;line-height:1.3;white-space:normal;overflow-wrap:break-word}
-.wg-book.scroll .bk-flow{overflow:hidden auto}
-.wg-book .bk-p{height:.7em}
-.wg-book .bk-img{max-width:100%;height:auto;break-inside:avoid}
+:root .wg-win.wg-book.wg-book{position:relative;border:0;padding:0;background:none;box-shadow:none;max-width:none;max-height:none;flex:none;color:#000}
+.wg-book .bk-sheet{position:absolute;transform-origin:0 0;background:#e8dcbc}
+.wg-book .bk-sheet.art{background:none 0 0/100% 100% no-repeat}
+.wg-book .bk-flow{position:absolute;column-fill:auto;overflow:hidden;line-height:normal;white-space:normal;overflow-wrap:break-word}
+.wg-book.scroll .bk-flow{overflow:hidden auto;padding-right:27px;box-sizing:border-box}
+.wg-book .bk-p{height:1lh}
+.wg-book .bk-p.two{height:2lh}
+.wg-book .bk-img{max-width:100%;break-inside:avoid;object-fit:fill}
 .wg-book .bk-daedric{font-style:italic}
-.wg-book .bk-entry{margin-bottom:.8em}
-.wg-book .bk-date{font-weight:bold;margin-bottom:.2em}
-.wg-book .bk-marks{justify-content:flex-start;margin-bottom:6px}
-.wg-book .bk-side{margin-bottom:6px}
-.wg-book .bk-letters{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
-.wg-book .bk-list{max-height:140px;overflow:hidden auto;display:flex;flex-direction:column}
-.wg-book .bk-list a,.wg-book .bk-letters a{cursor:pointer;color:var(--gm-link,#3a2f8f)}
-.wg-book .bk-list a.done{opacity:.6}
-.wg-book .bk-bar{margin-top:8px;gap:8px}
-.wg-book .bk-n{min-width:2em;text-align:center}
-.wg-book .bk-btn.art{border:0;background:var(--bk-idle) center/100% 100% no-repeat;font-size:0;padding:0;min-height:0}
-.wg-book .bk-btn.art:hover{background-image:var(--bk-over)}
-.wg-book .bk-btn.art:active{background-image:var(--bk-pressed)}`;
+.wg-book .bk-entry{margin-bottom:1lh}
+.wg-book .bk-date{color:#9f0000}
+.wg-book .bk-row{position:absolute;display:flex;align-items:center}
+.wg-book .bk-row>div{flex:1;display:flex}
+.wg-book .bk-row>div:first-child{justify-content:flex-end}
+.wg-book .bk-n{flex:0 0 100px;text-align:center}
+.wg-book .bk-bar{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between}
+.wg-book .bk-side{position:absolute;left:313px;top:0;width:248px;height:360px;box-sizing:border-box;padding:16px 8px 40px;display:flex;flex-direction:column;align-items:center;background:#d8c99a}
+.wg-book .bk-side.art{background:none 0 0/381px 360px no-repeat}
+.wg-book .bk-side[hidden]{display:none}
+.wg-book .bk-lay{flex:1;min-height:0;width:200px;margin-top:4px;display:flex;flex-direction:column}
+.wg-book .bk-two{display:flex;width:100%;justify-content:space-around}
+.wg-book .bk-letters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;justify-content:center}
+.wg-book .bk-list{flex:1;min-height:0;overflow:hidden auto;display:flex;flex-direction:column}
+.wg-book :is(.bk-list,.bk-letters) a{cursor:pointer;color:var(--bk-topic);text-decoration:none;flex:none}
+.wg-book .bk-letters a{color:var(--bk-link)}
+.wg-book :is(.bk-list,.bk-letters) a:hover{color:var(--bk-topic-over)}
+.wg-book .bk-list a.done{color:var(--bk-finished-quest)}
+.wg-book .bk-list a.done:hover{color:var(--bk-finished-quest-over)}
+:root .wg-win.wg-book .bk-btn{border:0;background:none;padding:0 6px;min-height:24px;color:#2a1206;font:inherit;cursor:pointer}
+:root .wg-win.wg-book .bk-btn:hover{color:#9f0000}
+:root .wg-win.wg-book .bk-btn[hidden]{display:none}
+:root .wg-win.wg-book .bk-btn.art{background:var(--bk-idle) 0 0/64px 32px no-repeat;font-size:0;padding:0;min-height:0}
+:root .wg-win.wg-book .bk-btn.art[data-el*="quests_a"]{background-size:128px 32px}
+:root .wg-win.wg-book .bk-btn.art:hover{background-image:var(--bk-over)}
+:root .wg-win.wg-book .bk-btn.art:active{background-image:var(--bk-pressed)}`;
     document.head.appendChild(st);
   },
 
-  FIDELITY:['Books and scrolls: the text is the game\'s simple HTML (BR, P, DIV, FONT, B, IMG) in the install\'s font and BookArt pictures. The game draws the book as a 3D model whose page layout was not read: Play shows two facing pages of 260 x 340 pixels, a scroll as one 420 x 460 sheet, its own sizes, and FONT SIZE and the Daedric face are not drawn. A skill book counts its point as an ordinary skill increase.',
-    'Journal: the entries a script\'s Journal adds, as the game picks them (r14), with the day they were written, on the book\'s pages. Quests raised before Play kept entries (a save\'s) show their current entry without a date. Entries are text without their links, and the journal\'s page layout is the book\'s. Its topic list holds the answers heard in Play\'s dialogue window (a save\'s are not read), and the bookmark\'s place is Wraithguard\'s own.'],
+  FIDELITY:['Books and scrolls: the game\'s own layout, pictures and text rules, on a flat picture in place of its flat model. FONT SIZE is not drawn (the game ignores it too), and the Daedric and Century Gothic faces are drawn in the book\'s font. A book too tall for a wide view is made to fit it, where the game lets it go over. A skill book counts its point as an ordinary skill increase.',
+    'Journal: the entries a script\'s Journal adds, as the game picks them (r14), with the day they were written. Quests raised before Play kept entries (a save\'s) show their current entry without a date. The entries\' words do not lead to their topics yet, and the topic list holds only what was heard in Play\'s dialogue window.'],
 };
 if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayBooks.FIDELITY);
-if(typeof window==='object' && window.addEventListener) window.addEventListener('keydown', e=>WgPlayBooks.key(e), true);
+if(typeof window==='object' && window.addEventListener) { window.addEventListener('keydown', e=>WgPlayBooks.key(e), true); window.addEventListener('wheel', e=>WgPlayBooks.wheel(e), {capture:true, passive:false}); }

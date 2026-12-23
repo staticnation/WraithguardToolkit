@@ -58,6 +58,7 @@ mod editor;
 mod help;
 mod land;
 mod loadorder;
+mod reports;
 mod sound;
 mod tools;
 mod video;
@@ -73,6 +74,7 @@ use loadorder::*;
 use tools::*;
 #[allow(unused_imports)]
 use editor::*;
+use reports::*;
 #[allow(unused_imports)]
 use sound::*;
 #[allow(unused_imports)]
@@ -631,6 +633,14 @@ fn world_map_tiles(from: u32, count: u32, state: State) -> Result<tauri::ipc::Re
     let a = (from as usize).min(cells.len());
     let b = (a + count as usize).min(cells.len());
     Ok(tauri::ipc::Response::new(viewcore::worldmap::pack(&w, &pal, &cells[a..b])))
+}
+
+/// Wraithguard: Play's world map before a cell is visited (`viewcore::mapbase`): the game's own colors by height.
+#[tauri::command(async)]
+fn world_map_base(state: State) -> Result<tauri::ipc::Response, String> {
+    let app = state.app();
+    let w = app.world.as_ref().ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    Ok(tauri::ipc::Response::new(viewcore::mapbase::pack(w)))
 }
 
 /// Wraithguard: distant land (`viewcore::distant`) - every exterior within `radius`
@@ -2195,7 +2205,8 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
         // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an NPC with no skills (auto-calculated,
         // without its race or class): the mesh's own pick.
         // Play's character (`look`) says what it wears itself.
-        if let Some(npc) = w.npc.npcs.get(&id.to_ascii_lowercase()).filter(|_| opts.look.is_none()) {
+        if let Some(npc) = viewcore::npc::def_of(&w.npc, id, &opts).filter(|_| opts.look.is_none()) {
+            let npc = &*npc;
             let items: Vec<(String, i32)> = npc.items.iter().map(|(n, i)| (i.clone(), *n)).collect();
             if npc.skills.is_some() {
                 opts.worn = Some(worn_items(w, &EquipRules::new(w), npc, &items).into_iter().map(str::to_string).collect());
@@ -3564,6 +3575,20 @@ fn where_used(kind: String, name: String, state: State) -> Result<tauri::ipc::Re
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
+/// Wraithguard: the marker a teleport of the game goes to (`viewcore::usage::nearest_marker`), from the room `room` (empty:
+/// outside, at `x`, `y`): `{cell, pos, rot, door}` as JSON, `door` where the marker itself leads (a prison's), or `null`.
+#[tauri::command(async)]
+fn nearest_marker(id: String, room: String, x: f64, y: f64, state: State) -> Result<String, String> {
+    let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
+    let room = Some(room.as_str()).filter(|r| !r.is_empty());
+    let hit = viewcore::usage::nearest_marker(&w, &id, room, [x as f32, y as f32]);
+    Ok(match hit {
+        None => "null".to_string(),
+        Some((cell, r)) => serde_json::json!({ "cell": cell, "pos": r.pos, "rot": r.rot,
+            "door": r.door.as_ref().map(|d| serde_json::json!({ "cell": d.cell, "pos": d.pos, "rot": d.rot })) }).to_string(),
+    })
+}
+
 /// Wraithguard: every place in the setup that supplies an asset, winner first -
 /// `[{label, from, disk, winner}]` (`disk` the file's path when it is loose, for the mesh
 /// viewer's side-by-side compare).
@@ -3695,7 +3720,7 @@ fn game_settings(state: State) -> Result<String, String> {
 }
 
 /// The words Play shows on doors and locks.
-const PLAY_WORDS: [&str; 5] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sKeyUsed"];
+const PLAY_WORDS: [&str; 6] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sKeyUsed", "sTeleportDisabled"];
 
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
@@ -3873,7 +3898,7 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
    `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
    game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; r27.md 2),
    `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_respawns` `u`
-   (the containers with the Respawns flag), `actor_guard` `u`
+   (the containers, NPCs and creatures with the Respawns flag), `actor_guard` `u`
    (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
    Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, r27.md 5, r31.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
@@ -3886,9 +3911,23 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
     // magicka and fatigue (the scripts' GetItemCount, GetHealth, AI and combat).
     let mut actors: Vec<SceneActor> = Vec::new();
     let mut seen = std::collections::HashSet::new();
+    // `<id>?roll=<item>*<count>|...`: an actor as it is with what its leveled lists gave (Play, 95_wg_play_spawn.js), a
+    // row of its own under that name.
+    let rolls: Vec<(String, String, Vec<(String, i32)>)> = ids
+        .iter()
+        .map(|id| id.to_ascii_lowercase())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .filter_map(|name| {
+            let (id, roll) = name.split_once("?roll=")?;
+            let had = w.inventories.get(id)?;
+            let items = viewcore::npc::rolled_items(&w.npc, had.iter().map(|(i, n)| (i.as_str(), *n)), &viewcore::npc::read_roll(roll));
+            Some((id.to_string(), name.clone(), items))
+        })
+        .collect();
     for id in ids {
         let k = id.to_ascii_lowercase();
-        if !seen.insert(k.clone()) {
+        if k.contains("?roll=") || !seen.insert(k.clone()) {
             continue;
         }
         if let Some(sc) = w.object_scripts.get(&k) {
@@ -3901,6 +3940,14 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
             actors.push((k.clone(), String::from_utf8_lossy(t).into_owned(), w.actor_stats.get(&k), items));
         }
     }
+    // The rolled ones after them: looked up by their record's id, sent under their own name.
+    let plain = actors.len();
+    for (id, _, items) in &rolls {
+        if let Some(t @ (b"NPC_" | b"CREA")) = w.records.placed_type(id).as_ref() {
+            actors.push((id.clone(), String::from_utf8_lossy(t).into_owned(), w.actor_stats.get(id), items));
+        }
+    }
+    let rolled: Vec<&String> = rolls.iter().filter(|(id, _, _)| matches!(w.records.placed_type(id).as_ref(), Some(b"NPC_" | b"CREA"))).map(|r| &r.1).collect();
     let scripts: Vec<(&String, &(String, String))> = want.iter().filter_map(|k| w.script_texts.get(k).map(|s| (k, s))).collect();
     let mut tb = Tables::new();
     tb.table("objects", "ss", objects.len());
@@ -3921,8 +3968,9 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
         tb.s(name).s(&kind.to_string()).d(*value as f64);
     }
     tb.table("actors", "ssu", actors.len());
-    for (k, tag, stats, _) in &actors {
-        tb.s(k).s(tag).u(stats.is_some() as u64);
+    for (row, (k, tag, stats, _)) in actors.iter().enumerate() {
+        let name = if row < plain { k } else { rolled[row - plain] };
+        tb.s(name).s(tag).u(stats.is_some() as u64);
     }
     tb.table("actor_items", "usi", actors.iter().map(|a| a.3.len()).sum());
     for (row, (_, _, _, items)) in actors.iter().enumerate() {
@@ -4072,11 +4120,16 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
     for (row, slot, rating, health, skill, id) in &pieces {
         tb.u(*row as u64).u(*slot as u64).d(*rating as f64).i(*health as i64).i(*skill as i64).s(id);
     }
-    // What each can cast (r39.md 3): an NPC's own spells, a creature's; spells (0) and powers (5).
+    // What each can cast (r39.md 3): its race's, then an NPC's own spells; a creature's; spells (0) and powers (5).
     let mut cast: Vec<(usize, String)> = Vec::new();
     for (row, a) in actors.iter().enumerate() {
         let list: Vec<&String> = match a.1.as_str() {
-            "NPC_" => w.npc.npcs.get(&a.0).map(|n| n.spells.iter().collect()).unwrap_or_default(),
+            "NPC_" => w
+                .npc
+                .npcs
+                .get(&a.0)
+                .map(|n| w.npc.races.get(&n.race.to_ascii_lowercase()).into_iter().flat_map(|r| r.spells.iter()).chain(n.spells.iter()).collect())
+                .unwrap_or_default(),
             "CREA" => w.npc.creature_spells.get(&a.0).map(|v| v.iter().collect()).unwrap_or_default(),
             _ => Vec::new(),
         };
@@ -4929,7 +4982,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for row in &flies {
         tb.u(*row as u64);
     }
-    let respawns: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CONT" && w.respawning.contains(&a.0)).map(|(row, _)| row).collect();
+    let respawns: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| w.respawning.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_respawns", "u", respawns.len());
     for row in &respawns {
         tb.u(*row as u64);
@@ -7388,6 +7441,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             navmesh,
             collision_bundle,
             where_used,
+            nearest_marker,
             asset_providers,
             game_settings,
             game_keys,
@@ -7505,6 +7559,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             script_writes,
             editor_records,
             editor_rows,
+            editor_report,
             editor_ref_names,
             editor_actors,
             lua_scan,
@@ -7523,6 +7578,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             picker_set,
             world_map,
             world_map_tiles,
+            world_map_base,
             distant_land,
             distant_objects,
             atmosphere,

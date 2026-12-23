@@ -11,6 +11,10 @@ const WgPlaySpawn={
   off:new Map(),      // reference key -> what brings it back (`hide`)
   skipped:new Map(),  // reference key -> the reference: left out of the scene as it was built, for being disabled
   drawn:new Set(),    // the reference keys the scene was built with, or that were added since
+  rolls:new Map(),    // actor key -> what its inventory's leveled lists gave (`rollFor`), null for one with none
+  kept:new Map(),     // a saved session's lists not met yet: the list's key -> its spawn, 0 for none (`load`)
+  states:new Map(),   // a saved session's spawns not made yet: actor key -> what is left of it
+  _loaded:false,
   _asked:new Set(), _bad:new Set(), _in:new Set(), _scene:null, _live:null, _busy:false,
   HOLD:5000,          // a held thing whose script never ran is shown after this (ms)
   BATCH:12,           // how many references' meshes are asked for at once
@@ -21,7 +25,7 @@ const WgPlaySpawn={
   low(x){ return String(x==null? '' : x).toLowerCase(); },
   actorRow(id){ return typeof CellData==='object' && CellData.actors? CellData.actors.get(this.low(id)) : null; },
   isList(ref){ const a=ref && this.actorRow(ref.id); return !!a && a.kind==='lev'; },
-  forget(){ for(const x of [this.points, this.held, this.off, this.skipped, this.drawn, this._asked, this._bad, this._in]) x.clear(); this._scene=this._live=null; },
+  forget(){ for(const x of [this.points, this.rolls, this.kept, this.states, this.held, this.off, this.skipped, this.drawn, this._asked, this._bad, this._in]) x.clear(); this._scene=this._live=null; },
 
   /* ---- building a scene (18_cellpreview.js) ------------------------------------------------- */
 
@@ -29,14 +33,16 @@ const WgPlaySpawn={
   leaves(ref){
     if(this.isList(ref)) return true;
     const S=this.S();
-    if(!ref.key || !S || !(S.disabled.has(ref.key) || ref.znam && !S._seeded.has(ref.key))) return false;
+    if(!ref.key || !S || !(S.disabled.has(ref.key) || ref.startsDisabled && !S._seeded.has(ref.key))) return false;
     if(this._next) this._next.set(ref.key, ref);
     return true;
   },
   /** The mesh an actor is drawn from in Play: the dead are bodies, not the Preview's slab. */
   actorModel(ref, a, cells){
     if(a.kind==='lev') return '';
-    return a.kind==='npc'? NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells)) : a.twin||a.model||'';
+    if(a.kind!=='npc') return a.twin||a.model||'';
+    const m=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells)), r=ref.key && this.rolls.get(ref.key);
+    return r? m+(m.includes('?')? '&' : '?')+r.worn : m;
   },
   /** A scripted thing not met before whose script can disable it. */
   holds(ref){
@@ -145,7 +151,10 @@ const WgPlaySpawn={
     const sc=App._scene, live=App._liveRefs, R=App.R, S=this.S();
     if(!sc || !live || !R || !R.swapLive || !refs.length) return 0;
     for(const r of refs) this._asked.add(r.key);
+    const t0=performance.now(), kinds=new Set();
     await this.known(refs.map(r=>r.id));
+    const people=refs.filter(r=>this.actorRow(r.id)); if(people.length) await this.prepare(people);
+    if(App._liveRefs!==live){ for(const r of refs) this._asked.delete(r.key); return 0; }
     const me=S? S.posOf({player:true}) : [0, 0, 0], far=r=>(r.pos[0]-me[0])**2+(r.pos[1]-me[1])**2;
     const list=refs.map(ref=>({ref, model:this.modelOf(ref, sc.cells), d:far(ref)})).filter(x=>x.model).sort((a, b)=>a.d-b.d);
     let n=0;
@@ -162,6 +171,7 @@ const WgPlaySpawn={
         const L=this.place(x.ref, x.model, info, sc.origin, live, lamps);
         if(L.pick) picks.push(L.pick);
         this.drawn.add(key); this.skipped.delete(key); n++;
+        if(x.ref.lev) kinds.add(x.model);
       });
       if(picks.length) R.pickables=(R.pickables||[]).concat(picks);
       if(lamps.length) R.lights=(R.lights||[]).concat(lamps);
@@ -169,6 +179,7 @@ const WgPlaySpawn={
       if(S) S._liveSeen=null;               // put where the scripts have them (`keepLive`)
     }
     if(n && S) S._sceneSeen=null;           // their records, scripts and AI
+    if(kinds.size) this.log('spawned '+list.filter(x=>x.ref.lev && this.drawn.has(x.ref.key)).length+' leveled creatures ('+kinds.size+' meshes) in '+Math.round(performance.now()-t0)+' ms, after the cell stood');
     // A scene built while these were on their way holds what it was built with; the next look adds the rest.
     if(App._liveRefs!==live) for(const r of refs) this._asked.delete(r.key);
     return n;
@@ -239,6 +250,100 @@ const WgPlaySpawn={
     if(S._needLive && [...S._liveWant].every(k=>App._liveRefs.has(k) || this._asked.has(k) || S.disabled.has(k))) S._needLive=false;
   },
 
+  /* ---- what an actor's own leveled lists gave (r65 2) ------------------------------------------- */
+
+  WORN:new Set(['WEAP', 'ARMO', 'CLOT', 'LIGH']),
+  /** An NPC's or creature's leveled items rolled, once an actor: `got` [[id, count]], `def` the name its numbers with them go
+   *  by (`scene_scripts`), `worn` how its mesh is asked for. Null for one with none; undefined while its record is not in. */
+  rollFor(ref){
+    if(this.rolls.has(ref.key)) return this.rolls.get(ref.key);
+    const S=this.S(), M=this.M(), id=this.low(ref.id), d=S.actorDefs.get(id);
+    if(!d || !M || !M.D) return undefined;
+    let r=null;
+    if((d.tag==='NPC_' || d.tag==='CREA') && (d.items||[]).some(([i])=>M.rec('levi', i))){
+      const box={items:new Map(d.items.filter(([i])=>M.rec('levi', i)).map(([i, n])=>[this.low(i), n]))};
+      M.rollLists(box);
+      r=this.rolled(d.tag, id, [...box.items]);
+    }
+    this.rolls.set(ref.key, r);
+    return r;
+  },
+  rolled(tag, id, got){
+    const M=this.M(), text=l=>l.filter(([i])=>!/[|&?*]/.test(i)).map(([i, n])=>n===1? i : i+'*'+n).join('|');
+    return {got, def:tag==='NPC_'? id+'?roll='+text(got) : '', worn:'roll='+text(got.filter(([i])=>this.WORN.has((M.rec('items', i)||{}).t)))};
+  },
+  /** The record of actor `key` as its rolls have it (73_wg_scripts.js `actorOf`), or null. */
+  defOf(key, id){
+    const r=this.play() && this.rolls.get(key), S=this.S(), d=r && S.actorDefs.get(this.low(id)); if(!d) return null;
+    return Object.assign({}, r.def && S.actorDefs.get(r.def) || d, {items:d.items.filter(([i])=>!this.M().rec('levi', i)).concat(r.got)});
+  },
+  /** Before `refs` are drawn: their records read, their lists rolled, and the numbers of who wears what they gave. */
+  async prepare(refs){
+    const S=this.S(), M=this.M(); if(!S || !S.gather || !M) return;
+    await Promise.all([M.load(), S.gather([{refs}]).catch(()=>{})]);
+    const t0=performance.now(), names=new Set();
+    for(const r of refs){
+      if(!r.key || S.actors.has(r.key)) continue;
+      const a=this.actorRow(r.id); if(!a || a.kind==='lev') continue;
+      const x=this.rollFor(r); if(x && x.def && !S.actorDefs.has(x.def)) names.add(x.def);
+    }
+    if(!names.size) return;
+    await S.gather([{refs:[...names].map(id=>({id}))}]).catch(()=>{});
+    this.log(names.size+' NPCs with leveled items rolled and equipped in '+Math.round(performance.now()-t0)+' ms');
+  },
+  log(text){ if(typeof WgLog==='object' && WgLog.add) WgLog.add('Play: '+text, 'dim'); },
+  /** One already standing put into what it wears now. */
+  dress(ref){
+    const L=App._liveRefs && App._liveRefs.get(ref.key), a=this.actorRow(ref.id); if(!L || !a || a.kind!=='npc') return;
+    const base=this.actorModel(ref, a, App._scene.cells);
+    if(base===L.base) return;
+    L.base=base; L.pool=null; L.hold=false;
+    WgAnimPool.adopt(ref.key, null).catch(()=>{});
+  },
+  /** An actor just made (73_wg_scripts.js `actorOf`): a saved session's takes up where it was. */
+  made(A){
+    if(!this.play() || A.key==='player') return;
+    if(this.rolls.has(A.key)) A._listed=true;
+    const st=this.states.get(A.key); if(!st) return;
+    this.states.delete(A.key);
+    A.hp=st.hp; A.mp=st.mp; A.fp=st.fp;
+    if(st.items){ A.items.clear(); for(const [i, n] of st.items) A.items.set(i, n); A._listed=true; }
+    if(st.dead){ A.dead=true; A.hp=0; A._diedAt=st.died; A._fell=st.fell||null; if(A.ai) A.ai.done=true; }
+  },
+
+  /* ---- a session's lists, kept (95_wg_play.js `saveSession`) --------------------------------------- */
+
+  /** Every list met: [its key, 0 for none, or its spawn]. */
+  save(){
+    const S=this.S(), out=[...this.kept];
+    for(const [lk, sk] of this.points){
+      const p=sk && !S.deleted.has(sk) && S.placed.find(x=>x.key===sk);
+      if(!p){ out.push([lk, 0]); continue; }
+      const A=S.actors.get(sk), m=S.moved.get(sk)||{}, r=this.rolls.get(sk), d=S.actorDefs.get(this.low(p.id));
+      const o={id:p.id, pos:p.pos, rot:p.rot, scale:p.scale, cell:p.cell, from:p.from};
+      if(m.pos) o.at=m.pos; if(m.rot) o.turn=m.rot; if(r) o.roll=r.got; if(S.disabled.has(sk)) o.off=1; if(d && d.respawns) o.back=1;
+      if(A) Object.assign(o, {hp:A.hp, mp:A.mp, fp:A.fp, items:[...A.items], dead:A.dead? 1 : 0, died:A._diedAt, fell:A._fell||''});
+      else if(this.states.has(sk)) Object.assign(o, this.states.get(sk));
+      out.push([lk, o]);
+    }
+    return out;
+  },
+  load(list){ if(this.points.size || !Array.isArray(list)) return; this.kept=new Map(list.filter(x=>Array.isArray(x) && x.length===2)); this._loaded=true; },
+  /** Another game: no list has been met. */
+  renew(){ for(const k of this.points.values()) if(k) this.drop(k); this.points.clear(); this.kept.clear(); this.states.clear(); this._in.clear(); this._live=null; },
+  /** A list of a saved session met again: its spawn as it was. */
+  restore(ref){
+    const S=this.S(), o=this.kept.get(ref.key); this.kept.delete(ref.key);
+    if(!o){ this.points.set(ref.key, null); return null; }
+    const p={id:o.id, pos:o.pos, rot:o.rot, scale:o.scale||1, key:'scr:'+(++S._placeN), lev:ref.key, cell:o.cell||'', from:o.from==null? -1 : o.from, door:null, gc:false, mark:'', hist:null, moved:0};
+    S.placed.push(p); this.points.set(ref.key, p.key);
+    if(o.at || o.turn) S.moved.set(p.key, Object.assign({}, o.at? {pos:o.at} : {}, o.turn? {rot:o.turn} : {}));
+    if(o.off) S.disabled.add(p.key);
+    if(o.roll){ const a=this.actorRow(o.id); this.rolls.set(p.key, this.rolled(a && a.kind==='crea'? 'CREA' : 'NPC_', this.low(o.id), o.roll)); }
+    if(o.hp!=null) this.states.set(p.key, {hp:o.hp, mp:o.mp, fp:o.fp, items:o.items, dead:o.dead, died:o.died, fell:o.fell});
+    return p;
+  },
+
   /* ---- the lists and the dead, as a cell comes in (r65) ---------------------------------------- */
 
   cellKey(c){ return c.kind==='int'? 'i:'+this.low(c.name) : c.gx+','+c.gy; },
@@ -247,13 +352,14 @@ const WgPlaySpawn={
   decay(A, now){
     if(!A || !A.dead || A._diedAt==null) return 0;
     const a=this.actorRow(A.id); if(a && a.persistent) return 0;
-    const S=this.S(), M=this.M(), d=S.actorDefs.get(this.low(A.id)), back=!!(d && d.respawns);
-    const over=now-A._diedAt>(M? M.gm(back? 'fCorpseRespawnDelay' : 'fCorpseClearDelay', 6) : 6);
-    return over? back? 2 : 1 : 0;
+    const d=this.S().actorDefs.get(this.low(A.id)), back=!!(d && d.respawns);
+    return this.over(back, now-A._diedAt)? back? 2 : 1 : 0;
   },
+  over(back, hours){ const M=this.M(); return hours>(M? M.gm(back? 'fCorpseRespawnDelay' : 'fCorpseClearDelay', 6) : 6); },
   /** An actor's whole state forgotten: the next look at it makes it anew from its record. */
   anew(key){
     const S=this.S();
+    this.rolls.delete(key); this.states.delete(key);
     S.actors.delete(key); S.moved.delete(key); S.anims.delete(key); S.inst.delete(key); S._instV++;
     if(S._packed) S._packed.delete(key);
   },
@@ -264,7 +370,9 @@ const WgPlaySpawn={
     for(const r of c.refs||[]){
       if(!r || !r.key || r.lev) continue;
       if(this.isList(r)){
-        const key=this.points.get(r.key);
+        const key=this.points.get(r.key), k=this.kept.get(r.key);
+        // A saved session's: a load of the game leaves the lists of the cells it opens in as they are (r65 3).
+        if(k!==undefined && !this._loaded && (!k || (k.dead && this.over(k.back, now-k.died)))) this.kept.delete(r.key);
         if(key===undefined) continue;
         if(key && !S.deleted.has(key) && !this.decay(S.actors.get(key), now)) continue;
         if(key) this.drop(key);
@@ -272,16 +380,27 @@ const WgPlaySpawn={
         continue;
       }
       const how=S.actors.has(r.key)? this.decay(S.actors.get(r.key), now) : 0;
+      if(how===2) S.disabled.delete(r.key);       // disposed of, too: it comes back when its time is up
       if(how===1){ S.disabled.add(r.key); S.deleted.add(r.key); }
       else if(how===2){
         const h=r.home||r;                          // back to its start
         this.anew(r.key);
         if(r.home) S.moved.set(r.key, {pos:h.pos.slice(), rot:(h.rot||[0,0,0]).slice()});
         const L=App._liveRefs && App._liveRefs.get(r.key);
+        this.prepare([h]).then(()=>this.dress(h)).catch(()=>{});
         if(L){ L.hold=false; previewMoveRef(r.key, h.pos, h.rot||[0,0,0], h.scale||1); WgAnimPool.play(L, null, true); }
         S._sceneSeen=null;
       }
     }
+  },
+  /** Dispose of Corpse (`expireCorpse` 0x4ebcf0, r65 4): the body gone from the world, but not one with a persistent record.
+   *  Its time runs on: one that respawns lives again, and a leveled list is rolled again, no sooner than without it. */
+  dispose(A){
+    const a=A && this.actorRow(A.id);
+    if(!A || !A.dead || (a && a.persistent)) return false;
+    const S=this.S();
+    S.disabled.add(A.key); S._dirtyScene=true;
+    return true;
   },
   /** A spawn out of the world. */
   drop(key){
@@ -307,6 +426,7 @@ const WgPlaySpawn={
     this._in=keys;
     for(const c of sc.cells||[]) S.seedDisabled(c);     // a scene built before the scripts ran
     for(const c of fresh) this.scan(c);
+    this._loaded=false;
     this.lists(sc);
   },
   lists(sc){
@@ -314,7 +434,7 @@ const WgPlaySpawn={
     let n=0, none=0;
     for(const c of sc.cells||[]) for(const r of c.refs||[]){
       if(!r || !r.key || !this.isList(r) || this.points.has(r.key) || S.disabled.has(r.key) || S.deleted.has(r.key)) continue;
-      const p=this.roll(r, c); if(p){ n++; out[p.id]=(out[p.id]||0)+1; } else none++;
+      const p=this.kept.has(r.key)? this.restore(r) : this.roll(r, c); if(p){ n++; out[p.id]=(out[p.id]||0)+1; } else none++;
     }
     if(n || none) S.say('', 'do', 'Leveled creatures: '+n+' placed, '+none+' lists gave none'+(n? ' ('+Object.entries(out).slice(0, 12).map(([k, v])=>v+' '+k).join(', ')+')' : ''));
     return n;
@@ -325,7 +445,7 @@ const WgPlaySpawn={
     for(const [key, L] of live){
       const id=L.pick && this.low(L.pick.id) || '', row=id && this.actorRow(id); if(!row) continue;
       let A=S.actors.get(key);
-      if(!A && row.health===0){ const ref=S.refByKey(key); A=ref && S.actorDefs.has(id)? S.actorOf(S.inst.get(key)||{key, id, ref}, true) : null; if(!A) continue; }
+      if(!A && (row.health===0 || this.states.has(key))){ const ref=S.refByKey(key); A=ref && S.actorDefs.has(id)? S.actorOf(S.inst.get(key)||{key, id, ref}, true) : null; if(!A) continue; }
       if(!A || !A.dead && !(row.health===0 && !A._raised && A.hp<=0)) continue;
       if(!A.dead){ A.dead=true; A.hp=0; A.combat=null; if(A.ai) A.ai.done=true; }
       if(L.hold || L._laying) continue;
@@ -351,23 +471,12 @@ const WgPlaySpawn={
       if(A.dead && A._diedAt==null) A._diedAt=Math.floor(this.hours());
       else if(!A.dead && A._diedAt!=null){ A._diedAt=null; A._raised=true; }
       if(A._listed || A.key==='player' || (A.tag!=='NPC_' && A.tag!=='CREA')) continue;
-      A._listed=true;
-      this.wornLists(S, M, A);
-      M.rollLists(A);
-    }
-  },
-
-  /** A list the engine has dressed this NPC from (it picks one item of each list, npc.rs `level_item`) gives what is seen
-   *  on it, so that the body holds what it wore; the game rolls first and dresses by that. */
-  wornLists(S, M, A){
-    const f=A.fight||{}, worn=new Set([f.gear && f.gear.weapon, f.gear && f.gear.ammo, ...(f.armor||[]).map(p=>p.id)].filter(Boolean).map(x=>this.low(x)));
-    if(!worn.size) return;
-    const find=(id, depth)=>{ const x=M.rec('levi', id); if(!x) return worn.has(this.low(id))? this.low(id) : null;
-      if(depth<8) for(const e of x.list||[]){ const got=find(e[0], depth+1); if(got) return got; } return null; };
-    for(const [id, n] of [...A.items]){
-      if(!M.rec('levi', id)) continue;
-      const got=find(id, 0); if(!got) continue;
-      worn.delete(got); A.items.delete(id); A.items.set(got, Math.abs(A.items.get(got)|0)+Math.abs(n|0));
+      // Made before its record's lists could be rolled: they are now, and it is dressed again.
+      const r=this.rollFor({key:A.key, id:A.id}); if(r===undefined) continue;
+      A._listed=true; if(!r) continue;
+      for(const [i] of [...A.items]) if(M.rec('levi', i)) A.items.delete(i);
+      for(const [i, n] of r.got) A.items.set(i, Math.abs(A.items.get(i)|0)+n);
+      this.dress({key:A.key, id:A.id});
     }
   },
 

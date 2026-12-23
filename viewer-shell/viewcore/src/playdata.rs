@@ -190,6 +190,9 @@ fn parse(tag: Tag, body: &[u8]) -> Option<(String, Value)> {
             (b"MISC", b"MCDT") | (b"ALCH", b"ALDT") | (b"INGR", b"IRDT") => {
                 o.insert("w".into(), json!(f32at(d, 0)));
                 o.insert("v".into(), json!(i32at(d, 4)));
+                if &tag == b"MISC" && d.len() >= 12 && u32at(d, 8) & 1 != 0 {
+                    o.insert("key".into(), json!(true));
+                }
                 if &tag == b"INGR" {
                     let four = |at: usize| (0..4).map(|i| i32at(d, at + 4 * i)).collect::<Vec<_>>();
                     o.insert("ingr".into(), json!([four(8), four(24), four(40)]));
@@ -240,6 +243,7 @@ fn parse(tag: Tag, body: &[u8]) -> Option<(String, Value)> {
                 o.insert("school".into(), json!(i32at(d, 0)));
                 o.insert("cost".into(), json!(f32at(d, 4)));
                 o.insert("flags".into(), json!(i32at(d, 8)));
+                o.insert("rgb".into(), json!([i32at(d, 12), i32at(d, 16), i32at(d, 20)]));
             }
             (b"RACE", b"RADT") if d.len() >= 140 => {
                 let skills: Vec<[i32; 2]> = (0..7).map(|i| [i32at(d, 8 * i), i32at(d, 8 * i + 4)]).filter(|p| p[0] >= 0).collect();

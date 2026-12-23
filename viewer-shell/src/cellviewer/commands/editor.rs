@@ -84,7 +84,7 @@ pub(super) fn tag_counts(w: &viewcore::world::World) -> Vec<(String, u64)> {
 }
 
 /// One Object Window row: the id as shown, name, model, the plugins defining it (load-order
-/// indices, the last winning) and how many are placed.
+/// indices, the last winning) and how often it is used (`placed`).
 pub(super) struct ObjRow {
     pub(super) key: String,
     pub(super) id: String,
@@ -106,7 +106,7 @@ pub(super) fn tag_of(tag: &str) -> viewcore::esp::Tag {
 /// world was loaded with (`ordercore::records`) - nothing the scene has drawn. The id is as
 /// the record spells it where the world kept it (objects), else as the winning plugin does.
 pub(super) fn object_rows(w: &World, rev: u64, want: viewcore::esp::Tag) -> Vec<ObjRow> {
-    let placed = placed_counts(w, rev);
+    let uses = use_counts(w, rev);
     let mut rows: Vec<ObjRow> = Vec::new();
     // Wraithguard: this type's live records (`ordercore::records`), whatever else the id is.
     for (tag, id, v) in w.records.iter() {
@@ -141,8 +141,12 @@ pub(super) fn object_rows(w: &World, rev: u64, want: viewcore::esp::Tag) -> Vec<
             name: obj.map(|o| o.name.clone()).unwrap_or_default(),
             model: model.unwrap_or("").to_string(),
             plugins: v.plugins.clone(),
-            // The references placed are of the type the id is placed as.
-            placed: if is_placed { placed.get(id).copied().unwrap_or(0) } else { 0 },
+            // The Construction Set's use count (`reports.rs`); what is placed or carried is of the type the id is placed as.
+            placed: match &want {
+                b"SPEL" => uses.spells.get(id).copied().unwrap_or(0),
+                _ if is_placed && viewcore::ordercore::records::is_object_type(tag) => uses.objects.get(id).copied().unwrap_or(0),
+                _ => 0,
+            },
         });
     }
     rows.sort_by(|a, b| a.key.cmp(&b.key));

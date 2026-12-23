@@ -267,4 +267,22 @@ module.exports = async (t) => {
   S.actorStep(alive, 0.05, sp, sp * 1.5, W);   // its next step finds no one left
   t.ok(!alive.combat && !(alive.enemies || []).length, 'the winner\'s fight is over: no one left');
   t.ok(dead.hp === 0, 'the loser at 0');
+
+  // ---- a battlemage with a cheap Target and a cheap Touch attack spell casts, and does not fight with the dagger he
+  // carries (5 x cost x chance is far over it); with no magicka left, in the water's case or with none harmful, he does.
+  {
+    const S = ctx.WgScripts, C = ctx.WgCombat, fire = [14, -1, 2, 0, 8, 3, 3, -1], cold = [16, -1, 1, 0, 8, 3, 3, -1];
+    const sk = new Array(27).fill(5); sk[10] = 45; sk[22] = 15;
+    const keep = [14, 16].map(e => [e, S.mgefInfo.get(e)]);
+    for (const e of [14, 16]) S.mgefInfo.set(e, { school: 2, flags: 0x1f0, base: 5, speed: 1 });
+    S.spellDefs.set('far', { kind: 0, cost: 6, flags: 0, effects: [fire] }); S.spellDefs.set('near', { kind: 0, cost: 6, flags: 0, effects: [cold] });
+    S.weapons.set('dag', { kind: 0, attack: [4, 5, 3, 5, 5, 11], speed: 2, reach: 1, weight: 1, health: 400 });
+    const M = { key: 'melar', id: 'melar', tag: 'NPC_', t: { key: 'melar' }, hp: 45, mp: 100, fp: 160, max: [45, 100, 160], items: new Map(), _cb: { mode: null }, attr: null,
+      fight: { sheet: { attrs: [50, 50, 30, 40, 50, 40, 30, 40], creature: false }, skills: sk, gear: { weapon: 'dag', ar: 0 }, armor: [], spells: ['far', 'near'] } };
+    const p = C.spellPick(M);
+    t.ok(p && p.k === 'far' && p.score > 10 * C.weaponScore(M), 'the Target spell, far over the dagger: ' + JSON.stringify([p, C.weaponScore(M)]));
+    M.mp = 5; t.ok(C.spellPick(M) === null, 'not what he cannot pay'); M.mp = 100;
+    S.mgefInfo.set(14, { school: 2, flags: 0x600, base: 5, speed: 1 }); t.ok(C.spellPick(M).k === 'near', 'a spell is an attack only by the Harmful flag');
+    for (const [e, v] of keep) if (v) S.mgefInfo.set(e, v); else S.mgefInfo.delete(e);
+  }
 };

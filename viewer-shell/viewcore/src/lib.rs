@@ -29,6 +29,7 @@ pub mod luafind;
 pub mod luafiles;
 pub mod luarec;
 pub mod mge;
+pub mod mapbase;
 pub mod markers;
 pub mod mland;
 pub mod models;

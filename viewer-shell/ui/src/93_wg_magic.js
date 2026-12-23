@@ -52,6 +52,7 @@ const WgMagic={
    *  it takes: h a humanoid (no creature), c a creature, u an Undead creature]. */
   MIND:{49:[1, -1, 'h'], 50:[1, -1, 'c'], 51:[1, 1, 'h'], 52:[1, 1, 'c'], 53:[2, 1, 'h'], 54:[2, 1, 'c'], 55:[2, -1, 'h'],
     56:[2, -1, 'c'], 101:[2, 1, 'u']},
+  TELEPORT:{60:'mark', 61:'recall', 62:'divine', 63:'almsivi'},   // the player's alone, done once as they land (r45_magic.md)
   ids:new Map(),                     // effect id -> [record ids] (`magic_ids`: the GMSTs 1457-1490)
 
   summon(e){ return (e>=102 && e<=116) || e===134 || (e>=137 && e<=142); },
@@ -59,7 +60,7 @@ const WgMagic={
   /** Whether this effect is kept here (92_wg_combat.js `effects` hands it over). */
   handles(e){
     return this.COUNTER[e]!=null || e===44 || e===118 || e===119 || this.summon(e) || this.bound(e) ||
-      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null || this.MIND[e]!=null;
+      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null || this.MIND[e]!=null || this.TELEPORT[e]!=null;
   },
   C(){ return typeof WgCombat==='object'? WgCombat : null; },
   name(D){ return D.key==='player'? 'the player' : D.id; },
@@ -120,6 +121,7 @@ const WgMagic={
   /** Effect `e` of spell `k` (null: not a spell) from `A` lands on `D`: [least, most], `dur` seconds. */
   land(S, A, D, e, lo, hi, dur, k){
     const C=this.C(); if(!D || D.dead || !C) return;
+    if(this.TELEPORT[e]!=null){ if(D.key==='player' && typeof WgPlay==='object' && WgPlay.on && WgPlay.teleport) WgPlay.teleport(this.TELEPORT[e]); return; }
     if(this.BY_EFFECT[e]!=null) return this.removeEffect(S, D, this.BY_EFFECT[e], e);
     if(this.BY_TYPE[e]!=null){
       const m=C.roll(lo, hi); if(!(m>0)) return;
@@ -184,7 +186,7 @@ const WgMagic={
     const L={1:'Swift Swim', 2:'Water Walking', 9:'Jump', 10:'Levitate', 11:'Slow Fall', 39:'Invisibility', 40:'Chameleon',
       42:'Sanctuary', 44:'Charm', 45:'Paralyze', 46:'Silence', 57:'Dispel', 69:'Cure Common Disease', 70:'Cure Blight Disease',
       72:'Cure Poison', 73:'Cure Paralyzation', 100:'Remove Curse', 118:'Command Creature', 119:'Command Humanoid',
-      12:'Lock', 13:'Open', 49:'Calm Humanoid', 50:'Calm Creature', 51:'Frenzy Humanoid', 52:'Frenzy Creature',
+      60:'Mark', 61:'Recall', 62:'Divine Intervention', 63:'Almsivi Intervention', 12:'Lock', 13:'Open', 49:'Calm Humanoid', 50:'Calm Creature', 51:'Frenzy Humanoid', 52:'Frenzy Creature',
       53:'Demoralize Humanoid', 54:'Demoralize Creature', 55:'Rally Humanoid', 56:'Rally Creature', 101:'Turn Undead'};
     return L[e] || (this.summon(e)? 'Summon' : this.bound(e)? 'Bound item' : 'effect '+e)+' ('+e+')';
   },

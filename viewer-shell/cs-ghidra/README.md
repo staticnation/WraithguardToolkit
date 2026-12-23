@@ -159,8 +159,13 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
 - `r61_stolen_goods.md` (R61): the owners a stolen kind of item is marked with, a container's one theft, offering a thing
   to whom it was stolen from, confiscation, and the locks of scripted things.
 - `r62_first_person.md` (R62): where the first-person body stands, how much of the pitch it follows, and its own camera pass.
+- `r63_paper_doll.md` (R63): the inventory's character picture: pose, camera by the Bounding Box, INI light, a skeleton's own shapes, clicks.
 - `r65_leveled_spawns.md` (R65): how a placed leveled list becomes a creature without its marker, the pick, when it is rolled
   again, corpse and container respawn times, and which markers the game leaves out.
+- `r64_maps.md` (R64): the local map's picture, what was explored, the doors', notes' and Detect marks, the world map's colors and
+  the cells laid on it, the HUD's box.
+- `r67_teleports.md` (R67): Mark, Recall and the Interventions, how the nearest marker is found, swinging doors in someone's
+  way, who opens doors, and which cells' scripts run.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).
@@ -178,4 +183,5 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   mislabels; Touch, StopSound, swim footsteps, UV sets, the REPLACE mode, the depth test, Random under 256, movies and the retail INI.
 - `PLAN.md`: where Ghidra checks Wraithguard next.
 - `r52_dialogue.md` (R52): dialogue at run time for Play: the filter and every function condition, the disposition formula, the window, result scripts, Choice and Goodbye, voice lines and lip sync.
+- `r66_books.md` (R66): the text macros, book markup, the book, scroll and journal windows, the journal's date line.
 - `r52_services.md` (R52): the game's barter price, haggling and persuasion formulas, training, travel, spell, repair, spellmaking and enchanting prices.

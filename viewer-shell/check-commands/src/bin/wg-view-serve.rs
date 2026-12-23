@@ -148,6 +148,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "script_writes" => Reply::Json(t::script_writes(s(a, "name"), st())?),
         "record_search" => Reply::Json(t::record_search(s(a, "q"), Some(u(a, "limit")).filter(|n| *n > 0), st())?),
         "editor_records" => Reply::Json(t::editor_records(s(a, "tag"), st())?),
+        "editor_report" => Reply::Bytes(t::editor_report(s(a, "kind"), st())?.0),
         "editor_rows" => Reply::Bytes(t::editor_rows(s(a, "tag"), st())?.0),
         "editor_tags_bytes" => Reply::Bytes(t::editor_tags_bytes(st())?.0),
         "cells_bytes" => Reply::Bytes(t::cells_bytes(st())?.0),
@@ -168,6 +169,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "window_set" => Reply::Json(t::window_set(i(a, "x"), i(a, "y"), i(a, "w").max(0) as u32, i(a, "h").max(0) as u32, b(a, "max"))?),
         "world_map" => Reply::Bytes(t::world_map(st())?.0),
         "world_map_tiles" => Reply::Bytes(t::world_map_tiles(i(a, "from").max(0) as u32, i(a, "count").max(0) as u32, st())?.0),
+        "world_map_base" => Reply::Bytes(t::world_map_base(st())?.0),
         "distant_land" => Reply::Bytes(t::distant_land(i(a, "x"), i(a, "y"), i(a, "inner"), i(a, "radius"), st())?.0),
         "distant_objects" => Reply::Bytes(t::distant_objects(i(a, "x"), i(a, "y"), i(a, "inner"), i(a, "radius"), st())?.0),
         "cell_data" => Reply::Bytes(t::cell_data(i(a, "gx"), i(a, "gy"), opt(a, "review"), Some(b(a, "without")), opt(a, "land"), st())?.0),
@@ -177,6 +179,10 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         "navmesh" => Reply::Bytes(t::navmesh(strs(a, "cells"), opt(a, "db"), st())?.0),
         "collision_bundle" => Reply::Bytes(t::collision_bundle(strs(a, "meshes"), st())?.0),
         "where_used" => Reply::Bytes(t::where_used(s(a, "kind"), s(a, "name"), st())?.0),
+        "nearest_marker" => {
+            let f = |k: &str| a.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+            Reply::Json(t::nearest_marker(s(a, "id"), s(a, "room"), f("x"), f("y"), st())?)
+        }
         "asset_providers" => Reply::Json(t::asset_providers(s(a, "path"), s(a, "kind"), st())?),
         "game_settings" => Reply::Json(t::game_settings(st())?),
         "play_book_text" => Reply::Json(t::play_book_text(s(a, "id"), st())?),

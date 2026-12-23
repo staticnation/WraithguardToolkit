@@ -16,7 +16,7 @@ module.exports = async (t) => {
     console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite,
     performance: { now: () => 0 }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: f => f(), clearTimeout() {},
     localStorage: { getItem: () => null, setItem() {} }, document, $: () => null, escHtml: s => String(s), schedulePreview() {}, toast() {},
-    App: { _scene: { origin: [0, 0], cells: [] }, R: null }, WgSound: { place: { on: false } },
+    CELL: 8192, App: { _scene: { origin: [0, 0], cells: [] }, R: null }, WgSound: { place: { on: false } },
     Engine: { async call() { return {}; }, async bytes() { return new Uint8Array(0); } },
   };
   vm.createContext(ctx);
@@ -27,6 +27,13 @@ module.exports = async (t) => {
   const row = (id, key, f) => [id, 0, 0, 0, 0, 0, 0, 1, 0, key, '', 0, f, 0, 0, 0, 0, 0, 0, ''];
   CW.refs(d, { refs: [row('lamp', '0:1', 0), row('ghost', '0:2', 8)] });
   t.ok(!d.refs[0].startsDisabled && d.refs[1].startsDisabled === true, 'flag 8: startsDisabled');
+  // The cell as the page keeps it (`loadCell`): the flag was lost there once, and the switch did nothing.
+  ctx.CellWire.read = () => ({ origin: [0, 0, 0], refs: d.refs, models: {}, lights: {}, actors: {} });
+  ctx.CellKey = { doorKey: () => 'i:' };
+  S.on = false;
+  const cell = () => CD.loadCell({ kind: 'ext', x: 3, y: 4 }).then(c => c.refs.map(r => r.id).join());
+  t.ok(await cell() === 'lamp', 'a loaded cell: left out');
+  box.checked = false; t.ok(await cell() === 'lamp,ghost', 'a loaded cell with the setting off: drawn'); box.checked = true;
   const rec = { kind: 'ext', gx: 0, gy: 0, refs: d.refs };
   S.on = false;
   t.ok(CD.live(rec).refs.map(r => r.id).join() === 'lamp', 'no scripts: the ZNAM one is left out');

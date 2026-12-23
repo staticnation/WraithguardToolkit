@@ -92,7 +92,7 @@ pub struct World {
     /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
     /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/r16.md 1c).
     pub flyers: std::collections::HashSet<String>,
-    /// The containers with the Respawns flag (`FLAG` 0x2), by lowercased id (`scene_scripts`' `actor_respawns`).
+    /// The containers and creatures (`FLAG` 0x2) and NPCs (0x4) with the Respawns flag, by lowercased id (`scene_scripts`' `actor_respawns`).
     pub respawning: std::collections::HashSet<String>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
     pub pathgrids_ext: HashMap<(i32, i32), Pathgrid>,
@@ -342,9 +342,24 @@ impl World {
                 Some((k.clone(), autocalc::sheet(&race, class, n.level as i64, &skills, magicka), n.level))
             })
             .collect();
-        for (k, s, level) in auto {
+        // The spells the game picks for each, which take the place of its record's.
+        let rules = autocalc::SpellRules::read(|k| self.gmst.get(k).map(|v| f64::from(*v)));
+        let t = &self.npc;
+        let listed: Vec<(&String, &crate::npc::SpellDef)> = t.spell_order.iter().filter_map(|k| t.spells.get(k).map(|d| (k, d))).filter(|(_, d)| d.kind == 0 && d.flags & 1 != 0).collect();
+        let list: Vec<autocalc::Spell> = listed.iter().map(|(_, d)| autocalc::Spell { kind: d.kind, cost: d.cost, flags: d.flags, effects: &d.effects }).collect();
+        let school = |id: i32| t.mgef.get(&id).and_then(|m| usize::try_from(m.school).ok().map(|s| (s, f64::from(m.base_cost))));
+        let known: Vec<Vec<String>> = auto
+            .iter()
+            .map(|(k, s, _)| {
+                let race = t.npcs.get(k).and_then(|n| t.races.get(&n.race.to_ascii_lowercase()));
+                let has = |at: usize| race.is_some_and(|r| r.spells.iter().any(|x| x.eq_ignore_ascii_case(listed[at].0)));
+                autocalc::spells(s, &list, school, has, &rules).into_iter().map(|at| listed[at].0.clone()).collect()
+            })
+            .collect();
+        for ((k, s, level), spells) in auto.into_iter().zip(known) {
             if let Some(n) = self.npc.npcs.get_mut(&k) {
                 n.skills = Some(s.skills);
+                n.spells = spells;
             }
             let attrs = s.attributes.map(i32::from);
             // As `actor_stats` takes a full NPDT: the best of the weapon skills and hand-to-hand.
@@ -442,6 +457,10 @@ fn extras_of(buf: &[u8]) -> Extras {
                     if let Some(x) = creature_flies(rec.body) {
                         e.flyers.push(x);
                     }
+                }
+                // The Respawns flag: bit 0x2 of a creature's FLAG, 0x4 of an NPC's (0x2 is Essential there).
+                if let Some(x) = flagged(rec.body, if rec.tag == *b"CREA" { 0x2 } else { 0x4 }) {
+                    e.respawning.push(x);
                 }
                 if let Some((id, r)) = actor_ai(rec.body) {
                     e.hello.push((id.clone(), r[0]));
@@ -1194,7 +1213,16 @@ mod wraithguard_world_tests {
         let npc = |class: &str| crate::npc::NpcDef { race: "WG_Race".into(), class: class.into(), level: 1, female: true, ..Default::default() };
         w.npc.npcs.insert("wg_a".into(), npc("WG_Class"));
         w.npc.npcs.insert("wg_b".into(), npc("missing"));
+        // A spell each can cast three times over; the record's own goes.
+        let fx = vec![[14, -1, -1, 2, 0, 1, 1, 5]];
+        let spell = |kind, flags| crate::npc::SpellDef { kind, cost: 5, flags, effects: fx.clone() };
+        w.npc.spells.extend([("wg_fire".to_string(), spell(0, 1)), ("wg_own".to_string(), spell(0, 0))]);
+        w.npc.spell_order = vec!["wg_own".into(), "wg_fire".into()];
+        w.npc.mgef.insert(14, crate::npc::Bolt { school: 2, base_cost: 5.0, ..Default::default() });
+        w.npc.npcs.get_mut("wg_a").unwrap().spells = vec!["wg_own".into()];
+        w.gmst.insert("fautospellchance".into(), 0.0);
         w.work_out_auto_npcs();
+        assert_eq!(w.npc.npcs["wg_a"].spells, vec!["wg_fire".to_string()]);
         // Level 1: the race's female 30s, Endurance favored 40; Long Blade major in a combat class 35.
         let f = &w.actor_fight["wg_a"];
         assert_eq!((f.attrs[0], f.attrs[5], f.skills.unwrap()[5]), (30, 40, 35));

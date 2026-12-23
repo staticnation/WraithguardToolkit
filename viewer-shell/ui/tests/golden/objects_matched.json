@@ -51,7 +51,7 @@
         "a": {
          "data-col": "2",
          "style": "position: sticky;",
-         "title": "How many are placed in the world"
+         "title": "How often it is used, as the Construction Set counts: placed in the world, in a leveled list, or carried (a stack counts whole, for each of its holder); a spell for each who knows it"
         },
         "c": [
          "Count",

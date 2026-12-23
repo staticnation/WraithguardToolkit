@@ -2539,6 +2539,9 @@ const SETTLE_PX=0.02;
  * pair or the depth buffer means one thing to the scene and another to whoever reads it
  * back (the water does), so they are read through `nearFar()` and never rebuilt. */
 const GL_NEAR=16, GL_FAR=400000;
+/* Wraithguard: the first-person body's own camera (`arms`; cs-ghidra/r62_first_person.md 2): 75 degrees across whatever the
+   view's, from 1 unit away. */
+const ARM_FOV=75*Math.PI/180, ARM_NEAR=1, ARM_FAR=7168;
 /* How far the orbit camera can be wheeled out: inside the far plane, with room for the scene. */
 const ORBIT_OUT=300000;
 /* Round 17m: the hours the cell's lamps burn. Robin picked them: "between 18 in the
@@ -2898,6 +2901,7 @@ class Renderer{
     this.nav='orbit';          // round 17: or 'wasd' - see setNav
     this.walk=false;           // Wraithguard: 'wasd' as the game's first person (setNav('walk'))
     this.walkSt={vz:0, ground:false};
+    this.arms=[];   // Wraithguard: the first-person body's batches (`setArms`)
     this.hovered=false;        // round 18cw: the pointer is over the picture (Tab swaps the scheme)
     this.lookSmooth=35;        // the WASD look's catch-up rate, 1..100 (round 17h: 35)
     /* Round 18ag: how far the head turns per pixel of mouse, as a multiple of the rate
@@ -4501,6 +4505,13 @@ class Renderer{
     for(const b of gone) this._dropVao(b);
     this._anyUvAnim=this._anyUvAnim || add.some(x=>x&&(x.uvAnim||x.uvAnim2||x.anim||x.skin));
     this._shMov=null;   // the shadow's movers, listed again from the same statics
+    this.dirty=true;
+  }
+  /** Wraithguard: the first-person body's batches (95_wg_play_body.js), drawn by their own pass; those before are freed. */
+  setArms(add){
+    for(const b of this.arms) this._dropVao(b);
+    this.arms=add||[];
+    this._anyUvAnim=this._anyUvAnim || this.arms.some(x=>x&&(x.uvAnim||x.uvAnim2||x.anim||x.skin));
     this.dirty=true;
   }
   /** Wraithguard (NPC head tracking, TODO "Scripts in the scene"): turns the node called `name`
@@ -9215,18 +9226,77 @@ class Renderer{
     try{ return this._drawFrame(); }
     finally{ WgPerf.add('draw', performance.now()-t); WgPerf.frame(); }
   }
+  /** Wraithguard: a square of the scene from straight above, for Play's map (95_wg_play_map.js), as Morrowind.exe's
+   *  `renderMapTile` takes it (cs-ghidra/r64_maps.md 1): an eye far over the middle, black where nothing stands, a white
+   *  ambient of 0.3 and one light of 0.7 from the west at 45 degrees, no sky, fog, lamps, grass or particles. `v`: {x, y, z}
+   *  the middle in scene coordinates, `half` its half side, `up` [x, y] what is up on the picture, `size` its pixels, `dry`
+   *  no water, `skip` a Set of batches left out (people). Drawn twice as large and halved on the card; the pixels are read
+   *  without waiting for the card. Answers {w, h, data} top row first, or null. */
+  async mapPicture(v){
+    const gl=this.gl, n=v.size|0; if(!gl || !(n>0) || !gl.fenceSync || this._mapView) return null;
+    const T=this._mapTarget && this._mapTarget.n===n? this._mapTarget : (this._mapTarget=this._mapTargetFor(n)); if(!T) return null;
+    const far=400000, opts=this.opts, gpu=this._gpuT, view={fb:T.big, size:n*2, eye:[v.x, v.y, (+v.z||0)+far], up:[v.up[0], v.up[1], 0], range:[far-60000, far+60000],
+      fov:2*Math.atan(v.half/far), sun:[-1, 0, 1], sunCol:[0.7/0.85, 0.7/0.85, 0.7/0.85], ambCol:[0.3, 0.3, 0.3], dry:!!v.dry, skip:v.skip||null};
+    const pbo=gl.createBuffer(); let sync=null;
+    try{
+      this._gpuT=null; this._mapView=view;
+      this.opts=Object.assign({}, opts, {room:null, scatter:false, fog:false, shadows:false, tint:0, viewFar:0, particles:false, arrows:false, paintMode:false,
+        paintShow:false, grid:false, showSlope:false, showSlopeStatics:false, inspecting:false, lights:'off', unlit:false, distant:false, slab:false, bright:1, hill:0, contour:0, elev:0});
+      try{ this._drawFrame(); }finally{ this._mapView=null; this.opts=opts; this._gpuT=gpu; }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.big); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.small);
+      gl.blitFramebuffer(0, 0, n*2, n*2, 0, 0, n, n, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.small);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, n*n*4, gl.STREAM_READ);
+      gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    }finally{ gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+    let ok=false;
+    for(let i=0; sync && i<200 && !ok; i++){
+      await new Promise(r=>setTimeout(r, 20));
+      const s=gl.clientWaitSync(sync, 0, 0); if(s===gl.WAIT_FAILED) break;
+      ok=s===gl.ALREADY_SIGNALED || s===gl.CONDITION_SATISFIED;
+    }
+    let out=null;
+    if(ok){
+      const px=new Uint8Array(n*n*4), data=new Uint8ClampedArray(n*n*4), row=n*4;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      for(let y=0; y<n; y++) data.set(px.subarray((n-1-y)*row, (n-y)*row), y*row);
+      for(let i=3; i<data.length; i+=4) data[i]=255;
+      out={w:n, h:n, data};
+    }
+    try{ if(sync) gl.deleteSync(sync); gl.deleteBuffer(pbo); }catch(_){}
+    return out;
+  }
+  /** The targets `mapPicture` draws into: `big`, twice `n` a side with a depth, and `small`. Null when the card refuses. */
+  _mapTargetFor(n){
+    const gl=this.gl, was=this._mapTarget;
+    if(was) try{ gl.deleteFramebuffer(was.big); gl.deleteFramebuffer(was.small); for(const b of was.rb) gl.deleteRenderbuffer(b); }catch(_){}
+    const rb=[], make=(size, fmt)=>{ const b=gl.createRenderbuffer(); rb.push(b); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, fmt, size, size); return b; };
+    const target=(size, depth)=>{
+      const color=make(size, gl.RGBA8), z=depth? make(size, gl.DEPTH_COMPONENT24) : null, fb=gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+      if(z) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE? fb : null;
+    };
+    const big=target(n*2, true), small=target(n, false);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return big && small? {n, big, small, rb} : null;
+  }
   _drawFrame(){
     const gl=this.gl, o=this.opts, c=this.cam;
+    const MV=this._mapView||null;   // Wraithguard: a picture from above, into its own target (`mapPicture`)
+    if(this.beforeDraw && !MV) this.beforeDraw();   // Wraithguard: what follows the camera (95_wg_play_body.js)
     if(this._gpuT && this._gpuT.armed){ this._gpuT.armed=false; this._gpuT.active=true; }   // 18ct: this frame, timed by pass
     const grew=this.resize();
-    if(grew) this.dirty=false;   // consume the flag resize() just set; we are drawing now
+    if(grew) this.dirty=!!MV;   // consume the flag resize() just set; we are drawing now
     /* The ground map the grass tints from, baked only when it is going to be read and
        only when what it shows has changed. */
     if(o.tint>0 && ((this.cellChunks && this.cellChunks.length) || this.ground ||
                     (this.statics && this.statics.length)) &&
        (this.groundMapStale || this._gmBlend!==o.blend || this._gmStyle!==o.landBlend || this._gmVcol!==o.vcol))
       this.bakeGroundMap(o);
-    gl.viewport(0,0,this.cv.width,this.cv.height);
+    if(MV){ gl.bindFramebuffer(gl.FRAMEBUFFER,MV.fb); gl.viewport(0,0,MV.size,MV.size); }
+    else gl.viewport(0,0,this.cv.width,this.cv.height);
     /* Round 17y: a room lit by its own record. `opts.room` is set by the cell preview for
        an interior that is not flagged to behave like an exterior: its AMBI's ambient and
        "sunlight" colours, and its fog colour, which is what the game shows past the walls
@@ -9234,7 +9304,7 @@ class Renderer{
     const room=o.room||null;
     /* Round 18dd: what is past everything - the room's fog, or the theme's backdrop
        (`backdrop()`); the atmosphere, when it is on, clears again to its own fog below. */
-    const back=this.backdrop();
+    const back=MV? [0,0,0] : this.backdrop();
     gl.clearColor(back[0],back[1],back[2],1);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -9242,10 +9312,10 @@ class Renderer{
     gl.disable(gl.BLEND);
 
     const ce=Math.cos(c.el), se=Math.sin(c.el);
-    const tz=c.tz+this.camLift(), eye=[c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), tz+c.dist*se];
-    const V=M4.lookAt(eye,[c.tx,c.ty,tz],[0,0,1]);
-    const [nearP,farP]=this.nearFar();
-    const P=M4.persp(this.fovY(), this.cv.width/this.cv.height, nearP, farP);
+    const tz=c.tz+this.camLift(), eye=MV? MV.eye : [c.tx+c.dist*ce*Math.cos(c.az), c.ty+c.dist*ce*Math.sin(c.az), tz+c.dist*se];
+    const V=MV? M4.lookAt(eye,[eye[0],eye[1],eye[2]-1],MV.up) : M4.lookAt(eye,[c.tx,c.ty,tz],[0,0,1]);
+    const [nearP,farP]=MV? MV.range : this.nearFar();
+    const P=MV? M4.persp(MV.fov, 1, nearP, farP) : M4.persp(this.fovY(), this.cv.width/this.cv.height, nearP, farP);
     const VP=M4.mul(P,V);
     /* The sun and the sky for this hour, from the game's ramp (25_sky.js). The sun
        height slider is gone: the clock places the sun, atmosphere on or off. */
@@ -9267,7 +9337,7 @@ class Renderer{
     /* Wraithguard: one frame of the game's weather (25_sky.js `step`, cs-ghidra/r43_sky.md 1):
        the days passed, the region rolls and the crossfade, and the thunder. On the pausable
        clock, so a held viewport holds the weather too. */
-    if(typeof Sky==='object' && Sky.step){
+    if(typeof Sky==='object' && Sky.step && !MV){
       const t=this.clock(), dt=this._skyLast==null? 0 : Math.min(0.5, Math.max(0, t-this._skyLast));
       this._skyLast=t;
       if(Sky.step(dt, o.hour, eye, !room || !!room.quasi)) this.dirty=true;
@@ -9276,7 +9346,8 @@ class Renderer{
     /* A room's "sun" is the AMBI sunlight colour from a fixed direction above - OpenMW's
        configureAmbient puts it at (-0.15, 0.15, 1) (round 17y). */
     const sun = room? [-0.15,0.15,1] : now? (now.sunLight||now.sunDir).slice() : [0.42*Math.cos(0.8),0.30,Math.sin(0.8)];
-    if(!now || room){ const sl=Math.hypot(sun[0],sun[1],sun[2]); sun[0]/=sl; sun[1]/=sl; sun[2]/=sl; }
+    if(MV) sun.splice(0,3,...MV.sun);
+    if(!now || room || MV){ const sl=Math.hypot(sun[0],sun[1],sun[2]); sun[0]/=sl; sun[1]/=sl; sun[2]/=sl; }
     this._sunNow=sun;   // 18du: for the caustics pass (26_water.js)
     const fogK=(o.fog && !room)? 0.000085 : 0.0;
     const fr=(scat && now && typeof Sky==='object')? Sky.fogRange(o.hour) : null;
@@ -9344,6 +9415,7 @@ class Renderer{
     let ambCol = tint(room? room.ambient : (scat&&now)? mul(now.ambient, lm.ambMult) : [1,1,1]);
     // Wraithguard: flat light, as the Construction Set's bright lights: no sun, everything lit the same from all sides.
     if(this.opts.flatLight && !(typeof WgPlay==='object' && WgPlay.on)){ sunCol=[0,0,0]; ambCol=[1,1,1]; }
+    if(MV){ sunCol=MV.sunCol; ambCol=MV.ambCol; }
     // A lightning flash is already in `now.sun` and the fog colour (25_sky.js `at`; the game lights neither the ambient
     // nor the sky with it, cs-ghidra/r52_sky.md 4).
     /* The sky's own colour takes the sky blend, not the fog's: the probe reads them
@@ -9393,7 +9465,8 @@ class Renderer{
       if(u.uClip) gl.uniform1i(u.uClip, curClip==null? 0 : curClipMode);
       if(u.uClipZ) gl.uniform1f(u.uClipZ, curClip==null? -1e9 : curClip);
       if(u.uSunCol) gl.uniform3fv(u.uSunCol,sunCol);
-      if(u.uAmbCol) gl.uniform3fv(u.uAmbCol,ambCol);
+      // Without a sky the shaders take 0.46 of the ambient on an object and 0.40 on the land: the map's is given back whole.
+      if(u.uAmbCol) gl.uniform3fv(u.uAmbCol, MV? ambCol.map(v=>v/(pr===this.progGround? 0.40 : 0.46)) : ambCol);
       if(u.uFogCol) gl.uniform3fv(u.uFogCol,fogCol);
       if(u.uDimCol) gl.uniform3fv(u.uDimCol,this.fogCol);   // the dim is the viewport's own, always (18dd: not the theme's backdrop)
       /* Round 17j: the pivot's stamp on the ground and on the rocks — every surface is
@@ -9526,8 +9599,10 @@ class Renderer{
     /* Round 18f: and `particlesBelow` - the particles under the water line alone, drawn
        before the surface so it tints or refracts them (28_particles.js). Nothing else. */
     const belowP=phase==='particlesBelow';
-    const opaqueP=phase!=='translucent' && phase!=='grass' && !belowP;
-    const grassP=(phase==='all'||phase==='opaque'||phase==='grass') && !reflect;
+    // Wraithguard: `arms`, the first-person body alone (`this.arms`), over everything.
+    const armsP=phase==='arms';
+    const opaqueP=phase!=='translucent' && phase!=='grass' && !belowP && !armsP;
+    const grassP=(phase==='all'||phase==='opaque'||phase==='grass') && !reflect && !MV;
     /* Round 18dz: the below phase draws the see-through things too - but only when the
        pass carries the line to clip them at. The plain path (no offscreen targets) asks
        for the same two phases to put particles under its sheet and names no line, and
@@ -10087,7 +10162,8 @@ class Renderer{
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
 
-    if(this.statics.length && o.statics!==false){
+    const ownSolid=opaqueP || armsP, ownClear=clearP || armsP;
+    if(armsP || (this.statics.length && o.statics!==false)){
       this._gpuMark(reflect? 'reflection:objects' : (clearP && !opaqueP)? 'translucent' : 'objects');
       /* Indoors, only the faces pointing at you.
        *
@@ -10167,7 +10243,7 @@ class Renderer{
       /* Round 18cr: the groups first - one call a group - through their own program. Only
          when they were built from *this* list: a test that swaps `statics` for a subset
          draws the subset, on the path below, as it always did. */
-      const G=(this._groups && this._groups.src===this.statics)? this._groups : null;
+      const G=(!armsP && this._groups && this._groups.src===this.statics)? this._groups : null;
       if(G && G.all.length){
         gl.activeTexture(gl.TEXTURE0+INST_UNIT); gl.bindTexture(gl.TEXTURE_2D,G.instTex); gl.activeTexture(gl.TEXTURE0);
         this._cullGroups(G,planes,VP, reflect? pass.clipZ : null, +o.viewFar||0, curEye,
@@ -10226,15 +10302,15 @@ class Renderer{
          through. Depth writes off while they draw, so two sheets of water do not cut
          each other out. */
       const solid=[], clear=[];
-      const own=G? this._legacyStatics : this.statics;
+      const own=armsP? this.arms : G? this._legacyStatics : this.statics;
       // Round 18dg: a NoSorter batch is a solid one that blends (see alphaBlend).
-      for(const b of own){ if(b.n && (!b.moths || moths)) ((b.blend && !b.blend.nosort)? clear : solid).push(b); }
+      for(const b of own){ if(b.n && (!b.moths || moths) && !(MV && (b.skin || (MV.skip && MV.skip.has(b))))) ((b.blend && !b.blend.nosort)? clear : solid).push(b); }
       /* Told every pass whether or not anything below draws with it: the objects'
          program is where a test (and the inspect view's bake) reads what the pass was
          asked - the cull limits, the brush - and a frame that skipped it would leave
          last frame's answers there. Some thirty calls; the groups above are the saving. */
       const fillHi=(this.hlStatics||[]).length && this.hlMode!=='outline';   // 18dq: the outline is an image pass
-      const legacyDraws=(opaqueP && solid.length) || (clearP && clear.length) ||
+      const legacyDraws=(ownSolid && solid.length) || (ownClear && clear.length) ||
                         (opaqueP && fillHi && !reflect);
       setup(st);
       /* Round 17r: only what is on screen.
@@ -10255,7 +10331,7 @@ class Renderer{
          were a garbage-collector pause every few frames, felt as a hitch. */
       /* Wraithguard: the occlusion test for the batches drawn on their own, the same one
          the groups use (29_wg_occlusion.js); the main view only. */
-      const occL=this._occFor? this._occFor(VP, reflect? 'refl' : 'main') : null;
+      const occL=(!armsP && this._occFor)? this._occFor(VP, reflect? 'refl' : 'main') : null;
       const runAt=this._runAt||(this._runAt=new Int32Array(256));
       const runN=this._runN||(this._runN=new Int32Array(256));
       const drawStatic=b=>{
@@ -10296,7 +10372,7 @@ class Renderer{
       };
       // 18di: the NoSorter batches after the rest of the solid ones (see the groups).
       const nsb=b=>!!(b.blend && b.blend.nosort);
-      if(opaqueP){
+      if(ownSolid){
         for(const b of solid) if(!nsb(b)) drawStatic(b);
         for(const b of treeOrdered(solid.filter(nsb), b=>treeAt([b.part]))){
           gl.enable(gl.BLEND); gl.blendFunc(gl[b.blend.src], gl[b.blend.dst]);
@@ -10306,7 +10382,7 @@ class Renderer{
           if(st.u.uFogBlack) this._u1i(st,'uFogBlack',0);
         }
       }
-      if(clearP && clear.length){
+      if(ownClear && clear.length){
         /* Round 18dg: these few (the batches the groups cannot take - skinned, moths,
            a hovered texture's) write depth like the rest, unless their shape says
            test-only; they are not sorted, and draw after the sorted groups. */
@@ -10487,7 +10563,7 @@ class Renderer{
     /* Round 15 items 8-10: the water drawn MGE XE's way (26_water.js) - the scene twice,
        into offscreen targets, and a surface that refracts, reflects and glints. Off, the
        plain translucent sheet as before. */
-    if(this.wantsOffscreen && this.wantsOffscreen(now,scat) && this.drawWaterMGE(drawScene,VP,eye,airOn,fogK,now,scat,P,V)){
+    if(!MV && this.wantsOffscreen && this.wantsOffscreen(now,scat) && this.drawWaterMGE(drawScene,VP,eye,airOn,fogK,now,scat,P,V)){
       // drawn, and the scene with it
     }
     else {
@@ -10497,9 +10573,20 @@ class Renderer{
        tint anything — and a waterfall over it has to come after it, or it is tinted too
        (round 17x). Round 18f: the particles under the water line are among what it tints. */
     drawScene(VP,eye,{phase:'particlesBelow'});
-    this.drawPlainWater(VP,airOn,fogK);
+    if(!(MV && MV.dry)) this.drawPlainWater(VP,airOn,fogK);
     drawScene(VP,eye,{phase:'translucent'});
     }   // plain water
+    if(MV) return;   // nothing over it, and no post pass
+
+    /* Wraithguard: the player's first-person body, after the water with nothing of the world in front of it (`renderMainScene`
+       0x41c400). The game clears the depth; here the body takes a thin slice at its front instead, so what still reads
+       the scene's depth (the sunshafts, the depth of field) finds it whole. No shadow, reflection or pick sees it. */
+    if(this.arms.length && !MV){
+      const pa=M4.persp(2*Math.atan(Math.tan(ARM_FOV/2)*this.cv.height/this.cv.width), this.cv.width/this.cv.height, ARM_NEAR, ARM_FAR);
+      gl.depthRange(0, 0.02);
+      drawScene(M4.mul(pa,V),eye,{phase:'arms'});
+      gl.depthRange(0, 1);
+    }
 
     /* r27 item 3: the game's sun glare fader - a full-screen untextured quad in the ini's Sun
        Glare Fader Color over the finished 3D view, SRC_ALPHA / INV_SRC_ALPHA, under the stepping arrows and

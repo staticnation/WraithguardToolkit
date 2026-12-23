@@ -5,7 +5,13 @@ Read in `/CS-Ghidra/Morrowind.Original.exe` (decompiled bodies, 2026-12-22). H =
 ## 1. Where the first-person body stands (`updateFirstPersonTransform` 0x5684e0, called from `updateScenegraph` at 0x567a09)
 
 - The first-person body is a reference of its own (`Player1stPerson`) with its own scene node. (H)
-- Position: the player's x and y, and z plus the global player camera height. So the node's origin is the eye. (H)
+- Position: the player's x and y, and z plus the global player camera height. The height is race height x 124
+  (`r58_open.md` 8). (H)
+- **The eye is not that origin.** In first person the world and arm cameras stand at the world position of the camera node
+  inside the first-person skeleton (`updateCameraTransforms` 0x542e60), so the body's clip moves the view, and what
+  counts for the arms on the screen is where they are from that node. Sneaking takes `i1stPersonSneakDelta` x race height
+  off the body and the camera together. (H)
+- Its rotation is set whole each frame, with no race weight or height in it: the first-person body is not scaled. (H)
 - Rotation: the camera's rotation matrix x a turn about X of `(1 - k) x pitch`. The angle comes from the arc cosine
   of the camera's forward vector and is made negative when the forward's z is negative. (H for the form; the sign's
   effect, that the turn takes pitch away, is M: the operands of the arc cosine are lost in the decompiled text)
@@ -22,12 +28,17 @@ Read in `/CS-Ghidra/Morrowind.Original.exe` (decompiled bodies, 2026-12-22). H =
 3. The next camera in the world controller is cleared with flags 6 and drawn: the arm camera. (H for the order and flags;
    the import's field names are shifted by one here, so "arm" is from the local's name `armCameraPtr1`, M)
 
+The arm camera keeps what every camera is made with (0x4046b0): 75 degrees across, near 1, far 7168. (H)
+
 Flags 6 leave the color and clear the rest (depth and stencil), so nothing in the world covers the arms. (M: 7 is all three)
 
 ## 3. Files
 
 See `r44_anim.md` 3b: `base_anim.1st.nif`, `base_anim_female.1st.nif`, `Wolf_Skin.1st.nif` for a werewolf, each with its X
 twin. The file must have two roots, the second being the camera.
+
+Its animations (`loadReloadMergeBaseAnims` 0x4e6220): the man's `.1st` first; for a beast the groups of
+`base_animKnA.1st.nif` over it, whatever the sex; else for a woman hers over it. The skeleton stays the one by sex. (H)
 
 ## 4. Which body parts it gets (`setBodyPartForItem` 0x473cb0, `updateBodyParts` 0x4d9e10, `resetBaseLayer` 0x473080)
 
@@ -46,7 +57,7 @@ When the first-person record is missing: (H)
 - clothing on the chest is left out without a word, unless it is a robe, which logs an error;
 - everything else (hands, armor) logs an error. In every case nothing is put on in that slot.
 
-The suffix's text is M: the format string at 0x78996c was not read out; the stock IDs end in `.1st`.
+The ID is the part's own with `.1st` added (strings at 0x78996c and 0x789974). (H)
 A pauldron is its own slot, so armor pauldrons do not show. The weapon is attached apart from this (`attachWeapon`).
 
 ## 5. Weapon group (`updateBipedParts` 0x4e8b50)
@@ -69,7 +80,5 @@ as "Equip Stop", M)
 
 ## Not read
 
-- The arm camera's start field of view (set in `initialize` 0x417880, beside "ArmCameraRoot"; the import's field names
-  are shifted there) and its near plane. 75 like the world's is a fair start, not a finding.
 - The arm camera's lights. Lead: `attachLightEffectToThirdPersonSceneNode` 0x56bb30.
-- What sets `postAttackHandRecoilTimer`, and `i1stPersonSneakDelta` (string 0x79e52c) in the camera height.
+- What sets `postAttackHandRecoilTimer`.
