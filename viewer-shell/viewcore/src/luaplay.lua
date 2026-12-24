@@ -366,7 +366,7 @@ do
       __index = function(_, f)
         local row = d.at ~= nil and copyRow(d.owner, d.id, d.at)
         if row then
-          if f == 'condition' then return tonumber(row[3]) end
+          if f == 'condition' then return tonumber(row[3]) or tonumber(r.health) end
           if f == 'enchantmentCharge' then return tonumber(row[4]) end
         end
         if f == 'condition' then local c = d.owner == 'player' and (S.play.cond or {})[d.id] return c or d.lua.condition or tonumber(r.health) end

@@ -417,6 +417,8 @@ end
 local json = {}
 do
   local ARRAY = {}
+  -- Keep JSON nulls in arrays: Lua nil would remove the slot and shift later values.
+  local NULL = {}
   json.array = function(t) return setmetatable(t or {}, ARRAY) end
   local esc = { ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b', ['\f'] = '\\f', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
   local function str(s) return '"' .. s:gsub('[%c"\\]', function(c) return esc[c] or string.format('\\u%04x', c:byte()) end) .. '"' end
@@ -427,7 +429,7 @@ do
   local onPath = {}
   enc = function(v, out, depth)
     local t = type(v)
-    if v == nil then out[#out + 1] = 'null'
+    if v == nil or v == NULL then out[#out + 1] = 'null'
     elseif t == 'boolean' then out[#out + 1] = v and 'true' or 'false'
     elseif t == 'number' then
       if v ~= v or v == huge or v == -huge then out[#out + 1] = 'null'
@@ -498,7 +500,7 @@ do
         else out[#out + 1] = ESC[e] or e j = k + 2 end
       end
     end
-    val = function()
+    val = function(inArray)
       ws()
       local c = byte(s, i)
       if c == 123 then
@@ -506,22 +508,25 @@ do
         if byte(s, i) == 125 then i = i + 1 return t end
         while true do
           ws() local k = strv() ws() i = i + 1
-          t[k] = val() ws()
+          t[k] = val(false) ws()
           local d = byte(s, i) i = i + 1
           if d == 125 then return t end
         end
       elseif c == 91 then
         local t = json.array() i = i + 1 ws()
         if byte(s, i) == 93 then i = i + 1 return t end
+        local len = 0
         while true do
-          t[#t + 1] = val() ws()
+          len = len + 1
+          rawset(t, len, val(true))
+          ws()
           local d = byte(s, i) i = i + 1
           if d == 93 then return t end
         end
       elseif c == 34 then return strv()
       elseif c == 116 and sub(s, i, i + 3) == 'true' then i = i + 4 return true
       elseif c == 102 and sub(s, i, i + 4) == 'false' then i = i + 5 return false
-      elseif c == 110 and sub(s, i, i + 3) == 'null' then i = i + 4 return nil
+      elseif c == 110 and sub(s, i, i + 3) == 'null' then i = i + 4 return inArray and NULL or nil
       else
         local a, b = find(s, '^-?%d+%.?%d*[eE]?[-+]?%d*', i)
         if not a then error('JSON: unexpected ' .. sub(s, i, i) .. ' at ' .. i) end
