@@ -158,7 +158,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   figure with what it wears, a first version), stats, magic, the map (local and world, fog of war, notes, door marks;
   `95_wg_play_map.js`, r64), the container, the message box with buttons, the journal, books and scrolls (skill books
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
-  over a load screen, and a load closes them. New game and character creation (`95_wg_play_chargen.js`): the load
+  over a load screen, and a load closes them. Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
+  it with the best of each kind; the potion made is the player's own record, drunk from the pack, kept with the session
+  (its numbers Play's guess after OpenMW, 0x59c030 unread). New game and character creation (`95_wg_play_chargen.js`): the load
   order's CharGen scripts, the name, race (with the 3D head, framed as it is drawn), class with the quiz, birthsign and
   stat review windows.
 - **Open:**
@@ -166,7 +168,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     (r63_paper_doll 8). Item drag and drop; the quantity prompt on drop.
   - Pinned windows (r58_menus: docked); the HUD's active-effects row and the target's health bar.
   - The quick keys menu, Options (sound, always run, difficulty; the "all topics" switch) and a console.
-  - Alchemy, Spellmaking and Enchanting windows.
+  - Spellmaking and Enchanting windows.
+  - Read in Ghidra: Alchemy's numbers (`AttemptPotionBrew` 0x59c030), now Play's guesses (TODO.md).
   - Two menus at once: Menu Mode can still open under a video, beside the death panel and under a message box.
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).
 

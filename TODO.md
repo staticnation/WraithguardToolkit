@@ -63,6 +63,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   (`cs-ghidra/archive/r61_stolen_goods.md`).
 - Eating an ingredient and pickpocketing are Play's guesses after OpenMW (`95_wg_play_items.js`); each guess and the
   address to read for it is under "Guesses to confirm or correct in Ghidra" below.
+- Alchemy's numbers are Play's guesses after OpenMW (`95_wg_play_craft.js`); each is under "Guesses to confirm or correct
+  in Ghidra (Alchemy)" below.
 - The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
 - Timed Fortify and Drain effects of spells and items (but Absorb's and Strength's), and the vitals an attribute raised
   by worn things would raise.
@@ -170,6 +172,30 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     taken off or only passed, and whether a trap on such a door goes off on the NPC (Play leaves the trap set).
   - Which actors open doors (`opensDoors`): an NPC, or a creature with the Biped flag (CREA FLAG 0x1), in a fight, arresting,
     or with a package that is no wander and not done. Read the actor and package tests at the top of 0x550df0.
+- **Guesses to confirm or correct in Ghidra (Alchemy).** Each is in the code until its read (`95_wg_play_craft.js`); the
+  brewing is `AttemptPotionBrew` 0x59c030 (Alchemy's use at 0x59d187, `cs-ghidra/player_and_progress.md` 8.4), the window's
+  ids 0x598d00-0x599020 (`cs-ghidra/archive/r46_tables.md` Table A):
+  - The strength (`brew`): (Alchemy + 0.1 Intelligence + 0.1 Luck) x the mortar's quality x fPotionStrengthMult, with no
+    fatigue term. Read the factor and its attributes in 0x59c030.
+  - Each effect's magnitude and duration (`brew`): strength / fPotionT1MagMult / the effect's base cost and strength /
+    fPotionT1DurMult / base cost, rounded, an effect with no magnitude or no duration getting 1, one that rounds to 0 left
+    out, one with no base cost skipped. Read the per-effect loop of 0x59c030 (and whether the fPotionT2..T4 settings are used).
+  - The apparatus (`applyTools`): the retort adds its quality to a good effect's numbers, the alembic alone divides a harmful
+    one's by twice its quality, the calcinator alone adds its quality, the calcinator with the retort or alembic adds both.
+    Read how 0x59c030 combines the four qualities, for good and harmful effects.
+  - Which effects count (`common`): every effect two different ingredients share (by its skill or attribute where it names
+    one), known or not; the window shows '?' for one the player does not know (`effectLine`). Read whether the game drops
+    effects the player does not know, and the known count Alchemy / fWortChanceValue (`known`).
+  - The roll (`create`): a d100 over Alchemy + 0.1 Intelligence + 0.1 Luck fails; one of each ingredient used either way;
+    Alchemy use 0 on success only. Read the roll and the use value at 0x59d187.
+  - The checks and their words (`create`): sNotifyMessage37 (no name), sNotifyMessage45 (no mortar), sNotifyMessage6a (fewer
+    than two), sNotifyMessage8 (no effect or failed), sPotionSuccess; the sounds `potion success` and `potion fail`. OpenMW's
+    ids; read the message ids and sounds the game uses.
+  - The potion's value (x x iAlchemyMod), weight (the ingredients' mean), look (one of the six vanilla potions by value,
+    `LOOKS`) and its record (`potionRecord`: one made before with the same name and numbers used again so they stack). Read
+    how 0x59c030 builds the ALCH record and picks its model and icon.
+  - The apparatus slots filled with the best of each kind carried (`tools`). Read how the menu fills them when an apparatus
+    is used from the inventory.
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`, `cs-ghidra/archive/r40_mcp_d.md`), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (check against `cs-ghidra/archive/r40_mcp_d.md`); the meaning of the changes `cs-ghidra/archive/r40_mcp_d.md` marks M.

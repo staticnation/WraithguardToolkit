@@ -147,6 +147,7 @@ const WgMenus={
     if(this.D) return this.D;
     if(!this._loading) this._loading=(async()=>{
       try{ let r=await Engine.call('play_data'); if(typeof r==='string') r=JSON.parse(r); this.D=r && r.items? r : null; }catch(_){ this.D=null; }
+      if(this.D && typeof WgPlayCraft==='object') WgPlayCraft.into(this.D);   // the potions, spells and enchantments the player made
       this._loading=null;
       return this.D;
     })();
@@ -627,6 +628,7 @@ const WgMenus={
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.key);
         else if(it.r.t==='BOOK' && typeof WgPlayBooks==='object') WgPlayBooks.use(it.id);
         else if((it.r.t==='ALCH' || it.r.t==='INGR') && typeof WgPlayItems==='object') WgPlayItems.use(it.key);   // drunk or eaten (95_wg_play_items.js)
+        else if(it.r.t==='APPA' && typeof WgPlayCraft==='object') WgPlayCraft.alchemy();   // the Alchemy window (95_wg_play_craft.js)
         this.draw();
       };
       return c;

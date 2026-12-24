@@ -57,7 +57,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
 | `I.UI` modes read, `UiModeChanged`, `isWindowVisible` | no modes | every window of Play | part: a window is named by Play's mode (`Rest`, `LevelUp`, `Chargen...`), not by OpenMW's window ids (`WaitDialog`, `LevelUpDialog`); Jail, Loading and LoadingWallpaper are never reported |
-| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, and the services inside a conversation | part: Alchemy, QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
+| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, Alchemy, and the services inside a conversation | part: QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
 | `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Book, Scroll, Journal, Dialogue, Trade and the services |
 | `setPauseOnMode`, `world.pause`, `isWorldPaused`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world; paused while a menu holds the world | part: the player's own step keeps its pace |
 | `setGameTimeScale` | the Lua's clock only | the game's `timescale` | in |
@@ -85,7 +85,6 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 ## What is left, by what it would unlock
 
-1. A window of its own for Alchemy in Play; the mode is ready for it (Book, Scroll and Journal have theirs).
 2. Every skill use through `I.SkillProgression`: trainers, jail, skill books, repair tools and the services.
 3. OpenMW's window ids for Play's windows, and the Jail and Loading modes.
 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.

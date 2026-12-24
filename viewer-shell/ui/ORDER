@@ -121,6 +121,7 @@
 95_wg_play_chargen.js
 95_wg_play_rest.js
 95_wg_play_items.js
+95_wg_play_craft.js
 95_wg_play_lua.js
 95_wg_play_splash.js
 95_wg_play_books.js

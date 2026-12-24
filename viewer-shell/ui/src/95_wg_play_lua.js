@@ -344,7 +344,7 @@ const WgPlayLua={
   CHARGEN:{name:'ChargenName', race:'ChargenRace', choice:'ChargenClass', quiz:'ChargenClassGenerate', result:'ChargenClassGenerate', pick:'ChargenClassPick', create:'ChargenClassCreate',
     birth:'ChargenBirth', review:'ChargenClassReview'},
   SERVICE:{barter:'Barter', training:'Training', travel:'Travel', spells:'SpellBuying', repair:'MerchantRepair'},
-  DIALOG:{MenuContents:'Container', MenuRestWait:'Rest', MenuLevelUp:'LevelUp', MenuBook:'Book', MenuScroll:'Scroll', MenuJournal:'Journal'},
+  DIALOG:{MenuAlchemy:'Alchemy', MenuContents:'Container', MenuRestWait:'Rest', MenuLevelUp:'LevelUp', MenuBook:'Book', MenuScroll:'Scroll', MenuJournal:'Journal'},
   /** The modes whose windows are up, the last on top; then the ones only scripts show. */
   own(){
     const out=[], C=typeof WgChargen==='object'? WgChargen : null, V=typeof WgPlaySvc==='object'? WgPlaySvc : null;
@@ -390,7 +390,7 @@ const WgPlayLua={
     if(m==='Interface') WgMenus.close();
     else if(m==='Dialogue') WgTalk.close();
     else if(Object.values(this.SERVICE).includes(m) || m==='Repair') WgPlaySvc.hide();
-    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && typeof WgPlayBooks==='object') WgPlayBooks.close(); else WgMenus.undialog(d); }
+    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && typeof WgPlayBooks==='object') WgPlayBooks.close(); else WgMenus.undialog(d); }
   },
   /** One of Play's own windows opened for a mode: false when Play has none, or a mod has replaced it. */
   open(m, key){
@@ -403,6 +403,7 @@ const WgPlayLua={
     if(m==='LevelUp') return !!WgPlayFight.levelMenu();
     if((m==='Book' || m==='Scroll') && o && typeof WgPlayBooks==='object') return WgPlayBooks.activate(o);
     if(m==='Journal' && typeof WgPlayBooks==='object'){ WgPlayBooks.journal(); return true; }
+    if(m==='Alchemy' && typeof WgPlayCraft==='object'){ WgPlayCraft.alchemy(); return true; }
     const svc=Object.keys(WgPlaySvc.KINDS).find(k=>this.SERVICE[WgPlaySvc.KINDS[k]]===m);
     if(svc && WgTalk.open){ WgPlaySvc.show(svc); return true; }
     if(!this._noMenu) this._noMenu=new Set();

@@ -896,7 +896,8 @@ const WgPlay={
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
     const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year, toRespawn:st.toRespawn,
-      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, quick:(this.session && this.session.quick)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : []};
+      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, quick:(this.session && this.session.quick)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : [],
+      made:typeof WgPlayCraft==='object'? WgPlayCraft.save() : null};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
   },
@@ -912,6 +913,7 @@ const WgPlay={
     for(const k of ['day','month','year','toRespawn']) if(snap[k]!=null) st[k]=snap[k];
     if(Array.isArray(snap.booksRead) && typeof WgPlayBooks==='object') for(const k of snap.booksRead) WgPlayBooks.read.add(String(k).toLowerCase());
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.load(snap.spawns);
+    if(snap.made && typeof WgPlayCraft==='object') WgPlayCraft.load(snap.made);   // the potions, spells and enchantments made
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
     if(this.session && snap.mark && Array.isArray(snap.mark.pos) && !this.session.mark) this.session.mark=snap.mark;
     if(this.session && Array.isArray(snap.quick) && snap.quick.length===10 && !this.session.quick && typeof WgQuick==='object')

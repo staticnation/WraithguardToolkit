@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Play mode: the Alchemy window** (`95_wg_play_craft.js`). Click a mortar, alembic, calcinator or retort in your pack and
+  the game's Alchemy window opens with the best of each kind you carry. Put in two to four ingredients, see the effects
+  they share (a '?' for one you don't know yet), name the potion and press Create: you can fail, and one of each
+  ingredient is used either way. A potion you make stacks with the same one made before, drinks from the pack like any
+  other and is kept with the session; success practices Alchemy. An OpenMW Lua mod's `Alchemy` mode opens the same window.
+  The potion's numbers follow OpenMW until the game's own routine is read (`TODO.md`, the Fidelity card). Test:
+  `play_craft`.
 - **Play mode: swinging doors wait for whoever is in the way, and NPCs open doors** (`95_wg_play.js`, `73_wg_scripts.js`,
   `viewcore` `world.rs`; `cs-ghidra/archive/r67_teleports.md` 3). A door turning on to someone on the side its leaf moves to
   goes no further and falls silent until they are out of the way; anyone but you whom a leaf touches turns and steps
