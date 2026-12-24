@@ -213,10 +213,16 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   followers go through doors and on travel (r52_services 6; Interventions take no followers, r67 1). A placed leveled
   creature is rolled once as its cell comes in, disabled things are not drawn, the dead clear or come back by the load
   order's delays, actors' inventory lists are rolled (`95_wg_play_spawn.js`, r65). The game never rolls a leveled item
-  placed loose in the world (r65 2).
-- **Open:** scripts of cells the player has left still run every frame (the game stops them, r67 4); Seyda Neen sends
-  283 MB of textures; the 25/5 cell cache; persistent references moving between cells; a merchant's stock is rolled
-  apart from what lies on its body; spawns not yet run on a real install.
+  placed loose in the world (r65 2). Only the scripts of the loaded cells run, the room or the 3x3 (r67 4; a left cell's
+  locals are kept), and a door or a teleport stops the looping sounds. The game's cell cache: Morrowind.ini's Exterior
+  and Interior Cell Buffer (25, at least 16; 5, at least 1), the oldest cell the ring does not want let go with the page's
+  record of it (r44_cells 1.1, `WgCellCache` in `95_wg_play_spawn.js`); a room's dead are looked at on each entry, an
+  exterior cell's when it comes into the cache. References move between cells: an NPC or creature outdoors is in the
+  square it stands in, Position and PositionCell send a thing to another cell (script_runtime 10.4), and each is drawn,
+  and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`.
+- **Open:** Seyda Neen sends 283 MB of textures; a merchant's stock is rolled apart from what lies on its body; spawns
+  and the cells' rules not yet run on a real install; the guesses in TODO.md "Play's cells" (the walk between cells, a
+  cached cell's dead, which change of cell stops the loops).
 
 ### Lua mods (Static's 5.3 answer)
 
@@ -226,8 +232,8 @@ MWSE mods have a switch too, but get only what the Preview answers (events, time
 
 ### Performance
 
-Budget: a steady frame in Balmora and Vivec, and streaming without a hitch at the border. Silent streaming is in. Open:
-the left cells' scripts and the texture load above; the first-person frame time was never profiled. Tools: the perf
+Budget: a steady frame in Balmora and Vivec, and streaming without a hitch at the border. Silent streaming is in, and the
+left cells' scripts no longer run. Open: the texture load above; the first-person frame time was never profiled. Tools: the perf
 counters in `05_wg_perf.js`, occlusion culling (`29_wg_occlusion.js`), distant land (`57_wg_distant.js`).
 
 ## 4. Ghidra questions still open for Play

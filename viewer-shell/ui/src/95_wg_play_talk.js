@@ -508,17 +508,18 @@ const WgTalk={
    *  Security or Sneak of each day that drew one, capped or not: each counts toward the level. `rand` in [0, 1). Pure. */
   sentence(bounty, mod, skills, rand){
     const days=Math.max(1, Math.floor((+bounty||0)/Math.max(1, +mod||100)));
-    const now=(skills||this.SKILLS.map(()=>30)).slice(), changes=[], gains=[];
+    const now=(skills||this.SKILLS.map(()=>30)).slice(), changes=[], gains=[], drawn=[];
     const r=rand||Math.random;
     for(let d=0; d<days; d++){
       const i=Math.min(26, Math.floor(r()*27));
       const up=i===18 || i===19;
+      drawn.push(i);
       if(up) gains.push(i);
       if(up? now[i]>=100 : now[i]<=0) continue;
       now[i]+=up? 1 : -1;
       changes.push({skill:i, up, to:now[i]});
     }
-    return {days, skills:now, changes, gains};
+    return {days, skills:now, changes, gains, drawn};
   },
   /** `printf` for the game's messages: %s and %d (and %i) in order. */
   fmt(t, ...args){ let k=0; return String(t).replace(/%[sdi]/g, ()=>String(args[k++]==null? '' : args[k-1])); },
@@ -527,10 +528,8 @@ const WgTalk={
     const S=typeof WgScripts==='object'? WgScripts : null, P=this.player();
     const mod=+this.gm.iDaysinPrisonMod>0? +this.gm.iDaysinPrisonMod : 100;
     const plan=this.sentence(bounty, mod, this.pcSkills(P));
-    // Into the same array: the fight's sheet and the scripts read it.
-    if(P){ plan.skills.forEach((v, i)=>{ P.pcSkills[i]=v; }); if(typeof WgPlayFight==='object' && WgPlayFight.jailGains) WgPlayFight.jailGains(P, plan.gains); }
     const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : null;
-    if(w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
+    if(P && this.jailSkills(P, plan)!==null && w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
     if(S){
       // Days x 24 passes of the hourly clock (cs-ghidra/archive/r52_dialogue.md 7.3), on rest's calendar.
       if(typeof WgPlayRest==='object'){
@@ -558,6 +557,15 @@ const WgTalk={
     if(S) S.say('', 'do', 'GoToJail: '+plan.days+' day'+(plan.days===1? '' : 's')+' in prison');
     this.message(lines);
     return plan;
+  },
+  /** The sentence's skills, into the same array (the fight's sheet and the scripts read it), and what the gains count toward
+   *  the level. 95_wg_play_lua.js puts the Lua's I.SkillProgression before it (source 'jail', a day at a time), and
+   *  answers null when the Lua took them. TODO(guess): the prison message still lists Play's drawn changes; whether OpenMW
+   *  words it from the skills after the handlers (TODO.md, Play's Lua guesses). */
+  jailSkills(P, plan){
+    plan.skills.forEach((v, i)=>{ P.pcSkills[i]=v; });
+    if(typeof WgPlayFight==='object' && WgPlayFight.jailGains) WgPlayFight.jailGains(P, plan.gains);
+    return true;
   },
   /** The prison marker's door as the game finds it (`WgPlay.marker`: any cell; cs-ghidra/archive/r67_teleports.md 2), else the nearest of the loaded
    *  cells, or null. */

@@ -19,6 +19,26 @@
   other and is kept with the session; success practices Alchemy. An OpenMW Lua mod's `Alchemy` mode opens the same window.
   The potion's numbers follow OpenMW until the game's own routine is read (`TODO.md`, the Fidelity card). Test:
   `play_craft`.
+- **Play mode: OpenMW Lua mods see every skill raise, OpenMW's window names and each copy of an item** (`95_wg_play_lua.js`,
+  `viewcore` `luaplay.lua`; `viewer-shell/PLAY_LUA.md`). A trainer's point, a skill book's and each day of a prison sentence
+  go to `I.SkillProgression`'s level up with their source (trainer, book, jail), and persuasion's Speechcraft, barter's
+  and a bribe's Mercantile and a repair tool's Armorer go to its skill use with OpenMW's use types, so a mod's handlers can
+  change or stop them; with OpenMW's own skill scripts off, Play raises the skill as before. Windows are reported by
+  OpenMW's ids (`WaitDialog`, `LevelUpDialog`, `Trade`...), and a sentence served is the `Jail` mode, a load screen
+  `Loading` or `LoadingWallpaper`. The copies of an item that differ (the one in use, a worn-down one, those as new) are an
+  object each, with their own condition and charge; a script's change to one, or a move of it into a container, keeps to
+  that copy. Which windows each mode has, and when the load modes start, follow OpenMW until read in its own scripts
+  (`TODO.md`). Tests: `play_lua`, `luarun` `play_gives_each_copy_its_object`, `play_raises_with_their_source_and_names_openmw_s_windows`.
+- **Play mode: cells as the game keeps them** (`73_wg_scripts.js`, `95_wg_play_spawn.js`, `95_wg_play.js`;
+  `cs-ghidra/world_and_cells.md` 2 and 4, `script_runtime.md` 10.4). Only the scripts of the room you are in, or of the
+  3x3 squares round you outdoors, run; a cell you leave keeps its things and their scripts' values, and they go on when
+  you come back. The game's cell cache sets when a cell is read again: Morrowind.ini's Exterior and Interior Cell Buffer
+  (25 and 5 unless it says otherwise), the oldest cell you left let go first, never the ones round you; so a long walk no
+  longer keeps every cell it crossed. An NPC or creature that walks into the next square is in that cell from then on, and
+  so is anything a script's Position or PositionCell sends to another cell: drawn there, its script running there, with
+  the same state. A door or a teleport stops the looping sounds, which their scripts start again. The walk between cells,
+  an outdoor cell walked back into keeping its dead, and which changes of cell stop the loops are Play's guesses until
+  read in the game (`TODO.md`). Test: `play_cells`.
 - **Play mode: swinging doors wait for whoever is in the way, and NPCs open doors** (`95_wg_play.js`, `73_wg_scripts.js`,
   `viewcore` `world.rs`; `cs-ghidra/archive/r67_teleports.md` 3). A door turning on to someone on the side its leaf moves to
   goes no further and falls silent until they are out of the way; anyone but you whom a leaf touches turns and steps

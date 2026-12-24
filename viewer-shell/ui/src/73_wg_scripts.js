@@ -44,6 +44,9 @@ const WgScripts={
   // A reference's stored placement as Position, PositionCell and SetPos rewrite it (GetStartingPos / Angle): key -> {pos, rot}.
   // The levels SetLevel gives, by the actor's id (the game keeps it on the base record).
   _startAt:new Map(), _levelSet:new Map(), _held:new Map(), _away:new Map(),   // _away: references PositionCell sent to another interior (F-03); _held: a reference's stored angles while RotateWorld has turned it (F-04)
+  // The cell a reference is in now when a script moved it to another (Position, PositionCell: `cellNow`), and the load order's
+  // reference of each one standing away from the cell that lists it, with that cell (`overlay` draws it where it is).
+  _cellNow:new Map(), _homeRef:new Map(),
   // The animation group a script plays on an object (PlayGroup, LoopGroup, openmw.animation),
   // by ref key: {group, loops, speed, at (the renderer's clock when it began), t0, ends}.
   anims:new Map(), _groups:new Map(),
@@ -296,7 +299,12 @@ const WgScripts={
       for(const g of this.globalRun.values()) this.runOne(g, null);
       // A disabled object's script runs on (it is how a lamp turns itself back on).
       // As the game (r22 row 26): a deleted reference (SetDelete) runs no script; a merely disabled one still does.
-      for(const it of this.inst.values()) if(!this.deleted.has(it.key)) this.runOne(it, it);
+      // Only the references of the cells loaded: the room indoors, the 3x3 about the grid's centre outdoors
+      // (`executeReferenceScripts` 0x48ac30, cs-ghidra/world_and_cells.md 4). A cell left keeps its references and their
+      // locals; their scripts stop, and go on when it is loaded again.
+      const on=this.scriptCells();
+      this.cellsChanged(on);
+      for(const it of this.inst.values()) if(this.runsNow(it, on)) this.runOne(it, it);
     }
     const t1=performance.now();
     if(P) P.add('mwscript', t1-t0);
@@ -992,11 +1000,23 @@ const WgScripts={
           if(!own){
             const there=typeof GameData==='object' && (GameData.interiors||[]).find(c=>String(c.name||'').toLowerCase()===want);
             if(!there){ this.say(ctx.run.script, 'warn', 'PositionCell '+(a[4]||'')+': no cell of that name is the object\'s own or an interior, so the game does nothing'); return; }
-            if(t.key){ this._away.set(t.key, there.name); this.disabled.add(t.key); this._dirtyScene=true; }
-            this.startSet(t, [this.num(a[0]), this.num(a[1]), this.num(a[2])], ((this.num(a[3])*Math.PI/180)%(2*Math.PI)+2*Math.PI)%(2*Math.PI));
+            const z=((this.num(a[3])*Math.PI/180)%(2*Math.PI)+2*Math.PI)%(2*Math.PI), to=[this.num(a[0]), this.num(a[1]), this.num(a[2])];
+            // Play: it is in that room now (0x4dc030), drawn there when the player goes in, and its script runs there.
+            if(t.key && typeof inPlayMode==='function' && inPlayMode()){
+              const r0=this._held.get(t.key) || this.rotOf(t); this._held.delete(t.key);
+              this.moveToCell(t, String(there.name).toLowerCase());
+              this.place(t, {pos:to, rot:[r0[0], r0[1], z]});
+              this.startSet(t, to, z);
+              did('PositionCell: '+(t.id||'it')+' moved to '+there.name); return;
+            }
+            if(t.key){ this._away.set(t.key, there.name); this.disabled.add(t.key); this.moveToCell(t, String(there.name).toLowerCase()); this._dirtyScene=true; }
+            this.startSet(t, to, z);
             did('PositionCell: '+(t.id||'it')+' moved to '+there.name+' (not drawn here)'); return;
           }
         }
+        // An exterior's reference goes to the square of its new position (Position 0x5062b8 by the >> 13 grid); one in a room
+        // stays there. PositionCell to its own cell does the same.
+        if(t.key){ const now=this.cellNow(t.key, (this.inst.get(t.key)||{}).cell || this.cellOfKeyNow(t.key), t.id); if(this.isGrid(now)) this.moveToCell(t, this.gridKey([this.num(a[0]), this.num(a[1])])); }
         // Its X and Y rotation kept; Z set (cs-ghidra/archive/r43_script.md 2).
         const r0=this._held.get(t.key) || this.rotOf(t); this._held.delete(t.key);
         this.place(t, {pos:[this.num(a[0]), this.num(a[1]), this.num(a[2])], rot:[r0[0], r0[1], this.num(a[3])*Math.PI/180]});
@@ -1467,9 +1487,85 @@ const WgScripts={
   here(A){
     const sc=App._scene;
     if(typeof WgPlay!=='object' || !WgPlay.on || !sc || !sc.centre || !A.key || !A.t) return true;
+    if(this.elsewhere(A.key)) return false;    // a script sent it to a cell not loaded
     if(this.sceneIx().byKey.has(A.key)) return true;
     const p=this.placed.find(q=>q.key===A.key); if(!p) return false;
     return sc.centre.kind==='int'? p.cell===String(sc.centre.name||'').toLowerCase() : !p.cell;
+  },
+  /* ---- which cell a reference is in (cs-ghidra/world_and_cells.md 2, 4; script_runtime.md 10.4) ---------------------- */
+
+  /** A cell's name as the scripts keep it: an interior's lowercased name, an exterior's "gx,gy". */
+  cellKeyOf(c){ return !c? '' : c.kind==='int'? String(c.name||'').toLowerCase() : c.gx+','+c.gy; },
+  gridKey(p){ return Math.floor((+p[0]||0)/8192)+','+Math.floor((+p[1]||0)/8192); },
+  isGrid(k){ return /^-?\d+,-?\d+$/.test(String(k==null? '' : k)); },
+  /** The cells whose references' scripts run: the scene's (Play's room, or its 3x3; the Preview's cells). Null with no scene,
+   *  and then every reference's script runs, as before there was a scene. */
+  scriptCells(){
+    const sc=App._scene, cells=sc && sc.cells; if(!cells || !cells.length) return null;
+    if(this._onScene===sc && this._onN===cells.length) return this._onCells;
+    this._onScene=sc; this._onN=cells.length;
+    return (this._onCells=new Set(cells.map(c=>this.cellKeyOf(c))));
+  },
+  /** The cells loaded changed (`scriptCells`, null meanwhile): on a change of cell that keeps none of them (a door, a teleport,
+   *  a jump), the looping sounds stop (0x48c720 with its loops-only switch, r67_teleports 4); a script starts its own again. */
+  cellsChanged(on){
+    if(!on || on===this._onSeen) return;
+    const was=this._onSeen; this._onSeen=on;
+    // TODO.md: whether 0x48c720 also runs on a 3x3 shift (0x486620); Play stops the loops only when no cell stays.
+    if(was && ![...on].some(k=>was.has(k))) for(const k of [...this.loops.keys()]) this.loopStop(k);
+  },
+  /** A thing placed by a script or a spawn, by key (an index, as the scripts ask every frame). */
+  placedOf(key){
+    if(!this.placed.length) return null;
+    if(this._plIx && this._plArr===this.placed && this._plN===this.placed.length && this._plF===this._frameN) return this._plIx.get(key)||null;
+    this._plArr=this.placed; this._plN=this.placed.length; this._plF=this._frameN;
+    this._plIx=new Map(this.placed.map(p=>[p.key, p]));
+    return this._plIx.get(key)||null;
+  },
+  /** Whether the object `id` is an NPC or a creature: one that walks over a cell's border into the next. */
+  walker(id){
+    const k=String(id||'').toLowerCase(), d=this.actorDefs.get(k); if(d) return d.tag==='NPC_' || d.tag==='CREA';
+    const a=typeof CellData==='object' && CellData.actors && CellData.actors.get(k);
+    return !!a && (a.kind==='npc' || a.kind==='crea');
+  },
+  /** The cell reference `key` is in now, as `cellKeyOf` names it; `home` the cell it was found in, `id` its object.
+   *  - Position and PositionCell move it between cells (0x50edd0 with 0x4dc030: an exterior by the new position's square,
+   *    PositionCell to the interior of that name); SetPos, Move and MoveWorld do not (script_runtime.md 10.4).
+   *  - A placed thing is in its interior, or in the exterior square it stands in.
+   *  - An NPC or creature outdoors is in the square it stands in (TODO.md: the game's walk moving a mobile between cells is
+   *    not read; 0x4dc030's callers).
+   *  - Anything else stays in the cell that lists it. */
+  cellNow(key, home, id){
+    const c=this._cellNow.get(key); if(c!=null) return c;
+    if(typeof key==='string' && key.startsWith('scr:')){
+      const p=this.placedOf(key);
+      if(p){ if(p.cell) return p.cell; const m=this.moved.get(key); return this.gridKey((m && m.pos) || p.pos || [0, 0]); }
+    }
+    const m=this.moved.get(key);
+    if(m && m.pos && this.isGrid(home) && this.walker(id)) return this.gridKey(m.pos);
+    return home;
+  },
+  /** Whether instance `it`'s script runs this frame: not deleted, and in a cell loaded (`on`, `scriptCells`; null: any). */
+  runsNow(it, on){ return !this.deleted.has(it.key) && (!on || on.has(this.cellNow(it.key, it.cell, it.id))); },
+  /** Whether a script sent reference `key` to a cell that is not loaded now. */
+  elsewhere(key){
+    const c=this._cellNow.get(key); if(c==null) return false;
+    const on=this.scriptCells(); return !!on && !on.has(c);
+  },
+  /** The scene's cell that lists reference `key`, or null. */
+  sceneCellOf(key){
+    for(const c of (App._scene && App._scene.cells)||[]) for(const r of c.refs||[]) if(r && r.key===key) return {c, r};
+    return null;
+  },
+  /** The scene's cell that lists reference `key`, by `cellKeyOf`'s name, or ''. */
+  cellOfKeyNow(key){ const at=this.sceneCellOf(key); return at? this.cellKeyOf(at.c) : ''; },
+  /** A script moved reference `t` into cell `to` (`cellNow`'s name): kept, so the cell it is in now draws it and runs its script. */
+  moveToCell(t, to){
+    if(!t || t.player || !t.key || to==null) return;
+    const from=this.cellNow(t.key, (this.inst.get(t.key)||{}).cell, t.id);
+    if(!this._homeRef.has(t.key)){ const at=this.sceneCellOf(t.key); if(at) this._homeRef.set(t.key, {ref:at.r.home || at.r, home:this.cellKeyOf(at.c)}); }
+    this._cellNow.set(t.key, to);
+    if(from!==to) this._dirtyScene=true;
   },
   /** In Play, an actor standing still drops onto what is under it, as the game's gravity has it: a placed height
    *  above the ground, a step or a floor. Once for each collision world (71_wg_walk.js `_ai`), and only when that
@@ -2652,15 +2748,18 @@ const WgScripts={
    *  ones where the scripts put them, placed ones in the cell they were placed in. */
   overlay(rec){
     if(!this.on || !rec || !rec.refs) return rec;
-    const touch=this.disabled.size || this.moved.size || this.placed.length || this.anims.size;
+    const touch=this.disabled.size || this.moved.size || this.placed.length || this.anims.size || this._cellNow.size || this._homeRef.size;
     if(!touch) return rec;
     // Play keeps the disabled in the cell, undrawn: their scripts run and `Enable` finds them (95_wg_play_spawn.js).
     const keep=typeof inPlayMode==='function' && inPlayMode();
     const refs=[];
     // A group a script plays: on the reference for the renderer (18_cellpreview.js `animModel`).
     const withAnim=(r)=>{ const sp=this.anims.size? this.animSpec(r.key) : null; return sp? Object.assign({}, r, {anim:sp}) : r; };
+    const recKey=this.cellKeyOf(rec);
     for(const r0 of rec.refs){
       if(keep? this.deleted.has(r0.key) : this.disabled.has(r0.key)) continue;
+      // Play: a reference in another cell now is drawn there, not here (`cellNow`).
+      if(keep && r0.key && this.cellNow(r0.key, recKey, r0.id)!==recKey){ if(!this._homeRef.has(r0.key)) this._homeRef.set(r0.key, {ref:r0, home:recKey}); continue; }
       const r=withAnim(r0);
       const m=this.moved.get(r.key);
       if(!m){ refs.push(r); continue; }
@@ -2676,6 +2775,17 @@ const WgScripts={
       if(!isInt){ const gx=Math.floor(at[0]/8192), gy=Math.floor(at[1]/8192); if(p.cell || gx!==rec.gx || gy!==rec.gy) continue; }
       else if(p.cell!==String(rec.name||'').toLowerCase()) continue;
       refs.push(withAnim(m? Object.assign({}, p, m.pos? {pos:m.pos.slice()} : {}, m.rot? {rot:m.rot.slice()} : {}, m.scale!=null? {scale:m.scale} : {}) : p));
+    }
+    // Play: the load order's references that are in this cell now, from the cells that list them (a script's Position or
+    // PositionCell, an NPC or creature walked over the border), with their state: the same key, so the same actor.
+    if(keep && this._homeRef.size){
+      const have=new Set(refs.map(r=>r.key));
+      for(const [k, h] of this._homeRef){
+        if(h.home===recKey || have.has(k) || this.deleted.has(k) || this.cellNow(k, h.home, h.ref.id)!==recKey) continue;
+        const m=this.moved.get(k), n=Object.assign({}, h.ref, {home:h.ref});
+        if(m){ if(m.pos) n.pos=m.pos.slice(); if(m.rot) n.rot=m.rot.slice(); if(m.scale!=null) n.scale=m.scale; }
+        refs.push(withAnim(n)); have.add(k);
+      }
     }
     return Object.assign({}, rec, {refs});
   },
@@ -2820,10 +2930,13 @@ const WgScripts={
     try{ if(v.src) v.src.stop(); }catch(_){}
   },
   loopsFrame(){
-    const o=(App._scene && App._scene.origin)||[0,0];
+    const o=(App._scene && App._scene.origin)||[0,0], on=this.scriptCells();
     for(const [k, v] of this.loops){
       if(!v.pan) continue;
       if(this.disabled.has(v.t.key)){ this.loopStop(k); continue; }
+      // A reference whose cell was left: its script has stopped and would never stop the sound (TODO.md: the game's sound of
+      // a reference whose cell is still in the cache is not read; Play stops it, and the script starts it again on return).
+      if(on && v.t.key && v.t.key!=='player'){ const it=this.inst.get(v.t.key); if(it && !on.has(this.cellNow(it.key, it.cell, it.id))){ this.loopStop(k); continue; } }
       const p=this.posOf(v.t);
       try{ v.pan.positionX.value=p[0]-o[0]; v.pan.positionY.value=p[1]-o[1]; v.pan.positionZ.value=p[2]; }catch(_){ }
     }
@@ -3678,7 +3791,7 @@ const WgScripts={
     this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this._cellNow.clear(); this._homeRef.clear(); this._onSeen=null; this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

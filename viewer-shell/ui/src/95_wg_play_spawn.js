@@ -4,7 +4,10 @@
    - what is disabled is not drawn, picked or walked into, and comes back when it is enabled, in the frame it happens and
      without the scene being built again; so do things dropped, taken, summoned and placed by scripts;
    - a scripted thing whose script can disable it is held back until that script has run once, so it does not flash;
-   - the dead lie, and are cleared or live again by the load order's own delays, as their cell comes in. */
+   - the dead lie, and are cleared or live again by the load order's own delays, as their cell comes in: a room each time
+     it is entered, an exterior cell when it comes into the game's cell cache (`WgCellCache`), not when the player walks
+     back into one still cached;
+   - a reference a script sent to a cell not loaded goes from the picture at once (73_wg_scripts.js `cellNow`). */
 const WgPlaySpawn={
   points:new Map(),   // a list's reference key -> the key of what it gave, null for nothing
   held:new Map(),     // reference key -> {script, t}: drawn hidden until its script has run
@@ -184,7 +187,7 @@ const WgPlaySpawn={
     if(App._liveRefs!==live) for(const r of refs) this._asked.delete(r.key);
     return n;
   },
-  wants(ref){ const S=this.S(); return !!S && !S.disabled.has(ref.key) && !S.deleted.has(ref.key); },
+  wants(ref){ const S=this.S(); return !!S && !S.disabled.has(ref.key) && !S.deleted.has(ref.key) && !(S.elsewhere && S.elsewhere(ref.key)); },
   place(ref, model, info, origin, live, lamps){
     const R=App.R, S=this.S(), mv=S && S.moved.get(ref.key)||{}, pos=mv.pos||ref.pos;
     const m=new Float32Array(refMatrix([pos[0]-origin[0], pos[1]-origin[1], pos[2]], mv.rot||ref.rot||[0,0,0], mv.scale!=null? mv.scale : ref.scale||1));
@@ -227,7 +230,10 @@ const WgPlaySpawn={
       if((it && it.locals) || S.dead.has(h.script) || S.mwOff.has(h.script) || now-h.t>this.HOLD){ this.held.delete(key); if(!S.disabled.has(key)) show.push(key); }
     }
     for(const key of S.disabled) if(this.drawn.has(key) && !this.off.has(key)) hide.push(key);
-    for(const key of this.off.keys()) if(!S.disabled.has(key) && !this.held.has(key)) show.push(key);
+    // Sent by a script to a cell that is not loaded (PositionCell into another room): out of the picture until it is.
+    const away=k=>!!(S.elsewhere && S.elsewhere(k));
+    if(S._cellNow) for(const key of S._cellNow.keys()) if(this.drawn.has(key) && !this.off.has(key) && away(key)) hide.push(key);
+    for(const key of this.off.keys()) if(!S.disabled.has(key) && !this.held.has(key) && !away(key)) show.push(key);
     for(const [key, ref] of this.skipped) if(!this._asked.has(key) && this.wants(ref)) add.push(ref);
     const here=new Set();
     let cells=null;
@@ -361,6 +367,7 @@ const WgPlaySpawn={
     const S=this.S();
     this.rolls.delete(key); this.states.delete(key);
     S.actors.delete(key); S.moved.delete(key); S.anims.delete(key); S.inst.delete(key); S._instV++;
+    if(S._cellNow) S._cellNow.delete(key);     // back in the cell that lists it
     if(S._packed) S._packed.delete(key);
   },
   /** `scanClearRespawnCorpses` 0x4e29b0 for cell `c`: the dead past their time go or live again; a list whose spawn is gone,
@@ -421,8 +428,17 @@ const WgPlaySpawn={
   /** The cells of `sc` that were not in the scene before: their dead, then their lists. A list met disabled waits until
    *  it is enabled. */
   arrived(sc){
-    const S=this.S(), keys=new Set(), fresh=[];
-    for(const c of sc.cells||[]){ const k=this.cellKey(c); keys.add(k); if(!this._in.has(k)) fresh.push(c); }
+    const S=this.S(), keys=new Set(), fresh=[], C=typeof WgCellCache==='object'? WgCellCache : null;
+    // A walk into the next square (some cells stay) or a jump (none do: a door, a teleport, travel).
+    const walked=(sc.cells||[]).some(c=>this._in.has(this.cellKey(c)));
+    if(C) C.enter(sc);
+    for(const c of sc.cells||[]){
+      const k=this.cellKey(c); keys.add(k);
+      // New to the scene: a room is torn down when left and made again when entered (0x489050), so its dead are looked at each
+      // time; an exterior cell walked into while still in the cell cache keeps its 3D, so they are not (TODO.md: 0x485880).
+      const seen=C && C.take(k);
+      if(!this._in.has(k) && (c.kind==='int' || !walked || !C || seen)) fresh.push(c);
+    }
     this._in=keys;
     for(const c of sc.cells||[]) S.seedDisabled(c);     // a scene built before the scripts ran
     for(const c of fresh) this.scan(c);
@@ -490,6 +506,7 @@ const WgPlaySpawn={
     if(!sc.play){ if(this._scene!==sc){ this._scene=sc; sc.key=null; if(typeof schedulePreview==='function') schedulePreview(); } return; }
     if(!M || !M.D){ if(M) M.load(); return; }
     if(this._live!==App._liveRefs){ this._live=App._liveRefs; this.arrived(sc); }
+    if(typeof WgCellCache==='object') WgCellCache.ring(sc);
     this.carry();
     const lists=S.disabled.size+'/'+S.deleted.size+'/'+S.placed.length; if(lists!==this._offs){ this._offs=lists; this.lists(sc); }
     this.sync();
@@ -498,6 +515,92 @@ const WgPlaySpawn={
   /** Play left: the Preview draws its own scene. */
   end(){
     const sc=typeof App==='object' && App._scene; this._scene=this._live=null;
+    if(typeof WgCellCache==='object') WgCellCache.clear();
     if(sc && sc.play){ sc.key=null; if(typeof schedulePreview==='function') schedulePreview(); }
   },
+};
+
+/* The game's cell cache (cs-ghidra/world_and_cells.md 2.1, 2.2; archive/r44_cells.md 1.1). Morrowind.ini [General]
+   "Exterior Cell Buffer" (25, at least 16) and "Interior Cell Buffer" (5, at least 1) size two lists kept in the order the
+   cells were loaded (0x489ec0). The exterior one holds the 3x3, the ring cells loaded ahead (`GameStream`) and the cells left
+   most recently; when it is full the oldest that the ring does not want goes (0x48fa00, a plain array shift) and only then is
+   the cell unloaded (0x4bab00). In Play the page's own record of a cell (17_cell.js `CellData.cache`) goes with it, so a long
+   walk no longer keeps every cell it crossed, and a cell coming back is read again as the game reads it again. Outside Play
+   the Preview's cache is unbounded, as before. */
+const WgCellCache={
+  ext:[], int:[],        // cell keys ("gx,gy", "i:name"), oldest first
+  fresh:new Set(),       // keys put in since the scene last looked (`take`)
+  size:{ext:25, int:5},
+  dropped:0,             // cells let go this Play session (the stats)
+  _ini:false, _ringKey:'',
+  low(x){ return String(x==null? '' : x).toLowerCase(); },
+  keyOf(c){ return c.kind==='int'? 'i:'+this.low(c.name) : c.gx+','+c.gy; },
+  /** The two sizes from Morrowind.ini's text, as 0x483620 reads them: a missing key is the default, anything under the
+   *  minimum (a word reads as 0) is the minimum. */
+  sizes(text){
+    let sec='', ext=null, int=null;
+    for(const raw of String(text||'').split(/\r?\n/)){
+      const line=raw.replace(/;.*$/, '').trim(); if(!line) continue;
+      const h=/^\[(.*)\]$/.exec(line); if(h){ sec=h[1].trim().toLowerCase(); continue; }
+      if(sec!=='general') continue;
+      const m=/^([^=]+)=(.*)$/.exec(line); if(!m) continue;
+      const k=m[1].trim().toLowerCase(), v=parseInt(m[2].trim(), 10);
+      if(k==='exterior cell buffer') ext=isFinite(v)? v : 0;
+      if(k==='interior cell buffer') int=isFinite(v)? v : 0;
+    }
+    return {ext:ext==null? 25 : Math.max(16, ext), int:int==null? 5 : Math.max(1, int)};
+  },
+  async readIni(){
+    if(this._ini) return; this._ini=true;
+    try{
+      const buf=typeof VFS==='object' && VFS.read? await VFS.read('Morrowind.ini') : null;
+      if(buf) this.size=this.sizes(new TextDecoder('latin1').decode(buf));
+    }catch(_){ /* the defaults stand */ }
+  },
+  /** The cells the ring around the player wants kept: the 3x3, and the outer cells `GameStream` asked for. */
+  wanted(sc){
+    const w=new Set();
+    for(const c of (sc && sc.cells)||[]) w.add(this.keyOf(c));
+    const G=typeof GameStream==='object'? GameStream : null, ce=sc && sc.centre;
+    if(G && G.last && ce && ce.kind!=='int' && String(G.last.key||'').startsWith(ce.gx+','+ce.gy+'|')) for(const t of G.last.cells||[]) w.add(t.x+','+t.y);
+    return w;
+  },
+  /** `key` loaded into its list (once: a cell already there keeps its place), the oldest unwanted ones let go past the size. */
+  put(key, sc){
+    const list=key.startsWith('i:')? this.int : this.ext;
+    if(list.includes(key)) return false;
+    list.push(key); this.fresh.add(key);
+    const max=key.startsWith('i:')? this.size.int : this.size.ext;
+    if(list.length>max){
+      const keep=this.wanted(sc);
+      for(let i=0; i<list.length && list.length>max; ){
+        if(keep.has(list[i])){ i++; continue; }
+        this.drop(list.splice(i, 1)[0]);
+      }
+    }
+    return true;
+  },
+  /** A cell let go: the page's record of it read again next time (any review or merged-land variant too). */
+  drop(key){
+    this.fresh.delete(key); this.dropped++;
+    const C=typeof CellData==='object' && CellData.cache; if(!C) return;
+    for(const k of [...C.keys()]) if(k===key || k.startsWith(key+'|')) C.delete(k);
+  },
+  /** A Play scene stands: its cells are loaded (the 3x3, or the room; the exterior grid is kept while in a room). */
+  enter(sc){
+    if(!this._ini) this.readIni();
+    for(const c of (sc && sc.cells)||[]) this.put(this.keyOf(c), sc);
+  },
+  /** The ring's cells `GameStream` loaded ahead go into the cache as the game's loader thread puts them there. */
+  ring(sc){
+    const G=typeof GameStream==='object'? GameStream : null; if(!G || !G.last || G.last.key===this._ringKey) return;
+    this._ringKey=G.last.key;
+    const ce=sc && sc.centre; if(!ce || ce.kind==='int' || !String(G.last.key||'').startsWith(ce.gx+','+ce.gy+'|')) return;
+    for(const t of G.last.cells||[]) this.put(t.x+','+t.y, sc);
+  },
+  /** Whether `key` came into the cache since it was last looked at (and it is looked at now). */
+  take(key){ const had=this.fresh.has(key); this.fresh.delete(key); return had; },
+  has(key){ return this.ext.includes(key) || this.int.includes(key); },
+  /** Play left: the lists start empty next time; the records already read stay. */
+  clear(){ this.ext=[]; this.int=[]; this.fresh.clear(); this._ringKey=''; this.dropped=0; },
 };

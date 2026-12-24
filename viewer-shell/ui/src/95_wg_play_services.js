@@ -55,8 +55,9 @@ const WgPlaySvc={
       fp:this.fatigueTerm(A)};
   },
   /** A skill used: handed to Play's skill counter when it has one (`WgPlay.skillUse`), else kept on the player
-   *  (`skillUses[skill]`, the sum of the use values). */
-  useSkill(skill, amount){
+   *  (`skillUses[skill]`, the sum of the use values). `use` and `scale` say it as OpenMW's I.SkillProgression does (its
+   *  SKILL_USE_TYPES, and what the use value is multiplied by), for the Lua mods (95_wg_play_lua.js). */
+  useSkill(skill, amount, use, scale){
     if(!(amount>0)) return;
     if(typeof WgPlay==='object' && typeof WgPlay.skillUse==='function'){ WgPlay.skillUse(skill, amount); return; }
     const P=WgTalk.player(); if(!P) return;
@@ -165,12 +166,15 @@ const WgPlaySvc={
         r[1]=held((+r[1]||0)+o.fight); r[2]=held((+r[2]||0)+o.flee); A.rates=r;
       }
       const bribe=row[3]>0;
-      if(!o.success) this.useSkill(25, this.useValue(25, 1));
+      if(!o.success) this.useSkill(25, this.useValue(25, 1), 1, 1);
       else{
-        this.useSkill(25, this.useValue(25, 0));
+        this.useSkill(25, this.useValue(25, 0), 0, 1);
         if(bribe){
-          // The game gives Mercantile Speechcraft's failure value here, not one of its own.
-          this.useSkill(24, this.useValue(25, 1));
+          // The game gives Mercantile Speechcraft's failure value here, not one of its own. To OpenMW's Lua it is
+          // Mercantile_Bribe (1), scaled so that it is worth the same. TODO(guess): how OpenMW's persuasion calls skillUsed for
+          // a bribe (TODO.md, Play's Lua guesses).
+          const mb=this.useValue(24, 1);
+          this.useSkill(24, this.useValue(25, 1), 1, mb>0? this.useValue(25, 1)/mb : 1);
           this.addGold(-row[3]);
           if(A.items) A.items.set('gold_001', (A.items.get('gold_001')||0)+row[3]);
         }
@@ -421,7 +425,7 @@ const WgPlaySvc={
     if(!ok && !this.isCreature()){
       const h=this.haggleTarget(asked, offer);
       ok=Math.floor(this.rand()*100)<=h.target;
-      if(ok) this.useSkill(24, h.percent*this.useValue(24, 0));
+      if(ok) this.useSkill(24, h.percent*this.useValue(24, 0), 0, h.percent);
     }
     if(!this.isCreature()){
       const d=this.disposition(), by=this.gm(ok? 'iBarterSuccessDisposition' : 'iBarterFailDisposition');
@@ -533,19 +537,29 @@ const WgPlaySvc={
     if(this.gold()<price) return false;
     if(!(base<this.baseOf(P, 'attr', a, this.pc().attr[a]))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
     const m=this.merchant();
-    if(base<100) sk[i]+=1; P._gearSig=null;
-    const c=(typeof WgMenus==='object' && WgMenus.classOf && WgMenus.classOf(P)) || this.data.class || {};
-    const set=(c.minor||[]).includes(i)? 'iLevelupMajorMult' : (c.major||[]).includes(i)? 'iLevelupMinorMult' : null;
-    const counts=P.attrCount||(P.attrCount=new Array(8).fill(0));
-    if(set) P.levelProgress=(P.levelProgress|0)+this.gm(set);
-    if(rec.attribute>=0 && rec.attribute<8) counts[rec.attribute]+=this.gm(set||'iLevelupMiscMultAttriubte');
+    // The point itself, Play's or (with OpenMW's skill scripts on) the Lua's, whose own message says it. TODO(guess): the
+    // default level up handler's message and sound (TODO.md, Play's Lua guesses).
+    const own=this.trainPoint(P, i, sk, rec)!==null;
     this.addGold(-price); m.gold+=price; m.stamp=this.hours();
     const said=this.word('sNotifyMessage39', 'Your %s skill increased to %d.').replace('%s', this.skillName(i)).replace('%d', this.baseOf(P, 'skill', i, sk[i]));
     const level=(P.levelProgress|0)>=this.gm('iLevelupTotal');
     this.hide(); T.close(true);
     this.passHours(2);
+    if(!own) return true;
     const S=typeof WgScripts==='object'? WgScripts : null; if(S && S.sound) S.sound('skillraise', 1, null, 1);
     if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(said+(level? ' '+this.word('sLevelUpMsg', 'You should rest and meditate on what you have learned.') : ''), 5000);
+    return true;
+  },
+  /** The trained point: the skill and the level's counters. 95_wg_play_lua.js puts the Lua's I.SkillProgression before
+   *  it (source 'trainer'), and answers null when the Lua took it. */
+  trainPoint(P, i, sk, rec){
+    if(this.baseOf(P, 'skill', i, sk[i])<100) sk[i]+=1;
+    P._gearSig=null;
+    const c=(typeof WgMenus==='object' && WgMenus.classOf && WgMenus.classOf(P)) || this.data.class || {};
+    const set=(c.minor||[]).includes(i)? 'iLevelupMajorMult' : (c.major||[]).includes(i)? 'iLevelupMinorMult' : null;
+    const counts=P.attrCount||(P.attrCount=new Array(8).fill(0));
+    if(set) P.levelProgress=(P.levelProgress|0)+this.gm(set);
+    if(rec.attribute>=0 && rec.attribute<8) counts[rec.attribute]+=this.gm(set||'iLevelupMiscMultAttriubte');
     return true;
   },
   prepareTraining(){ this.note=''; },
@@ -793,7 +807,7 @@ const WgPlaySvc={
     if(ok){
       const c=this.condOf(id);
       this.setCondition(id, Math.min(c.max, c.now+Math.max(1, Math.trunc(this.gm('fRepairAmountMult')*(+x.quality||0)*roll))));
-      this.useSkill(1, this.useValue(1, 0));
+      this.useSkill(1, this.useValue(1, 0), 0, 1);
     }
     this._marking=this.markRepaired(id);
     if(S && S.sound) S.sound(ok? 'repair' : 'repair fail', 1, null, 1);

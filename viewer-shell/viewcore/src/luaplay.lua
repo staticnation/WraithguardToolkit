@@ -231,10 +231,21 @@ end
 
 ---------------------------------------------------------------- what an actor carries, as objects
 local function carried(owner, id) local a = S.actors[owner] return a and a.items and math.abs(tonumber(a.items[id]) or 0) or 0 end
+-- `copies`: the player's kinds whose copies are not all alike (Play's `WgCopies`), `{id: { {which, count,
+-- condition, charge, worn}... }}`; each row is an object of its own, as OpenMW keeps a copy with its own data apart.
+local function rowsOf(owner, id) local c = owner == 'player' and S.play and S.play.copies return c and c[id] or nil end
+local function copyRow(owner, id, at) for _, r in ipairs(rowsOf(owner, id) or {}) do if r[1] == at then return r end end return nil end
+-- What an object stands for now: the row's count, or the kind's.
+local function countOf(d)
+  local at = rawget(d, 'at')
+  if at == nil then return carried(rawget(d, 'owner'), rawget(d, 'id')) end
+  local r = copyRow(rawget(d, 'owner'), rawget(d, 'id'), at)
+  return r and tonumber(r[2]) or 0
+end
 local ItemData = {}
 ItemData.__index = function(d, f)
-  if f == 'count' then return carried(rawget(d, 'owner'), rawget(d, 'id'))
-  elseif f == 'gone' then return carried(rawget(d, 'owner'), rawget(d, 'id')) <= 0
+  if f == 'count' then return countOf(d)
+  elseif f == 'gone' then return countOf(d) <= 0
   elseif f == 'tag' then
     local r = S.created[rawget(d, 'id')] or hostRecord('', rawget(d, 'id'))
     local t = r and (r.recordType or r.__tag) or ''
@@ -242,10 +253,18 @@ ItemData.__index = function(d, f)
     return t
   elseif f == 'script' then local r = hostRecord('', rawget(d, 'id')) return r and r.mwscript or nil end
 end
-local function itemOf(owner, id)
-  local key = 'inv:' .. owner .. ':' .. id
-  if not S.inv[key] then S.inv[key] = setmetatable({ id = id, owner = owner, pos = { 0, 0, 0 }, lua = {} }, ItemData) end
+local function itemOf(owner, id, at)
+  local key = 'inv:' .. owner .. ':' .. id .. (at and ('\1' .. at) or '')
+  if not S.inv[key] then S.inv[key] = setmetatable({ id = id, owner = owner, at = at, pos = { 0, 0, 0 }, lua = {} }, ItemData) end
   return handle(key)
+end
+-- The objects a kind is to the scripts: one a row of copies, else the kind's one.
+local function objectsOf(owner, id)
+  local rows = rowsOf(owner, id)
+  if not rows or #rows < 2 then return { itemOf(owner, id) } end
+  local out = {}
+  for _, r in ipairs(rows) do if (tonumber(r[2]) or 0) > 0 then out[#out + 1] = itemOf(owner, id, r[1]) end end
+  return out
 end
 do
   local was = obj_of
@@ -256,24 +275,29 @@ do
   local cellWas = props.cell
   props.cell = function(d) if rawget(d, 'owner') then return nil end return cellWas(d) end
 end
-local function give(owner, id, n)
+-- `at`: from that row of copies only (the page takes that copy, with its condition).
+local function give(owner, id, n, at)
   if n == 0 then return end
   local a = actor(handle(owner))
   a.items = a.items or {}
   local now = math.max(0, carried(owner, id) + n)
   a.items[id] = now > 0 and now or nil
-  emit({ k = 'inv', key = owner, id = id, n = n })
+  local r = at ~= nil and n < 0 and copyRow(owner, id, at)
+  if r then r[2] = math.max(0, (tonumber(r[2]) or 0) + n) end
+  emit({ k = 'inv', key = owner, id = id, n = n, at = r and at or nil })
 end
 local function overInv(name, fn) local old = Inv[name] Inv[name] = function(self, ...) if S.play then return fn(self, ...) end return old(self, ...) end end
 overInv('countOf', function(self, id) return carried(rawget(self, '__owner'), low(id)) end)
-overInv('find', function(self, id) id = low(id) local o = rawget(self, '__owner') if carried(o, id) > 0 then return itemOf(o, id) end return nil end)
-overInv('findAll', function(self, id) local f = self:find(id) return f and { f } or {} end)
+overInv('find', function(self, id) id = low(id) local o = rawget(self, '__owner') if carried(o, id) > 0 then return objectsOf(o, id)[1] end return nil end)
+overInv('findAll', function(self, id) id = low(id) local o = rawget(self, '__owner') if carried(o, id) > 0 then return objectsOf(o, id) end return {} end)
 overInv('getAll', function(self, t)
   local o, ids, out = rawget(self, '__owner'), {}, {}
   local a = S.actors[o]
   for id in pairs(a and a.items or {}) do if carried(o, id) > 0 then ids[#ids + 1] = id end end
   table.sort(ids)
-  for _, id in ipairs(ids) do local h = itemOf(o, id) if S.inv[keyOf(h)].tag ~= 'LEVI' and (not t or t.objectIsInstance(h)) then out[#out + 1] = h end end
+  for _, id in ipairs(ids) do
+    for _, h in ipairs(objectsOf(o, id)) do if S.inv[keyOf(h)].tag ~= 'LEVI' and (not t or t.objectIsInstance(h)) then out[#out + 1] = h end end
+  end
   return out
 end)
 -- A container's leveled lists are rolled when it is first opened, or when a script asks (`resolve`).
@@ -287,7 +311,7 @@ local function overObj(name, fn)
   local old = Obj[name]
   Obj[name] = function(self, ...) local d = S.play and S.inv[rawget(self, '__key')] if d then return fn(self, d, ...) end return old(self, ...) end
 end
-overObj('remove', function(_, d, n) needGlobal('remove') local have = d.count give(d.owner, d.id, -math.min(have, n and math.max(0, floor(n)) or have)) end)
+overObj('remove', function(_, d, n) needGlobal('remove') local have = d.count give(d.owner, d.id, -math.min(have, n and math.max(0, floor(n)) or have), d.at) end)
 -- Part of a stack, to be moved or placed next: off its owner now.
 local function loose(d, n)
   made = made + 1
@@ -299,13 +323,25 @@ overObj('split', function(self, d, n)
   needGlobal('split')
   n = math.max(1, math.min(d.count, floor(tonumber(n) or 1)))
   if n >= d.count then return self end
-  give(d.owner, d.id, -n)
+  give(d.owner, d.id, -n, d.at)
   return handle(loose(d, n))
 end)
 overObj('moveInto', function(_, d, inv)
   needGlobal('moveInto')
   local to, n = rawget(inv, '__owner'), d.count
   if to == d.owner or n <= 0 then return end
+  local r = d.at ~= nil and copyRow(d.owner, d.id, d.at)
+  if r then
+    -- A copy goes with its condition and charge: moved as one change, not taken and given.
+    local from, dest = actor(handle(d.owner)), actor(handle(to))
+    from.items, dest.items = from.items or {}, dest.items or {}
+    local left = math.max(0, carried(d.owner, d.id) - n)
+    from.items[d.id] = left > 0 and left or nil
+    dest.items[d.id] = carried(to, d.id) + n
+    r[2] = 0
+    emit({ k = 'plMove', from = d.owner, to = to, id = d.id, n = n, at = d.at })
+    return
+  end
   give(d.owner, d.id, -n)
   give(to, d.id, n)
 end)
@@ -315,10 +351,11 @@ overObj('teleport', function(_, d, cell, pos, opt)
   local n = d.count
   if n <= 0 then return end
   local key = loose(d, n)
-  give(d.owner, d.id, -n)
+  give(d.owner, d.id, -n, d.at)
   handle(key):teleport(cell, pos, opt)
 end)
--- The condition of what is carried: Play keeps each copy's own; the Lua sees the copy in use (one object a kind).
+-- The condition of what is carried: Play keeps each copy's own. A row of copies (`copies`) has its own; a kind
+-- of one row is the copy in use.
 do
   local was = types.Item.itemData
   local function itemData(o)
@@ -327,13 +364,23 @@ do
     local r = hostRecord('', d.id) or {}
     return setmetatable({}, {
       __index = function(_, f)
+        local row = d.at ~= nil and copyRow(d.owner, d.id, d.at)
+        if row then
+          if f == 'condition' then return tonumber(row[3]) or tonumber(r.health) end
+          if f == 'enchantmentCharge' then return tonumber(row[4]) end
+        end
         if f == 'condition' then local c = d.owner == 'player' and (S.play.cond or {})[d.id] return c or d.lua.condition or tonumber(r.health) end
         if f == 'enchantmentCharge' then return d.owner == 'player' and (S.play.charge or {})[d.id] or d.lua.charge end
         if f == 'soul' then return d.lua.soul end
       end,
       __newindex = function(_, f, v)
         mayChange(handle(d.owner), 'itemData')
-        if f == 'condition' then
+        local row = d.at ~= nil and copyRow(d.owner, d.id, d.at)
+        if row and (f == 'condition' or f == 'enchantmentCharge') then
+          v = f == 'condition' and math.max(0, tonumber(v) or 0) or tonumber(v)
+          row[f == 'condition' and 3 or 4] = v
+          emit({ k = f == 'condition' and 'plCond' or 'plCharge', id = d.id, v = v, at = d.at })
+        elseif f == 'condition' then
           v = math.max(0, tonumber(v) or 0)
           d.lua.condition = v
           if d.owner == 'player' then S.play.cond = S.play.cond or {} S.play.cond[d.id] = v emit({ k = 'plCond', id = d.id, v = v }) end
@@ -352,13 +399,27 @@ end
 local function wornOf(o) local k = keyOf(o) if k == 'player' then return S.play.equipped or {} end local a = S.actors[k] return a and a.eq or {} end
 local function getEquipment(_, o, slot)
   local k, out = keyOf(o), {}
-  for _, e in ipairs(wornOf(o)) do if carried(k, e[2]) > 0 or k ~= 'player' then out[e[1]] = itemOf(k, e[2]) end end
+  for _, e in ipairs(wornOf(o)) do
+    if carried(k, e[2]) > 0 or k ~= 'player' then
+      -- Of a kind whose copies differ, the row worn.
+      local h
+      for _, r in ipairs(rowsOf(k, e[2]) or {}) do if r[5] == 1 then h = itemOf(k, e[2], r[1]) break end end
+      out[e[1]] = h or itemOf(k, e[2])
+    end
+  end
   if slot ~= nil then return out[slot] end
   return out
 end
 over(ACTORS, 'getEquipment', getEquipment)
 over(ACTORS, 'equipment', getEquipment)
-over(ACTORS, 'hasEquipped', function(_, o, item) local id = idOf(item) for _, e in ipairs(wornOf(o)) do if e[2] == id then return true end end return false end)
+over(ACTORS, 'hasEquipped', function(_, o, item)
+  local id = idOf(item)
+  -- A row of copies not worn is not equipped, though its kind is.
+  local d = type(item) == 'table' and S.inv[keyOf(item)]
+  if d and d.at ~= nil then local r = copyRow(d.owner, d.id, d.at) if r then return r[5] == 1 end end
+  for _, e in ipairs(wornOf(o)) do if e[2] == id then return true end end
+  return false
+end)
 over(ACTORS, 'setEquipment', function(_, o, eq)
   mayChange(o, 'setEquipment')
   if type(eq) ~= 'table' then error('setEquipment: a table of slots', 2) end
@@ -710,7 +771,10 @@ end
 
 ---------------------------------------------------------------- the menus
 -- `modes`: OpenMW's UI modes for what Play has open, the last on top; `windows`: the ones on screen.
-local MODE_WINDOWS = { Interface = { 'Inventory', 'Map', 'Magic', 'Stats' }, Container = { 'Container', 'Inventory' }, Companion = { 'Companion', 'Inventory' }, Barter = { 'Trade', 'Inventory' } }
+-- A mode's windows by OpenMW's ids where they are not the mode's own name (95_wg_play_lua.js MODE_WINDOWS says the same);
+-- character creation and the load screens have none.
+local MODE_WINDOWS = { Interface = { 'Inventory', 'Map', 'Magic', 'Stats' }, Container = { 'Container', 'Inventory' }, Companion = { 'Companion', 'Inventory' }, Barter = { 'Trade', 'Inventory' },
+  Rest = { 'WaitDialog' }, LevelUp = { 'LevelUpDialog' }, Jail = { 'JailScreen' }, Enchanting = { 'EnchantingDialog' }, QuickKeysMenu = { 'QuickKeys' }, Loading = {}, LoadingWallpaper = {}, MainMenu = {} }
 local MODES = { 'Interface', 'Container', 'Companion', 'MainMenu', 'Journal', 'Scroll', 'Book', 'Alchemy', 'Repair', 'QuickKeysMenu', 'Dialogue', 'Barter', 'Rest', 'SpellBuying',
   'SpellCreation', 'Travel', 'Enchanting', 'Recharge', 'Training', 'MerchantRepair', 'LevelUp', 'ChargenName', 'ChargenRace', 'ChargenBirth', 'ChargenClass', 'ChargenClassGenerate',
   'ChargenClassPick', 'ChargenClassCreate', 'ChargenClassReview', 'Loading', 'LoadingWallpaper', 'Jail', 'Merchant' }
@@ -732,7 +796,8 @@ do
     playing('_getAllowedWindows', function(mode)
       local out = {}
       local shut = S.play.shut or {}
-      for _, w in ipairs(MODE_WINDOWS[mode] or { mode }) do if not shut[w] then out[#out + 1] = w end end
+      local list = MODE_WINDOWS[mode] or (string.sub(tostring(mode), 1, 7) == 'Chargen' and {} or { mode })
+      for _, w in ipairs(list) do if not shut[w] then out[#out + 1] = w end end
       return out
     end)
     playing('_isWindowVisible', function(w) for _, x in ipairs(S.play.windows or {}) do if x == w then return true end end return false end)
@@ -863,7 +928,13 @@ local function pack_(v, deep)
 end
 local function unpack_(v)
   if type(v) ~= 'table' then return v end
-  if v['$obj'] then local k = v['$obj'] local own, id = string.match(k, '^inv:(.-):(.*)$') if own then return itemOf(own, id) end return handle(k) end
+  if v['$obj'] then
+    local k = v['$obj']
+    -- A row of copies is no longer known by its place after a load: the kind's object stands for it.
+    local own, id = string.match(k, '^inv:(.-):([^\1]*)')
+    if own then return itemOf(own, id) end
+    return handle(k)
+  end
   if v['$tf'] then local m, o = v['$tf'][1], v['$tf'][2] return setmetatable({ m = m, o = v3(o[1], o[2], o[3]) }, T) end
   if v['$table'] then local t = {} for _, p in ipairs(v['$table']) do local k = unpack_(p[1]) if k ~= nil then t[k] = unpack_(p[2]) end end return t end
   return revive(v)
@@ -1148,13 +1219,16 @@ do
     if S.play then
       local hit = json.array()
       for k in pairs(HIT) do hit[#hit + 1] = k end
-      local tags, skill, act = false, false, false
+      local tags, skill, act, raise = false, false, false, false
       for k in pairs(S.paused) do if k ~= 'play' then tags = true end end
       for _, i in ipairs(byKey.player or {}) do if not i.dead and i.handlers._onSkillUse then skill = true end end
-      -- OpenMW's playerskillhandlers.lua is what makes a use count: without it nothing would.
-      skill = skill and hasScript('scripts/omw/playerskillhandlers.lua', 'player')
+      for _, i in ipairs(byKey.player or {}) do if not i.dead and i.handlers._onSkillLevelUp then raise = true end end
+      -- OpenMW's playerskillhandlers.lua is what makes a use count, and a raise land: without it nothing would.
+      -- TODO(guess): which built-in registers _onSkillLevelUp and holds its default (TODO.md, Play's Lua guesses).
+      local handlers = hasScript('scripts/omw/playerskillhandlers.lua', 'player')
+      skill, raise = skill and handlers, raise and handlers
       for _, i in ipairs(scripts) do if not i.dead then act = true break end end
-      s.play = { paused = tags, skill = skill, hit = hit, activate = act, ui = (ifaceLocal.player or {}).UI ~= nil, scale = S.simScale }
+      s.play = { paused = tags, skill = skill, raise = raise, hit = hit, activate = act, ui = (ifaceLocal.player or {}).UI ~= nil, scale = S.simScale }
     end
     return s
   end

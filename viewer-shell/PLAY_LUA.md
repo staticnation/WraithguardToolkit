@@ -34,11 +34,11 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `inventory(o)` as objects (`type`, `recordId`, `count`, `parentContainer`), containers and NPCs too; `isResolved`, `resolve` | an id and a count | `items`; `resolve` rolls the leveled lists | part: one object a kind of item, not one a copy |
-| `item:remove`, `split`, `moveInto`, `teleport` | not on an item | `items`, a dropped reference | in |
-| `getEquipment`, `setEquipment`, `hasEquipped` | empty, nothing | `A.equipped`; an NPC's weapon and armor read | part: only the player's is changed |
-| `itemData` (condition, charge) | kept in the Lua | the condition and charge of the copy in use | part: Play keeps each copy's own (`WgCopies`), but the Lua sees only the copy in use |
-| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, eat, a repair tool (`95_wg_play_items.js`: as from the pack, `onConsume` for a potion and an ingredient) | part: no book or scroll use from the Lua (Play opens a book from the pack, but `UseItem` does not reach it yet) |
+| `inventory(o)` as objects (`type`, `recordId`, `count`, `parentContainer`), containers and NPCs too; `isResolved`, `resolve` | an id and a count | `items`; `resolve` rolls the leveled lists; the player's copies that differ (`WgCopies`: the one in use, each other condition or charge, those as new) an object each | part: a container's or an NPC's copies are one object a kind; a copy is known by its place among the others, so a load gives back the kind's object |
+| `item:remove`, `split`, `moveInto`, `teleport` | not on an item | `items`, a dropped reference; a copy's object takes that copy, and `moveInto` moves it with its condition and charge | part: a copy split off or put in the world comes as new |
+| `getEquipment`, `setEquipment`, `hasEquipped` | empty, nothing | `A.equipped`; an NPC's weapon and armor read; of the player's copies, the one worn | part: only the player's is changed |
+| `itemData` (condition, charge) | kept in the Lua | each copy's own (`WgCopies`): set on a stack of like copies, all of them; a tool's uses as its condition | in |
+| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, eat, a repair tool (`95_wg_play_items.js`: as from the pack, `onConsume` for a potion drunk and an ingredient eaten, from the pack or a script) | part: no book or scroll use from the Lua (Play opens a book from the pack, but `UseItem` does not reach it yet) |
 | `onActivated`, `onActivate`, `I.Activation`, `onTeleported`, `onQuestUpdate`, `onPlayerAdded`, `onNewGame`, `Died` | not sent | the Activate key (through `WgLua.activate`), doors, the journal | in |
 
 ## 3. Keys, the mouse and the controls
@@ -56,7 +56,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `I.UI` modes read, `UiModeChanged`, `isWindowVisible` | no modes | every window of Play | part: a window is named by Play's mode (`Rest`, `LevelUp`, `Chargen...`), not by OpenMW's window ids (`WaitDialog`, `LevelUpDialog`); Jail, Loading and LoadingWallpaper are never reported |
+| `I.UI` modes read, `UiModeChanged`, `isWindowVisible`, `getWindowsForMode` | no modes | every window of Play, by OpenMW's window ids (`WaitDialog`, `LevelUpDialog`, `Trade`...); Jail while a sentence is served, Loading under a door's bar, LoadingWallpaper under a splash picture | in (the windows of each mode are a guess until read in OpenMW's `ui.lua`: `TODO.md`) |
 | `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, Alchemy, and the services inside a conversation | part: QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
 | `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Book, Scroll, Journal, Dialogue, Trade and the services |
 | `setPauseOnMode`, `world.pause`, `isWorldPaused`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world; paused while a menu holds the world | part: the player's own step keeps its pace |
@@ -69,7 +69,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
-| `I.SkillProgression` | never called | each skill use in a fight, in casting and with locks; with OpenMW's own scripts on, they count it | part: trainers, jail, skill books, a repair tool's Armorer and the services' Speechcraft and Mercantile go straight to Play; nothing sends a raise with its source (`_onSkillLevelUp`) |
+| `I.SkillProgression` | never called | each skill use: in a fight, in casting, with locks, eating, pickpocketing, a repair tool's Armorer, persuasion's Speechcraft and a bribe's and barter's Mercantile (with OpenMW's use types); a raise with its source (`_onSkillLevelUp`): a trainer's, a skill book's, each day of a sentence. With OpenMW's own scripts on, they count it and raise it | in |
 | `I.Combat.addOnHitHandler`, the `Hit` event (weapon, ammo, sourceType, strength) | never called | melee blows and arrows on an actor a mod watches | part: armor and difficulty are already in the numbers; spells do not send it |
 | `I.Crimes.commitCrime` | missing | the witnesses, the bounty | part: `wasCrimeSeen` is an estimate, as the answer comes a frame later |
 | `activeEffects`, `activeSpells`, `spells` (add, remove, modify), `canUsePower` | empty | the effects in force, the spells known | part: Play works out the effects its magic does; adding or removing an NPC's spells is not passed on, only the player's |
@@ -85,18 +85,19 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 
 ## What is left, by what it would unlock
 
-2. Every skill use through `I.SkillProgression`: trainers, jail, skill books, repair tools and the services.
-3. OpenMW's window ids for Play's windows, and the Jail and Loading modes.
-4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
-5. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
-6. Each copy of an item as its own object to the Lua (Play already keeps each copy's condition).
+1. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
+2. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
+3. A container's and an NPC's copies as objects of their own (the player's are), and a copy keeping its condition when a
+   script puts it in the world.
 
 ## Tried with
 
 Four small scripts of our own (stats, a key, a UI mode, a save) and two real mods read from Static's folders, on OpenMW
 0.52's own built-in scripts, over a stand-in page: Heroic Vigor (health and magicka come back, and stop after a hit)
 and InventoryExtender (its inventory and container windows take the place of Play's). The tests:
-`ui/tests/editor/play_lua.test.js` and the `play_*` cases in `viewcore/src/luarun.rs`; `luacheck.rs` checks mods with
+`ui/tests/editor/play_lua.test.js` (raises, the windows and modes, copies too) and the `play_*` cases in
+`viewcore/src/luarun.rs` (`play_gives_each_copy_its_object`, `play_raises_with_their_source_and_names_openmw_s_windows`,
+and the raises' default options on OpenMW's own scripts in `play_on_openmw_s_own_scripts`); `luacheck.rs` checks mods with
 Play's player too. Not yet in the program on a real load order.
 
 ## MWSE mods: what running them would take

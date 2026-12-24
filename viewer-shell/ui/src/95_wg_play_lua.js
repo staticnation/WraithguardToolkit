@@ -9,8 +9,9 @@
      camera, the keys and mouse buttons by the game actions they mean;
    - done for them: those same things changed, menus opened and closed, a mod's window in
      place of the game's, spells and effects, the player moved, their look and controls;
-   - asked of them first, where a mod can change what happens: an activation, a skill's use
-     (OpenMW's I.SkillProgression), a blow on someone a mod watches (I.Combat);
+   - asked of them first, where a mod can change what happens: an activation, a skill's use and a
+     skill's raise by a trainer, a book or a sentence (OpenMW's I.SkillProgression), a blow on
+     someone a mod watches (I.Combat);
    - the session: what the scripts save is kept in the browser with Play's own session.
    Each mod is on or off in the Lua mods panel (the same switches as the Scripts panel's).
    A menu open or a script's pause holds the world, and the scripts run on.
@@ -228,7 +229,7 @@ const WgPlayLua={
       factions:Object.fromEntries([...new Set([...((A.factions && A.factions.keys && A.factions.keys())||[]), ...((A.facRep && A.facRep.keys())||[])])].map(k=>
         [k, [A.factions && A.factions.has(k)? (+A.factions.get(k)||0)+1 : 0, (A.facRep && A.facRep.get(k))||0, !!(A.facOut && A.facOut.has(k))]])),
       werewolf:typeof WgAI==='object' && !!WgAI.playerWerewolf,
-      equipped:this.worn(A), cond:this.conditions(A), charge:Object.fromEntries(A._charge||[]),
+      equipped:this.worn(A), cond:this.conditions(A), charge:Object.fromEntries(A._charge||[]), copies:this.copies(A),
       stance:cb.magic? 2 : cb.drawn || cb.draw? 1 : 0, ready:A.readyMagic? [A.readyMagic.kind, A.readyMagic.id] : false,
       spells:F.spellIds(A), powers:Object.fromEntries([...(A._powers||[])].filter(([, t])=>t+24>F.hours(S)).map(([k])=>[k, true])), fx:this.effects(A),
       off, shut:Object.fromEntries(Object.entries(M.allowed).filter(([, v])=>!v).map(([k])=>[k[0].toUpperCase()+k.slice(1), true])),
@@ -243,6 +244,34 @@ const WgPlayLua={
     const out={};
     for(const [id] of A.items||[]){ const h=WgMenus.item(id).health; if(h>0){ const c=WgMenus.condition(A, id, h); if(c!==h) out[id]=this.r(c); } }
     return out;
+  },
+  /** The kinds whose copies are not all alike (`WgCopies`): {id: [[which, count, condition or uses, charge, worn]...]},
+   *  each row its own object to the Lua, as OpenMW keeps a copy with its own data apart from the stack. `which` is the
+   *  row's `at` as a string ('w' the one in use, 'f' those as new, a number for the others); a kind of one row is left out
+   *  (its object is the kind's, as before). */
+  // TODO(guess): a worn copy apart from its kind's others, and a tool's uses as its condition (TODO.md, Play's Lua guesses).
+  copies(A){
+    const out={}, C=typeof WgCopies==='object'? WgCopies : null; if(!C || !A.items) return out;
+    for(const [id, n] of A.items){
+      if(Math.abs(n|0)<2 || C.whole(id)) continue;
+      const has=m=>!!(A[m] && A[m].has(id));
+      if(!(A._spare && A._spare.has(id)) && !(A.equipped && A.equipped.has(id)) && !has('_cond') && !has('_tools') && !has('_charge')) continue;
+      const rows=C.list(A, id); if(rows.length<2) continue;
+      out[id]=rows.map(x=>{ const d=x.d||{}, c=d.c!=null? d.c : d.u; return [String(x.at), x.n, c!=null? this.r(c) : null, d.q!=null? this.r(d.q) : null, x.worn? 1 : 0]; });
+    }
+    return out;
+  },
+  /** A row's `at` as the Lua sent it back. */
+  atOf(at){ at=String(at==null? '' : at); return /^\d+$/.test(at)? +at : at; },
+  /** A copy's condition (`k` 'c', or 'u' for a tool's uses) or charge ('q') set by a script: a row of several copies is
+   *  one stack's data, so all of them change (cut out and given back with it). */
+  copySet(A, id, at, k, v){
+    const C=WgCopies, r=WgMenus.item(id); at=this.atOf(at);
+    if(k==='c' && (r.t==='REPA' || r.t==='LOCK' || r.t==='PROB')) k='u';
+    if(at==='w' || at===''){ const d=Object.assign({}, C.active(A, id)||{}); d[k]=v; C.setActive(A, id, C.norm(id, d)); return; }
+    const row=C.list(A, id).find(x=>x.at===at); if(!row) return;
+    const d=Object.assign({}, row.d||{}, {[k]:v}), got=C.take(A, id, row.n, at==='f'? 'f' : row.d);
+    C.give(A, id, got.n, new Array(got.n).fill(0).map(()=>Object.assign({}, d)));
   },
   /** Whether an NPC near could see the player: asked once a second (it casts rays). */
   watched(){
@@ -353,6 +382,10 @@ const WgPlayLua={
     if(V && V.open){ const m=V.kind==='repair' && V.toolId? 'Repair' : this.SERVICE[V.kind]; if(m) out.push(m); }
     for(const d of WgMenus._dlg){ const m=this.DIALOG[d.name]; if(m) out.push(m); }
     if(C && C.menu && this.CHARGEN[C.menu]) out.push(this.CHARGEN[C.menu]);
+    // A sentence served, and a load screen: the bar alone through a door, the splash picture's at a game's start or a load.
+    // TODO(guess): when OpenMW pushes Jail, Loading and LoadingWallpaper (TODO.md, Play's Lua guesses).
+    if(this._jail>0) out.push('Jail');
+    if(typeof WgPlay==='object' && WgPlay.loadingScreen && WgPlay.loadingScreen()) out.push(typeof WgPlaySplash==='object' && WgPlaySplash.shown? 'LoadingWallpaper' : 'Loading');
     return out;
   },
   modes(){
@@ -361,14 +394,19 @@ const WgPlayLua={
     return out.concat(this.virtual.filter(m=>!out.includes(m)));
   },
   WINDOW:{Stats:'stats', Map:'map', Inventory:'inventory', Magic:'magic'},
+  /** The windows of a mode by OpenMW's window ids, where they are not the mode's own name (luaplay.lua MODE_WINDOWS says the
+   *  same). Character creation and the load screens have none a script can name. */
+  // TODO(guess): read OpenMW's scripts/omw/ui.lua windows by mode (TODO.md, Play's Lua guesses).
+  MODE_WINDOWS:{Barter:['Trade', 'Inventory'], Container:['Container', 'Inventory'], Companion:['Companion', 'Inventory'], Rest:['WaitDialog'], LevelUp:['LevelUpDialog'],
+    Jail:['JailScreen'], Enchanting:['EnchantingDialog'], QuickKeysMenu:['QuickKeys'], Loading:[], LoadingWallpaper:[], MainMenu:[]},
+  windowsOf(m){ return this.MODE_WINDOWS[m] || (m.startsWith('Chargen')? [] : [m]); },
   windows(){
     const out=[];
     for(const m of this.own()){
       if(m==='Interface') out.push(...Object.keys(this.WINDOW).filter(w=>WgMenus.allowed[this.WINDOW[w]] && !this.hidden.has(w)));
-      else out.push(m==='Barter'? 'Trade' : m);
-      if(m==='Container' || m==='Barter') out.push('Inventory');
+      else out.push(...this.windowsOf(m));
     }
-    return out;
+    return [...new Set(out)];
   },
   /** The menus' keys (`WINDOWS` of 95_wg_play_menus.js) a mod's window stands in for. */
   covers(k){ return this.live && Object.keys(this.WINDOW).some(w=>this.WINDOW[w]===k && this.hidden.has(w)); },
@@ -440,6 +478,16 @@ const WgPlayLua={
     const st=this.st();
     if(!this.answering() || !st.skill || !(skill>=0 && skill<27)) return go();
     this.event({e:'skill', i:skill, use:action|0, scale:times==null? undefined : +times});
+  },
+  /** Whether a raise goes to the scripts: OpenMW's skill scripts answer `_onSkillLevelUp` (luaplay.lua `status`). */
+  raises(){ const st=this.st(); return this.answering() && !!st.raise; },
+  /** A skill's point from a trainer, a book or a day in prison (`source` 'trainer', 'book', 'jail'): I.SkillProgression's
+   *  skillLevelUp with its handlers, whose default handler sets the skill and the level's counters and says so; else
+   *  Play's own (`go`). Null when the scripts took it. */
+  raised(go, skill, source){
+    if(!(skill>=0 && skill<27) || !this.raises()) return go();
+    this.event({e:'raise', i:skill, source});
+    return null;
   },
   /** A blow while `go` works it out: the health it takes from someone a mod's hit handler watches goes through that first. */
   blow(A, D, info, go){
@@ -527,8 +575,15 @@ const WgPlayLua={
     plDisp(e){ const A=this.A(e.key); if(A) A.disp=+e.v||0; },
     plGold(e){ const A=this.A(e.key), m=WgPlaySvc.merchants.get(e.key); if(m) m.gold=+e.v||0; else if(A) A._luaGold=+e.v||0; },
     plDown(e){ const A=this.player(); if(A) A.down=e.on? WgCombat.downFor(A) : 0; },
-    plCond(e){ WgPlaySvc.setCondition(e.id, +e.v||0); },
-    plCharge(e){ const A=this.player(); if(A) (A._charge||(A._charge=new Map())).set(e.id, +e.v||0); },
+    plCond(e){ const A=this.player(); if(e.at!=null && A) this.copySet(A, e.id, e.at, 'c', +e.v||0); else WgPlaySvc.setCondition(e.id, +e.v||0); if(WgMenus.open) WgMenus.draw(); },
+    plCharge(e){ const A=this.player(); if(!A) return; if(e.at!=null) this.copySet(A, e.id, e.at, 'q', +e.v||0); else (A._charge||(A._charge=new Map())).set(e.id, +e.v||0); },
+    /** One copy (or a row of them) moved to another holder with its condition and charge (`moveInto` of a copy's object). */
+    plMove(e){
+      const F=this.A(e.from), D=this.A(e.to), id=String(e.id).toLowerCase(); if(!F || !D || !F.items || !D.items) return;
+      const got=WgCopies.take(F, id, Math.max(0, e.n|0), this.atOf(e.at)); WgCopies.give(D, id, got.n, got.ds);
+      for(const A of [F, D]) if(A.key==='player'){ if(!A.items.get(id)) A.equipped.delete(id); WgMenus.applyGear(A); }
+      if(WgMenus.open) WgMenus.draw(); if(WgMenus._cont) WgMenus.drawContainer();
+    },
     plEquip(e){ const A=this.player(), want=new Set(e.ids); if(!A) return;
       for(const id of [...A.equipped]) if(!want.has(id)) WgMenus.unequip(id);
       for(const id of want) if(!A.equipped.has(id)) WgMenus.equip(id);
@@ -650,7 +705,11 @@ const WgPlayLua={
     const T=this;
     for(const [k, f] of Object.entries(this.FX)) WgLua.FX[k]=e=>f.call(T, e);
     // An inventory's change, a message and an activation, Play's way.
-    const inv=WgLua.FX.inv; WgLua.FX.inv=function(e){ inv.call(this, e); if(!T.live) return; const A=T.A(e.key);
+    const inv=WgLua.FX.inv; WgLua.FX.inv=function(e){
+      // A copy's own object taken from: that copy goes, with what it had.
+      const C=T.live && e.at!=null && e.n<0 && T.A(e.key);
+      if(C && C.items) WgCopies.take(C, String(e.id).toLowerCase(), -e.n, T.atOf(e.at)); else inv.call(this, e);
+      if(!T.live) return; const A=T.A(e.key);
       if(A && A.key==='player'){ if(!A.items.get(String(e.id).toLowerCase())) A.equipped.delete(String(e.id).toLowerCase()); WgMenus.applyGear(A); }
       if(WgMenus.open) WgMenus.draw(); if(WgMenus._cont) WgMenus.drawContainer(); };
     const msg=WgLua.FX.msg; WgLua.FX.msg=function(e){ if(!T.live) return msg.call(this, e); this.say('', 'do', 'message: '+e.text); WgPlay.say(String(e.text)); };
@@ -682,6 +741,16 @@ const WgPlayLua={
       this.hook(WgMenus, 'holds', go=>go() || (T.live && T.virtual.length>0));
       this.hook(WgMenus, 'toggle', go=>{ if(T.running()){ if(T.over.ui) return Promise.resolve(false); if(T.virtual.length){ T.virtual=[]; if(WgPlay.syncLook) WgPlay.syncLook(); return Promise.resolve(false); } } return go(); });
       this.hook(WgMenus, 'container', (go, o)=>{ const key=o && (o.refKey||o.key); T._target=key||null; if(!T.running() || !T.hidden.has('Container')) return go(); T.fill(key); T.virtual=['Container']; if(WgPlay.syncLook) WgPlay.syncLook(); return Promise.resolve(true); });
+    }
+    // The services' uses (Speechcraft, Mercantile, a repair tool's Armorer) and the raises with their source.
+    if(typeof WgPlaySvc==='object'){
+      this.hook(WgPlaySvc, 'useSkill', (go, skill, amount, use, scale)=>use==null? go() : T.used(go, skill, use, scale));
+      this.hook(WgPlaySvc, 'trainPoint', (go, P, i)=>T.raised(go, i, 'trainer'));
+    }
+    if(typeof WgPlayBooks==='object') this.hook(WgPlayBooks, 'point', (go, A, i)=>T.raised(go, i, 'book'));
+    if(typeof WgTalk==='object'){
+      this.hook(WgTalk, 'jailSkills', (go, P, plan)=>{ if(!T.raises()) return go(); for(const i of plan.drawn||[]) T.event({e:'raise', i, source:'jail'}); return null; });
+      this.hook(WgTalk, 'serve', go=>{ T._jail=(T._jail|0)+1; let r; try{ r=go(); }catch(e){ T._jail--; throw e; } const out=()=>{ T._jail--; }; Promise.resolve(r).then(out, out); return r; });
     }
     if(typeof WgPlaySvc==='object') this.hook(WgPlaySvc, 'merchant', go=>{ const m=go(), A=WgPlaySvc.who && WgPlaySvc.who.A; if(m && A && A._luaGold!=null){ m.gold=A._luaGold; A._luaGold=null; } return m; });
     if(typeof WgTalk==='object') this.hook(WgTalk, 'talkTo', (go, t)=>{ T._target=(t && (t.refKey||t.key))||null; return go(); });

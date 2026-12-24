@@ -184,8 +184,10 @@ const WgPlayBooks={
     this.read.add(id);
     if(!(i>=0 && i<27) || typeof WgPlayFight!=='object' || !WgPlayFight.skillUse) return false;
     const A=WgPlayFight.player && WgPlayFight.player(); if(!A || !A.pcSkills) return false;
-    return WgPlayFight.skillUse(i, Math.max(1, Math.ceil(WgPlayFight.requirement(A, i))));
+    return this.point(A, i)!==false;
   },
+  /** The book's point. 95_wg_play_lua.js puts the Lua's I.SkillProgression before it (source 'book'). */
+  point(A, i){ return WgPlayFight.skillUse(i, Math.max(1, Math.ceil(WgPlayFight.requirement(A, i)))); },
   nameOf(c){ return c.journal? 'MenuJournal' : c.scroll? 'MenuScroll' : 'MenuBook'; },
   close(){
     const c=this.cur; this.cur=null;

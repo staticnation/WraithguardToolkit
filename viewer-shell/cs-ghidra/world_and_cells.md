@@ -68,6 +68,9 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
 - Eviction (0x48fa00) runs only when the cache is full. It drops only cells not wanted by the current ring mask, oldest
   first (a plain array shift), then calls 0x4baaf0 -> 0x4bab00 to unload. So a cell is not unloaded the moment it is
   left. [open (M-H); r44_cells §1.1]
+  - App (Play, 2026-12-24): `WgCellCache` (`95_wg_play_spawn.js`) keeps the two lists with the INI sizes and lets the page's
+    record of a cell go as the game unloads it; an exterior cell walked back into while cached is not scanned for its dead
+    again (a guess until 0x485880 is read: `TODO.md`).
 - Slot states: 0 empty, 1 loaded, 2 queued, 3 being loaded by the thread, 4 finishing (attaching). The thread picks a
   state-2 slot, 3x3 first, then the 5x5 ring. [open (M-H); r44_cells §1.1]
 
@@ -213,6 +216,10 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md), [r58_open](ar
   loaded again. [settled for the stop, open (M) for the rest; r67_teleports §4]
 - Looping sounds are stopped at a change of cell (0x48c720 with its loops-only switch); a script starts its own again.
   [settled; r67_teleports §4]
+  - App (2026-12-24): the scripts run only for the scene's cells (`73_wg_scripts.js` `scriptCells`, `runsNow`), and a
+    reference is counted in the cell it is in now (`cellNow`: Position and PositionCell as 10.4 of script_runtime.md, an NPC
+    or creature outdoors by its square, a guess). The loops stop on a change that keeps no loaded cell (a guess for the
+    shift: `TODO.md`).
 
 Sources: [r67_teleports](archive/r67_teleports.md)
 

@@ -144,6 +144,40 @@ module.exports = async (t) => {
   await done([{ k: 'activate', key: 'c1', by: 'player' }]);
   t.ok(opened === 1, 'and done when they let it');
 
+  // ---- a raise with its source, and the services' uses, go to the scripts when OpenMW's skill scripts answer.
+  status = { raise: true }; await done([]);
+  { const was = A.pcSkills[8], ev = () => frames[frames.length - 1].play.events || [];
+    t.ok(w.WgPlaySvc.trainPoint(A, 8, A.pcSkills, { attribute: 4 }) === null && A.pcSkills[8] === was, 'a trainer\'s point is the scripts\'');
+    uses.length = 0; w.WgPlaySvc.useSkill(25, 3, 1, 1); w.WgPlaySvc.useSkill(24, 2, 0, 0.5);
+    t.ok(w.WgTalk.jailSkills(A, { skills: A.pcSkills.map(v => v + 1), gains: [18], drawn: [18, 0] }) === null && A.pcSkills[8] === was, 'and a sentence\'s days');
+    await tell();
+    t.ok(!uses.length && J(ev()) === J([{ e: 'raise', i: 8, source: 'trainer' }, { e: 'skill', i: 25, use: 1, scale: 1 }, { e: 'skill', i: 24, use: 0, scale: 0.5 }, { e: 'raise', i: 18, source: 'jail' }, { e: 'raise', i: 0, source: 'jail' }]),
+      'as I.SkillProgression has them: ' + J(ev()));
+    status = { raise: false }; await done([]);
+    const sec = A.pcSkills[18];
+    t.ok(w.WgTalk.jailSkills(A, { skills: A.pcSkills.map((v, i) => i === 18 ? v + 1 : v), gains: [], drawn: [18] }) === true && A.pcSkills[18] === sec + 1, 'without them a sentence is Play\'s: ' + A.pcSkills[18]);
+    status = {}; await done([]); }
+
+  // ---- OpenMW's window ids, the Jail and Loading modes.
+  t.ok(J(L.windowsOf('Rest')) === '["WaitDialog"]' && J(L.windowsOf('LevelUp')) === '["LevelUpDialog"]' && !L.windowsOf('ChargenRace').length && J(L.windowsOf('Dialogue')) === '["Dialogue"]', 'a mode\'s windows by OpenMW\'s ids');
+  L._jail = 1; t.ok(L.modes().includes('Jail') && L.windows().includes('JailScreen'), 'a sentence served is the Jail mode'); L._jail = 0;
+  { const was = w.WgPlay.loadingScreen; w.WgPlay.loadingScreen = () => true;
+    t.ok(J(L.modes()) === '["Loading"]' && !L.windows().length, 'a load screen is the Loading mode, with no window: ' + J(L.modes()));
+    w.WgPlay.loadingScreen = was; }
+
+  // ---- each copy of a kind its own object: the rows, and what the scripts do to one.
+  A.items.set('dagger', 3); A.equipped.add('dagger'); A._spare = new Map([['dagger', [{ c: 100 }]]]);
+  { const rows = L.copies(A).dagger || [];
+    t.ok(rows.length === 3 && rows[0][0] === 'w' && rows[0][4] === 1 && J(rows[1]) === '["0",1,100,null,0]' && rows[2][0] === 'f' && rows[2][1] === 1, 'one row a copy that differs: ' + J(rows));
+    t.ok(!L.copies(A).ring && !L.copies(A).p_heal, 'a kind whose copies are alike is left out'); }
+  await done([{ k: 'plCond', id: 'dagger', v: 50, at: '0' }]);
+  t.ok(A._spare.get('dagger')[0].c === 50 && A.items.get('dagger') === 3, 'that copy\'s condition: ' + J([...A._spare]));
+  await done([{ k: 'plMove', from: 'player', to: 'c1', id: 'dagger', n: 1, at: '0' }]);
+  { const C = S.actorOf(Lu.thing('c1'), true); t.ok(A.items.get('dagger') === 2 && C.items.get('dagger') === 1 && !(A._spare.get('dagger') || []).length && J(C._spare.get('dagger')) === '[{"c":50}]', 'moved with it: ' + J([...(C._spare || [])])); }
+  await done([{ k: 'inv', key: 'player', id: 'dagger', n: -1, at: 'f' }]);
+  t.ok(A.items.get('dagger') === 1 && A.equipped.has('dagger'), 'the copy taken is that one, not the one in use');
+  A.items.delete('dagger'); A.equipped.delete('dagger'); A._spare = null;
+
   // ---- god mode, and a merchant's gold set before it has traded.
   await done([{ k: 'debug', what: 'god', on: true }, { k: 'plGold', key: 'r1', v: 77 }]);
   { const hp = A.hp; S.hurt(A, 9, R, null); t.ok(A.hp === hp, 'nothing hurts the player in god mode'); }

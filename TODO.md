@@ -50,7 +50,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 
 **Items**
 - Which copy the game's RemoveItem and a sale of part of a stack take (not read); a light's time left and a filled soul
-  gem's soul (barter values lights and gems as new); a save's own conditions; Lua mods see only the copy in use.
+  gem's soul (barter values lights and gems as new); a save's own conditions; a copy a Lua mod splits off or puts in
+  the world comes as new.
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
 - Constant effect warnings (`editcore/src/verify.rs` `effect_bits_of_order`): with MGEF records in the load order, the cast
   bits (Self, Touch, Target, no magnitude, no duration) are read from the record's own flags, where the game does not keep
@@ -107,7 +108,10 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   order, not the file's (matters only past `iAutoPCSpellMax`).
 
 **World and speed**
-- Scripts of cells the player has left still run every frame; Seyda Neen sends 283 MB of textures.
+- Seyda Neen sends 283 MB of textures.
+- Cells (`73_wg_scripts.js` `cellNow`, `95_wg_play_spawn.js` `WgCellCache`; test `play_cells`): not yet seen on the real
+  install. Walk out of Seyda Neen and back, and watch a wandering NPC cross a border. Play's guesses are under "Guesses to
+  confirm or correct in Ghidra (Play's cells)" below.
 - The first-person frame rate's graphics side was never profiled.
 - The first exterior load took 22 s in the recording of 2026-12-22 (NOTES_2026-12-23): nothing measured yet. Read the Log's load
   timings from a new game to the first exterior.
@@ -213,6 +217,20 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     how 0x59c030 builds the ALCH record and picks its model and icon.
   - The apparatus slots filled with the best of each kind carried (`tools`). Read how the menu fills them when an apparatus
     is used from the inventory.
+- **Guesses to confirm or correct in Ghidra (Play's cells).** Each is in the code until its read:
+  - An NPC or creature outdoors is in the square it stands in, so a walk over a border moves it into the next cell
+    (`73_wg_scripts.js` `cellNow`, `overlay`). Find the callers of `Cell::insertReference` 0x4dc030 in the mobile's
+    movement update (around 0x5636a0 and the mobile manager), and whether a persistent actor leaves its cell's +0x30 list.
+  - An exterior cell walked back into while it is still in the cache keeps its 3D, so its dead are not looked at again
+    (`95_wg_play_spawn.js` `arrived`). Read 0x485880 (the 3x3's leading cells on a shift): does it skip a cell already
+    cached (state 1) before 0x486100 and `scanClearRespawnCorpses` 0x4e29b0? And 0x484f60 for a jump: are cached cells
+    attached (and scanned) again?
+  - A room's dead are looked at on each entry (`arrived`): read whether `cellChangeToInterior` 0x489050 attaches a room
+    found in the interior cache again (0x486100) or keeps it with its 3D.
+  - Looping sounds stop only on a change of cell that keeps none of the loaded cells (`73_wg_scripts.js` `cellsChanged`).
+    Read the callers of 0x48c720 with its loops-only switch: 0x489050 and 0x484f60 only, or also the shift in 0x486620.
+  - A looping sound of a reference whose cell was left is stopped (`loopsFrame`). Read what happens to a cached cell's 3D
+    sounds when it leaves the 3x3 (0x487210 -> 0x483410).
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`, `cs-ghidra/archive/r40_mcp_d.md`), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (check against `cs-ghidra/archive/r40_mcp_d.md`); the meaning of the changes `cs-ghidra/archive/r40_mcp_d.md` marks M.
@@ -254,6 +272,30 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `tools/mwse_api_surface.py` on a newer MWSE.
 - **OpenMW Lua mods in Play**, what is left, by what it unlocks: `viewer-shell/PLAY_LUA.md`. **MWSE in Play**: only what the
   Preview answers, behind the Lua mods panel's switch; the same file says what more would take, for Static to decide.
+- **Guesses to confirm or correct (Play's Lua: raises, windows, copies).** Each is in the code until it is read in OpenMW's
+  own scripts (`resources/vfs/scripts/omw/` of Static's install) or tried in its `luap` console:
+  - A raise goes to the Lua only with `scripts/omw/playerskillhandlers.lua` running, as a use does (`viewcore/src/luaplay.lua`
+    `status`, `raise`). Read which built-in script registers `_onSkillLevelUp` and which holds the default handler.
+  - With the Lua taking a trainer's or a book's point, its default handler says the "skill increased" line and plays
+    `skillraise`, so Play's own line is left out (`95_wg_play_services.js` `train`, `95_wg_play_books.js` `point`). Read the
+    default skill level up handler for the message and the sound.
+  - A sentence's days go to the Lua one raise each, and Play's prison message still lists the changes it drew
+    (`95_wg_play_talk.js` `serve`, `jailSkills`). Read whether OpenMW's jail screen words its message from the skills after
+    the Lua's handlers ran.
+  - The bribe's Mercantile reaches the Lua as `Mercantile_Bribe` (1), scaled to keep the game's value (Speechcraft's failure
+    value, `95_wg_play_services.js` persuasion). Read how OpenMW's persuasion calls `skillUsed` for a bribe.
+  - A mode's windows by OpenMW's ids (`95_wg_play_lua.js` `MODE_WINDOWS`, `luaplay.lua` `MODE_WINDOWS`): Rest WaitDialog,
+    LevelUp LevelUpDialog, Jail JailScreen, Enchanting EnchantingDialog, QuickKeysMenu QuickKeys, Barter Trade and Inventory;
+    none for character creation, Loading, LoadingWallpaper and MainMenu. Read `scripts/omw/ui.lua`'s table of windows by
+    mode, or `I.UI.getWindowsForMode` for each mode in `luap`.
+  - Loading is the bar alone (a door, travel), LoadingWallpaper the splash picture (a new game, a load); Jail lasts the whole
+    sentence, the walk to the prison door's load included (`95_wg_play_lua.js` `own`). Read when OpenMW's window manager
+    pushes each mode.
+  - A worn copy is an object apart from the others of its kind, and a condition set on a stack's object is every copy's
+    (`95_wg_play_lua.js` `copies`, `copySet`). Try in `luap`: equip one of two like daggers and list `findAll`; set the
+    condition of a stack of two.
+  - A repair tool's, lockpick's or probe's uses are its `itemData.condition` (`95_wg_play_lua.js` `copies`, `copySet`). Read
+    OpenMW's `types.Item.itemData` page or try it on a used lockpick.
 - **Each new OpenMW release:** its engine handlers and built-in events (`luacore::api`). When 0.52 is released:
   its `API_REVISION` (166 is RC1's) and its pages. Check with
   `WG_OPENMW_RESOURCES=<resources> cargo test -p luacore an_install -- --nocapture`.
@@ -309,8 +351,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Cells against the game (`cs-ghidra/archive/r44_cells.md`, ranked at its end)
 
-- Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
-  Preview's cell cache does not copy that. The retail INI raises them to 32 and 10 (`cs-ghidra/archive/r58_open.md` 31).
+- Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; Play copies
+  that (`95_wg_play_spawn.js` `WgCellCache`), the Preview's own cache outside Play does not. The retail INI raises them to 32 and 10 (`cs-ghidra/archive/r58_open.md` 31).
 
 ## Magic and the player against the game (`cs-ghidra/archive/r45_magic.md` section 6, `cs-ghidra/archive/r52_magic.md`)
 

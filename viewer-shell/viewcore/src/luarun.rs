@@ -1223,6 +1223,51 @@ mod tests {
         assert_eq!(of_kind(&a, "create")[0]["id"], "wg_dagger");
     }
 
+    /// The player's copies that differ (`play.copies`) are an object each: their own count, condition and charge, the worn
+    /// one equipped, a change to one going to the page with its row, and a moved one going as one change.
+    #[test]
+    fn play_gives_each_copy_its_object() {
+        let text = "local self = require('openmw.self') local T = require('openmw.types') local n = 0\n\
+            return { engineHandlers = { onFrame = function() n = n + 1 if n > 1 then return end local inv = T.Actor.inventory(self)\n\
+            local all = inv:findAll('wg_dagger') print('copies', #all, #inv:getAll(), inv:countOf('wg_dagger'))\n\
+            for _, o in ipairs(all) do print('copy', o.count, T.Item.itemData(o).condition, T.Actor.hasEquipped(self, o)) end\n\
+            local e = T.Actor.getEquipment(self, T.Actor.EQUIPMENT_SLOT.CarriedRight) print('held', T.Item.itemData(e).condition)\n\
+            T.Item.itemData(all[2]).condition = 120 print('now', T.Item.itemData(all[2]).condition, T.Item.itemData(all[1]).condition) end } }";
+        let rows = serde_json::json!({"wg_dagger": [["w", 1, 300, null, 1], ["f", 1, null, null, 0]]});
+        let (mut r, _) = playing(&[("scripts/t/p.lua", "PLAYER", text)], serde_json::json!({}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "play": {"copies": rows}}));
+        assert_eq!(texts(&a), ["copies 2 3 2", "copy 1 300 true", "copy 1 nil false", "held 300", "now 120 300"], "{a}");
+        let c = &of_kind(&a, "plCond")[0];
+        assert_eq!((c["id"].clone(), c["v"].clone(), c["at"].clone()), (serde_json::json!("wg_dagger"), serde_json::json!(120), serde_json::json!("f")), "{a}");
+
+        let text = "local world = require('openmw.world') local T = require('openmw.types') local done = false\n\
+            return { engineHandlers = { onUpdate = function() local p = world.players[1] if not p then return end local inv = T.Actor.inventory(p) local all = inv:findAll('wg_dagger')\n\
+            if #all < 2 or done then return end done = true\n\
+            local chest = world.getObjectByFormId('k1') all[2]:moveInto(T.Container.content(chest)) print('moved', inv:countOf('wg_dagger'), T.Container.content(chest):countOf('wg_dagger'))\n\
+            all[1]:remove(1) print('left', inv:countOf('wg_dagger')) end } }";
+        let (mut r, _) = playing(&[("scripts/t/g.lua", "GLOBAL", text)], serde_json::json!({}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "play": {"copies": rows}}));
+        assert_eq!(texts(&a), ["moved 1 1", "left 0"], "{a}");
+        let m = &of_kind(&a, "plMove")[0];
+        assert_eq!((m["from"].clone(), m["to"].clone(), m["n"].clone(), m["at"].clone()), (serde_json::json!("player"), serde_json::json!("k1"), serde_json::json!(1), serde_json::json!("f")), "{a}");
+        assert_eq!(of_kind(&a, "inv")[0]["at"], "w", "{a}");
+    }
+
+    /// A raise from a trainer, a book or a day in prison reaches `_onSkillLevelUp` with its source; the window ids of a
+    /// mode are OpenMW's, and character creation has none.
+    #[test]
+    fn play_raises_with_their_source_and_names_openmw_s_windows() {
+        let text = "local ui = require('openmw.ui') local done = false\n\
+            return { engineHandlers = { _onSkillLevelUp = function(id, src) print('raise', id, src) end,\n\
+            onFrame = function() if done then return end done = true print('rest', table.concat(ui._getAllowedWindows('Rest'), ','), 'barter', table.concat(ui._getAllowedWindows('Barter'), ','),\n\
+            'race', #ui._getAllowedWindows('ChargenRace'), 'loading', #ui._getAllowedWindows('Loading')) end } }";
+        let (mut r, _) = playing(&[("scripts/t/p.lua", "PLAYER", text)], serde_json::json!({}));
+        let a = step(&mut r, serde_json::json!({"dt": 0.05, "play": {"events": [{"e": "raise", "i": 8, "source": "trainer"}, {"e": "raise", "i": 18, "source": "jail"}]}}));
+        assert_eq!(texts(&a), ["raise athletics trainer", "raise security jail", "rest WaitDialog barter Trade,Inventory race 0 loading 0"], "{a}");
+        // Without OpenMW's playerskillhandlers.lua a raise would land nowhere: Play keeps its own.
+        assert_eq!(a["status"]["play"]["raise"], false, "{a}");
+    }
+
     /// A key, a mouse button, the wheel, Play's actions and a quest reach a player script; `controls`
     /// it writes move the player.
     #[test]
@@ -1280,6 +1325,7 @@ mod tests {
         let player = "local I = require('openmw.interfaces')\n\
             I.SkillProgression.addSkillUsedHandler(function(id, o) print('used', id, o.skillGain) return false end)\n\
             I.Combat.addOnHitHandler(function(a) print('hit', a.damage.health) a.damage.health = 1 end)\n\
+            I.SkillProgression.addSkillLevelUpHandler(function(id, src, o) print('raised', id, src, o.skillIncreaseValue) return false end)\n\
             return { engineHandlers = { onKeyPress = function() I.UI.addMode('Interface', { windows = { 'Map' } }) end }, eventHandlers = { UiModeChanged = function(d) print('mode', d.oldMode, d.newMode) end } }";
         let global = "local I = require('openmw.interfaces') local T = require('openmw.types') I.Activation.addHandlerForType(T.Container, function(o) print('touched', o.recordId) return false end) return {}";
         let extra = [("scripts/t/p.lua".to_string(), player.to_string()), ("scripts/t/g.lua".to_string(), global.to_string())];
@@ -1289,11 +1335,12 @@ mod tests {
         let mut r = runner();
         let a: serde_json::Value = serde_json::from_str(&r.call("__wg_start", &with_state(&start, Some(&state))).unwrap()).unwrap();
         assert!(a["log"].as_array().unwrap().iter().all(|l| l["kind"] != "error"), "{}", a["log"]);
-        assert_eq!((a["status"]["play"]["skill"].clone(), a["status"]["play"]["hit"].clone()), (serde_json::json!(true), serde_json::json!(["player"])));
+        assert_eq!((a["status"]["play"]["skill"].clone(), a["status"]["play"]["raise"].clone(), a["status"]["play"]["hit"].clone()), (serde_json::json!(true), serde_json::json!(true), serde_json::json!(["player"])));
         let a = step(&mut r, serde_json::json!({"dt": 0.05, "keys": [{"code": 16, "down": true, "symbol": "m"}],
-            "play": {"events": [{"e": "skill", "i": 20, "use": 0}, {"e": "hit", "id": 1, "key": "player", "by": "k2", "hp": 9}]}}));
+            "play": {"events": [{"e": "skill", "i": 20, "use": 0}, {"e": "hit", "id": 1, "key": "player", "by": "k2", "hp": 9},
+                {"e": "raise", "i": 18, "source": "jail"}, {"e": "raise", "i": 0, "source": "jail"}, {"e": "raise", "i": 5, "source": "book"}]}}));
         let t = texts(&a);
-        for want in ["used acrobatics 2", "mode nil Interface", "hit 9"] {
+        for want in ["used acrobatics 2", "mode nil Interface", "hit 9", "raised security jail 1", "raised block jail -1", "raised longblade book 1"] {
             assert!(t.iter().any(|x| x == want), "{want}: {t:?}");
         }
         assert_eq!(of_kind(&a, "plModes")[0]["modes"], serde_json::json!(["Interface"]));

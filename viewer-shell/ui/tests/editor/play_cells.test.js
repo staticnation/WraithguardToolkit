@@ -1,0 +1,119 @@
+/* Play's cells (src/73_wg_scripts.js `scriptCells`, `cellNow`, `runsNow`, `overlay`, `cellsChanged`; src/95_wg_play_spawn.js
+   `WgCellCache`, `arrived`; cs-ghidra/world_and_cells.md 2 and 4, script_runtime.md 10.4): the scripts of a cell left stop
+   and keep their locals; an NPC that walked over the border, and what a script's Position or PositionCell sent to another
+   cell, is drawn in the cell it is in now; the looping sounds stop at a jump; the cell cache's sizes from Morrowind.ini, the
+   oldest cell the ring does not want let go with the page's record of it; a room's dead looked at on each entry, an exterior
+   cell's only when it comes into the cache. */
+'use strict';
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async (t) => {
+  const SRC = path.join(__dirname, '..', '..', 'src');
+  const load = (ctx, f) => vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8').replace(/^const (\w+)=/mg, 'var $1='), ctx);
+  const ctx = { console, Math, JSON, Map, Set, Object, Array, String, Number, Infinity, isFinite, Error, parseInt, Promise,
+    performance: { now: () => 0 }, localStorage: { getItem: () => null, setItem() {} }, $: () => null, setTimeout: () => 0,
+    inPlayMode: () => true,
+    CellData: { actors: new Map(), cache: new Map() },
+    App: { _scene: null, R: { cam: { tx: 0, ty: 0, tz: 0, dist: 1, az: 0, el: 0 } } } };
+  vm.createContext(ctx);
+  load(ctx, '73_wg_scripts.js');
+  load(ctx, '95_wg_play_spawn.js');
+  const S = ctx.WgScripts, C = ctx.WgCellCache;
+  S.say = () => {}; S.on = true;
+  const ext = (gx, gy, refs) => ({ kind: 'ext', gx, gy, refs: refs || [] });
+
+  // ---- which scripts run: the cells of the scene, none before there is one
+  const a = { key: 'a', id: 'lamp', cell: '0,0' }, b = { key: 'b', id: 'lamp', cell: '5,5' }, c = { key: 'c', id: 'lamp', cell: 'cave' };
+  t.ok(S.scriptCells() === null && S.runsNow(b, S.scriptCells()), 'no scene: every script runs, as before');
+  ctx.App._scene = { cells: [ext(0, 0), ext(1, 0)] };
+  let on = S.scriptCells();
+  t.ok(on.has('0,0') && on.has('1,0') && on.size === 2, "the scene's cells: " + [...on].join(';'));
+  t.ok(S.runsNow(a, on) && !S.runsNow(b, on) && !S.runsNow(c, on), "a cell left (and a room not entered) runs no script");
+  S.deleted.add('a'); t.ok(!S.runsNow(a, on), 'a deleted reference never runs'); S.deleted.delete('a');
+  ctx.App._scene = { cells: [{ kind: 'int', name: 'Cave', refs: [] }] };
+  on = S.scriptCells();
+  t.ok(S.runsNow(c, on) && !S.runsNow(a, on), 'indoors: the room alone');
+
+  // ---- which cell a reference is in now
+  S.actorDefs.set('guard', { tag: 'NPC_' });
+  S.moved.set('g', { pos: [5 * 8192 + 10, 100, 0] });
+  t.ok(S.cellNow('g', '0,0', 'guard') === '5,0', 'an NPC outdoors is in the square it stands in');
+  S.moved.set('l', { pos: [5 * 8192 + 10, 100, 0] });
+  t.ok(S.cellNow('l', '0,0', 'lamp') === '0,0', 'SetPos does not move a thing between cells');
+  S.moved.set('gi', { pos: [5 * 8192 + 10, 100, 0] });
+  t.ok(S.cellNow('gi', 'cave', 'guard') === 'cave', 'one indoors stays in its room');
+  S.placed.push({ key: 'scr:1', id: 'rat', pos: [8192 * 2 + 1, -1, 0], cell: '' }, { key: 'scr:2', id: 'rat', pos: [0, 0, 0], cell: 'cave' });
+  t.ok(S.cellNow('scr:1', '', 'rat') === '2,-1' && S.cellNow('scr:2', '', 'rat') === 'cave', 'a placed thing: its square, or its room');
+
+  // ---- moved to another cell: drawn there, gone from the one that lists it, its script with it
+  ctx.App._scene = { cells: [ext(0, 0, [{ key: 'd', id: 'chest', pos: [1, 1, 0] }]), ext(1, 0)] };
+  S.moveToCell({ key: 'd', id: 'chest' }, 'vivec, arena');
+  t.ok(S._cellNow.get('d') === 'vivec, arena' && S._homeRef.get('d').home === '0,0', 'PositionCell: the room it is in now, and the cell that lists it');
+  t.ok(S.elsewhere('d') && !S.runsNow({ key: 'd', id: 'chest', cell: '0,0' }, S.scriptCells()), 'not loaded: out of the picture, its script stopped');
+  const room = S.overlay({ kind: 'int', name: 'Vivec, Arena', refs: [] });
+  t.ok(room.refs.some(r => r.key === 'd'), 'the room draws it when the player goes in');
+  t.ok(!S.overlay(ext(0, 0, [{ key: 'd', id: 'chest', pos: [1, 1, 0] }])).refs.some(r => r.key === 'd'), 'its own cell no longer does');
+  ctx.App._scene = { cells: [{ kind: 'int', name: 'Vivec, Arena', refs: room.refs }] };
+  t.ok(!S.elsewhere('d') && S.runsNow({ key: 'd', id: 'chest', cell: '0,0' }, S.scriptCells()), 'there, its script runs');
+
+  const home = ext(0, 0, [{ key: 'g', id: 'guard', pos: [10, 10, 0] }]);
+  S.moved.set('g', { pos: [8192 + 50, 20, 0], rot: [0, 0, 1] });
+  t.ok(!S.overlay(home).refs.some(r => r.key === 'g'), 'an NPC that walked over the border leaves the cell that lists it');
+  const next = S.overlay(ext(1, 0)).refs.find(r => r.key === 'g');
+  t.ok(next && next.pos.join() === '8242,20,0' && next.home && next.home.pos.join() === '10,10,0', 'and is in the next, where it stands, its state the same key');
+  ctx.inPlayMode = () => false;
+  t.ok(S.overlay(home).refs.some(r => r.key === 'g'), 'outside Play the Preview draws it where the load order lists it');
+  ctx.inPlayMode = () => true;
+
+  // ---- the looping sounds at a change of cell
+  const stopped = [];
+  const loop = k => S.loops.set(k, { src: { stop() { stopped.push(k); } }, t: { key: k.split('|')[0] } });
+  S._onSeen = null;
+  S.cellsChanged(new Set(['0,0', '1,0']));
+  loop('x|fire'); S.cellsChanged(new Set(['1,0', '2,0']));
+  t.ok(!stopped.length && S.loops.has('x|fire'), 'a walk into the next square keeps them');
+  S.cellsChanged(new Set(['cave']));
+  t.ok(stopped.join() === 'x|fire' && !S.loops.size, 'a door or a teleport stops them');
+
+  // ---- the cache's sizes, as Morrowind.ini gives them
+  const ini = s => JSON.stringify(C.sizes(s));
+  t.ok(ini('') === '{"ext":25,"int":5}', 'none given: 25 and 5');
+  t.ok(ini('[General]\nExterior Cell Buffer=32\r\nInterior Cell Buffer=10\n') === '{"ext":32,"int":10}', "the retail INI's 32 and 10");
+  t.ok(ini('[General]\nexterior cell buffer = 4\nInterior Cell Buffer=0') === '{"ext":16,"int":1}', 'under the minimum: 16 and 1');
+  t.ok(ini('[Weather]\nExterior Cell Buffer=40') === '{"ext":25,"int":5}', 'only [General] counts');
+
+  // ---- the cells kept, the oldest unwanted let go with the page's record
+  C.clear(); C.size = { ext: 16, int: 2 }; C._ini = true;
+  const grid = (cx, cy) => { const cells = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) cells.push(ext(cx + x, cy + y)); return { cells, centre: ext(cx, cy) }; };
+  ctx.CellData.cache.set('-1,-1', {}); ctx.CellData.cache.set('-1,-1|rv', {}); ctx.CellData.cache.set('9,9', {});
+  C.enter(grid(0, 0));
+  t.ok(C.ext.length === 9 && C.fresh.size === 9, 'the 3x3 is loaded');
+  C.enter(grid(1, 0)); C.enter(grid(2, 0));
+  t.ok(C.ext.length === 15 && !C.dropped, 'cells left stay while there is room');
+  const sc = grid(3, 0); C.enter(sc);
+  t.ok(C.ext.length === 16 && C.dropped === 2 && C.ext[0] === '1,-1' && !C.has('-1,-1') && !C.has('0,-1') && C.has('-1,0'), 'full: the oldest loaded go first: ' + C.ext.slice(0, 3).join(';'));
+  t.ok(!ctx.CellData.cache.has('-1,-1') && !ctx.CellData.cache.has('-1,-1|rv') && ctx.CellData.cache.has('9,9'), "the page's record goes with it, its variants too");
+  t.ok(sc.cells.every(x => C.has(C.keyOf(x))), 'the 3x3 is never let go');
+  ctx.GameStream = { last: { key: '3,0|8', cells: [{ x: 5, y: -1 }, { x: 5, y: 0 }, { x: 5, y: 1 }] } };
+  C.ring(sc);
+  t.ok(C.has('5,0') && C.fresh.has('5,0') && C.ext.length === 16, 'the ring loaded ahead is cached, the oldest let go for it');
+  C.enter({ cells: [{ kind: 'int', name: 'A' }] }); C.enter({ cells: [{ kind: 'int', name: 'B' }] }); C.enter({ cells: [{ kind: 'int', name: 'C' }] });
+  t.ok(C.int.join() === 'i:b,i:c', 'rooms: their own list, ' + C.int.join());
+  t.ok(C.ext.length === 16, 'and the exterior grid is kept while in a room');
+
+  // ---- whose dead are looked at as a scene stands
+  const P = ctx.WgPlaySpawn, scanned = [];
+  P.S = () => ({ seedDisabled() {} }); P.scan = c => scanned.push(P.cellKey(c)); P.lists = () => 0;
+  C.clear(); C.size = { ext: 16, int: 5 }; P._in = new Set();
+  P.arrived(grid(0, 0)); t.ok(scanned.length === 9, 'the first scene: all nine');
+  scanned.length = 0; P.arrived(grid(1, 0));
+  t.ok(scanned.sort().join() === '2,-1,2,0,2,1', 'a walk east: the three new cells, fresh in the cache: ' + scanned.join(';'));
+  scanned.length = 0; P.arrived(grid(0, 0));
+  t.ok(!scanned.length, 'walking back into cells still cached: their dead are not looked at again');
+  scanned.length = 0; P.arrived({ cells: [{ kind: 'int', name: 'Cave' }], centre: { kind: 'int', name: 'Cave' } });
+  P.arrived(grid(0, 0)); P.arrived({ cells: [{ kind: 'int', name: 'Cave' }], centre: { kind: 'int', name: 'Cave' } });
+  t.ok(scanned.filter(k => k === 'i:cave').length === 2 && scanned.filter(k => k !== 'i:cave').length === 9,
+    'a room each time it is entered, and the grid after a door: ' + scanned.join(';'));
+};
