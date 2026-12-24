@@ -985,6 +985,11 @@
   undo note beside a tes3cmd backup (`name.bak-<stamp>.tes3cmd.json`, `UNDO_NOTE`), which is never listed as a backup
   of its own. Tests in `backups.rs`.
 
+- **Play mode: the race menu opens again in a new game** (`73_wg_scripts.js`). EnableNameMenu, EnableRaceMenu, the other
+  character-creation menus, EnableInventoryMenu and its kind, and the fighting, magic and jumping switches all fell through
+  to EnableTeleporting since the teleport switch was added between them, so a new game's CharGen scripts opened no menu and
+  the inventory stayed locked. Each call reaches Play's character creation again. Test: `scripts_chargen_calls`.
+
 ### Added
 
 - **`change_program_settings` changes the language, the theme and the Setup page's text fields** (Static, 2026-12-21):

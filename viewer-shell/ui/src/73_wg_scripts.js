@@ -1277,12 +1277,13 @@ const WgScripts={
       case 'enablenamemenu': case 'enableracemenu': case 'enableclassmenu': case 'enablebirthmenu': case 'enablestatreviewmenu':
       case 'enablestatsmenu': case 'enableinventorymenu': case 'enablemagicmenu': case 'enablemapmenu': case 'enableplayerfighting':
       case 'disableplayerfighting': case 'enableplayermagic': case 'disableplayermagic': case 'enableplayerjumping': case 'disableplayerjumping':
-      // Mark, Recall and the Interventions refused, or not (the game's one byte for it: cs-ghidra/archive/r52_misc.md 6).
-      case 'enableteleporting': if(typeof WgChargen==='object') WgChargen.off.delete('teleport'); did('EnableTeleporting'); return;
-      case 'disableteleporting': if(typeof WgChargen==='object') WgChargen.off.add('teleport'); did('DisableTeleporting'); return;
       case 'enableplayerviewswitch': case 'disableplayerviewswitch': case 'enablevanitymode': case 'disablevanitymode': case 'enablerest':
         if(typeof WgChargen==='object') WgChargen.script(fn);
         did(fn); return;
+      // Mark, Recall and the Interventions refused, or not (the game's one byte for it: cs-ghidra/archive/r52_misc.md 6).
+      // Kept after the chargen calls above, never between them: the menus' labels fell through to EnableTeleporting there.
+      case 'enableteleporting': if(typeof WgChargen==='object') WgChargen.off.delete('teleport'); did('EnableTeleporting'); return;
+      case 'disableteleporting': if(typeof WgChargen==='object') WgChargen.off.add('teleport'); did('DisableTeleporting'); return;
     }
     this.unknown(ctx.run.script, fn);
   },
