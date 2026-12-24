@@ -41,8 +41,6 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   the enchantment mark on a magic item's HUD slot is not drawn.
 - The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
   prompt on drop.
-- Two menus at once (`duet_plans/REVIEW.md` 17): one Esc can still close two things (Menu Mode no longer opens under a
-  video, the death panel, a MessageBox, the console or Options).
 - Options (`95_wg_play_options.js`): the main menu behind it (New, Save, Load, Credits, Exit); separate voice and
   footsteps volumes; the console-only commands (coc, coe, tgm, tcl, ra and the rest) and the console's own window place.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
@@ -179,6 +177,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The console (`95_wg_play_options.js` `run`): a value printed as "Name >> value", and the functions taken as answering
     one (`answers`: every Get..., the On... and Is... tests). Read the console's run path (MenuConsole's Enter handler,
     found through `ui_registerID` 0x58df10's caller for "MenuConsole") for how it prints a result and picks a reference.
+  - A script's ForceGreeting or a guard's arrest while Menu Mode, a modal dialog (MessageBox, Container, rest, quick keys),
+    a video or a load screen is up (`95_wg_play_talk.js` `held`, `later`): the dialogue waits until they are shut, the
+    newest one kept. Read ForceGreeting (op 0x10E8, case 0x509f09) and `MACT::greeting` 0x529260 for what they do when a
+    menu is up: open the dialogue over it, shut Menu Mode first, wait, or drop it. The same for the arrest's greeting.
+  - Esc with a Container or another modal dialog over Menu Mode (`95_wg_play_menus.js` `_key`, `over`): it shuts nothing.
+    Read the menus' Esc handling (the main loop's key test for Esc, near `ui_registerID` 0x58df10's callers for
+    "MenuContents" and "MenuInventory") for whether Esc shuts the container, Menu Mode, both or neither.
 - **Guesses to confirm or correct in Ghidra (doors).** Each is in the code until its read (`95_wg_play.js`):
   - How near a leaf touches a body (`DOOR_BODY`, 24 units round the box, a body 128 tall). Read the collision of a moving
     door with an actor in `VsMovingActivators` 0x551af0: the actor's box or radius it uses.

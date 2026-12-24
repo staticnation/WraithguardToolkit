@@ -1042,6 +1042,11 @@ const WgMenus={
   /** What keeps Menu Mode from opening or shutting now: a video playing, the death panel, a message box with buttons (a
    *  script's or the dialogue's), the console, Options. The game takes one menu's input at a time (duet_plans/REVIEW.md 17); a
    *  string says which, '' for none. */
+  /** Whether something stands over Menu Mode and takes the keys: a modal dialog (MessageBox, Container, rest, quick keys)
+   *  or a video. */
+  over(){ return this._dlg.length>0 || !!(typeof WgVideo==='object' && WgVideo._cur); },
+  /** A Lua mod's own window open over the game's (95_wg_play_lua.js `virtual`): its Esc comes first. */
+  modOver(){ const L=typeof WgPlayLua==='object'? WgPlayLua : null; return !!(L && L.virtual && L.virtual.length && (!L.running || L.running())); },
   blocked(){
     if(typeof WgVideo==='object' && WgVideo._cur) return 'video';
     const seen=id=>{ const el=document.getElementById(id); return !!el && !el.hidden && el.style.display!=='none'; };
@@ -1214,14 +1219,17 @@ const WgMenus={
       const b=button();
       if(!WgPlay.on || b<0 || e.button!==b || !(e.buttons&[1, 4, 2][b])) return;
       const inUi=e.target && e.target.closest && e.target.closest('#wgPlayCard, #wgTalk, .wg-dlg-back, header, #toolbar');
-      if(inUi) return;
+      if(inUi || this.over()) return;
       e.preventDefault(); e.stopPropagation();
       if(!this.tooSoon(e)) this.toggle();
     };
     this._cm=e=>{ if(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started) e.preventDefault(); };
     this._key=e=>{
       const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA')) return;
-      if(e.code==='Escape' && this.open){ e.preventDefault(); e.stopPropagation(); this.close(); return; }
+      // One key, one window: what stands over Menu Mode takes it (a book or the journal before this listener, a dialog, a
+      // mod's own window or a video after it), and Esc shuts only the windows, never them and what is over them too.
+      if(e.defaultPrevented || this.over()) return;
+      if(e.code==='Escape' && this.open && !this.modOver()){ e.preventDefault(); e.stopImmediatePropagation(); this.close(); return; }
       const code=(typeof WgPlay==='object' && WgPlay.codeOf)? WgPlay.codeOf('menu') : null;
       if(code && e.code===code && !e.repeat){ e.preventDefault(); if(!this.tooSoon(e)) this.toggle(); }
     };

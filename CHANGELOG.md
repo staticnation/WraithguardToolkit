@@ -1033,6 +1033,13 @@
   to EnableTeleporting since the teleport switch was added between them, so a new game's CharGen scripts opened no menu and
   the inventory stayed locked. Each call reaches Play's character creation again. Test: `scripts_chargen_calls`.
 
+- **Play mode: one window at a time** (`95_wg_play_menus.js` `_key`, `95_wg_play_talk.js` `talkTo`; `duet_plans/REVIEW.md`
+  17). One Esc now shuts only the topmost thing: a book read from the inventory, a Lua mod's own window or a video no
+  longer takes Menu Mode down with it, and with a container or a message box over Menu Mode, Esc and the menu key leave
+  Menu Mode alone. A script's ForceGreeting or a guard's arrest that comes while Menu Mode, a dialog, a video or a load
+  screen is up waits until they are shut, so the dialogue no longer opens under them where it could not be clicked.
+  Whether the game waits too is not read yet (`TODO.md`). Test: `play_one_window`.
+
 ### Added
 
 - **`change_program_settings` changes the language, the theme and the Setup page's text fields** (Static, 2026-12-21):

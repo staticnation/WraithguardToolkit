@@ -229,6 +229,8 @@ const WgTalk={
    *  `opt.arrest`: a guard reaching the player. */
   async talkTo(t, opt){
     if(this.open || this._busy) return false;
+    // Not under Play's windows: a script's ForceGreeting or a guard's arrest waits until they are shut (a guess, TODO.md).
+    if(this.held()){ this.later(t, opt); return false; }
     const who=this.speakerOf(t);
     if(!who) return false;
     if(this.refusal(who.A)) return false;
@@ -408,7 +410,27 @@ const WgTalk={
     this.close(); return true;
   },
   /** The window closed: the world goes on; a jail sentence given in it runs now. */
+  /** Whether a window of Play's is up that the dialogue would open under: Menu Mode or a modal dialog, a video, a load. */
+  held(){
+    return !!((typeof WgMenus==='object' && WgMenus.holds()) || (typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers())
+      || (typeof WgPlay==='object' && WgPlay.loadingScreen && WgPlay.loadingScreen()));
+  },
+  _later:null,
+  /** A greeting asked for while `held()`: the newest kept, tried again until the windows are shut or Play is left. */
+  later(t, opt){
+    this._later={t, opt};
+    if(this._laterTimer || typeof setTimeout!=='function') return;
+    const again=()=>{
+      this._laterTimer=0;
+      const w=this._later; if(!w) return;
+      if(!(typeof WgPlay==='object' && WgPlay.on)){ this._later=null; return; }
+      if(this.held() || this.open || this._busy){ this._laterTimer=setTimeout(again, 250); return; }
+      this._later=null; this.talkTo(w.t, w.opt);
+    };
+    this._laterTimer=setTimeout(again, 250);
+  },
   close(quiet){
+    if(quiet){ this._later=null; if(this._laterTimer){ clearTimeout(this._laterTimer); this._laterTimer=0; } }
     // The box of its own (the jail's days) goes too.
     const box=typeof document==='object'? document.getElementById('wgTalkMsg') : null;
     if(box && !box.hidden){ box.hidden=true; this._msg=false; this.open=false; }
