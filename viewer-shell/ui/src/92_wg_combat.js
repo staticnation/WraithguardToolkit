@@ -1,16 +1,16 @@
-/* Wraithguard: a melee fight in the Preview as the unpatched Morrowind.exe runs it (viewer-shell/cs-ghidra/r10.md, r38.md).
+/* Wraithguard: a melee fight in the Preview as the unpatched Morrowind.exe runs it (viewer-shell/cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md).
    An actor with a target (73_wg_scripts.js `enemyAdd`, `retarget`) is moved and swung here each step (`step`):
    - reach: the weapon's reach (at least 1) x fCombatDistance (128); bare-handed, or a creature with no weapon,
      fHandToHandReach (0.7) x 128. In reach when the height between them is under it and the distance less half of each
      body is under it. Out of reach it runs at the target when more than 128 away across the ground, else walks; in reach
      it stands and faces it (the game's strafing, a few frames at a time, is left out);
    - when to swing: a timer that runs while it is ready; past its threshold a new one is drawn, fCombatDelayNPC (or
-     ...Creature) + min(rand%100 x 0.01, 0.9), and it swings once the timer is past that too (r38.md 1: about 0.8 s);
+     ...Creature) + min(rand%100 x 0.01, 0.9), and it swings once the timer is past that too (cs-ghidra/archive/r38.md 1: about 0.8 s);
    - which swing: with a weapon its three attacks ranked by least + most, the best 81%, the middle 10%, the worst 9%;
      bare-handed, an even third each; a creature its three attacks by thirds;
    - how hard: s = min(1, 0.1 + rand%100 x 0.01), held until the time / the weapon's speed reaches s or the swing's Max
      Attack key, whichever is first;
-   - at the release (r38.md 3): still in reach and in front, the hit roll; a hit, the defender's block if it has a shield;
+   - at the release (cs-ghidra/archive/r38.md 3): still in reach and in front, the hit roll; a hit, the defender's block if it has a shield;
    - at the Hit key: the swing's fatigue, the damage (the attack's least + (most - least) x s, x (0.5 + Strength / 100) with a
      weapon - fDamageStrengthBase / Mult are the Code Patch's; a fist trunc(0.5 x Hand to Hand) to trunc(Hand to Hand), to
      fatigue, not health, unless the target is down or paralyzed; x fCombatKODamageMult on a target that is down or out), the
@@ -18,11 +18,11 @@
      (fKnockDownMult x Agility at most the damage before armor, and rand%100 at least iKnockDownOddsBase + Agility x
      iKnockDownOddsMult / 100) or else a stagger (Hit1 to Hit5); a death picks DeathKnockDown when down, else Death1-5 by
      fifths.
-   Animation (r38.md 2): the legs play the stance's idle or move (suffix hh, 1h, 2c, 2w by the drawn weapon's group), the
+   Animation (cs-ghidra/archive/r38.md 2): the legs play the stance's idle or move (suffix hh, 1h, 2c, 2w by the drawn weapon's group), the
    torso and arms the weapon group's stretch of the swing (from its Start to Max Attack, held, then from Min Hit to the
    follow-through's Stop by its strength), set on the actor's own links (18_cellpreview.js `WgAnimPool.set`); an actor the
    pool has not adopted fights by the same numbers, unanimated. The hit roll takes the effect slots (Attack Bonus, Sanctuary,
-   Blind, Paralysis, Chameleon, Invisibility) and the armor rating the Shield slot (`hitChance`, `armorRating`; r10.md 3).
+   Blind, Paralysis, Chameleon, Invisibility) and the armor rating the Shield slot (`hitChance`, `armorRating`; cs-ghidra/archive/r10.md 3).
    The critical strike on an unaware target and the difficulty are the player's: Play's fight (95_wg_play_fight.js) sets
    `sw.crit` and `scaled`. */
 'use strict';
@@ -40,7 +40,7 @@ const WgCombat={
       fThrownWeaponMaxSpeed:500, fProjectileThrownStoreChance:75, fAIMagicSpellMult:3, fAIRangeMagicSpellMult:5,
       fAIMeleeArmorMult:1, fAIMeleeWeaponMult:2, fAIRangeMeleeWeaponMult:5, fEffectCostMult:0.5, fFatigueSpellBase:1,
       fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000,
-      // r10.md 3: the hit roll's Chameleon and Invisibility terms.
+      // cs-ghidra/archive/r10.md 3: the hit roll's Chameleon and Invisibility terms.
       fCombatInvisoMult:0.2,
       // The player's critical strike on an unaware target (95_wg_play_fight.js).
       fCombatCriticalStrikeMult:4},
@@ -51,7 +51,7 @@ const WgCombat={
   rng:Math.random,
   g(k){ const a=typeof WgAI==='object' && WgAI.gs && WgAI.gs.ai; const v=a && a[k]; return v!=null && isFinite(+v)? +v : this.GS[k]; },
   r100(){ return Math.floor(this.rng()*100); },
-  /** The game's 3-second pulse (cs-ghidra/r42_fight.md 4: a timer that sets a byte for one frame every 3.0 s, and every
+  /** The game's 3-second pulse (cs-ghidra/archive/r42_fight.md 4: a timer that sets a byte for one frame every 3.0 s, and every
    *  actor in a fight chooses its action again). Truthy at the actor's first step of a fight (`.first`) and when a new
    *  3-second period has begun since its last. */
   newPulse(A){
@@ -60,11 +60,11 @@ const WgCombat={
     const first=A._pulse==null; A._pulse=i;
     return {first};
   },
-  /** How far a fleer runs from a foe before it stands (cs-ghidra/r42_fight.md 2.3): the foe's reach (a weapon's reach x
+  /** How far a fleer runs from a foe before it stands (cs-ghidra/archive/r42_fight.md 2.3): the foe's reach (a weapon's reach x
    *  fCombatDistance, bare hands' share of it); a bow, a thrown weapon or a spell (1000 or more): it never stands. */
   fleeClear(F){
     if(!F) return Infinity;
-    // The Code Patch's fix 134: fFleeDistance alone, whatever the foe fights with (cs-ghidra/r40_mcp_b.md, 0x549da0).
+    // The Code Patch's fix 134: fFleeDistance alone, whatever the foe fights with (cs-ghidra/archive/r40_mcp_b.md, 0x549da0).
     if(typeof WgCodePatch==='object' && WgCodePatch.on(134)) return this.g('fFleeDistance')||3000;
     const m=F._cb && F._cb.mode;
     if(m==='ranged' || m==='spell') return Infinity;
@@ -78,7 +78,7 @@ const WgCombat={
   /** Its sheet: attributes (Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck), skills, its
    *  weapon and armor (73_wg_scripts.js `actorOf`'s `fight`); null pieces are middling numbers. */
   attr(A, i){ const s=A.fight && A.fight.sheet; return s && s.attrs? +s.attrs[i]||0 : (i===0? (A.fight && A.fight.str)||50 : i===3? (A.fight && A.fight.agi)||50 : 50); },
-  /** Its current Strength (`calcWeaponDamage` 0x556660 reads `strength.getCurrent`, r48_combat_stats.md 1): the sheet's
+  /** Its current Strength (`calcWeaponDamage` 0x556660 reads `strength.getCurrent`, cs-ghidra/archive/r48_combat_stats.md 1): the sheet's
    *  value and what modifies it, the abilities', worn enchantments' and spells' Fortify and Drain Strength
    *  (73_wg_scripts.js `move.strengthMod`), not below 0. A blow's damage takes this one; the other attributes the sheet's. */
   strengthNow(A){ return Math.max(0, this.attr(A, 0)+((A.move && +A.move.strengthMod)||0)); },
@@ -92,7 +92,7 @@ const WgCombat={
   condOf(A){ const w=this.weapon(A), gr=A.fight && A.fight.gear; return w && w.health>0 && gr && gr.cond!=null? Math.max(0, gr.cond)/w.health : 1; },
   /** The armor rating now (r39.md 4): each piece's rating x its condition over its best and its slot's share, the empty
    *  slots' bare share (what the program's total at full condition leaves over); nothing worn at all: no reduction. The
-   *  Shield effect's slot (18, a script's ArmorBonus) adds to it (r10.md 3). */
+   *  Shield effect's slot (18, a script's ArmorBonus) adds to it (cs-ghidra/archive/r10.md 3). */
   armorRating(D){
     if(this.creature(D)) return 0;
     const gr=D.fight && D.fight.gear, pieces=(D.fight && D.fight.armor)||[], sh=Math.max(0, this.resist(D, 18));
@@ -112,17 +112,17 @@ const WgCombat={
     const sk=A.fight && A.fight.skills, w=this.weapon(A);
     return sk? +sk[this.skillOf(w? w.kind : null)]||0 : (A.fight && A.fight.attack)||35;
   },
-  /** fatigueTerm (r10.md): max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
+  /** fatigueTerm (cs-ghidra/archive/r10.md): max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
   ft(A){ const mx=(A.max && +A.max[2])||0; const f=mx>0? (+A.fp||0)/mx : 1; return Math.max(0, this.g('fFatigueBase')-this.g('fFatigueMult')*(1-f)); },
-  /** How far it reaches (r38.md 1). A weapon's reach under 1 counts as 1 (0x5584c0); the Code Patch's fix 96 takes it as
-   *  it is (cs-ghidra/r40_mcp_b.md). */
+  /** How far it reaches (cs-ghidra/archive/r38.md 1). A weapon's reach under 1 counts as 1 (0x5584c0); the Code Patch's fix 96 takes it as
+   *  it is (cs-ghidra/archive/r40_mcp_b.md). */
   reach(A){
     const w=this.weapon(A), d=this.g('fCombatDistance');
     if(!w) return this.g('fHandToHandReach')*d;
     const r=+w.reach||1;
     return (typeof WgCodePatch==='object' && WgCodePatch.on(96)? r : Math.max(1, r))*d;
   },
-  /** The weapon group it fights with, and its stance suffix (r38.md 2): bare hands HandToHand (hh); a creature with no
+  /** The weapon group it fights with, and its stance suffix (cs-ghidra/archive/r38.md 2): bare hands HandToHand (hh); a creature with no
    *  weapon its own Attack1-3. */
   stance(A){
     const w=this.weapon(A);
@@ -136,7 +136,7 @@ const WgCombat={
     return {group:'WeaponOneHand', sfx:'1h'};
   },
 
-  /* ---- the rolls (r10.md, r38.md 3) ---- */
+  /* ---- the rolls (cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md 3) ---- */
   /** The swing: its type and its range [least, most]. */
   pickSwing(A){
     const w=this.weapon(A);
@@ -156,7 +156,7 @@ const WgCombat={
   },
   /** The swing's strength: min(1, 0.1 + rand%100 x 0.01). */
   strength(){ return Math.min(1, 0.1+this.r100()*0.01); },
-  /** The hit roll's chance, a percentage (no floor, no cap; r10.md 3): the attacker's Attack Bonus (effect slot 0) +
+  /** The hit roll's chance, a percentage (no floor, no cap; cs-ghidra/archive/r10.md 3): the attacker's Attack Bonus (effect slot 0) +
    *  fatigue term x (skill + 0.2 Agility + 0.1 Luck), less its Blind (slot 21), less the defender's evasion: min(100,
    *  Sanctuary (slot 1)) + fatigue term x (0.2 Agility + 0.1 Luck), none when it cannot move (down, out, fatigue under 0,
    *  Paralysis (slot 22) 1 or more), and each of its Chameleon (11) and Invisibility (23) x fCombatInvisoMult, at most
@@ -167,11 +167,11 @@ const WgCombat={
     // `unaware`: the player's arrow at one who has not seen it (`MobileProjectile::onActorCollision` 0x573860).
     const ev=still || unaware? 0 : Math.min(100, this.resist(D, 1))+this.ft(D)*(0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
     // The Chameleon and Invisibility terms sit in the same block as the evasion: a target whose fatigue is under 0 has none
-    // of the three (game_combatHitRoll 0x555290, r48_combat_stats.md 2); a knocked down or paralyzed one keeps them.
+    // of the three (game_combatHitRoll 0x555290, cs-ghidra/archive/r48_combat_stats.md 2); a knocked down or paralyzed one keeps them.
     const m=this.g('fCombatInvisoMult'), hid=(+D.fp||0)<0? 0 : Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
     return Math.round(atk-this.resist(A, 21)-(ev+hid));
   },
-  /** The block's chance (r10.md): the defender's Block against the attacker's skill, clamped to iBlockMin / MaxChance. */
+  /** The block's chance (cs-ghidra/archive/r10.md): the defender's Block against the attacker's skill, clamped to iBlockMin / MaxChance. */
   blockChance(A, D, s, still){
     const sk=D.fight && D.fight.skills? +D.fight.skills[0]||0 : 0;
     let c=this.ft(D)*(this.g('fSwingBlockBase')+this.g('fSwingBlockMult')*s)*(sk+0.2*this.attr(D, 3)+0.1*this.attr(D, 7));
@@ -179,12 +179,12 @@ const WgCombat={
     c-=this.ft(A)*(this.skill(A)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7));
     return Math.max(this.g('iBlockMinChance'), Math.min(this.g('iBlockMaxChance'), Math.round(c)));
   },
-  /** What the blow does (r38.md 3): {health, fatigue, raw} before the target's own state is changed. */
+  /** What the blow does (cs-ghidra/archive/r38.md 3): {health, fatigue, raw} before the target's own state is changed. */
   damage(A, D, sw, s){
     const w=this.weapon(A);
     let d=sw.lo+(sw.hi-sw.lo)*s;
     if(w) d*=(0.5+this.strengthNow(A)*0.01)*this.condOf(A);
-    // Resist Normal Weapons (slot 12, r40_combat.md 1.5): a weapon with no enchantment; not a fist or a creature's attack.
+    // Resist Normal Weapons (slot 12, cs-ghidra/archive/r40_combat.md 1.5): a weapon with no enchantment; not a fist or a creature's attack.
     if(w && !w.enchant) d*=1-this.resist(D, 12)/100;
     // The Code Patch's fix 40, when switched on: a fist's damage x Strength / 40 (the unpatched damage at 40, 2.5 x at 100).
     if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.strengthNow(A)/40;
@@ -192,7 +192,7 @@ const WgCombat={
     if(sw.crit) d*=this.g('fCombatCriticalStrikeMult');
     const raw=d;
     const ko=D.down || D.out;
-    // x fCombatKODamageMult on a target knocked down or out; not on a paralyzed one (r52_misc.md 1b).
+    // x fCombatKODamageMult on a target knocked down or out; not on a paralyzed one (cs-ghidra/archive/r52_misc.md 1b).
     if(ko) d*=this.g('fCombatKODamageMult');
     // A fist goes to fatigue unless the target is down, out or paralyzed (effect slot 22 at 1 or more).
     if(sw.fist && !ko && this.resist(D, 22)<1) return {health:0, fatigue:d, raw};
@@ -214,13 +214,13 @@ const WgCombat={
   },
   capacity(A){ const e=typeof WgAI==='object' && A.move? WgAI.encumbrance(A.move) : null; return e && e.capacity>0? e.capacity : 0; },
   burden(A){ const e=typeof WgAI==='object' && A.move? WgAI.encumbrance(A.move) : null; return e? e.burden : 0; },
-  /** Knocked down (r38.md 3): fKnockDownMult x Agility at most the damage before armor, and rand%100 at least
+  /** Knocked down (cs-ghidra/archive/r38.md 3): fKnockDownMult x Agility at most the damage before armor, and rand%100 at least
    *  iKnockDownOddsBase + Agility x iKnockDownOddsMult / 100. */
   knocks(D, raw){
     const agi=this.attr(D, 3);
     return this.g('fKnockDownMult')*agi<=raw && this.r100()>=this.g('iKnockDownOddsBase')+agi*this.g('iKnockDownOddsMult')*0.01;
   },
-  /** The death group (r38.md 3): DeathKnockOut when out, DeathKnockDown when down, else by fifths of rand%100 (0-19 Death5 ... 80-99 Death1). */
+  /** The death group (cs-ghidra/archive/r38.md 3): DeathKnockOut when out, DeathKnockDown when down, else by fifths of rand%100 (0-19 Death5 ... 80-99 Death1). */
   deathGroup(D){ if(D.out) return 'DeathKnockOut'; if(D.down) return 'DeathKnockDown'; return 'Death'+(5-Math.floor(this.r100()/20)); },
 
   /* ---- a fighter's step ---- */
@@ -244,11 +244,11 @@ const WgCombat={
   knockOut(S, A){
     if(A.out || A.dead) return;
     A.out=true; A.down=Infinity; if(A._cb) A._cb.swing=null;
-    A._ev=(A._ev|0)|0x20;   // OnKnockout (cs-ghidra/r39_settle.md 7: set as fatigue under 0 puts it in state 0xf)
+    A._ev=(A._ev|0)|0x20;   // OnKnockout (cs-ghidra/archive/r39_settle.md 7: set as fatigue under 0 puts it in state 0xf)
     S.say(A.id, 'do', A.id+' is knocked out');
     this.react(S, A, 'KnockOut', true);
   },
-  /** Running's cost, `dt` seconds of it (`fatigueUseRun` 0x527800; r39_down.md 2): fFatigueRunBase + fFatigueRunMult x
+  /** Running's cost, `dt` seconds of it (`fatigueUseRun` 0x527800; cs-ghidra/archive/r39_down.md 2): fFatigueRunBase + fFatigueRunMult x
    *  burden / capacity a second, never under 0, so running knocks no one out. The same while swimming with Run: the game
    *  has costs of its own for a swim, but its test for them never passes in the unpatched exe (0x5278b1). */
   runCost(A, dt){
@@ -302,7 +302,7 @@ const WgCombat={
     if(A.key==='player' && typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) return WgPlayFight.ANIM;
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return L? L.base : null;
   },
-  /* ---- the sounds the game's code plays in a fight (cs-ghidra/r55_weapon_sounds.md) ---- */
+  /* ---- the sounds the game's code plays in a fight (cs-ghidra/archive/r55_weapon_sounds.md) ---- */
   noise(S, A, id, pitch){ if(S.sound) S.sound(id, 1, A.key==='player'? null : A.t, pitch||1); },
   /** The swing's swish as the blow comes down (`swingAnimationStateMachine` 0x5415f0): fists and thrown weapons too,
    *  none for a bow or a crossbow; the harder the swing, the higher. */
@@ -322,11 +322,11 @@ const WgCombat={
     const sw=shot? {type:'shoot', shot:true, foe:A.combat} : this.pickSwing(A); sw.s=this.strength();
     sw.T=this.times(S, A, sw);
     // The weapon groups play at the weapon rate, the readied weapon's Speed; hand to hand at 1 (77_wg_ai.js `gameRate`,
-    // cs-ghidra/r52_anim.md 3). The key times are the clip's, so each phase takes its clip time over the rate.
+    // cs-ghidra/archive/r52_anim.md 3). The key times are the clip's, so each phase takes its clip time over the rate.
     const W=typeof WgAI==='object' && WgAI.gameRate? WgAI : null;
     const rate=W? W.gameRate({group:sw.T.group, weaponRate:W.weaponRate(A)}) : 1;
     sw.rate=rate>0? rate : 1;
-    // Held until the time over the weapon's speed reaches s, or the Max Attack key (r38.md 1).
+    // Held until the time over the weapon's speed reaches s, or the Max Attack key (cs-ghidra/archive/r38.md 1).
     const w=this.weapon(A), sp=w? Math.max(0.1, +w.speed||1) : 1;
     sw.hold=Math.min(sw.s*sp, Math.max(0, sw.T.max-sw.T.start)/sw.rate);
     sw.t=0; sw.phase='wind'; sw.target=fa;
@@ -368,7 +368,7 @@ const WgCombat={
     return Math.sin(yaw)*(q[0]-p[0])+Math.cos(yaw)*(q[1]-p[1])>0;
   },
   /** The elemental shields of the one hit burn the attacker, on every hit roll that succeeds, an arrow's too and before any
-   *  block (0x555620-0x55578e, cs-ghidra/r60_enchanted_items.md 5): each Fire, Lightning or Frost Shield running on it does
+   *  block (0x555620-0x55578e, cs-ghidra/archive/r60_enchanted_items.md 5): each Fire, Lightning or Frost Shield running on it does
    *  fElementalShieldMult x its magnitude, less the attacker's resistance to that element plus what it saves: the share of
    *  its fatigue left x 1.25 x (Destruction + 0.2 Willpower + 0.1 Luck), less rand's 0 to 100, never under 0; at most
    *  100. The difficulty counts for the player burned, not for one the player's shield burns. */
@@ -390,7 +390,7 @@ const WgCombat={
       S.hurt(A, Math.round(d*10)/10, null, null);
     }
   },
-  /* ---- enchantments that cast (cs-ghidra/r60_enchanted_items.md) ---- */
+  /* ---- enchantments that cast (cs-ghidra/archive/r60_enchanted_items.md) ---- */
   /** An item's enchantment that casts, as a spell: {k, sp}, or null. */
   enchOf(S, id){ const k=S.itemEnch && S.itemEnch.get(id), sp=k && S.spellDefs.get(k); return sp? {k, sp} : null; },
   /** The charge an actor's item has left (its best until it is used). The Preview keeps one for all copies of an item. */
@@ -503,7 +503,7 @@ const WgCombat={
     if(down){ D.down=this.downFor(D); this.react(S, D, 'KnockDown', true); S.say(on, 'do', on+' is knocked down'); }
     else if(!D.down && !D.out && x.health>0) this.react(S, D, 'Hit'+(1+this.r100()%5));
   },
-  /* ---- animation (r38.md 2) ---- */
+  /* ---- animation (cs-ghidra/archive/r38.md 2) ---- */
   /** Whether this module animates A (an actor the pool has adopted). */
   animates(A){ const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return !!(L && L.pool); },
   /** The stance's slots on the actor's own links: legs the idle or move, torso and arms the swing's stretch. */
@@ -515,7 +515,7 @@ const WgCombat={
     if(!force && A._reactUntil && now<A._reactUntil) return;
     const pick=(g)=>has(g+sfx)? g+sfx : g;
     const cb=A._cb||{}, side=cb.strafe;
-    // Standing, the game's idle (77_wg_ai.js `chooseIdle`, ChooseIdleGroup: r44_anim.md 1b): a drawn crossbow's, a readied
+    // Standing, the game's idle (77_wg_ai.js `chooseIdle`, ChooseIdleGroup: cs-ghidra/archive/r44_anim.md 1b): a drawn crossbow's, a readied
     // spell's, in water IdleSwim, else the drawn weapon's stance idle.
     const W0=typeof WgAI==='object'? WgAI : null;
     const idleOf=()=>W0? W0.chooseIdle(0, false, {crossbow:!!cb.drawn && st.group==='Crossbow', spell:cb.mode==='spell' || cb.mode==='util', swim:!!(A.t && W0.swimming(A)), sfx:cb.drawn? sfx : '', has})
@@ -538,7 +538,7 @@ const WgCombat={
         : {group:T.group, at:sw._at, speed:sr, from:sw.from ?? T.minHit, to:T.fol? T.hit : T.stop, hold:true};
       label='fight:'+lower+'|'+T.group+':'+part+'@'+sw._at;
     }else label='fight:'+lower;
-    // The legs' move at the game's rate (77_wg_ai.js `playRate`, r44_anim.md 1e): its pace over the group's own speed,
+    // The legs' move at the game's rate (77_wg_ai.js `playRate`, cs-ghidra/archive/r44_anim.md 1e): its pace over the group's own speed,
     // a sidestep's x 0.75; the stance's idle at 1.
     const W=typeof WgAI==='object'? WgAI : null;
     let rate=1;
@@ -600,13 +600,13 @@ const WgCombat={
     }).catch(()=>{});
   },
 
-  /* ---- a fighter's step (r38.md, r39.md 2-4) ---- */
+  /* ---- a fighter's step (cs-ghidra/archive/r38.md, r39.md 2-4) ---- */
   /** One step of A fighting foe (its actor fa). Its mode (`decide`): a weapon (melee, or a bow, crossbow or thrown weapon
    *  with ammunition), bare hands, or a spell. With sight of the target (`S.los`) it draws (`drawStep`: the weapon group
    *  from Equip Start to Equip Stop on the torso and arms, the weapon in hand at Equip Attach; bare hands at once; a
    *  creature never), and meanwhile moves: out of reach it runs at the target when more than 128 away across the ground,
    *  else walks; in reach it stands, faces it, sometimes steps aside (`strafe`), and swings, shoots or casts on the timer
-   *  (r38.md 1) once drawn. True: this moved it. */
+   *  (cs-ghidra/archive/r38.md 1) once drawn. True: this moved it. */
   step(S, A, foe, fa, dt, walk, run){
     const st=A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0});
     if(A.down || A.out) return true;
@@ -635,7 +635,7 @@ const WgCombat={
     this.strafe(S, A, walk, dt);
     S.face(A.t, q);
     if(!st.drawn){ this.anim(S, A); return true; }
-    // When to swing, shoot or cast (r38.md 1): the timer runs while it is ready.
+    // When to swing, shoot or cast (cs-ghidra/archive/r38.md 1): the timer runs while it is ready.
     st.timer+=dt;
     if(st.timer>=st.th){
       st.th=this.g(this.creature(A)? 'fCombatDelayCreature' : 'fCombatDelayNPC')+Math.min(this.r100()*0.01, 0.9);
@@ -697,7 +697,7 @@ const WgCombat={
     }
     return best? {k:best, score:bestS} : null;
   },
-  /** The effects that counter an effect running on it (r40_combat.md 2.3, r48_harmful.md 1: the whole table at 0x787950, 20
+  /** The effects that counter an effect running on it (cs-ghidra/archive/r40_combat.md 2.3, cs-ghidra/archive/r48_harmful.md 1: the whole table at 0x787950, 20
    *  bytes a row, one row per effect id 0-142, up to five counters in the game's order; a later one wins a tie in
    *  `findSpell`). An empty row (12, 13, 67, 68, 117, 126, 133, 135, 136) has none: the node still passes the test and
    *  draws its roll, and nothing is found. Dispel (57) is in nearly every row. */
@@ -720,7 +720,7 @@ const WgCombat={
     120:[57], 121:[57], 122:[57], 123:[57], 124:[57], 125:[57], 126:[], 127:[57],
     128:[57], 129:[57], 130:[57], 131:[57], 132:[71], 133:[], 134:[57], 135:[],
     136:[], 137:[57], 138:[57], 139:[57], 140:[57], 141:[57], 142:[57]},
-  /** The effects the game counts as harmful when it makes the node (r48_harmful.md 1: the byte +0x10, made as bit 0x10 of
+  /** The effects the game counts as harmful when it makes the node (cs-ghidra/archive/r48_harmful.md 1: the byte +0x10, made as bit 0x10 of
    *  the effect's table flags): the Harmful flag of the effect table sent by the program (`mgefInfo`); this vanilla set when
    *  the table has no row for it (Burden, the Drain and Damage and Poison effects, Weakness, Disintegrate, Paralyze). */
   HARMFUL:new Set([7, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 45]),
@@ -731,7 +731,7 @@ const WgCombat={
   BOUND:[120, 121, 122, 123, 124, 125, 127, 128, 129, 130, 131],   // the Bound effects the AI casts (126 skipped: 0x538f00)
   /** Its stat over its most (0 health, 1 magicka, 2 fatigue); 1 with no most. */
   ratio(A, i){ const v=[A.hp, A.mp, A.fp][i], m=A.max && +A.max[i]; return m>0? (+v||0)/m : 1; },
-  /** The harmful effects running on it that the AI tries to cure (r40_combat.md 2.3, 0x538140; r48_harmful.md 1): each effect
+  /** The harmful effects running on it that the AI tries to cure (cs-ghidra/archive/r40_combat.md 2.3, 0x538140; cs-ghidra/archive/r48_harmful.md 1): each effect
    *  node whose byte +0x10 is set (the effect's Harmful flag, `harmful`) with a row in `COUNTERS`, one whose magnitude x
    *  duration is under 26 only on rand % 100 < 25. Its magnitude is the last rolled (a damage over time is rolled again each
    *  frame; a Resist or Weakness, Absorb and a kept effect: the one roll). [[effect, magnitude], ...] */
@@ -745,7 +745,7 @@ const WgCombat={
     }
     return out;
   },
-  /** FindSpellWithEffect (r40_combat.md 2.2, 0x537d40): of its spells (type 0) and powers (5), one with effect `e` in a
+  /** FindSpellWithEffect (cs-ghidra/archive/r40_combat.md 2.2, 0x537d40): of its spells (type 0) and powers (5), one with effect `e` in a
    *  slot (the first such slot; `mag`: that slot's most at least it), not already in force on it, that it can pay for;
    *  the best cost x cast chance so far wins, a tie to the later. `best` {k, s} is shared across the calls. */
   findSpell(S, A, e, best, mag){
@@ -763,7 +763,7 @@ const WgCombat={
   },
   /** Whether its target holds a spell ready (the target's flag +0x10 bit 14): the counter-buffs' test (2.4). */
   casting(fa){ const B=fa && fa.combat!==undefined? fa : null; return !!(B && B._cb && (B._cb.mode==='spell' || B._cb.mode==='util') && B._cb.drawn); },
-  /** The AI's heal and buff choice (r40_combat.md 2.1-2.4, the unpatched ChooseCombatAction): with spells and any
+  /** The AI's heal and buff choice (cs-ghidra/archive/r40_combat.md 2.1-2.4, the unpatched ChooseCombatAction): with spells and any
    *  magicka, on rand % 100 < 33, a spell (type 0 or power 5) holding, in this order, Absorb, Fortify or Restore Health
    *  (86, 80, 75) when health is under half, the same for Fatigue (88, 82, 77) under half, a counter to each harmful
    *  effect running on it (`hurts`, `COUNTERS`: its most at least that effect's magnitude), then the situational buffs
@@ -797,7 +797,7 @@ const WgCombat={
     for(const e of this.BOUND) this.findSpell(S, A, e, best);
     return best.k && best.s>0? best.k : null;
   },
-  /** The potions it carries (r40_combat.md 2.6): the ids in its inventory the scene has an ALCH record for. */
+  /** The potions it carries (cs-ghidra/archive/r40_combat.md 2.6): the ids in its inventory the scene has an ALCH record for. */
   potions(S, A){ return [...((A.items && A.items.entries())||[])].filter(([k, n])=>n>0 && S.potionDefs && S.potionDefs.has(k)).map(([k])=>k); },
   /** One search for a potion (`CombatSession::selectAlchWithEffect` 0x538330, a counter's `selectCounterAlchemy` 0x538400):
    *  of `list` those holding any of `effects` in a slot (`mag`: that slot's most at least it) and not in force on it; one
@@ -811,7 +811,7 @@ const WgCombat={
       if(d.value>best.v){ best.v=d.value; best.k=k; }
     }
   },
-  /** The potion block (r40_combat.md 2.6, r50_stealth.md 5), before the spells on every decision, with no roll and no
+  /** The potion block (cs-ghidra/archive/r40_combat.md 2.6, cs-ghidra/archive/r50_stealth.md 5), before the spells on every decision, with no roll and no
    *  magicka: the Bound items' potions; under half health, Absorb, Fortify or Restore Health; under half fatigue, the same
    *  for Fatigue; the counters to each harmful effect running on it (`hurts`); the situational buffs of the mode it is in
    *  (`situationalWant`, the potion's twin 0x538850; `mode` the game's, `gameMode`); against a target with a spell ready,
@@ -819,11 +819,11 @@ const WgCombat={
    *  value of 0 never). Summon potions never do in the game (0.2: the pick is wiped): none here. Null: none. */
   potionPick(S, A, fa, mode){
     const list=this.potions(S, A); if(!list.length) return null;
-    // The Code Patch's fix 24 (cs-ghidra/r40_mcp_b.md, caves 0x736d60, 0x736d88, 0x736da0): a gap of 6 between two
+    // The Code Patch's fix 24 (cs-ghidra/archive/r40_mcp_b.md, caves 0x736d60, 0x736d88, 0x736da0): a gap of 6 between two
     // potions, and Fortify or Restore Magicka (81, 76) under
     // half magicka after the health kinds.
     const mcp24=typeof WgCodePatch==='object' && WgCodePatch.on(24);
-    // Both times rounded to the second, so a gap is more than 5 and up to 6 (0x736d60; cs-ghidra/r58_open.md 1).
+    // Both times rounded to the second, so a gap is more than 5 and up to 6 (0x736d60; cs-ghidra/archive/r58_open.md 1).
     if(mcp24 && A._drankAt!=null && Math.round(this.clock())-Math.round(A._drankAt)<this.POTION_GAP) return null;
     const best={k:null, v:0}, find=(effects, mag)=>this.potionWith(S, A, list, effects, mag, best);
     for(const e of this.BOUND) find([e]);
@@ -843,13 +843,13 @@ const WgCombat={
     if(n>0) A.items.set(k, n); else A.items.delete(k);
     if(!d) return;
     S.say(A.id, 'do', A.id+' drinks '+k); A._drankAt=this.clock();
-    // Drinking a potion ends the Invisibility it had (cancelInvis 0x52d200 at 0x514c5e, cs-ghidra/r52_followups.md 4).
+    // Drinking a potion ends the Invisibility it had (cancelInvis 0x52d200 at 0x514c5e, cs-ghidra/archive/r52_followups.md 4).
     if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it drinks a potion');
     const dur=Math.max(0, ...d.effects.map(e=>+e[4]||0));
     if(dur>=1) (A._inForce=A._inForce||new Map()).set(k, this.clock()+dur);
     this.effects(S, A, A, d.effects, null, 'potion:'+k);
   },
-  /** The game's controller mode (+0x28, cs-ghidra/r42_fight.md) for the Preview's: 1 a weapon in hand, 2 a bow or thrown
+  /** The game's controller mode (+0x28, cs-ghidra/archive/r42_fight.md) for the Preview's: 1 a weapon in hand, 2 a bow or thrown
    *  weapon, 3 bare hands (a creature's own attacks too), 4 / 5 a Touch / Target attack spell, 7 fleeing, 8 a heal or
    *  buff; 0 none yet. */
   gameMode(A){
@@ -861,9 +861,9 @@ const WgCombat={
     if(m==='spell'){ const r=this.spellRange(st.spell); return r===1? 4 : r===2? 5 : 0; }
     return 0;
   },
-  /** The situational buffs' effect ids in the order the game asks for them (cs-ghidra/r40_combat.md 2.4: 0x538240,
+  /** The situational buffs' effect ids in the order the game asks for them (cs-ghidra/archive/r40_combat.md 2.4: 0x538240,
    *  `CombatSession::selectSpellDefensive` in MWSE's IDA names), by the mode the fighter is in when it chooses again (`gameMode`;
-   *  the game reaches the choice at its first step with mode 0, and in a mode on the 3-second pulse, r42_fight.md 4): 1, 3, 4 (a
+   *  the game reaches the choice at its first step with mode 0, and in a mode on the 3-second pulse, cs-ghidra/archive/r42_fight.md 4): 1, 3, 4 (a
    *  weapon, bare hands, a Touch spell): Levitate (10) when it cannot fly itself (`flies`, the base record's predicate, M) and
    *  the target stands more than 128 higher or flies (77_wg_ai.js `flying`), then Sanctuary (42), then Shield (3); 2, 5 (a bow,
    *  a Target spell): Chameleon (40); 7 (fleeing): Invisibility (39), then Chameleon (40). Other modes: none. With no target
@@ -886,10 +886,10 @@ const WgCombat={
   decide(S, A, fa){
     const st=A._cb;
     st.reach=0;
-    // A potion first (r40_combat.md 2.6): drunk at its next step (`step`), and decided again.
+    // A potion first (cs-ghidra/archive/r40_combat.md 2.6): drunk at its next step (`step`), and decided again.
     const pot=this.potionPick(S, A, fa, 0);
     if(pot){ st.mode='drink'; st.potion=pot; return; }
-    // A heal or a buff (r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its magicka
+    // A heal or a buff (cs-ghidra/archive/r40_combat.md 2): on a 33% roll, cast at any distance and again every cadence until its magicka
     // runs out. With no roll a summon (mode 6: it comes within 1024 of the target to cast), else a Bound item (mode 8).
     // The pulse has rolled already for this choice (`rolled`, 73_wg_scripts.js `actorStep`): one roll a choice.
     const u=st.rolled? null : this.utilityPick(S, A, fa, 0); st.rolled=false;
@@ -1083,7 +1083,7 @@ const WgCombat={
     this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, ammo:gr.ammo, trail:[from.slice()], flown:0});
     S.say(A.id, 'do', A.id+' shoots ('+Math.round(speed)+' units a second, '+gr.ammoCount+' left)');
   },
-  /** Where a shot is aimed (r40_combat.md 3, the unpatched 0x572970): a unit vector. From S, the shooter's position
+  /** Where a shot is aimed (cs-ghidra/archive/r40_combat.md 3, the unpatched 0x572970): a unit vector. From S, the shooter's position
    *  0.9 of its height up, at T, the target's position. The plain aim, when the target is within 512 units of the
    *  shooter's feet, its speed x 1.25 (v) is at most 1 a second, or its movement (D, its route's goal less T; with no
    *  goal T itself, the game's quirk) is at most 1 long: the shooter's own facing, pitched at 0.7 of the target's
@@ -1112,7 +1112,7 @@ const WgCombat={
     return dirOf(yaw, Math.atan2(T[2]+hf*Ht-s[2], Math.hypot(P2[0]-s[0], P2[1]-s[1], T[2]-s[2])));
   },
   /** An actor's speed over its last frame, units a second (the game's +0x64, its last displacement, x what makes it a
-   *  rate: r40_combat.md 3), for the arrow lead. */
+   *  rate: cs-ghidra/archive/r40_combat.md 3), for the arrow lead. */
   track(S, A, dt){
     if(!A || !A.t || !(dt>0)) return;
     const p=S.posOf(A.t), o=A._lastP;
@@ -1162,7 +1162,7 @@ const WgCombat={
     this.shieldBurn(S, A, D);
     this.shotCast(S, A, D, a.ammo);
     let d=a.dmg;
-    if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (r52_misc.md 1b)
+    if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (cs-ghidra/archive/r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
     if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
     else if(d>0) this.armorWear(S, D, 0);
@@ -1198,7 +1198,7 @@ const WgCombat={
    *  that of the effect whose 2 x skill - its cost is the least; a spell that always succeeds (flag 4) or a power: 100. */
   castChance(A, k){
     const S=typeof WgScripts==='object'? WgScripts : null, sp=S && S.spellDefs.get(k); if(!sp) return 0;
-    // Silenced (effect 46, the actor's +0x340 non-zero; r39_spells.md 2.1): 0, before a power or a sure spell's 100.
+    // Silenced (effect 46, the actor's +0x340 non-zero; cs-ghidra/archive/r39_spells.md 2.1): 0, before a power or a sure spell's 100.
     if(sp.kind===10) return 100;   // an enchantment's never fails (r60 1)
     if(typeof WgMagic==='object' && WgMagic.silenced(A)) return 0;
     if(sp.kind===5 || (sp.flags&4)) return 100;
@@ -1280,7 +1280,7 @@ const WgCombat={
     this.pending.delete(b.cast);
     const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx, p.k, p.k, b.cast);
   },
-  /** The resistance slot each effect consults (cs-ghidra/r40_combat.md 1.3): Fire, Frost, Shock, Poison and Paralyze
+  /** The resistance slot each effect consults (cs-ghidra/archive/r40_combat.md 1.3): Fire, Frost, Shock, Poison and Paralyze
    *  their own only; Burden, Drain, Damage, Weakness, Charm, Silence, Blind, Sound, Calm to Rally, Absorb and Turn Undead
    *  Resist Magicka (2); every other effect none. */
   resistSlot(e){
@@ -1288,28 +1288,28 @@ const WgCombat={
     if(e===7 || (e>=17 && e<=26) || (e>=28 && e<=36) || e===44 || (e>=46 && e<=56) || (e>=85 && e<=89) || e===101) return 2;
     return -1;
   },
-  /** The slot a Resist (+) or Weakness (-) effect adds to (r40_combat.md 1.1), or null. Fire, Lightning and Frost Shield
+  /** The slot a Resist (+) or Weakness (-) effect adds to (cs-ghidra/archive/r40_combat.md 1.1), or null. Fire, Lightning and Frost Shield
    *  (4, 5, 6: 0x45f310, 0x45f410, 0x45f390) add their magnitude to the resistance of their element. Shield (3) adds to slot 18, the
    *  armor bonus `armorRating` reads (MWSE's IDA names: EffectAttribute_Shield = 0x12; not resisted). */
   resistOf(e){
     const R={93:2, 90:3, 91:4, 92:5, 94:6, 95:7, 96:8, 97:9, 99:10, 98:12, 3:18, 4:3, 5:5, 6:4}, W={31:2, 28:3, 29:4, 30:5, 32:6, 33:7, 34:8, 35:9, 36:12};
     return R[e]!=null? [R[e], 1] : W[e]!=null? [W[e], -1] : null;
   },
-  /** An actor's resistance in a slot (r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
-   *  (from load; off after a fight ends and on again at the next: cs-ghidra/r52_followups.md 1), and the Resist and
+  /** An actor's resistance in a slot (cs-ghidra/archive/r40_combat.md 1.2): its abilities', its worn constant enchantments' while they are on
+   *  (from load; off after a fight ends and on again at the next: cs-ghidra/archive/r52_followups.md 1), and the Resist and
    *  Weakness effects running on it. No clamp. Any of the
-   *  24 effect slots (r40_combat.md 1.1, r43_script.md 3), with what a script's Set / Mod put there (`_ss`, 73_wg_scripts.js
+   *  24 effect slots (cs-ghidra/archive/r40_combat.md 1.1, cs-ghidra/archive/r43_script.md 3), with what a script's Set / Mod put there (`_ss`, 73_wg_scripts.js
    *  `famSet`). */
   resist(D, slot){
     if(slot<0) return 0;
     const f=D && D.fight, run=D && D._rs, ss=D && D._ss;
     return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0)+this.counterIn(D, slot);
   },
-  /** The effect slots 93_wg_magic.js keeps as counters (r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
+  /** The effect slots 93_wg_magic.js keeps as counters (cs-ghidra/archive/r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
    *  Chameleon (11), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
    *  Invisibility (23). The hit roll, `GetEffect`-style reads and a script's Get<Effect> take them through `resist`. */
   SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 22:'paralyze', 23:'invisibility'},
-  /** A counter's running part of its slot (r48_combat_stats.md 2): the sum 93_wg_magic.js keeps less what the actor's worn
+  /** A counter's running part of its slot (cs-ghidra/archive/r48_combat_stats.md 2): the sum 93_wg_magic.js keeps less what the actor's worn
    *  constant enchantments put on it (`enchApply`), which the slot's enchantment share (`resistEn`) already holds. */
   counterIn(D, slot){
     const nm=this.SLOT_COUNTER[slot], M=typeof WgMagic==='object'? WgMagic : null;
@@ -1318,7 +1318,7 @@ const WgCombat={
     if(c && D._enchOn) for(const [k, i, d] of D._enchDid||[]) if(k==='mg' && i===nm) c-=d;
     return c;
   },
-  /** A worn constant enchantment's other effects on (`on`) or off (cs-ghidra/r52_followups.md 1: equipping the item puts
+  /** A worn constant enchantment's other effects on (`on`) or off (cs-ghidra/archive/r52_followups.md 1: equipping the item puts
    *  them on, so they are on from load (73_wg_scripts.js `actorOf`); a fight's end, 0x558720, takes them off for anyone
    *  but the player, unless the Code Patch's fix 190 keeps them; the next fight's start, 0x52cf40, puts them back), beyond
    *  its effect slots (`resist`'s `resistEn`) and its Burden, Feather and Strength (73_wg_scripts.js `move`, always on):
@@ -1359,7 +1359,7 @@ const WgCombat={
       }
     }
   },
-  /** The resistance an effect lands with (r40_combat.md 1.4), rolled once as it starts: the target's slot plus a saving
+  /** The resistance an effect lands with (cs-ghidra/archive/r40_combat.md 1.4), rolled once as it starts: the target's slot plus a saving
    *  throw of (Willpower + Luck / 10) x fatigueTerm, over the caster's cast chance x 50 for a spell; under 1 point for an
    *  effect with a magnitude, a chance for Paralyze and Silence. At most 100, no lower bound. */
   resistRoll(A, D, e, k){
@@ -1376,7 +1376,7 @@ const WgCombat={
   },
   /** The health, magicka and fatigue effects (r39.md 3): Damage Health (23), Fire (14), Shock (15), Frost (16), Poison
    *  (27), Damage Magicka (24) and Fatigue (25), and Restore Health, Magicka and Fatigue (75-77); and Resist and Weakness
-   *  (r40_combat.md 1.2), which add to the target's slot for their duration, and Absorb Attribute and Skill (85, 89:
+   *  (cs-ghidra/archive/r40_combat.md 1.2), which add to the target's slot for their duration, and Absorb Attribute and Skill (85, 89:
    *  `absorbStat`). One with no duration rolls once
    *  (min + trunc(rand / 32767 x (max - min))); one with a duration is rolled again every frame and applied x the frame's
    *  seconds for its duration (`dotsFrame`). Each is resisted by the share it rolled as it started (`resistRoll`); one
@@ -1384,7 +1384,7 @@ const WgCombat={
   effects(S, A, D, list, k, src, cast, reflected){
     if(!D || D.dead) return;
     // `src`: what a later use of the same thing replaces (the spell; a potion its own name); `cast`: one cast's number,
-    // its Self, Touch and Target parts one spell in force (cs-ghidra/r58_open.md 4).
+    // its Self, Touch and Target parts one spell in force (cs-ghidra/archive/r58_open.md 4).
     if(src==null) src=k;
     if(cast==null) cast=this.newCast();
     // Another actor's effects meet the target's Spell Absorption and Reflect first (`turnAway`).
@@ -1397,7 +1397,7 @@ const WgCombat={
       // The caster's earlier copy of it ends first, all its effects, whether or not this one is resisted (0x516d90); a
       // NonRecastable effect instead does not land while that one runs.
       if(src!=null && !this.recast(S, A, D, src, cast, e)) continue;
-      // Calm to Rally and Turn Undead never land on the player (effect flag 0x10000, cs-ghidra/r58_open.md 3).
+      // Calm to Rally and Turn Undead never land on the player (effect flag 0x10000, cs-ghidra/archive/r58_open.md 3).
       if(D.key==='player' && ((e>=49 && e<=56) || e===101)) continue;
       // Spell Absorption and Reflect in force: what `turnAway` rolls against.
       if(e===67 || e===68){
@@ -1407,10 +1407,10 @@ const WgCombat={
       const res=this.resistOf(e);
       const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp'
         : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
-      // Absorb Health, Magicka, Fatigue (86-88, r40_combat.md 5): the target loses what the caster (an actor) gains.
+      // Absorb Health, Magicka, Fatigue (86-88, cs-ghidra/archive/r40_combat.md 5): the target loses what the caster (an actor) gains.
       const absorb=e>=86 && e<=88 && A && A!==D? A : null;
       // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
-      // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/r45_magic.md 2, 3).
+      // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/archive/r45_magic.md 2, 3).
       if(typeof WgMagic==='object' && WgMagic.handles(e)){ WgMagic.land(S, A, D, e, lo, hi, dur, k); continue; }
       const fam=e===85? {kind:'attr', i:+attr, op:'mod'} : e===89? {kind:'skill', i:skill==null? -1 : +skill, op:'mod'} : null;
       if(!stat && !res && !fam) continue;
@@ -1420,7 +1420,7 @@ const WgCombat={
       if(fam){ this.absorbStat(S, A, D, e, fam, this.roll(lo, hi)*keep, dur, k); continue; }
       if(res){
         if(!(dur>=1)) continue;   // a Resist or Weakness with no duration starts and ends at once
-        // The slots are integers (r48_harmful.md 2, 0x519110): the share is cut toward zero as it is added, and the same stored
+        // The slots are integers (cs-ghidra/archive/r48_harmful.md 2, 0x519110): the share is cut toward zero as it is added, and the same stored
         // value comes off at the end (`dotOff`).
         const rolled=this.roll(lo, hi), v=Math.trunc(res[1]*rolled*keep);
         const rs=(D._rs=D._rs||new Array(24).fill(0)); rs[res[0]]=(+rs[res[0]]||0)+v;   // 24 slots: Shield's is 18
@@ -1437,7 +1437,7 @@ const WgCombat={
   },
   /** The Spell Absorption (67) and Reflect (68) on `D`, one entry each, `[effect, magnitude]`: its abilities', blights',
    *  diseases' and curses', its worn constant enchantments' while they are on, and those running on it. They do not add
-   *  up (cs-ghidra/r58_open.md 3). */
+   *  up (cs-ghidra/archive/r58_open.md 3). */
   wards(S, D){
     const out=[];
     // The player's too once Play has read its constant effects (95_wg_play_fight.js `constants`), worn ones included.
@@ -1472,7 +1472,7 @@ const WgCombat={
   },
   /** A cast's number: below zero, apart from the scripts' own (73_wg_scripts.js `castSpell`). */
   newCast(){ return --this._cast; },
-  /** Before effect `e` of `src` from `A` lands on `D` (cs-ghidra/r58_open.md 4): the same caster's earlier copy of it on D
+  /** Before effect `e` of `src` from `A` lands on `D` (cs-ghidra/archive/r58_open.md 4): the same caster's earlier copy of it on D
    *  is ended, every effect of it (what `effects` put there, and `castSpell`'s Burden, Feather and Strength). False: `e`
    *  is NonRecastable and a copy is running, so it does not land and the copy stays. */
   recast(S, A, D, src, cast, e){
@@ -1501,13 +1501,13 @@ const WgCombat={
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
   },
-  /** An Absorb's caster side: the amount the target lost, up to the stat's most (r40_combat.md 5). */
+  /** An Absorb's caster side: the amount the target lost, up to the stat's most (cs-ghidra/archive/r40_combat.md 5). */
   gain(C, stat, v){
     if(!C || C.dead || !(v>0)) return;
     const i=stat==='hp'? 0 : stat==='mp'? 1 : 2, key=stat==='hp'? 'hp' : stat==='mp'? 'mp' : 'fp';
     C[key]=Math.min(C.max && C.max[i]!=null? +C.max[i] : Infinity, (+C[key]||0)+v);
   },
-  /** Absorb Attribute (85) and Absorb Skill (89; r40_combat.md 5, the handlers 0x4627f0 and 0x462cc0): applied once at
+  /** Absorb Attribute (85) and Absorb Skill (89; cs-ghidra/archive/r40_combat.md 5, the handlers 0x4627f0 and 0x462cc0): applied once at
    *  the start, `v` (the one roll less its resistance) off the target's attribute or skill (floored at 0, 73_wg_scripts.js
    *  `famSet`'s Mod) and onto the caster's when the caster is another actor (no cap); at the end (`dotOff`) the target
    *  gets `v` back, no higher than it was before, and the caster loses it (floored at 0). With no duration it starts and

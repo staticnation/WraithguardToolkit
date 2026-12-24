@@ -44,11 +44,11 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
 
 ## The Editor
 
-- Phase 2b (as the Construction Set and the game do, read in Ghidra 2026-12-01, `cs-ghidra/r4.md`, `r5.md`; it turned round
+- Phase 2b (as the Construction Set and the game do, read in Ghidra 2026-12-01, `cs-ghidra/archive/r4.md`, `cs-ghidra/archive/r5.md`; it turned round
   the rule of 2026-11-09): a later plugin's plain record for a reference an earlier plugin moved edits that
   reference where the move put it, however far (Gardenfell patch 0023; the move is saved in the home cell and
-  carried out after every plugin loads, `r5.md`). A field the later record leaves out (DATA, XSCL) keeps the earlier
-  plugin's value: both programs reuse the reference and touch only what the record carries (`r13.md`, 2026-12-07).
+  carried out after every plugin loads, `cs-ghidra/archive/r5.md`). A field the later record leaves out (DATA, XSCL) keeps the earlier
+  plugin's value: both programs reuse the reference and touch only what the record carries (`cs-ghidra/archive/r13.md`, 2026-12-07).
 - `read_tag` builds its values through JSON text, and `editRevision` is not answered without the lock (a stale
   revision would hide the refresh the poll is for). Both on purpose.
 - The record forms leave a creature's level and gold unmarked: the Construction Set gives them no range.
@@ -62,12 +62,12 @@ keeps open work only. A decision that changes goes to `CHANGELOG.md` with the ch
 
 - A female NPC animates by `xbase_anim` unless `settings.cfg` names `xbaseanimfemale` (2026-12-01): the game itself
   has no `xbase_anim_female`, only the `base_anim_female.nif` skeleton laid over the male one when it exists
-  (`cs-ghidra/r10.md` 1); OpenMW's female default is its own.
+  (`cs-ghidra/archive/r10.md` 1); OpenMW's female default is its own.
 
 - The Preview measures a creature's walk velocity as OpenMW does (the translation keys of `Bip01`, else
   `Root Bone`, over the group's window, `viewcore::anim::velocity`), not as the game does: the game measures no
   walk speed from the `.kf`; it moves those horizontal keys onto its own track and takes speed from stats and the
-  walk-speed settings (`cs-ghidra/r6.md` 3). The Preview does not claim vanilla parity here.
+  walk-speed settings (`cs-ghidra/archive/r6.md` 3). The Preview does not claim vanilla parity here.
 
 ## Vendored Gardenfell (Static, 2026-12-22)
 

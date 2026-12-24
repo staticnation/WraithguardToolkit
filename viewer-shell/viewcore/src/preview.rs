@@ -449,7 +449,7 @@ pub fn mesh_bytes_all(
        sort mode (1 off, 2 subsort), the NiSortAdjustNode's index (the group) and the shape's
        depth-first order. Only the shapes under such a node, and (Gardenfell 0040) each blended
        NoSorter shape with mode 0, for its tree order alone (the game draws it at once where the
-       walk reaches it: cs-ghidra/r37.md 4); four bytes of zero on nearly every mesh. Appended
+       walk reaches it: cs-ghidra/archive/r37.md 4); four bytes of zero on nearly every mesh. Appended
        after the billboards, so a reader that stops there never sees it and a payload that ends
        there reads as no groups. Last in the payload. */
     let no_sorter = |p: &crate::nif::DrawPart| p.alpha_flags & 1 != 0 && p.alpha_flags & 0x2000 != 0;
@@ -693,7 +693,7 @@ mod sort_group_tests {
 
     #[test]
     fn a_no_sorter_shape_carries_its_tree_order_with_mode_0() {
-        // Gardenfell 0040 (r37.md 4): a blended NoSorter shape (alpha flags bit 0 and bit 13) is drawn at once in
+        // Gardenfell 0040 (cs-ghidra/archive/r37.md 4): a blended NoSorter shape (alpha flags bit 0 and bit 13) is drawn at once in
         // tree order, so its order is written, with mode 0; a shape that only blends, or only has the bit, is not.
         let with = |name: &str, flags: u16, order: u32| DrawPart { alpha_flags: flags, ..part(name, 0, u32::MAX, order) };
         let parts = vec![with("blend", 0x00ed, 3), with("nosort", 0x20ed, 4), with("bit only", 0x2000, 5), part("off", 1, 2, 6)];

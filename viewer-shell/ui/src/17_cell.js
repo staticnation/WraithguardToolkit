@@ -95,7 +95,7 @@ const CellWire={
       if(f&4) r.door={pos:[x[13],x[14],x[15]], rot:[x[16],x[17],x[18]], cell:x[19]};
       // Its lock and trap (FLTV, KNAM, TNAM; flag 16: locked as the game loads it).
       if(f&16 || x[20] || x[21] || x[22]) r.lock={level:x[20]|0, locked:!!(f&16), key:x[21]||'', trap:x[22]||''};
-      if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/r41_cs.md 2, corrected)
+      if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/archive/r41_cs.md 2, corrected)
       return r;
     });
     // A door record's name and sounds, and a lock's key's name, onto each reference that has them.
@@ -244,7 +244,7 @@ const CellData={
       /* An exterior's sea is at zero; an interior's water is wherever its own record
          put it — WHGT, or vanilla's INTV, the last of them read — and absent means the room
          has none. A room that behaves like an exterior has the sea's, at zero (Gardenfell
-         0039, cs-ghidra/r44_cells.md 3). The preview draws it to judge height limits by. */
+         0039, cs-ghidra/archive/r44_cells.md 3). The preview draws it to judge height limits by. */
       water: d.water==null? null : d.water,
       /* And who decided it: the last plugin to state the water flag, and the last to
          state a level — often two different plugins, because a patch that re-saves a cell

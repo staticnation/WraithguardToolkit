@@ -56,7 +56,7 @@ module.exports = async (t) => {
 
   // Speed 50, Athletics 30, Acrobatics 30, rested, unburdened: Morrowind's settings.
   Object.assign(W.st, { speed: 50, athletics: 30, acrobatics: 30, encumbrance: 0, fatigue: 100, levitate: 10, jump: 0, swiftSwim: 0, footVol: 100 });
-  // With no plugin setting them, the exe's own values (cs-ghidra/r9.md 1, r32.md).
+  // With no plugin setting them, the exe's own values (cs-ghidra/archive/r9.md 1, cs-ghidra/archive/r32.md).
   t.ok(W.GM.fMinWalkSpeed === 150 && W.GM.fMaxWalkSpeed === 300 && W.GM.fBaseRunMultiplier === 1.5 && W.GM.fEncumberedMoveEffect === 0.75 && W.GM.fSneakSpeedMultiplier === 0.5 && W.GM.fMaxFlySpeed === 300, 'the fallbacks are the exe\'s');
   W.gm = Object.assign({}, W.GM, MW_ESM);
   const sp = W.speeds();
@@ -142,7 +142,7 @@ module.exports = async (t) => {
   t.ok(near(body.walkSt.vz, top * Math.SQRT1_2 - W.GRAVITY * dt), 'moving jump: 0.707 up ' + body.walkSt.vz);
   t.ok(near(body.walkSt.mom[0], top * Math.SQRT1_2) && Math.abs(body.walkSt.mom[1]) < 1e-6, 'and 0.707 forward, along +x, kept as the momentum: ' + body.walkSt.mom[0]);
 
-  // In the air (r53_review.md): the jump's forward part is kept; the keys add their own move at the air's share, at once.
+  // In the air (cs-ghidra/archive/r53_review.md): the jump's forward part is kept; the keys add their own move at the air's share, at once.
   const air = W.speeds(), mom = body.walkSt.mom[0];
   run(1, { W: true });
   t.ok(near(body.fly.vel[0], mom + air.run * air.air), 'in the air, W held: momentum plus the air move: ' + body.fly.vel[0]);

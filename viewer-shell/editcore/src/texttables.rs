@@ -1,6 +1,6 @@
 //! The Construction Set's text tables: File > Export Data and Import Data, one tab-separated file for each
-//! kind of record, as the Construction Set writes them and reads them back (`cs-ghidra/r59_text_tables.md`,
-//! the columns `r52_cs.md` 4.2). A table is written from the load order as the patch pool leaves it; a
+//! kind of record, as the Construction Set writes them and reads them back (`cs-ghidra/archive/r59_text_tables.md`,
+//! the columns `cs-ghidra/archive/r52_cs.md` 4.2). A table is written from the load order as the patch pool leaves it; a
 //! table read back goes into the pool, one undo step, and never into a plugin.
 //!
 //! What is done otherwise than the Construction Set, on purpose:

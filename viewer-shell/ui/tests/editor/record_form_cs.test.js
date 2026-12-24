@@ -1,4 +1,4 @@
-/* The record form where the Construction Set and the game decide (cs-ghidra/r18.md 3, r19.md 1):
+/* The record form where the Construction Set and the game decide (cs-ghidra/archive/r18.md 3, cs-ghidra/archive/r19.md 1):
    a weapon's damage boxes move together (a minimum typed above the maximum raises it, a maximum
    typed below the minimum lowers the minimum), and an icon the game would not find is drawn as
    `Icons\Default Icon.tga`. */

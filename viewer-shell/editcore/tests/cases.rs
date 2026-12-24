@@ -1448,7 +1448,7 @@ fn link_cases_answer_as_wraithguard_does() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// B moves A's rock out of its home cell and C has a plain record for it there (`cs-ghidra/r5.md`
+/// B moves A's rock out of its home cell and C has a plain record for it there (`cs-ghidra/archive/r5.md`
 /// question 1): next door or far away, it is one reference, in B's cell, with C's scale and position.
 #[test]
 fn a_plain_record_after_a_move_stands_where_the_move_put_it() {
@@ -1483,7 +1483,7 @@ fn a_plain_record_after_a_move_stands_where_the_move_put_it() {
     }
 }
 
-/// `fill_masters`: the plugins loaded between the masters are declared too, in load order (cs-ghidra/r35.md).
+/// `fill_masters`: the plugins loaded between the masters are declared too, in load order (cs-ghidra/archive/r35.md).
 #[test]
 fn a_patch_can_declare_the_plugins_between_its_masters() {
     let mut case = cases("build_cases.json").into_iter().next().unwrap();

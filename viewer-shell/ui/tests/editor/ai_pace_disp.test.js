@@ -1,7 +1,7 @@
-/* The Preview AI's pace by the exe's dispatcher (viewer-shell/cs-ghidra/r9.md 1): an NPC's sneak, Swift Swim and the
+/* The Preview AI's pace by the exe's dispatcher (viewer-shell/cs-ghidra/archive/r9.md 1): an NPC's sneak, Swift Swim and the
    fly pace (a Flies creature, Levitate); the player's Invisibility and Chameleon read from 93_wg_magic.js's `WgMagic`
    when the page has it (joined with the Preview's switches); an NPC's disposition from its record (`lua_record`'s
-   baseDisposition, r16.md 1a) in the fight score and the Hello filter. */
+   baseDisposition, cs-ghidra/archive/r16.md 1a) in the fight score and the Hello filter. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -24,7 +24,7 @@ module.exports = async (t) => {
   const W = ctx.WgAI, g = W.gs.ai;
   const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
 
-  t.ok(g.fSneakSpeedMultiplier === 0.5 && g.fMinFlySpeed === 5 && g.fMaxFlySpeed === 300, 'the exe\'s sneak and fly defaults (r9.md 1)');
+  t.ok(g.fSneakSpeedMultiplier === 0.5 && g.fMinFlySpeed === 5 && g.fMaxFlySpeed === 300, 'the exe\'s sneak and fly defaults (cs-ghidra/archive/r9.md 1)');
 
   // Sneak: an NPC's walk x 0.5, and its run and swim with it; a creature's walk has no sneak factor.
   const npc = { tag: 'NPC_', move: { speed: 50, athletics: 0, creature: false } };

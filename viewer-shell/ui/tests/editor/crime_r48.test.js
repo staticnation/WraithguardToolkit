@@ -1,4 +1,4 @@
-/* Crimes (cs-ghidra/r48_crimes.md): the player's Attack and Killing seen by witnesses, the witness's Fight and disposition
+/* Crimes (cs-ghidra/archive/r48_crimes.md): the player's Attack and Killing seen by witnesses, the witness's Fight and disposition
    changes, the bounty a witness with Alarm 100 reports, the guard's arrest or attack, and what an arrest's end takes back.
    (The setup is fight_r42.test.js's.) */
 'use strict';

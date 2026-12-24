@@ -379,7 +379,7 @@ Object.assign(WgEditor, {
    *  reaction (a list's column, `list.column`) from -128 to 128. */
   CS_INT_MAX:2147483647,
   CS_RANGES:{
-    // The NPC dialog's clamps (`cs-ghidra/r18.md` 3, `r21.md` 3): level, the eight attributes, health, magicka and
+    // The NPC dialog's clamps (`cs-ghidra/archive/r18.md` 3, `cs-ghidra/archive/r21.md` 3): level, the eight attributes, health, magicka and
     // fatigue (a record's `data.stats`, set when it does not auto-calculate), disposition, reputation, the AI Data
     // dialog's Fight, Flee, Alarm and Hello. Rank and gold have no clamp. The skills are a list of 27 and the AI
     // packages a list of entries: a list's range is by the list's path (`CS_RESETS` marks a skill's), an entry's field by `list.field`.
@@ -397,13 +397,13 @@ Object.assign(WgEditor, {
       'data.combat':[0,255], 'data.magic':[0,255], 'data.stealth':[0,255],
       'ai_data.hello':[0,255], 'ai_data.fight':[0,255], 'ai_data.flee':[0,255], 'ai_data.alarm':[0,255]},
     FACT:{'reactions.reaction':[-128,128]},
-    // A leveled list's Chance None, held to 0..100 as it is typed (`cs-ghidra/r52_cs.md` 1; `CS_HOLDS`).
+    // A leveled list's Chance None, held to 0..100 as it is typed (`cs-ghidra/archive/r52_cs.md` 1; `CS_HOLDS`).
     LEVC:{'chance_none':[0,100]}, LEVI:{'chance_none':[0,100]},
   },
   /** Fields the Construction Set holds to their range as they are typed (not marked: kept in it). */
   CS_HOLDS:{LEVC:new Set(['chance_none']), LEVI:new Set(['chance_none'])},
   csHolds(tag, path){ const h=this.CS_HOLDS[tag]; return !!(h && h.has(path)); },
-  /** The AI package dialogs' limits (`cs-ghidra/r21.md` 3), by `ai_packages.field`: a Wander's seven idle chances
+  /** The AI package dialogs' limits (`cs-ghidra/archive/r21.md` 3), by `ai_packages.field`: a Wander's seven idle chances
    *  (the record names them idle2 to idle9) 0..100, a duration (Wander, Escort, Follow) 0..24 hours, a Wander's
    *  time of day (`game_hour`) 0..23. The package dialogs are the same for an NPC and a creature. */
   CS_PACKAGE_RANGES:{'ai_packages.duration':[0,24], 'ai_packages.game_hour':[0,23],
@@ -578,7 +578,7 @@ Object.assign(WgEditor, {
     body.querySelectorAll('[data-ladd]').forEach(b=>b.onclick=()=>{
       const path=b.dataset.ladd, list=this.readList(body, path), L=this._lists[path];
       list.push(JSON.parse(JSON.stringify(list.length? list[list.length-1] : L.tpl)));
-      // A leveled list's new entry: the last entry's level, 1 when empty (`cs-ghidra/r52_cs.md` 1).
+      // A leveled list's new entry: the last entry's level, 1 when empty (`cs-ghidra/archive/r52_cs.md` 1).
       if(this.isLeveledList(this.record && this.record.tag, path) && Array.isArray(list[list.length-1])) list[list.length-1][1]=this.lastLevel(list.slice(0, -1));
       send(path, this.levelSorted(path, list));
     });
@@ -755,7 +755,7 @@ Object.assign(WgEditor, {
   /** The item kinds: what a leveled item list, a container and an actor's inventory hold. */
   ITEM_TAGS:['ALCH','APPA','ARMO','BOOK','CLOT','INGR','LIGH','LOCK','MISC','PROB','REPA','WEAP'],
   /** The lists of an edit dialog that take a record dropped from the Object Window, as the
-   *  Construction Set's do (`cs-ghidra/r42_cs.md` 1, drag; the leveled lists `r52_cs.md` 1):
+   *  Construction Set's do (`cs-ghidra/archive/r42_cs.md` 1, drag; the leveled lists `cs-ghidra/archive/r52_cs.md` 1):
    *  by the record's type and the list's path, the kinds the list takes and the entry a
    *  dropped record becomes. A leveled creature list takes NPCs, creatures and leveled
    *  creature lists (itself too: the CS has no self test there); a leveled item list the
@@ -778,7 +778,7 @@ Object.assign(WgEditor, {
     const T=String(tag||'').toUpperCase(), P=String(path||'');
     return (T==='LEVC' && P==='creatures') || (T==='LEVI' && P==='items');
   },
-  /** The level a new entry of a leveled list gets, as the Construction Set gives it (`cs-ghidra/r52_cs.md` 1):
+  /** The level a new entry of a leveled list gets, as the Construction Set gives it (`cs-ghidra/archive/r52_cs.md` 1):
    *  the last entry's (the highest, the list being kept sorted), 1 when the list is empty. */
   lastLevel(list){
     const last=Array.isArray(list) && list.length? list[list.length-1] : null;
@@ -786,7 +786,7 @@ Object.assign(WgEditor, {
     return Number.isFinite(lv) && lv>=1? lv : 1;
   },
   /** A leveled list sorted by level, lowest first, equal levels keeping their order: the Construction Set sorts
-   *  it after a drop and after a level is edited (`cs-ghidra/r52_cs.md` 1). Other lists come back as they are. */
+   *  it after a drop and after a level is edited (`cs-ghidra/archive/r52_cs.md` 1). Other lists come back as they are. */
   levelSorted(path, list){
     if(!this.isLeveledList(this.record && this.record.tag, path) || !Array.isArray(list)) return list;
     const lv=e=>{ const n=Array.isArray(e)? Number(e[1]) : NaN; return Number.isFinite(n)? n : 0; };

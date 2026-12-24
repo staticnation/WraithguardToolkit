@@ -1,5 +1,5 @@
 /* Land quads are cut by checkerboard parity, as Morrowind.exe and the Construction Set build
-   them (cs-ghidra/r13.md section 3): the page's two height queries (Cell.heightAt in
+   them (cs-ghidra/archive/r13.md section 3): the page's two height queries (Cell.heightAt in
    17_cell.js, landHeightAt in 18_cellpreview.js) and the mesh index buffer (cellTerrain) have
    to agree on a quad that is not planar, on both parities. */
 'use strict';

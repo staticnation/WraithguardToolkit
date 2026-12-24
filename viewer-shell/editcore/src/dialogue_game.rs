@@ -1,5 +1,5 @@
 //! What Play mode tells the dialogue's picker about the running game
-//! (`viewer-shell/cs-ghidra/r52_dialogue.md`): every condition answered, the disposition as
+//! (`viewer-shell/cs-ghidra/archive/r52_dialogue.md`): every condition answered, the disposition as
 //! the game computes it, and the globals a greeting sets for a guard's fine.
 
 use serde_json::Value;
@@ -73,6 +73,10 @@ pub struct GameFacts {
     pub weapon_drawn: bool,
     /// The reference's own disposition byte, when something has changed it.
     pub base_disposition: Option<i64>,
+    /// The player's eight attributes and 27 skills as their sheet has them, in the game's order:
+    /// what Rank Requirement compares (r52 1.2: base values).
+    pub base_attributes: Vec<f64>,
+    pub base_skills: Vec<f64>,
 }
 
 impl GameFacts {
@@ -82,6 +86,7 @@ impl GameFacts {
             g.get(k).and_then(Value::as_object).map(|m| m.iter().filter_map(|(k, v)| v.as_f64().map(|x| (k.to_lowercase(), x))).collect()).unwrap_or_default()
         };
         let num = |k: &str| g.get(k).and_then(Value::as_f64);
+        let list = |k: &str| -> Vec<f64> { g.get(k).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default() };
         GameFacts {
             values: map("values"),
             dead: map("dead"),
@@ -91,6 +96,8 @@ impl GameFacts {
             diseased: g.get("diseased").and_then(Value::as_bool).unwrap_or(false),
             weapon_drawn: g.get("weaponDrawn").and_then(Value::as_bool).unwrap_or(false),
             base_disposition: num("baseDisposition").map(|x| x.trunc() as i64),
+            base_attributes: list("baseAttributes"),
+            base_skills: list("baseSkills"),
         }
     }
 
@@ -135,22 +142,11 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
     d += gmst("fDispPersonalityMult", 0.5) * (g.personality - gmst("fDispPersonalityBase", 50.0));
     let mine = low(npc.get("faction"));
     if !mine.is_empty() {
-        let toward = |other: &str| -> f64 {
-            faction
-                .and_then(|f| f.get("reactions"))
-                .and_then(Value::as_array)
-                .and_then(|a| a.iter().find(|r| low(r.get("faction")) == other))
-                .and_then(|r| r.get("reaction").and_then(Value::as_f64))
-                .unwrap_or(0.0)
-        };
-        let joined: Vec<(String, i64)> = if st.factions.is_empty() {
-            st.pc_faction.iter().map(|f| (f.to_lowercase(), st.pc_rank.unwrap_or(0))).collect()
-        } else {
-            st.factions.iter().map(|(f, r)| (f.clone(), *r)).collect()
-        };
-        // The player's own rank in this faction, else the lowest reaction toward one joined.
-        let with = joined.iter().find(|(f, _)| *f == mine).map(|(f, r)| (toward(f), *r)).or_else(|| {
-            joined.iter().map(|(f, r)| (toward(f), *r)).min_by(|a, b| a.0.total_cmp(&b.0))
+        // The player's own rank in this faction when a member not expelled, else the lowest reaction toward
+        // a faction joined and not expelled, with the rank there (r52 2).
+        let standing = sorted_standing(st);
+        let with = standing.iter().find(|(f, _)| *f == mine).map(|(f, r)| (reaction(faction, f), *r)).or_else(|| {
+            standing.iter().map(|(f, r)| (reaction(faction, f), *r)).min_by(|a, b| a.0.total_cmp(&b.0))
         });
         if let Some((reaction, rank)) = with {
             d += gmst("fDispFactionMod", 3.0) * reaction * (gmst("fDispFactionRankMult", 0.5) * rank.max(0) as f64 + gmst("fDispFactionRankBase", 1.0));
@@ -164,6 +160,108 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
         d += gmst("fDispWeaponDrawn", -5.0);
     }
     (d.trunc() as i64).clamp(0, 100)
+}
+
+/// The player's factions joined and not expelled from, by id, so that a tie between reactions
+/// always picks the same one.
+fn sorted_standing(st: &PlayState) -> Vec<(String, i64)> {
+    let mut s = st.standing();
+    s.sort();
+    s
+}
+
+/// The reaction of a faction (its record) toward another (lower id): 0 where its list has none.
+fn reaction(faction: Option<&Value>, other: &str) -> f64 {
+    faction
+        .and_then(|f| f.get("reactions"))
+        .and_then(Value::as_array)
+        .and_then(|a| a.iter().find(|r| r.get("faction").and_then(Value::as_str).is_some_and(|f| f.trim().eq_ignore_ascii_case(other))))
+        .and_then(|r| r.get("reaction").and_then(Value::as_f64))
+        .unwrap_or(0.0)
+}
+
+/// An attribute or a skill named in a faction record (its name, or its number), as an index in
+/// the game's order; `None` for none (-1) or a name not known.
+fn stat_index(v: &Value, names: &[&str]) -> Option<usize> {
+    match v {
+        Value::Number(n) => n.as_i64().filter(|i| *i >= 0 && (*i as usize) < names.len()).map(|i| i as usize),
+        Value::String(s) => names.iter().position(|n| n.eq_ignore_ascii_case(s.trim())),
+        _ => None,
+    }
+}
+
+const ATTRIBUTES: [&str; 8] = ["Strength", "Intelligence", "Willpower", "Agility", "Speed", "Endurance", "Personality", "Luck"];
+const SKILLS: [&str; 27] = [
+    "Block", "Armorer", "MediumArmor", "HeavyArmor", "BluntWeapon", "LongBlade", "Axe", "Spear", "Athletics", "Enchant", "Destruction",
+    "Alteration", "Illusion", "Conjuration", "Mysticism", "Restoration", "Alchemy", "Unarmored", "Security", "Sneak", "Acrobatics",
+    "LightArmor", "ShortBlade", "Marksman", "Mercantile", "Speechcraft", "HandToHand",
+];
+
+/// The function conditions that read the player's standing in the speaker's faction
+/// (`faction`, its record; r52 1.2): Reaction Low and High (the lowest and highest reaction of the
+/// speaker's faction toward one the player has joined and is not expelled from, 0 with none),
+/// PC Expelled (from the speaker's faction) and Rank Requirement (what the player meets of the
+/// speaker's faction's next rank: 0 neither, 1 the skills and attributes, 2 the reputation, 3 both).
+pub fn faction_values(npc_faction: &str, faction: Option<&Value>, st: &PlayState, g: &GameFacts) -> Vec<(&'static str, f64)> {
+    let mine = npc_faction.trim().to_lowercase();
+    let toward: Vec<f64> = if mine.is_empty() { Vec::new() } else { sorted_standing(st).iter().map(|(f, _)| reaction(faction, f)).collect() };
+    let low = toward.iter().copied().reduce(f64::min).unwrap_or(0.0);
+    let high = toward.iter().copied().reduce(f64::max).unwrap_or(0.0);
+    let expelled = !mine.is_empty() && st.expelled.contains(&mine);
+    vec![
+        ("reactionlow", low),
+        ("reactionhigh", high),
+        ("pcexpelled", f64::from(expelled)),
+        ("rankrequirement", if mine.is_empty() || expelled { 0.0 } else { rank_requirement(&mine, faction, st, g) }),
+    ]
+}
+
+/// Rank Requirement for a faction the player is not expelled from (r52 1.2): the rank after the
+/// player's (rank 0 when not joined); 0 at rank 10 or a rank with no name. The skills and attributes
+/// are met with both favored attributes at the rank's two values, one favored skill at its first
+/// value, and three favored skills (or every one listed, when fewer) at its second; the reputation
+/// with the player's reputation in the faction at the rank's.
+fn rank_requirement(mine: &str, faction: Option<&Value>, st: &PlayState, g: &GameFacts) -> f64 {
+    let Some(rec) = faction else { return 0.0 };
+    let next = st.factions.get(mine).copied().or_else(|| st.pc_faction.as_ref().filter(|f| f.eq_ignore_ascii_case(mine)).map(|_| st.pc_rank.unwrap_or(0))).map_or(0, |r| r.max(0) + 1);
+    if next >= 10 {
+        return 0.0;
+    }
+    let named = rec.get("rank_names").and_then(Value::as_array).and_then(|a| a.get(next as usize)).and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty());
+    let data = rec.get("data");
+    let Some(need) = data.and_then(|d| d.get("requirements")).and_then(Value::as_array).and_then(|a| a.get(next as usize)) else { return 0.0 };
+    if !named {
+        return 0.0;
+    }
+    let num = |v: Option<&Value>| v.and_then(Value::as_f64).unwrap_or(0.0);
+    let attr = |i: usize| g.base_attributes.get(i).copied().unwrap_or(0.0);
+    let skill = |i: usize| g.base_skills.get(i).copied().unwrap_or(0.0);
+    let wants = need.get("attributes").and_then(Value::as_array);
+    let favored_attrs = data.and_then(|d| d.get("favored_attributes")).and_then(Value::as_array);
+    let attrs_ok = (0..2).all(|k| {
+        let min = num(wants.and_then(|w| w.get(k)));
+        match favored_attrs.and_then(|a| a.get(k)).and_then(|v| stat_index(v, &ATTRIBUTES)) {
+            Some(i) => attr(i) >= min,
+            None => true,
+        }
+    });
+    let listed: Vec<f64> = data
+        .and_then(|d| d.get("favored_skills"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|v| stat_index(v, &SKILLS))
+        .map(skill)
+        .collect();
+    let (first, second) = (num(need.get("primary_skill")), num(need.get("favored_skill")));
+    let skills_ok = listed.iter().any(|v| *v >= first) && listed.iter().filter(|v| **v >= second).count() >= listed.len().min(3);
+    let rep_ok = st.faction_rep.get(mine).copied().unwrap_or(0.0) >= num(need.get("reputation"));
+    match (attrs_ok && skills_ok, rep_ok) {
+        (true, true) => 3.0,
+        (true, false) => 1.0,
+        (false, true) => 2.0,
+        (false, false) => 0.0,
+    }
 }
 
 /// The globals a greeting, PayFine and jail set for the fine (`crimeCalcFineGlobals`, r52 7.1).
@@ -214,6 +312,60 @@ mod tests {
         assert_eq!(disposition(40, &npc, Some(&fact), &member, |_, d| d), 40 + 5 + 18 - 5);
         member.pc_faction = Some("Thieves Guild".into());
         assert_eq!(disposition(40, &npc, Some(&fact), &member, |_, d| d), 40 + 5 - 12 - 5);
+    }
+
+    #[test]
+    fn an_expelled_member_counts_as_an_outsider_in_disposition() {
+        let npc = json!({"race": "dark elf", "faction": "Temple"});
+        let fact = json!({"reactions": [{"faction": "Temple", "reaction": 3}, {"faction": "Thieves Guild", "reaction": -2}]});
+        let mut st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcRace": "Nord", "factions": {"temple": 2, "thieves guild": 1}, "expelled": ["Temple"], "game": {}})));
+        // Expelled from the Temple: the Thieves Guild's reaction and rank, 3 x -2 x (0.5 x 1 + 1).
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 - 9);
+        st.expelled.clear();
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 + 18);
+    }
+
+    #[test]
+    fn the_faction_conditions_read_reputation_and_expulsion() {
+        let rank = |a: i32, b: i32, first: i32, second: i32, rep: i32| json!({"attributes": [a, b], "primary_skill": first, "favored_skill": second, "reputation": rep});
+        let fact = json!({
+            "rank_names": ["Associate", "Apprentice", "Journeyman", ""],
+            "reactions": [{"faction": "Fighters Guild", "reaction": 3}, {"faction": "Thieves Guild", "reaction": -4}],
+            "data": {
+                "favored_attributes": ["Intelligence", "Willpower"],
+                "requirements": [rank(30, 30, 10, 0, 0), rank(30, 30, 20, 10, 5), rank(35, 35, 30, 20, 10), rank(40, 40, 40, 30, 20)],
+                "favored_skills": ["Alteration", "Destruction", "Mysticism", "None", "None", "None", "None"],
+            },
+        });
+        let mut attrs = vec![50.0; 8];
+        let mut skills = vec![5.0; 27];
+        skills[11] = 32.0; // Alteration
+        skills[10] = 22.0; // Destruction
+        skills[14] = 21.0; // Mysticism
+        let req = json!({"factions": {"mages guild": 1, "fighters guild": 0, "thieves guild": 0}, "factionReputation": {"Mages Guild": 10}, "game": {"baseAttributes": attrs, "baseSkills": skills}});
+        let mut st = PlayState::from_request("Balmora", 50, false, Some(&req));
+        let at = |st: &PlayState| faction_values("Mages Guild", Some(&fact), st, st.game.as_deref().unwrap());
+        // Rank 1 to rank 2: 30, then three favored skills at 20, and reputation 10.
+        assert_eq!(at(&st), [("reactionlow", -4.0), ("reactionhigh", 3.0), ("pcexpelled", 0.0), ("rankrequirement", 3.0)]);
+        st.faction_rep.insert("mages guild".into(), 9.0);
+        assert_eq!(at(&st)[3], ("rankrequirement", 1.0), "the skills and attributes only");
+        attrs[1] = 34.0;
+        st.game.as_mut().unwrap().base_attributes = attrs.clone();
+        st.faction_rep.insert("mages guild".into(), 10.0);
+        assert_eq!(at(&st)[3], ("rankrequirement", 2.0), "the reputation only");
+        // The next rank has no name: 0.
+        st.factions.insert("mages guild".into(), 2);
+        assert_eq!(at(&st)[3], ("rankrequirement", 0.0));
+        // Expelled: 0, and its own faction no longer counts among the reactions.
+        st.factions.insert("mages guild".into(), 1);
+        st.expelled.insert("thieves guild".into());
+        st.expelled.insert("mages guild".into());
+        assert_eq!(at(&st), [("reactionlow", 3.0), ("reactionhigh", 3.0), ("pcexpelled", 1.0), ("rankrequirement", 0.0)]);
+        // Not joined: the first rank's requirements.
+        let st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcFaction": "-", "game": {"baseAttributes": vec![50; 8], "baseSkills": vec![12; 27]}})));
+        assert_eq!(at(&st), [("reactionlow", 0.0), ("reactionhigh", 0.0), ("pcexpelled", 0.0), ("rankrequirement", 3.0)]);
+        // A speaker in no faction.
+        assert_eq!(faction_values("", None, &st, st.game.as_deref().unwrap())[3], ("rankrequirement", 0.0));
     }
 
     #[test]

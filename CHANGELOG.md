@@ -4,23 +4,41 @@
 
 ### Added
 
-- **Editor: the Construction Set's reports** (`50_wg_editor_reports.js`, `commands/reports.rs`; `cs-ghidra/r49_cs_compare.md` 4.1).
+- **Play mode: the rest of the game's controls** (`95_wg_play.js`, `95_wg_play_quick.js`, `06_gl.js`, `viewcore` `winkeys.rs`;
+  `cs-ghidra/archive/r52_misc.md` 10, `r45_magic.md` 4, `r58_open.md` 8, `r62_first_person.md` 1). The mouse turns at the game's
+  rate, 0.002 radians a count, or at the sensitivity and Flip Y you set in the game (read from the registry on Windows).
+  Auto Run walks you on until you press a direction. Next and Previous Weapon and Spell go through what you carry and know.
+  The quick keys 1 to 0 are real quick keys: the Quick Menu key (F1) opens a window to give each one an item or magic,
+  and a key wears or draws its item, reads its book, drinks its potion, or readies its spell; they are kept with the session. Holding Toggle
+  POV swings the camera round you, the wheel taking it from 75 to 500; in the first person, sneaking lowers your view.
+  The cycling order and what a quick key does follow OpenMW until they are read in the game (`TODO.md`). Test:
+  `play_controls`.
+- **Play mode: potions, ingredients and pickpocketing** (`95_wg_play_items.js`). A click on a potion in your pack drinks it,
+  as NPCs drink one in a fight; a click on an ingredient eats it, for its first effect. Activate a person while sneaking to
+  open their pockets: each stack you take, and closing the window, can get you caught, which is the game's Pickpocket crime
+  with the victim reacting first; what you take is stolen from them. Eating and the pickpocket roll are guesses after
+  OpenMW until the game's own routines are read (the Fidelity card says so). OpenMW Lua mods' `UseItem` drinks and eats
+  the same way and gets `onConsume`. Tests: `play_items`, `stealth_r50`.
+- **NPCs look for you each moment while you are invisible or have Chameleon** (`73_wg_scripts.js` `hiddenPick`;
+  `cs-ghidra/archive/r52_misc.md` 4). A fighting NPC makes the sneak roll on every step of its target choice, as the game does every
+  frame; unnoticed, it has no target for that step, or takes another foe that is nearer.
+- **Editor: the Construction Set's reports** (`50_wg_editor_reports.js`, `commands/reports.rs`; `cs-ghidra/archive/r49_cs_compare.md` 4.1).
   The toolbar's Reports lists doors outside that lead nowhere, interiors with no way out, interiors with no north marker,
   topics whose ID is an object's too, and cells whose land does not meet a neighbor's (with the side and the gap). A double
   click goes there, a column's head sorts, Copy takes the whole list. Test: `reports_dom`.
-- **Editor: the Object Window's Count is a use count, as in the Construction Set** (`commands/reports.rs` `uses_of`; `r52_cs.md` 6).
+- **Editor: the Object Window's Count is a use count, as in the Construction Set** (`commands/reports.rs` `uses_of`; `cs-ghidra/archive/r52_cs.md` 6).
   Placed references, entries of leveled lists, what containers, NPCs and creatures carry, and spells for each who knows them.
 - **Play mode: the map is a picture of the place, as in the game** (`95_wg_play_map.js`, `06_gl.js` `mapPicture`,
-  `cs-ghidra/r64_maps.md`). Each cell is drawn once from above a moment after it stands, one at a time, and only what you have
+  `cs-ghidra/archive/r64_maps.md`). Each cell is drawn once from above a moment after it stands, one at a time, and only what you have
   walked shows. Doors are marked and say where they lead, an interior turns to its north marker, Detect effects mark what
   they find, a double click writes a note, the map can be dragged. The HUD's box shows the same map; a click on it opens the
   map. The world map has the game's colors by height, the cells you visited laid over it and squares with names on the
   named ones; `ShowMap` works. Explored squares, notes and marks are kept between sessions. Test: `play_map`.
-- **Women and beasts move by their own animations** (`viewcore` `models.rs` `person_files`; `cs-ghidra/r44_anim.md` 3b), your
+- **Women and beasts move by their own animations** (`viewcore` `models.rs` `person_files`; `cs-ghidra/archive/r44_anim.md` 3b), your
   character in Play too. A woman's file goes over the man's, an Argonian's swimming over the beasts' file, as in the game.
 - **Preview: flat light** (`06_gl.js` `opts.flatLight`, `p_flat`). A switch under Fog that lights everything the same from all sides
   with no sun, like the Construction Set's bright lights, for working in dark places. Off at every start; Play ignores it.
-- **Play mode: leveled creatures instead of their markers** (`95_wg_play_spawn.js`, `cs-ghidra/r65_leveled_spawns.md`). The
+- **Play mode: leveled creatures instead of their markers** (`95_wg_play_spawn.js`, `cs-ghidra/archive/r65_leveled_spawns.md`). The
   black figures were the Construction Set's placeholder. Each list is rolled as its cell comes in, by the game's pick and your
   level, and gives a real creature or NPC that is kept over visits. A cleared body, or a list that gave nothing, is rolled
   again on a later visit.
@@ -38,7 +56,7 @@
 - **Play mode: Enable, Disable, taking, dropping and summoning show at once.** They waited for the scene to be built again.
   What a script can turn off is held back until that script has run once, so it no longer flashes. The Preview's switches for
   actors, corpses, drawn weapons and ZNAM no longer decide what Play shows. The Preview and the Editor are as they were.
-- **Play mode: your own two bodies** (`95_wg_play_body.js`, `viewcore` `npc.rs`, `06_gl.js` `setArms`; `cs-ghidra/r62_first_person.md`).
+- **Play mode: your own two bodies** (`95_wg_play_body.js`, `viewcore` `npc.rs`, `06_gl.js` `setArms`; `cs-ghidra/archive/r62_first_person.md`).
   First person has the game's own arms: the first-person skeleton, chest and hands with the sleeves, gloves, armor and shield worn,
   drawn over the world so they never cut into walls. Third person shows the whole character. Both stay loaded, so the
   switch is at once. They draw and put away the weapon, wind up and release each attack's own swing, shoot, cast, block,
@@ -55,14 +73,14 @@
   kept by kind, so one worn sword wore out all of them. Every window shows a tile for each different copy with its own
   tooltip and price; the one you click is the one worn, dropped, sold, stored, repaired or used. What was worn down stays so on the
   ground, in a container, with a merchant (who asks the price of that copy) and in the prison's chest, and comes back as it was.
-  Who a thing was stolen from stays with the kind, as in the game (`cs-ghidra/r61_stolen_goods.md` 1).
+  Who a thing was stolen from stays with the kind, as in the game (`cs-ghidra/archive/r61_stolen_goods.md` 1).
 - **Play mode: the keys for weapon and magic are on the screen** (`95_wg_play.js` `keyHint`; `11_events.js`). The start form and
   the view's bottom hint list Ready Weapon, Ready Magic, Use, Activate, Menu, Jump, Sneak, Journal and Rest as they are bound
   now, your own rebound keys included. Tab no longer drops the walk for the Preview's orbit view: it is Play's camera key.
 - **Play mode: a Ready key that does nothing says why in the Log** (`95_wg_play_fight.js` `refusal`): what a script turned
   off, an open menu, a swing or cast under way, nothing to cast. The game shows nothing, so the screen does not either; a
   werewolf gets the game's own refusal.
-- **Play mode: DisablePlayerMagic and DisablePlayerFighting each stop their own** (`cs-ghidra/r50_play_research.md` 3.1):
+- **Play mode: DisablePlayerMagic and DisablePlayerFighting each stop their own** (`cs-ghidra/archive/r50_play_research.md` 3.1):
   the first was ignored, the second stopped spells too. The readied weapon's box no longer covers the weapon and magic
   slots, and an error in one part of the player's frame goes to the Log once and no longer stops the draw, the swing and
   fatigue coming back.
@@ -74,7 +92,7 @@
   is also said with no choice made.
 
 - **Play mode and the Preview: auto-calculated NPCs have their numbers** (`ordercore::autocalc`, `viewcore`'s `World`;
-  `cs-ghidra/r52_services.md` 11). Attributes, skills, health, magicka and fatigue are worked out from race, sex, class
+  `cs-ghidra/archive/r52_services.md` 11). Attributes, skills, health, magicka and fatigue are worked out from race, sex, class
   and level as the game does, so these NPCs fight, move, carry, resist and equip by them instead of by stand-ins. The
   services windows use the same sums. The spells the game picks for them are not given.
 
@@ -86,23 +104,23 @@
 - **Editor: skills and magic effects can be found and edited by the engine** (`key.rs`): they have no ID and were passed over,
   so Play also takes the load order's own skill values now, not only the defaults.
 - **Editor: the Construction Set's text tables, export** (Object Window, File > Export Data; `texttables.rs`,
-  `50_wg_editor_tables.js`, `cs-ghidra/r59_text_tables.md`). One tab-separated file for a kind of record, 28 in all, dialogue
+  `50_wg_editor_tables.js`, `cs-ghidra/archive/r59_text_tables.md`). One tab-separated file for a kind of record, 28 in all, dialogue
   and game settings included, laid out as the Construction Set writes it, from the load order with the pending changes. "Only
   new and changed records" is its "New"; Export All Data writes every table into a folder. On the three game masters each
   table reads back with nothing changed.
-- **Play mode: the HUD's weapon and magic slots** (`95_wg_play.js` `slots`, `drawSlots`; `cs-ghidra/r50_ui.md` 2,
-  `r52_misc.md` 11). Beside the bars, two 36 x 36 frames in the game's thin border: the weapon in hand with its icon and a
+- **Play mode: the HUD's weapon and magic slots** (`95_wg_play.js` `slots`, `drawSlots`; `cs-ghidra/archive/r50_ui.md` 2,
+  `cs-ghidra/archive/r52_misc.md` 11). Beside the bars, two 36 x 36 frames in the game's thin border: the weapon in hand with its icon and a
   condition bar in `color_weapon_fill`, and the readied spell (its first effect's icon) or enchanted item (its icon and a
   charge bar in `color_magic_fill`). A newly picked weapon's or spell's name shows over them for 4 seconds. Condition and
   charge are the inventory's own reads. Bare hands show an empty slot: the hand-to-hand icon's path has not been read.
 - **Play mode: the journal** (`95_wg_play_books.js`, `play_journal`, duet plan 07). The Journal key opens it on the book's two
   pages. A script's `Journal` writes the index's entry as the game picks it (the first of that index in the topic's order,
-  `cs-ghidra/r14.md` 4), once, with its macros filled and the day it was written; `SetJournalIndex` writes none. The entries
+  `cs-ghidra/archive/r14.md` 4), once, with its macros filled and the day it was written; `SetJournalIndex` writes none. The entries
   are kept with the Play session; quests raised before Play kept them (a save's) show their current entry without a date.
   Lua mods see the Journal mode. Its bookmark lists the topics heard in Play's dialogue window by letter, each with who said
   what, and the quests by their name, active or all; one quest's or one topic's pages open from the list.
 - **Play mode: load screens** (`95_wg_play_splash.js`, `splash_list` in `cellviewer/commands/video.rs`,
-  `cs-ghidra/r50_play_research.md` 2). A new game and a start from a save show a random picture from the install's
+  `cs-ghidra/archive/r50_play_research.md` 2). A new game and a start from a save show a random picture from the install's
   `Splash` folder over the whole window behind the loading bar until the cell is drawn, never the same one twice
   running, the next one after every 5 seconds of loading. Only loose `.tga` files count, as in the game; a door or
   travel keeps the fade and the bar alone. A video plays after it, never under it.
@@ -126,20 +144,20 @@
 - **Lua windows: children by name** (`luarun.lua`): `pairs` over a window's content gives its children only, and a child
   moved or added in the middle is found by its name. InventoryExtender stopped at it.
 
-- **Play mode: stolen goods** (`95_wg_play_fight.js`, `95_wg_play_services.js`, `cs-ghidra/r61_stolen_goods.md`). A stolen
+- **Play mode: stolen goods** (`95_wg_play_fight.js`, `95_wg_play_services.js`, `cs-ghidra/archive/r61_stolen_goods.md`). A stolen
   thing marks its kind with whom it is from, a save's marks too; its owner, or a merchant of the owning faction, keeps it
   when it is offered and calls it theft; paying a fine or jail takes every marked thing to the prison's stolen goods
   chest, locked at 50. Emptying another's container is one theft of all of it as the menu closes, not one a click.
 - **Play mode: scripted doors' and containers' locks and traps** stand when their script activates them.
-- **Fights: Bound armor counts** (`92_wg_combat.js` `wearBound`, `cs-ghidra/r52_misc.md` 2). A Bound piece goes on in place
+- **Fights: Bound armor counts** (`92_wg_combat.js` `wearBound`, `cs-ghidra/archive/r52_misc.md` 2). A Bound piece goes on in place
   of what fills its slot, for the player too, adds its rating as any piece does (a weightless one its own, whatever the
   skill), and what it replaced comes back at its end. A beast-race player is refused the helm and boots.
-- **Play mode: enchanted items** (`95_wg_play_fight.js`, `92_wg_combat.js`, `cs-ghidra/r60_enchanted_items.md`). Pick one
+- **Play mode: enchanted items** (`95_wg_play_fight.js`, `92_wg_combat.js`, `cs-ghidra/archive/r60_enchanted_items.md`). Pick one
   in the magic window or with Ready Magic and Use casts it at the game's charge cost by Enchant, scrolls are used up,
   used items recharge with time and rest, and what is worn with a constant effect takes hold on the player, with the
   race's and birthsign's resistances. Weapons, arrows and thrown weapons cast on strike, NPCs' too.
 - **Play mode: the menus look and are laid out as the game's** (`95_wg_play_look.js`, `95_wg_play_menus.js`,
-  `cs-ghidra/r58_menus.md`). The frames, title rows, buttons, scroll bars, fill bars, dividers and item tiles are drawn from
+  `cs-ghidra/archive/r58_menus.md`). The frames, title rows, buttons, scroll bars, fill bars, dividers and item tiles are drawn from
   the install's own pictures, and all text in its own font (`Fonts\*.fnt`), made into a font of the page as Play starts.
   Inventory, stats, magic, map, container and message boxes have the game's parts, sizes and colors; items fill their pane
   by columns. An install without a part keeps the plain look.
@@ -150,7 +168,7 @@
   what is on the table stands in the other's pane until the offer is taken. The dialogue window steps aside meanwhile.
 - **Play mode: rest, wait and level-up as the game's** (`95_wg_play_rest.js`, `95_wg_play_fight.js`). The rest menu has its
   date line and slider, the passing hours their bar. The level-up menu shows the picture the game picks from what you
-  trained (`cs-ghidra/r58_menus.md` 5), the level's text from Morrowind.ini, coins to spend and the multipliers.
+  trained (`cs-ghidra/archive/r58_menus.md` 5), the level's text from Morrowind.ini, coins to spend and the multipliers.
 - **Play mode: character creation as the game's** (`95_wg_play_chargen.js`): the name, race, class, quiz, birthsign and
   stat review menus at its sizes, with the class and birthsign pictures. The custom class's lists now show what each
   holds (all ten skills read as the first).
@@ -158,10 +176,10 @@
 - **Play mode: windows where Morrowind left them**. Until you move one, a window stands where Morrowind.ini's
   `[MenuStates]` has it. They now size by any edge, a click brings one to the front, and a double click on its title puts
   it back.
-- **Fights: a swing's length** (`92_wg_combat.js`, `cs-ghidra/r55_weapon_sounds.md`). After the hit a swing plays only the
+- **Fights: a swing's length** (`92_wg_combat.js`, `cs-ghidra/archive/r55_weapon_sounds.md`). After the hit a swing plays only the
   follow-through of its own strength, as the game does (light and medium swings ran through the others' too), and one let
   go early comes down from where the game takes it. Found by reading a real install's first-person animation.
-- **Fights: elemental shields burn** (`92_wg_combat.js` `shieldBurn`, `cs-ghidra/r60_enchanted_items.md` 5). Whoever
+- **Fights: elemental shields burn** (`92_wg_combat.js` `shieldBurn`, `cs-ghidra/archive/r60_enchanted_items.md` 5). Whoever
   lands a blow or an arrow on a bearer of Fire, Lightning or Frost Shield is burned by the game's formula, and the shields
   resist their own element.
 - **Play mode: a Morrowind save's spells** (`toolscore/src/save_ess.rs`). From a save, the character knows the spells,
@@ -170,49 +188,49 @@
   button is held any more. The right button opens and shuts the menus, which it never did while the pointer was over the
   view (the look took the press). Menus, conversations, videos and message boxes give the pointer back; so do Esc and
   another window, and a click in the view takes it again without a swing.
-- **Play mode: barter sells what the merchant owns around it** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md`
+- **Play mode: barter sells what the merchant owns around it** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md`
   10): the contents of its containers and its loose things in the cell.
-- **Play mode: auto-calculated NPCs as the game works them out** (`play_services.rs`, `cs-ghidra/r52_services.md` 11).
+- **Play mode: auto-calculated NPCs as the game works them out** (`play_services.rs`, `cs-ghidra/archive/r52_services.md` 11).
   The attributes and skills the services use were checked against the exe and stand; their reputation now comes from
   their faction rank and level, not the record.
-- **Land blending: Morrowind or OpenMW** (Preview options, Scene; `06_wg_landblend.js`, `cs-ghidra/r56_land_blend.md`).
+- **Land blending: Morrowind or OpenMW** (Preview options, Scene; `06_wg_landblend.js`, `cs-ghidra/archive/r56_land_blend.md`).
   How one land texture meets the next, as Morrowind.exe and the Construction Set draw it (the default) or as OpenMW does.
   Both fade a square only into its north and west neighbors, over 256 units; the game takes one neighbor at most, so some
   corners are hard. Until now it was an even fade across the line, which neither does, and showed seams between cells.
   Saved with the view settings; the Editor and Play follow it, as do the grass tint, the texture highlight and the land
   brush's "As drawn" mask.
 
-- **Fights: struck armor sounds** (`cs-ghidra/r55_weapon_sounds.md`). Every hit on an NPC or the player sounds the
+- **Fights: struck armor sounds** (`cs-ghidra/archive/r55_weapon_sounds.md`). Every hit on an NPC or the player sounds the
   piece it lands on by that piece's weight class, and a block the shield's own class, NPCs' too; the sound names are
   traced to the game's loader.
-- **Play mode: travel's hours restore everyone** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6), not the
+- **Play mode: travel's hours restore everyone** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 6), not the
   player alone.
 - **Play mode: barter prices worn picks, probes and repair tools by their uses left** (`95_wg_play_services.js`,
-  `cs-ghidra/r52_services.md` 10).
+  `cs-ghidra/archive/r52_services.md` 10).
 - **Play mode: a repair sets the item script's `OnPCRepair`** (`95_wg_play_services.js`), by an NPC or a tool; such a
   script runs from then on.
-- **Play mode: travel takes the followers** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). Those counted in
+- **Play mode: travel takes the followers** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 6). Those counted in
   the fare stand at the destination with their state; one whose script sets `stayoutside` waits outside an interior.
-- **Play mode: swing, draw and cast timing and weapon sounds** (`cs-ghidra/r55_weapon_sounds.md`). The player's
+- **Play mode: swing, draw and cast timing and weapon sounds** (`cs-ghidra/archive/r55_weapon_sounds.md`). The player's
   draws, swings and casts follow the first-person animation's text keys and play its sounds; swishes, draw and
   put-away, hit, block and miss sounds, for NPCs' fights too.
-- **Play mode: repair** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 8). An NPC repairs worn weapons and armor
+- **Play mode: repair** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 8). An NPC repairs worn weapons and armor
   at the game's price; a repair tool used from the inventory rolls Armorer (over the fatigue term, as the game does),
   restores by the roll, spends a use and breaks on its last.
 
-- **Play mode: Athletics, Sneak and falls train** (`cs-ghidra/r54_play_skills.md`). Athletics by the second while
+- **Play mode: Athletics, Sneak and falls train** (`cs-ghidra/archive/r54_play_skills.md`). Athletics by the second while
   running or swimming, Sneak for each window that passes unnoticed near someone, Acrobatics on a long fall's landing.
-- **Play mode: buying spells** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 7). Every spell of the NPC's that
+- **Play mode: buying spells** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 7). Every spell of the NPC's that
   the player does not know, at the game's price; bought ones go into the magic window.
 
-- **Play mode: skill uses, level-up and powers as the game does them** (`cs-ghidra/r54_play_skills.md`). Armor and
+- **Play mode: skill uses, level-up and powers as the game does them** (`cs-ghidra/archive/r54_play_skills.md`). Armor and
   Unarmored are practiced on every hit taken; a level-up keeps the share of magicka and fatigue left; a power comes back
   after 24 game hours; a lockpick or probe does nothing on an open or untrapped lock.
-- **Play mode: travel** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 6). The NPC's destinations with the
+- **Play mode: travel** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 6). The NPC's destinations with the
   game's fares (the guild guide's flat one indoors, by distance outdoors, times the followers past one), the hours
   passing with rest's recovery, and the player moved there.
 
-- **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 5, `r52_rest_level.md` 0). The
+- **Play mode: training** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 5, `cs-ghidra/archive/r52_rest_level.md` 0). The
   trainer's three highest skills, the game's price and refusals, one point for the gold with the level counters taking
   the class settings swapped as the game does, the talk closing, and two hours passing (clock, date and fatigue).
 
@@ -223,7 +241,7 @@
   of nothing, its level rule and "calculate for each", and stay as rolled. The Activate key's block under
   `DisablePlayerControls` is now read in the exe (`checkPlayerActivationTarget` 0x41ca50; the tooltip stays).
 
-- **Play mode: rest and wait** (new `95_wg_play_rest.js`; `cs-ghidra/r52_rest_level.md` 2, 3). The Rest key and a
+- **Play mode: rest and wait** (new `95_wg_play_rest.js`; `cs-ghidra/archive/r52_rest_level.md` 2, 3). The Rest key and a
   script's `ShowRestMenu` open the menu by the game's checks (in the air or in water, enemies nearby, cells that forbid
   sleeping, another's bed, `EnableRest` during character creation); hours or "until healed", health and magicka asleep and
   fatigue by encumbrance for everyone loaded, magic running on, one creature of the region's sleep list interrupting,
@@ -233,7 +251,7 @@
 - **Play mode: the magic window's cast chance** is now the fight's own (`92_wg_combat.js` `castChance`), so the shown
   percentage is the one a cast rolls against, Silence included; the menu's second copy of the formula is gone.
 
-- **Play mode: barter** (`95_wg_play_services.js`, `cs-ghidra/r52_services.md` 1, 2, 10). The merchant's stock and your
+- **Play mode: barter** (`95_wg_play_services.js`, `cs-ghidra/archive/r52_services.md` 1, 2, 10). The merchant's stock and your
   things, the game's price formula (a stack priced as one), the offer box with the game's haggling roll and Mercantile
   use, the disposition change for an accepted or refused offer, both gold checks, the merchant's barter gold and its
   return after `fBarterGoldResetDelay` hours, restocking items, leveled lists in the stock, and only the items the
@@ -244,19 +262,19 @@
   due, the Rest key (there is no resting yet) or a script's `EnableLevelupMenu` opens a menu to pick three attributes.
 
 - **Play mode: plugin locks in the cell data, door sounds and tooltips, the game's message timing** (`95_wg_play.js`, `viewcore`,
-  `gardenfell-tes3`, `commands.rs`; `cs-ghidra/r52_misc.md` 9, 11). The cell data carries each reference's lock level,
+  `gardenfell-tes3`, `commands.rs`; `cs-ghidra/archive/r52_misc.md` 9, 11). The cell data carries each reference's lock level,
   key and trap (FLTV, KNAM, TNAM), so plugin locks hold in Play, for `GetLocked` and for the Lock and Open spells; an
   unlock keeps the level. A load door plays its record's open sound. The door tooltip shows its name, destination, lock level and trap; activating ends
   Invisibility. Messages last their length x fMessageTimePerChar seconds, three at once, and the cell's name shows for
   4 seconds when it changes. Swinging doors are not in yet.
 - **Play mode: the third-person camera's pivot** is the player's race height x 124 above the feet, as the game's is
-  (`cs-ghidra/r58_open.md` 8), sneaking or not; it was the Preview's eye height.
+  (`cs-ghidra/archive/r58_open.md` 8), sneaking or not; it was the Preview's eye height.
 - **Play mode: your rebound keys** (`viewcore/src/winkeys.rs`, `95_wg_play.js`). On Windows, Play reads the keys as
-  Morrowind saved them in the registry (`cs-ghidra/r50_ui.md` 5), including the per-user VirtualStore copy Windows keeps
+  Morrowind saved them in the registry (`cs-ghidra/archive/r50_ui.md` 5), including the per-user VirtualStore copy Windows keeps
   for the game; nothing is written. Elsewhere, and with no saved keys, the game's defaults.
 - **Play mode: swinging doors** (`95_wg_play.js`). Activate turns a door a quarter turn in a second and plays its open
   or close sound, turning back when used while it moves, as the game does (`updateDoorMovement`, `Reference::activate`;
-  `cs-ghidra/r52_misc.md` 14). Locks, keys and traps count for them too. It does not stop for whoever stands in its way.
+  `cs-ghidra/archive/r52_misc.md` 14). Locks, keys and traps count for them too. It does not stop for whoever stands in its way.
 - **Play mode: locks and the player's crimes** (`95_wg_play_fight.js`). Doors and containers take the lock, key and trap
   the plugins give them: the key unlocks, a locked one stays shut, a trap goes off on the player. A lockpick or probe is
   equipped as a weapon and used with Use (Security, its quality and fatigue decide); picking another's lock or using
@@ -276,7 +294,7 @@
   start form also takes item ids to have equipped, until there is an inventory. Play now runs the Preview's scripts and
   AI while it is up (they pause on leaving).
 - **Play mode: persuasion** (`95_wg_play_services.js`, `editcore` `play_services.rs`, the `editPlayServices` link;
-  `cs-ghidra/r52_services.md`). The dialogue window's Persuasion button opens Admire, Intimidate, Taunt and the three
+  `cs-ghidra/archive/r52_services.md`). The dialogue window's Persuasion button opens Admire, Intimidate, Taunt and the three
   bribes: the game's three ratings and target, its rand 0..99 roll, the temporary and permanent disposition changes
   (Goodbye keeps only the permanent part), Fight and Flee for Intimidate and Taunt, the skill uses (a paying bribe gives
   Mercantile Speechcraft's failure value, as the game does), the gold, and the Persuasion topic's reply with its result
@@ -305,12 +323,12 @@
   drops with Ctrl+click, and shows tooltips, armor rating and encumbrance. The weight carried against 5 x Strength
   (`fEncumbranceStrMult`) slows the walking body and stops it when over. The frame, icons and title font are read
   from your install at run time.
-- **Play mode: the HUD's art from your install** (`95_wg_play.js`, `cs-ghidra/r50_ui.md` 2, 3). The crosshair is the
+- **Play mode: the HUD's art from your install** (`95_wg_play.js`, `cs-ghidra/archive/r50_ui.md` 2, 3). The crosshair is the
   texture of the game's crosshair mesh, the compass is the game's arrow in a 65 x 65 frame at the bottom right, turning
   with the player, and sneaking unnoticed shows the Sneak icon; both frames use the game's thin border. All read at run
   time from the data folders and archives. Play's sneak roll now uses the Play character's Sneak, Agility, Luck and
   fatigue rather than the Scripts panel's stand-in.
-- **Play mode: the dialogue window** (`95_wg_play_talk.js`, `editcore` `dialogue_game.rs`, `cs-ghidra/r52_dialogue.md`).
+- **Play mode: the dialogue window** (`95_wg_play_talk.js`, `editcore` `dialogue_game.rs`, `cs-ghidra/archive/r52_dialogue.md`).
   Activate (Space) on a person or creature opens the game's dialogue window; so do `ForceGreeting` and a guard that
   reaches the player to arrest. The world holds still while it is up (scripts see `MenuMode`). The greeting and each
   topic are the game's own pick with every condition answered from Play (the bounty, the player's stats and gold, the
@@ -333,31 +351,31 @@
   head does not move its mouth yet.
 
 - **Calm, Frenzy, Demoralize, Rally and Turn Undead in the Preview's fights** (`93_wg_magic.js` `MIND`, `mindTakes`;
-  `cs-ghidra/r52_magic.md`). Fight or Flee goes down or up by the magnitude after Resist Magicka and comes back at
+  `cs-ghidra/archive/r52_magic.md`). Fight or Flee goes down or up by the magnitude after Resist Magicka and comes back at
   expiry; a Humanoid effect ends at once on a creature and a Creature effect on anything else; a Calm stops its actor's
   fight every frame it runs; Turn Undead takes Undead creatures only (the scene tables now send a creature's type,
   `actor_fight`'s 19th column, `viewcore` `FightDef::kind`). Tests: `magic.test.js`.
 - **Invisibility ends on the actor's own actions** (`93_wg_magic.js` `cancelInvis`, `frame`; `92_wg_combat.js` `drink`;
-  `73_wg_scripts.js`; `cs-ghidra/r52_followups.md` 4). A swing past its release, a cast, a potion, an AiActivate
+  `73_wg_scripts.js`; `cs-ghidra/archive/r52_followups.md` 4). A swing past its release, a cast, a potion, an AiActivate
   activation and the player's Ctrl+click activation end every Invisibility, a worn enchantment's too; Chameleon stays.
   Tests: `magic.test.js`.
 - **Lock and Open from a script's Cast at an object** (`93_wg_magic.js` `lockOpen`, `castAtObject`;
-  `cs-ghidra/r52_followups.md` 3). Lock locks at the magnitude and never lowers a level; Open unlocks a lock of at most
+  `cs-ghidra/archive/r52_followups.md` 3). Lock locks at the magnitude and never lowers a level; Open unlocks a lock of at most
   the magnitude, needs a lock to be there and leaves a trap alone. Only the levels scripts set: the Preview has no
   record lock levels, traps or owners yet. Tests: `magic.test.js`.
-- **A jump costs fatigue in Play** (`71_wg_walk.js` `jumpFatigue`, `jumped`; `95_wg_play.js`; `cs-ghidra/r52_magic.md`).
+- **A jump costs fatigue in Play** (`71_wg_walk.js` `jumpFatigue`, `jumped`; `95_wg_play.js`; `cs-ghidra/archive/r52_magic.md`).
   fFatigueJumpBase + fFatigueJumpMult x the load comes off the fatigue bar, and the body's jump height follows the bar.
   Outside Play the Fatigue slider has no maximum, so nothing is taken. Tests: `magic.test.js`, `play.test.js`.
 - **Script Edit: RaiseRank and LowerRank are not saved by the unpatched game** (`editcore` `mwscript/check.rs`;
-  `cs-ghidra/r52_followups.md` 5). An info on the line: the rank changes on the NPC's base record, so it reaches every
+  `cs-ghidra/archive/r52_followups.md` 5). An info on the line: the rank changes on the NPC's base record, so it reaches every
   copy of that NPC and is lost when a save is loaded; the Code Patch changes the function (fix 173).
 - **Script Edit: a cell's name that no cell has** (`editcore` `mwscript/check.rs` `cs_cell_name`, `scripts.rs`;
-  `cs-ghidra/r15.md` 1c). A warning on `PositionCell` when no cell in the load order or the patch has that name: the game
+  `cs-ghidra/archive/r15.md` 1c). A warning on `PositionCell` when no cell in the load order or the patch has that name: the game
   looks for a cell of exactly that name and ignores the line when there is none, and says so when it is a region's name.
   `PlaceItemCell`, `AIEscortCell` and `AIFollowCell` warn the same way, as the Construction Set refuses them. Dialogue
   results too. Nothing is said without a load order; the compiled bytes are unchanged.
 
-- **Play mode: the game's videos play** (`96_wg_video.js`, `cs-ghidra/r50_play_research.md` 1). A video fills the whole
+- **Play mode: the game's videos play** (`96_wg_video.js`, `cs-ghidra/archive/r50_play_research.md` 1). A video fills the whole
   window at its own rate with its own sound, and the world stands while it plays: scripts, AI, walking, the clock and the
   game's sound (paused, then given back). Esc skips only when the caller allows it, and a video asked for while one
   plays follows it. Play opens with the company and Morrowind logos (once a run, the title track under the second), and
@@ -384,7 +402,7 @@
 - **MCP: the Setup page's grass plugins can be set** (`change_program_settings`, `setup_groundcover`: names, one a
   line). Each line is refused if it is a path or holds a comma; the Setup page's own Save writes them.
 - **Play mode: the dialogue engine's game mode** (`editcore` `dialogue_game.rs`, `dialogue_graph.rs`,
-  `cs-ghidra/r52_dialogue.md`; the first piece of Play's dialogue window, which is not there yet). `editDialoguePlay`,
+  `cs-ghidra/archive/r52_dialogue.md`; the first piece of Play's dialogue window, which is not there yet). `editDialoguePlay`,
   which the Editor's In game tab calls, takes `state.game` and then answers as the running game does: every condition
   has a value (what is not given is 0), a creature says only what names it, an unanswered choice shows nothing, the
   speaker's disposition is the game's sum, and the globals for a guard's fine (`PCHasCrimeGold`, `CrimeGoldTurnIn`
@@ -401,19 +419,36 @@
   and fatigue bars in the game's 65 x 12 size and your Morrowind.ini's colors. Globals and the journal are kept between
   visits. The walking view outside Play now climbs a 32 unit step (it was 34).
 
-- **Ghidra: names for what was still unnamed** (`cs-ghidra/r57_names.md`, `r57_names.tsv`). 710 functions and 291 globals
+- **Ghidra: names for what was still unnamed** (`cs-ghidra/archive/r57_names.md`, `r57_names.tsv`). 710 functions and 291 globals
   in the game program and 1,190 functions and 754 globals in the Construction Set's, among them MWSE's data labels, with
   ten of those corrected by the bytes; the suspected mislabels are listed, not renamed.
+- **Ghidra notes by subject** (`cs-ghidra/README.md`). The round-by-round research (q1 to q7, r1 to r67) is consolidated
+  into 18 topic files (records and files, the world, the script compiler and interpreter, dialogue, AI, combat, crime,
+  magic, the player, items and services, animation, sky, menus, sound, the CS's tools, the Code Patch, the Ghidra
+  project), each laid out like a spec with every later correction applied. Each fact carries its addresses, a status
+  (settled, corrected or open) and the round it came from. `names.tsv` gains a `topic` column naming the topic files
+  that cover each address, `BY_MODULE.md` lists each code file with the topic sections it relies on, and `OPEN.md`
+  gathers the 467 questions still open. The round notes are kept unchanged in `cs-ghidra/archive/`, and every citation
+  in the code and docs now points there.
 
 ### Removed
 
 - **The "Land textures from earlier plugins" switch** (Preview > Scene; Gardenfell patch 0042). It brought back a wrong
   reading of the game: land painted with an index its own plugin has no land texture record for is always the default
-  texture there (`cs-ghidra/r45_ltex.md`). The load report still names the plugins that do it. The page's own unused copy
+  texture there (`cs-ghidra/archive/r45_ltex.md`). The load report still names the plugins that do it. The page's own unused copy
   of the old rule (`_ltexForVtex`) is gone too.
 
 ### Fixed
 
+- **Play mode: dialogue reads your standing in each faction** (`95_wg_play_talk.js` `stateFor`; `editcore` `dialogue_game.rs`
+  `faction_values`, `disposition`; `cs-ghidra/dialogue_and_journal.md`). Expulsion and faction reputation only reached
+  MWScript's `PCExpelled` and `GetPCFacRep`; the engine answered 0 to their conditions. Now PC Expelled is your expulsion from
+  the speaker's faction, Reaction Low and High the speaker's faction's lowest and highest reaction toward one you joined and
+  were not expelled from, and Rank Requirement what you meet of its next rank (the favored attributes, one favored skill at
+  the first value and three at the second, your reputation there). An expelled member counts as an outsider in disposition.
+  Each game you start, new or from a save, begins with no topics known; another game's list stayed before. Tests:
+  `dialogue_game` `the_faction_conditions_read_reputation_and_expulsion`,
+  `an_expelled_member_counts_as_an_outsider_in_disposition`; `play_talk` (the factions sent, the list emptied).
 - **Play mode: a save's factions reach your character** (`95_wg_play.js` `fromSave`; `toolscore/src/save_ess.rs` `factions`).
   "From a save…" left the factions out of what the start carries, so a member started in none. A Morrowind save now gives
   the factions joined and their ranks from the player record (`PCDT` `FNAM`: rank, the joined bit; not yet checked on a real
@@ -427,7 +462,7 @@
   opaque, so the lists behind them and the app's own panel showed through; their back is the game's `color_background`,
   solid. Tests: `play_menus_loading.test.js`.
 - **Play mode: Mark, Recall, Divine and Almsivi Intervention** (`95_wg_play.js` `teleport`; `93_wg_magic.js`; the new command
-  `nearest_marker`, viewcore's `usage.rs`; `cs-ghidra/r67_teleports.md`). They work from spells, scrolls and potions as in the
+  `nearest_marker`, viewcore's `usage.rs`; `cs-ghidra/archive/r67_teleports.md`). They work from spells, scrolls and potions as in the
   game: the marker is searched for square by square round you, and from a room through its doors first, whichever plugin placed
   it; you go alone; with no mark or no marker nothing happens. `DisableTeleporting` refuses them with the game's message. A
   mark is kept with the session. Jail now finds its prison the same way, also outside the loaded cells. Not yet: the flash on
@@ -441,7 +476,7 @@
 - **Play mode: followers come through doors** (`95_wg_play.js` `goThrough`; `95_wg_play_services.js` `moveFollowers`, `besidePlayer`).
   Whoever follows you within 512 units plus 128 for each of the party comes along, as travel had it, with its health, things,
   package and script's variables; it is gone from the old cell and stands beside you. A script's `stayoutside` keeps it out of
-  a room. A spell, jail or a script's Position takes you alone, as in the game (`cs-ghidra/r52_services.md` 6). A follower on
+  a room. A spell, jail or a script's Position takes you alone, as in the game (`cs-ghidra/archive/r52_services.md` 6). A follower on
   your own spot no longer holds you, and nobody walks or fights on in a cell you have left. Tests: `play_services`, `play_arrival`.
 - **Play mode: stuck outside a cave, under water beside the prison ship** (`71_wg_walk.js` `near`, `worldOf`; `95_wg_play.js`
   `standing`). The body was put down while the collision of the cell just left still stood, so it found no floor but the land:
@@ -452,7 +487,7 @@
   in the game's program, not in its record, and the record alone was read: no spell was ever an attack, so a mage drew his
   dagger, and one struck by a spell did not count it as an attack. The game's own table is used now.
 - **Play mode and the Preview: auto-calculated NPCs have the spells the game picks for them** (`ordercore::autocalc::spells`,
-  `cs-ghidra/r52_services.md` 11), in fights, for `GetSpell` and at spell sellers. An NPC can use its race's powers too,
+  `cs-ghidra/archive/r52_services.md` 11), in fights, for `GetSpell` and at spell sellers. An NPC can use its race's powers too,
   and `AddSpell` and `RemoveSpell` change what it casts.
 - **Play mode: enemies attack on sight** (`77_wg_ai.js` `fightNear`). The Preview's "Fight on sight" switch, off by default,
   held in Play too, so bandits stood idle until they were struck. In Play the game's Fight score always counts.
@@ -463,7 +498,7 @@
   a cast costs in fatigue, how fast an enchanted item recharges, how fast arrows and bolts fly, how weapons wear and how
   an enemy chooses its attack.
 - **Play mode: running costs fatigue** (`92_wg_combat.js` `runCost`), by the load, for the player and for anyone else who
-  runs. Swimming has no cost of its own: the unpatched game's test for it never passes (`cs-ghidra/r39_down.md`).
+  runs. Swimming has no cost of its own: the unpatched game's test for it never passes (`cs-ghidra/archive/r39_down.md`).
 - **Play mode: moving back and to the side at three quarters**, and a diagonal as the sum of the two, as in the game
   (`06_gl.js` `_walkStep`). Always Run starts as `Morrowind.ini` has it and is kept when Play is left and entered again.
 - **Play mode: a new weapon's or spell's name shows for four seconds** (`95_wg_play_fight.js` `nameNow`), not all the time.
@@ -478,10 +513,10 @@
   opens, the name menu waits for none, and the others say "Loading...". The Preview's own "hold right button to look"
   line is gone from Play, where the right button opens the menus.
 
-- **Preview and Play: the potion gap under Code Patch fix 24** (`92_wg_combat.js`; `cs-ghidra/r58_open.md` 1). The two
+- **Preview and Play: the potion gap under Code Patch fix 24** (`92_wg_combat.js`; `cs-ghidra/archive/r58_open.md` 1). The two
   times are rounded to the second before they are compared, as the patch does.
 - **Preview and Play: meshes in REPLACE mode and UV sets past the end** (Gardenfell patch 0045;
-  `cs-ghidra/r58_open.md` 28). A shape whose base map replaces was lit like any other; it now shows its texture alone. A
+  `cs-ghidra/archive/r58_open.md` 28). A shape whose base map replaces was lit like any other; it now shows its texture alone. A
   map naming a UV set the shape lacks took the first set; it takes the last, as the game does.
 - **Play mode: two tooltips at once in the inventory** (`95_wg_play_menus.js` `tile`, `icon`, `tip`). Beside the game's tooltip
   the browser showed its own with the item's name, over the tiles. Icons carry the game's tooltip alone, and the innermost
@@ -495,11 +530,11 @@
   it. What a cell load left for after waits for the video too. The Log says how each one went: frames dropped, the
   slowest batch, the page's longest stop. Tests: `video.rs`.
 - **Play mode: swimming is heard** (`91_wg_animsound.js`, `71_wg_walk.js`, `world.rs` `creature_sound_gens`;
-  `cs-ghidra/r58_open.md` 27). NPCs' and the player's swim strokes were silent. They play the default SwimLeft and
+  `cs-ghidra/archive/r58_open.md` 27). NPCs' and the player's swim strokes were silent. They play the default SwimLeft and
   SwimRight sounds, and a creature without a sound of some type now takes the default one. Tests: `anim_sound`,
   `world.rs`.
 - **Play mode: Touch spells and the reach of a blow** (`95_wg_play_fight.js` `aimed`, `landCast`;
-  `cs-ghidra/r58_open.md` 24). Blows and Touch now find anyone in the front half, as the game does, not only within 60
+  `cs-ghidra/archive/r58_open.md` 24). Blows and Touch now find anyone in the front half, as the game does, not only within 60
   degrees; Touch also stops at `iMaxActivateDist`, and no longer works a lock behind the actor it hits. Tests:
   `play_fight`.
 - **First person: the frame rate** (`71_wg_walk.js` `rayIn`, `watch`, `build`; `06_gl.js` `pickRay`). Every step of the
@@ -526,16 +561,16 @@
 - **Play mode: names and other words in books, papers, dialogue and message boxes** (`95_wg_play_talk.js` `fill`, `macro`). The
   release papers said %PCName: a book's text was never filled in. All 33 words the game knows are, by its own rules: ranks, the
   key of an action, a global variable's value, and ^ in place of %. In a book and a message box they speak of the player.
-- **Play mode: books, scrolls and the journal look as in the game** (`95_wg_play_books.js`; `cs-ghidra/r66_books.md`). The buttons were
+- **Play mode: books, scrolls and the journal look as in the game** (`95_wg_play_books.js`; `cs-ghidra/archive/r66_books.md`). The buttons were
   blank lines: the menus' button frame lay over their pictures. The pages now stand on the install's own book and scroll
   pictures at the game's sizes, enlarged with the view, and the wheel turns them. The journal has its Options button and
   bookmark, and Close leads back from a topic or quest. As in the game, words after a book's last line break are not shown.
-- **Play mode: merchants' restocking goods** (`95_wg_play_services.js` `unstock`; `cs-ghidra/r52_services.md` 2). Such a stack never runs
+- **Play mode: merchants' restocking goods** (`95_wg_play_services.js` `unstock`; `cs-ghidra/archive/r52_services.md` 2). Such a stack never runs
   down, and what is sold onto it makes it larger for good. A creature takes an offer less than one percent off its price.
 - **Scripts: an object named by a script stays known when its cell is left** (`73_wg_scripts.js` `target`): `GetPos` answered 0.
-- **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/r58_open.md` 25). It did nothing, so a
+- **Scripts: StopSound in a global script** (`73_wg_scripts.js`; `cs-ghidra/archive/r58_open.md` 25). It did nothing, so a
   script's own `PlaySound` played on. It now stops that sound. Tests: `scripts_r22`.
-- **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/r58_open.md` 30). A warning when
+- **Script Edit: Random under 256 in a condition** (`mwscript/check.rs`; `cs-ghidra/archive/r58_open.md` 30). A warning when
   something follows it in an `if` or `while`: the game drops it, the comparison included.
 - **Play mode: the Travel, Barter and other service windows open at once** (`editcore` `Session::find_last`, `places_of`,
   `play_services.rs`, `dialogue_graph.rs`, `95_wg_play_services.js`). The first one of a session read every record of
@@ -544,7 +579,7 @@
   reads its speaker, faction and settings the same way. A destination's name is looked up by its square, where the whole
   cell list was sorted for each. A window that takes over half a second says so in the Log. Tests: `session.rs`.
 - **Play mode: containers respawn** (`95_wg_play_rest.js` `monthTurned`; `world.rs`, `scene_scripts`' new
-  `actor_respawns`; `cs-ghidra/r58_open.md` 13). After `iMonthsToRespawn` month changes, every container with the
+  `actor_respawns`; `cs-ghidra/archive/r58_open.md` 13). After `iMonthsToRespawn` month changes, every container with the
   Respawns flag goes back to its record's contents. Tests: `play_rest`.
 - **Play mode: the menus stand in the view, side by side** (`95_wg_play_menus.js` `view`, `statesApart`). Menu Mode's
   windows, the message boxes, containers and character creation were laid out over the whole window, and so over the
@@ -615,51 +650,51 @@
   the screen, so a font with a finer page (a mod's) showed only a corner of each letter; they are now taken by the page's own
   coordinates and scaled to the letter's size. Thin strokes of the stock font no longer break up.
 - **Weather sounds follow the weather's change** (`63_wg_sound.js` `weatherStep`, `25_sky.js` `loopGains`,
-  `cs-ghidra/r52_sky.md` 5). Each weather in the blend plays its own loops at the game's volumes: the ambient loop at
+  `cs-ghidra/archive/r52_sky.md` 5). Each weather in the blend plays its own loops at the game's volumes: the ambient loop at
   its record's volume x the weather's share (off under 0.05), the rain loop by how far the share is past Rain
   Threshold (or by the share while both sides are rain or a thunderstorm). A change from clear to rain now fades the
   rain in instead of switching at once, a loop still wanted never restarts, and two weathers with one sound keep
   their own voices. Thunder is as it was.
-- **The sun lights the world from the game's own direction** (`25_sky.js` `sunLightDir`, `cs-ghidra/r52_misc.md` 13).
+- **The sun lights the world from the game's own direction** (`25_sky.js` `sunLightDir`, `cs-ghidra/archive/r52_misc.md` 13).
   The light comes from (-x, -75, 100) with the disc's x, so it always leans 75 south and 100 up, about 53 degrees high
   at midday, from the east at sunrise and the west at the end of sunset, and back over the top at night. It was the
   disc's own direction (mirrored above the horizon at night), so shadows lay flat at sunrise and sunset. The disc is
   unchanged.
 - **The clouds move and fade at the game's speed** (`25_sky.js` `cloudStep` and `cloudOpacity`, `06_gl.js`;
-  `cs-ghidra/r52_sky.md` 7). Each layer scrolls by its own weather's Cloud Speed, 0.005 x Cloud Speed x 0.5 a second
+  `cs-ghidra/archive/r52_sky.md` 7). Each layer scrolls by its own weather's Cloud Speed, 0.005 x Cloud Speed x 0.5 a second
   (OpenMW's rate was used before, both layers at one blended speed), wrapping at 4. In a weather change the incoming
   layer fades in by min(t / its Clouds Maximum Percent, 1) over the current one, and goes on from where it stood when
   the change ends. With the ini's Timescale Clouds on, they move by the game hours passed instead. With it off the Time
   slider still speeds them up, as asked before. Gardenfell patch 0044 reads Clouds Maximum Percent and Timescale Clouds,
   from Morrowind.ini and openmw.cfg alike. Tests: `sky_clouds`, `wraithguard_weather.rs`.
-- **Play mode: no rest on lava** (`95_wg_play_rest.js` `onLava`; `cs-ghidra/r58_open.md` 12). The Rest key opened its
+- **Play mode: no rest on lava** (`95_wg_play_rest.js` `onLava`; `cs-ghidra/archive/r58_open.md` 12). The Rest key opened its
   menu while the player stood on lava. As in the game, standing on a reference whose script is `lava` shows the
   in-air-or-water message instead. A bed's `ShowRestMenu` does not ask. Tests: `play_rest`.
 - **Play mode: the owned bed's trespass** (`95_wg_play_rest.js` `fromScript`, `95_wg_play_fight.js` `activateHook`;
-  `cs-ghidra/r58_open.md` 11). Using another's bed filed a trespass whether or not anyone saw it, and the bed's own
+  `cs-ghidra/archive/r58_open.md` 11). Using another's bed filed a trespass whether or not anyone saw it, and the bed's own
   refusal filed none. As in the game, activating it files nothing; `ShowRestMenu` files it when an NPC sees the player, at
   any distance, and opens the menu otherwise. Creatures no longer notice a trespass. Tests: `play_rest`.
 - **Arrows and bolts stop at the water** (`92_wg_combat.js` `arrowsFrame`, `73_wg_scripts.js` `boltsFrame`;
-  `cs-ghidra/r58_open.md` 16). Both flew through the surface. An arrow, bolt or thrown weapon is now gone there, and a
+  `cs-ghidra/archive/r58_open.md` 16). Both flew through the surface. An arrow, bolt or thrown weapon is now gone there, and a
   spell's bolt goes off there as on land. Tests: `scripts_bolt`, `magic`.
-- **Where a summon appears** (`93_wg_magic.js` `placeBy`; `cs-ghidra/r58_open.md` 2). It was put 128 units ahead, through
+- **Where a summon appears** (`93_wg_magic.js` `placeBy`; `cs-ghidra/archive/r58_open.md` 2). It was put 128 units ahead, through
   walls and over drops. As in the game it goes 132.6 ahead, else left, right or behind, wherever no wall is in the way and
   there is ground, is set on that ground, and else appears on the caster. The player's summons now use the player's
   heading. Tests: `magic`.
-- **After a fight an NPC goes back to its post** (`73_wg_scripts.js` `backToPost`; `cs-ghidra/r58_open.md` 15). It stayed
+- **After a fight an NPC goes back to its post** (`73_wg_scripts.js` `backToPost`; `cs-ghidra/archive/r58_open.md` 15). It stayed
   where the fight ended. As in the game, one that wanders or has no package puts its weapon away, walks back to where the
   fight found it and turns to its old heading; Travel, Escort and Follow just go on. Tests: `ai_routes`.
-- **Wandering goes where the game's does** (`77_wg_ai.js` `wanderPoint`, `73_wg_scripts.js`; `cs-ghidra/r58_open.md` 10).
+- **Wandering goes where the game's does** (`77_wg_ai.js` `wanderPoint`, `73_wg_scripts.js`; `cs-ghidra/archive/r58_open.md` 10).
   A wanderer picked only path-grid points inside its distance. As in the game, it now picks any point of its cell's grid,
   walks toward it, stops as soon as it is its distance from where it started, and goes back there next. Without a grid it
   takes a point 128 to the distance off its start on each axis. Tests: `ai_routes`.
 - **Reflect and Spell Absorption** (`92_wg_combat.js` `wards`, `turnAway`; `commands.rs` `constant_shields`;
-  `cs-ghidra/r58_open.md` 3). Neither did anything. Each effect of another actor's spell now rolls against each of the
+  `cs-ghidra/archive/r58_open.md` 3). Neither did anything. Each effect of another actor's spell now rolls against each of the
   target's Reflects and Absorptions (from abilities, worn enchantments on NPCs, spells and potions): absorbed, the target
   gets the spell's cost in magicka; reflected, it lands on the caster. Calm, Frenzy, Demoralize, Rally and Turn Undead no
   longer land on the player. Burden, Feather and the Strength effects are not turned away yet. Tests: `magic`.
 - **A recast ends the earlier copy** (`92_wg_combat.js` `recast`, `73_wg_scripts.js` `castSpell`;
-  `cs-ghidra/r58_open.md` 4). Two casts of one fire spell burned twice, and a recast that was fully resisted left the old
+  `cs-ghidra/archive/r58_open.md` 4). Two casts of one fire spell burned twice, and a recast that was fully resisted left the old
   one running. As in the game, the same caster's earlier copy of a spell (or of the same potion) ends on the target, all
   its effects, before resistance is rolled; a Bound effect still does not restart. Tests: `magic`.
 - **Play mode: a jail sentence counts toward the level** (`95_wg_play_talk.js`, `95_wg_play_fight.js` `jailGains`). A
@@ -674,18 +709,18 @@
   record's value; it is now added to the record's value once read, and a conversation reads it first. The voice odds are
   read without waiting for a first conversation, and fatigue damage from a fist can say the Hit line, as in the game.
   Tests: `ai_walk_rates`, `play_talk`, `play_fight`.
-- **Fights: paralysis** (`92_wg_combat.js`, `cs-ghidra/r52_misc.md` 1b). A paralyzed target no longer takes double
+- **Fights: paralysis** (`92_wg_combat.js`, `cs-ghidra/archive/r52_misc.md` 1b). A paralyzed target no longer takes double
   damage from blows or arrows, and a fist on one goes to its health, as in the game. The player also faces where the
   camera looks, and in the third person stands at the head rather than at the camera (`73_wg_scripts.js`).
 - **Play mode: a start from a Morrowind save takes health, magicka, fatigue, level, race, class and sex**
   (`toolscore` `save_ess.rs`, `walk_player_from_save`, `95_wg_play.js`). The character started at full strength from the
   level 1 sums, with the form's race and sex. The save's current and maximum values are used while the form's
   attributes and level are still the save's. Tests: `save_ess.rs`, `play.test.js`.
-- **Dialogue Choice conditions use their comparison** (`editcore` `dialogue_graph.rs`; `cs-ghidra/r53_review.md`).
+- **Dialogue Choice conditions use their comparison** (`editcore` `dialogue_graph.rs`; `cs-ghidra/archive/r53_review.md`).
   `Choice > 1` and the like were matched as `Choice = 1`; the game compares the number clicked by the condition's own
   operator, and fails it when nothing was clicked. A second `Choice` in one result now adds its lines under the first
   instead of replacing them. Tests: `dialogue_graph.rs`, `play_talk.test.js`.
-- **Air control is the game's** (`06_gl.js` `_walkStep`; `cs-ghidra/r53_review.md`). The Preview and Play eased the
+- **Air control is the game's** (`06_gl.js` `_walkStep`; `cs-ghidra/archive/r53_review.md`). The Preview and Play eased the
   whole horizontal velocity toward the keys in the air. The game keeps the momentum the body left the ground with (a
   running jump's forward part; nothing after walking off an edge), which the keys cannot brake or turn, and adds the
   keys' move at fJumpMoveBase + Acrobatics% of fJumpMoveMult. Slow Fall shrinks only the momentum. Test:
@@ -695,7 +730,7 @@
 - **Play mode: starting from a save takes all the save's stats** (`95_wg_play.js`, `71_wg_walk.js`). Only Speed,
   Athletics and Acrobatics reached the player; the eight attributes (so health, magicka, fatigue and disposition) and
   the 27 skills (dialogue's conditions) now do. A new start also drops the last character's skills. Test: `play.test.js`.
-- **Play mode: paying a fine takes the gold** (`95_wg_play_talk.js`; `cs-ghidra/r52_dialogue.md` 7.1). The greeting's
+- **Play mode: paying a fine takes the gold** (`95_wg_play_talk.js`; `cs-ghidra/archive/r52_dialogue.md` 7.1). The greeting's
   fine globals (`PCHasCrimeGold`, `CrimeGoldDiscount`, `CrimeGoldTurnIn` and the rest) were used to pick the guard's
   lines but never set in the running game, so its result script removed 0 gold.
 - **Play mode: dialogue conditions and the window** (`95_wg_play_talk.js`, `95_wg_play.js`, `editcore`
@@ -704,102 +739,102 @@
   the window opens no longer keeps the body walking; Activate does nothing behind the window; the topic list is made
   again after a greeting's result; Travel is listed after Spells, or after Barter without them; a jail sentence adds
   its days to `DaysPassed` and the player wakes restored. Tests: `play_talk.test.js`, `play.test.js`, `dialogue_game.rs`.
-- **PayFine and PayFineThief take no gold and leave the bounty** (`73_wg_scripts.js`, `cs-ghidra/r52_dialogue.md` 7.2), as
+- **PayFine and PayFineThief take no gold and leave the bounty** (`73_wg_scripts.js`, `cs-ghidra/archive/r52_dialogue.md` 7.2), as
   in the game: they end every arrest and the fights with the player's side, and the guard's own result script clears the
   bounty with `SetPCCrimeLevel 0`. The Preview used to clear the bounty in PayFine. Stolen goods are not tracked, so
   PayFine confiscates nothing yet.
 
 - **An NPC's worn constant enchantments are on from load** (`73_wg_scripts.js` `actorOf`, `combatEnd`;
-  `92_wg_combat.js` `resist`, `enchApply`; `cs-ghidra/r52_followups.md` 1). They come off when its fight ends (never the
+  `92_wg_combat.js` `resist`, `enchApply`; `cs-ghidra/archive/r52_followups.md` 1). They come off when its fight ends (never the
   player's) and go back on at its next fight, as the game equips them; before, they were on only while it fought.
   Tests: `resist.test.js`.
-- **StopCombat follows the game's groups** (`73_wg_scripts.js` `stopcombat`; `cs-ghidra/r52_followups.md` 2). It does
+- **StopCombat follows the game's groups** (`73_wg_scripts.js` `stopcombat`; `cs-ghidra/archive/r52_followups.md` 2). It does
   nothing unless the script's actor is fighting, then ends the fight of each fighting member of its group and of its
   target's group (the player counts in its own group).
-- **Remove Curse rolls every frame it runs** (`93_wg_magic.js`; `cs-ghidra/r52_magic.md`): magnitude + 1 in 100 for each
+- **Remove Curse rolls every frame it runs** (`93_wg_magic.js`; `cs-ghidra/archive/r52_magic.md`): magnitude + 1 in 100 for each
   curse, each frame. Tests: `magic.test.js`.
 - **Weapon attacks play at the weapon's Speed** (`92_wg_combat.js` `swingStart`, `swingStep`, `anim`; `77_wg_ai.js`
-  `gameRate`, `weaponRate`; `cs-ghidra/r52_anim.md` 3). The crossbow, bow, thrown, one-hand, two-hand and two-wide groups
+  `gameRate`, `weaponRate`; `cs-ghidra/archive/r52_anim.md` 3). The crossbow, bow, thrown, one-hand, two-hand and two-wide groups
   play at the readied weapon's Speed (hand to hand and casting at 1; 0 for a dead or paralyzed actor), and the swing's
   key times run at that rate, so a fast blade reaches Max Attack and its hit sooner. The draw still plays at 1. Tests:
   `combat.test.js`.
-- **Head tracking eases the game's way** (`77_wg_ai.js` `headEase`, `headTarget`, `headFrame`; `cs-ghidra/r52_anim.md` 5,
-  `r52_followups.md` 7). A head moves 3 a second of the way to its target, snaps within 0.01, eases back to rest with
+- **Head tracking eases the game's way** (`77_wg_ai.js` `headEase`, `headTarget`, `headFrame`; `cs-ghidra/archive/r52_anim.md` 5,
+  `cs-ghidra/archive/r52_followups.md` 7). A head moves 3 a second of the way to its target, snaps within 0.01, eases back to rest with
   nothing to look at, holds while a menu is up, and turns by the clamped sines (0.6, 0.8) taken as radians, in place of
   the 0.2 s ease. Tests: `ai_headtrack`, `ai_headframe`.
 - **A walking actor slows its stride near where it is going** (`77_wg_ai.js` `walkScale`, `loop`, `playRate`;
-  `cs-ghidra/r52_anim.md` 1-2). Within 512 units of its route's end a walker's legs play at 0.7 to 1.0 of their rate, the
+  `cs-ghidra/archive/r52_anim.md` 1-2). Within 512 units of its route's end a walker's legs play at 0.7 to 1.0 of their rate, the
   game's speed scale; a clip's reference speed is truncated to a whole number as the game stores it. The body's own
   step slows by the same scale (`73_wg_scripts.js` `go`), as the game's movement does (`movementPhysics` 0x53e270).
   Tests: `ai_walk_rates`.
-- **SkipAnim holds one frame per call** (`73_wg_scripts.js` `skipanim`; `cs-ghidra/r52_anim.md` 6): two calls in one
+- **SkipAnim holds one frame per call** (`73_wg_scripts.js` `skipanim`; `cs-ghidra/archive/r52_anim.md` 6): two calls in one
   frame hold it once, and a script keeps a pose by calling it every frame. Tests: `scripts_r43`.
-- **Play's third-person camera follows the game** (`95_wg_play.js`; `cs-ghidra/r52_followups.md` 6). It stands 180 units
+- **Play's third-person camera follows the game** (`95_wg_play.js`; `cs-ghidra/archive/r52_followups.md` 6). It stands 180 units
   behind the head with no zoom (it was 150), objects and the land pull it in (the hit's fraction of the offset, at least
   0.1, less 3 units), and the field of view is 75 degrees across while Play holds the camera. Going back to first person
   no longer moves the body to where the camera stood. Tests: `play.test.js`.
 - **Slow Fall works as the game's does** (`71_wg_walk.js` `fallSpeed`, `fall`; `06_gl.js` `_walkStep`;
-  `cs-ghidra/r52_magic.md`). Each frame of a fall the fall speed is scaled by 1 - magnitude/200 in place of weaker gravity,
+  `cs-ghidra/archive/r52_magic.md`). Each frame of a fall the fall speed is scaled by 1 - magnitude/200 in place of weaker gravity,
   the sideways speed in the air too, and no fall hurts while it runs; above 200 the body bobs, as the game's arithmetic
   does. Tests: `magic.test.js`; the walk goldens for the slider's tip.
-- **The Preview's moons follow the game's phases and fades** (`25_sky.js`; `cs-ghidra/r52_sky.md` 1-2). The phase textures
+- **The Preview's moons follow the game's phases and fades** (`25_sky.js`; `cs-ghidra/archive/r52_sky.md` 1-2). The phase textures
   go in the game's order (one_wan, new, one_wax, half_wax, three_wax, full, three_wan, half_wan), a moon changes phase
   only once the day has changed and it is hidden, its rise and set follow the game's arc times, its disc fades by the
   least of the hour, angle and glare fades (not their product), its shadow ramps from Fade End Angle less Early Fade
   Angle, and the day count starts from the DaysPassed global, or 1. Tests: `sky_weather_r43`.
 - **Thunder, wind and storms use the game's arithmetic** (`25_sky.js`, `44_wg_precip.js`, `63_wg_sound.js`, `06_gl.js`;
-  `cs-ghidra/r52_sky.md` 3-6, 9). A strike adds (n - i)/n to the sun and fog colors by which of the n thunder sounds plays
+  `cs-ghidra/archive/r52_sky.md` 3-6, 9). A strike adds (n - i)/n to the sun and fog colors by which of the n thunder sounds plays
   (that sound now plays), and no longer lights the ambient; the wind wanders frame to frame toward +Y and the rain leans
   with it; with no INI value, weathers change at the game's defaults (Transition Delta .030 to .040, not .015), Precip
   Gravity is 300 and the blizzard shows from its Storm Threshold (.5), faded in and turned 270 degrees. Tests:
   `sky_weather_r43`.
 - **Leveled lists take, level and sort entries as the Construction Set does** (`50_wg_editor_record.js`;
-  `cs-ghidra/r52_cs.md` 1). A Leveled Item list takes other leveled item lists (not itself) and refuses actors, leveled
+  `cs-ghidra/archive/r52_cs.md` 1). A Leveled Item list takes other leveled item lists (not itself) and refuses actors, leveled
   creature lists, body parts, statics, activators, doors, containers, spells and enchantments; a Leveled Creature list
   takes NPCs, creatures and leveled creature lists. A dropped or added entry gets the level of the list's last entry (1
   in an empty list) in place of 1, the list stays sorted by level, a level under 1 is refused and Chance None is held to
   0..100 as it is typed. Tests: `record_drop`, the LEVC and LEVI form goldens.
 - **A mesh dropped on the Object Window becomes the new record's model** (`50_wg_editor_objects.js` `dropFiles`,
-  `fileDropModel`; `cs-ghidra/r52_cs.md` 2). The model is the path after `Data Files\Meshes\` (folders and extension
+  `fileDropModel`; `cs-ghidra/archive/r52_cs.md` 2). The model is the path after `Data Files\Meshes\` (folders and extension
   kept), refused at 32 characters or more; as in the CS, a file outside `Data Files\Meshes\` or a path with no dot makes
   nothing (before, any file made a blank record). Tests: `file_drop`.
 
 - **A guard that reaches the player attacks, as the game does when the arrest dialogue is dismissed** (Static,
-  2026-12-21; `73_wg_scripts.js`, `cs-ghidra/r48_guards.md`). The Preview's guard used to stand there waiting. Until Play
+  2026-12-21; `73_wg_scripts.js`, `cs-ghidra/archive/r48_guards.md`). The Preview's guard used to stand there waiting. Until Play
   has a dialogue window the dialogue counts as dismissed without a choice; the Scripts panel's **Resist arrest** acts on
   a guard walking up, and a bounty of 0 before it arrives ends the arrest. Tests: `fight_r42.test.js`, the `stt_*`
   goldens.
 
 - **The crime settings come from the load order** (Static, 2026-12-21; `commands.rs` `AI_GMSTS`, `77_wg_ai.js`,
-  `cs-ghidra/r48_crimes.md`). `fAlarmRadius`, the `iCrime*`, `iDisp*` and `iFight*` amounts and `iWereWolfBounty` were
+  `cs-ghidra/archive/r48_crimes.md`). `fAlarmRadius`, the `iCrime*`, `iDisp*` and `iFight*` amounts and `iWereWolfBounty` were
   the exe's defaults in the Preview whatever a plugin set; the load order's values are used now, and a default only for
   a setting no plugin has. Tests: `speed.test.js`, `crime_r48.test.js`.
 
 - **A fighter in the Preview picks its potion as the game does** (`92_wg_combat.js`, `73_wg_scripts.js`,
-  `cs-ghidra/r50_stealth.md`; read in Morrowind.exe). One best runs through the whole potion choice, so the dearest potion
+  `cs-ghidra/archive/r50_stealth.md`; read in Morrowind.exe). One best runs through the whole potion choice, so the dearest potion
   any step finds is drunk (the Preview stopped at the first step that found one), a potion of value 0 never is, the
   situational buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility by what the fighter is doing) are asked for, and
   the 3-second pulse asks for potions before spells.
 - **Sneaking and hiding work against the Preview's actors** (`77_wg_ai.js`, `73_wg_scripts.js`, `06_gl.js`, `commands.rs`,
-  `cs-ghidra/r50_stealth.md`; read in Morrowind.exe). The game's sneak roll is in: an actor's look at the player and the
+  `cs-ghidra/archive/r50_stealth.md`; read in Morrowind.exe). The game's sneak roll is in: an actor's look at the player and the
   sight test of an attack or killing now weigh the player's Sneak, Agility, Luck, fatigue, boots, distance, Chameleon and
   Invisibility against the observer's Sneak, Agility, Luck, Blind, fatigue and facing, with the load order's `fSneak*`
   settings; an arrest walk to a hidden player rolls too, and an actor no longer picks a target it cannot attack. Ctrl in
   the walking body sneaks, and the Scripts panel's "Player stealth" sets the numbers. Not sneaking and not hidden, every
   look is noticed as before. A player more than fFallDamageDistanceMin above any floor cannot be reached.
-- **Code Patch fix 40's fist damage is confirmed against the patched exe** (`cs-ghidra/r48_combat_stats.md`, `r40_mcp_b.md`,
-  `r48_guards.md`; read in the patched Morrowind.exe, no code change). The patch's cave multiplies the fist range by
+- **Code Patch fix 40's fist damage is confirmed against the patched exe** (`cs-ghidra/archive/r48_combat_stats.md`, `cs-ghidra/archive/r40_mcp_b.md`,
+  `cs-ghidra/archive/r48_guards.md`; read in the patched Morrowind.exe, no code change). The patch's cave multiplies the fist range by
   Strength's current value, then by 0.25 and 0.1, so the factor is Strength over 40, the Preview's formula; the cave reads the
   raw field with no floor at 0. The bounty-suspended byte's writers and readers are all listed, so its meaning is now H.
 - **The AI cures every harmful effect it has a counter for, and the resist slots hold whole numbers** (`92_wg_combat.js`,
-  `18_cellpreview.js`, `cs-ghidra/r48_harmful.md`; Morrowind.exe, MWSE's IDA names). The byte the game checks before it
+  `18_cellpreview.js`, `cs-ghidra/archive/r48_harmful.md`; Morrowind.exe, MWSE's IDA names). The byte the game checks before it
   looks for a cure is the effect's Harmful flag, not "visible damage over time": the cure scan now covers a Weakness,
   Damage Magicka and Fatigue, Paralyze, Absorb and the rest of the counter table (all 143 rows, in the game's order), not
   only Fire, Shock, Frost, Health and Poison, using the effect table's Harmful bit. A Resist or Weakness adds its share cut
   toward zero to the slot (the slots are ints) and takes the same number back at its end. The blink comment and
-  `r44_anim.md` 1g now name the animation data's fields as the game has them (head geometry, lipsync level, countdown).
+  `cs-ghidra/archive/r44_anim.md` 1g now name the animation data's fields as the game has them (head geometry, lipsync level, countdown).
 - **A blow now reads the actor's current Strength, and the hit roll sees running Chameleon, Invisibility and Sanctuary**
-  (`92_wg_combat.js`, `cs-ghidra/r48_combat_stats.md`; Morrowind.exe, MWSE's IDA names). The damage function takes
+  (`92_wg_combat.js`, `cs-ghidra/archive/r48_combat_stats.md`; Morrowind.exe, MWSE's IDA names). The damage function takes
   Strength's current value, so an ability's, a worn enchantment's or a spell's Fortify or Drain Strength changes a melee
   blow, a bow shot and a patched fist; the Preview had used the sheet's number. The hit roll read the effect slots, but
   Chameleon, Invisibility, Sanctuary, Paralysis and the other counters that `93_wg_magic.js` keeps were not in them: a
@@ -807,7 +842,7 @@
   game), and a worn Chameleon is not counted twice. A target whose fatigue is under 0 also loses the Chameleon and
   Invisibility terms along with its evasion, as the game's roll does.
 - **Guards' arrest and attack on sight now follow the game** (`77_wg_ai.js`, `73_wg_scripts.js`,
-  `cs-ghidra/r48_guards.md`; read in Morrowind.exe with MWSE's IDA names). Only a guard (class id "guard") confronts the
+  `cs-ghidra/archive/r48_guards.md`; read in Morrowind.exe with MWSE's IDA names). Only a guard (class id "guard") confronts the
   player for a bounty: the Preview let any NPC with Alarm do it (what r42 took for a package test is `MACT::isGuard`).
   The confront also needs the guard not knocked down and the player's bounty-suspended byte clear. The arrest walk is the
   game's mode 9: within 128 (less half of each height) and in sight the guard turns and opens the arrest dialogue, which
@@ -820,7 +855,7 @@
   stays under 640 (not up to it), skips an actor in the fighter's ally group, and the idle flag is the game's: any look
   that finds something clears it and the end of a step away sets it.
 - **Full Help called a lock with a key "unlocked" when the game keeps it locked, and showed Blocked as if the game
-  used it** (`46_wg_tfh.js`, `cellviewer/commands.rs`; audit F-02 and F-06, `cs-ghidra/r44_cells.md`). The game locks a
+  used it** (`46_wg_tfh.js`, `cellviewer/commands.rs`; audit F-02 and F-06, `cs-ghidra/archive/r44_cells.md`). The game locks a
   reference whose key names a real record whatever its FLTV level, so FLTV -12 with a key now reads "locked (level 12):
   its key locks it in the game"; a key that names nothing leaves it unlocked. FLTV 0x7fffffff reads as level 0. UNAM,
   the "blocked" tag the Construction Set writes, is skipped by the game's loader, so the row now reads "Blocked: yes
@@ -972,7 +1007,7 @@
   record type takes (two `.ess` compared: files, changed globals, record sizes; an `.ess` and an `.omwsave` are not
   compared). The Preview's "From a save" reads an `.ess` for the player's name, the globals and the bounty, and sends
   the player's flag word (`PCDT`'s `PNAM`) as the `pcflags` row, so the guards' bounty-suspended byte (bit 0x400,
-  `r48_crimes.md` 8.3) now has a source. An `.ess`'s journal, race, class, level, factions and items are not read
+  `cs-ghidra/archive/r48_crimes.md` 8.3) now has a source. An `.ess`'s journal, race, class, level, factions and items are not read
   (records not modeled yet, `SAVES.md`). Built on the fork's new `tes3::esp::save`, so the lock must move to the
   fork's new commit (`cargo update -p tes3 -p bytes_io`) before `--locked` builds. Tests in `save_ess.rs` and
   `mcp/tests/stdio.rs`; no real `.ess` was available, so they run on bytes made to the format notes.
@@ -1020,7 +1055,7 @@
   The video and the audio follow in the next steps.
 
 - **The 3-second pulse's buffs now share the heal and cure roll** (`92_wg_combat.js` `utilityPick`, `situationalWant`;
-  `73_wg_scripts.js` `actorStep`; `cs-ghidra/r40_combat.md` 2.4, `0x538240` re-read). The game draws one 33% roll for the
+  `73_wg_scripts.js` `actorStep`; `cs-ghidra/archive/r40_combat.md` 2.4, `0x538240` re-read). The game draws one 33% roll for the
   whole heal and buff choice and keeps one best over the health and fatigue spells, the cures and the situational buffs
   (Levitate, Sanctuary, Shield, Chameleon, Invisibility by the mode it is in); the Preview had rolled for the buffs on their
   own and again for the rest. The mode's buffs are now asked between the cures and Silence, Reflect and Resist Magicka, and
@@ -1043,15 +1078,15 @@
 
 - **A guard that cannot attack the player no longer walks to arrest it, and the Scripts panel can take the bounty-suspended
   byte from a save's flag word** (`73_wg_scripts.js` `targetAttackable`, `suspendedOf`, `readSave`;
-  `cs-ghidra/r48_crimes.md` 8; Morrowind.exe, MWSE's IDA names). The arrest walk's last step asks `isTargetAttackable`
+  `cs-ghidra/archive/r48_crimes.md` 8; Morrowind.exe, MWSE's IDA names). The arrest walk's last step asks `isTargetAttackable`
   (0x5588f0) with the sneak test on: a walking NPC cannot follow a swimming target (unless it is within reach and in
   sight), and then the guard's state is combat, so it fights (the Preview now does). The sneak roll, the path check and
-  the levitating-target height are not modeled (r48_crimes.md 8.1). The player's byte (+0x668) is bit 0x400 of the player flag
+  the levitating-target height are not modeled (cs-ghidra/archive/r48_crimes.md 8.1). The player's byte (+0x668) is bit 0x400 of the player flag
   word that `MACP::save` and `load` write in a Morrowind save: nothing the program reads has it (OpenMW saves carry none), so
   `fromSave` applies it only when the engine sends a `pcflags` row.
 
 - **The player's attack and kill are crimes now, seen by witnesses, as the game files them** (`73_wg_scripts.js`
-  `commitCrime` / `crimeSeen`, `77_wg_ai.js` `CRIME_GMSTS`, `cs-ghidra/r48_crimes.md`, `ui/tests/editor/crime_r48.test.js`;
+  `commitCrime` / `crimeSeen`, `77_wg_ai.js` `CRIME_GMSTS`, `cs-ghidra/archive/r48_crimes.md`, `ui/tests/editor/crime_r48.test.js`;
   Morrowind.exe, MWSE's IDA names). A blow of the player's on an NPC whose group has no alert state yet (and when the
   player's group is not in the crime state) is an Attack: the victim always reacts, and when anything outside the player's
   group within fAlarmRadius (4096) sees the player, every NPC within that radius does too. Each witness adds a Fight and a
@@ -1354,7 +1389,7 @@
 ### Changed (the Editor beside the Construction Set)
 
 - **A cell is written with no header flags, as the Construction Set writes it** (`editcore` `plugin::cs_layout`,
-  `cs-ghidra/r41_cs.md` 1). The CS writes every cell it loaded from a file (every cell a patch overrides) with a
+  `cs-ghidra/archive/r41_cs.md` 1). The CS writes every cell it loaded from a file (every cell a patch overrides) with a
   header flags word of 0, and says a cell is deleted only with the `DELE` after its `NAME`; the Editor kept the
   deleted bit (0x20) in the header as well. The bit is dropped; the cell still reads back deleted from its `DELE`
   (the game, `tes3` and Gardenfell all read it there). A cell new to the patch goes through the CS's other writer
@@ -1364,19 +1399,19 @@
   which is what the CS writes for a loaded cell. Left as it is: the CS's two special base objects it never writes
   (`DAT_006d5664/68`, not named in the notes). `plugin.rs` test `a_cell_is_written_with_no_header_flags`.
 - **A region with no display name is written with its id as one** (`plugin::cs_layout`, `region_name`;
-  `r41_cs.md` 3, `r42_cs.md` 4). The CS's region loader falls back to the id for an empty `FNAM`, so a region it
+  `cs-ghidra/archive/r41_cs.md` 3, `cs-ghidra/archive/r42_cs.md` 4). The CS's region loader falls back to the id for an empty `FNAM`, so a region it
   re-saves always has one; the crate left `FNAM` out. The region writer was checked against r42 at the same time:
   `NAME`, `FNAM`, `WEAT` (10 bytes), `BNAM` when set, `CNAM`, then a 33-byte `SNAM` per sound (32-byte id, then the
   chance) is the crate's order already. A deleted region stays the stub (`NAME`, `DELE`): `SavePluginFile` reaches
   the stub for a form loaded from a file (r41 1), and the `DELE`-first branch of the region's own writer only runs
   for a live form, which is never deleted. Test `a_region_with_no_display_name_gets_its_id_as_one`.
-- **Checked: renaming a record makes a copy** (`r42_cs.md` 1, rename in place). The CS's rename in the Object Window
+- **Checked: renaming a record makes a copy** (`cs-ghidra/archive/r42_cs.md` 1, rename in place). The CS's rename in the Object Window
   asks "Create a new object?" and makes a copy under the new id, the old one staying. The Editor's Rename (the
   record dialog's) does the same through `editDuplicate`, and then also moves the uses to the copy (Search &
   Replace), which the CS does not; the old record stays in both. Nothing changed.
 
 - **Fixed: a plugin with a reference that has `ZNAM` could not be opened in the Editor, and now opens and keeps it
-  as it is** (`cs-ghidra/r41_cs.md` 2, corrected). `ZNAM` is a one-byte (0) subrecord after a reference's `TNAM` and
+  as it is** (`cs-ghidra/archive/r41_cs.md` 2, corrected). `ZNAM` is a one-byte (0) subrecord after a reference's `TNAM` and
   before its `DATA` or `DELE`, and both the Construction Set and Morrowind.exe disable the reference when they read it.
   It is a save's disabled flag: no CS control is known to set it (UESP: "may only be possible via scripting"), and
   greatness7, `tes3`'s maintainer, calls it .ess only. A plugin can still carry one. `tes3`, which `editcore` reads
@@ -1393,7 +1428,7 @@
   `a_save_flag_on_a_reference_is_warned_of`, `cells_dom.test.js`.
 - **Corrected: `ZNAM` is a save's disabled flag, not the Construction Set's "initially disabled"** (5.0.9's
   "Initially disabled references are left out" and "A cell the Construction Set saved with an "initially disabled"
-  reference loads", below; `cs-ghidra/r41_cs.md` 2). Both said the CS marks a reference initially disabled with
+  reference loads", below; `cs-ghidra/archive/r41_cs.md` 2). Both said the CS marks a reference initially disabled with
   `ZNAM`; no CS control is known to set it. What they did stands: the Preview still leaves such a reference out, as
   Morrowind.exe starts it disabled, and Gardenfell still reads and keeps it. Preview > Scene's switch is now **Hide
   ZNAM references (a save's disabled flag)** (the profile key stays `hide_initially_disabled`). The `tes3` fork keeps
@@ -1401,7 +1436,7 @@
   for plugins, not saves.
 
 - **A record dragged from the Object Window can be dropped on an edit dialog's list, as in the Construction Set**
-  (`r42_cs.md` 1, drag; `50_wg_editor_record.js` `dropList`, `dropOnList`; `51_wg_editor_ui.js` `fieldAt`). The CS
+  (`cs-ghidra/archive/r42_cs.md` 1, drag; `50_wg_editor_record.js` `dropList`, `dropOnList`; `51_wg_editor_ui.js` `fieldAt`). The CS
   adds dragged forms to the list of a Leveled, Container, NPC, Creature or Birthsign dialog, by kind: a leveled
   creature list takes NPCs, creatures and leveled creature lists; a leveled item list items; a container's, an NPC's or
   a creature's inventory items and leveled item lists; a birthsign's spells spells. The Editor took a drop only on a
@@ -1411,7 +1446,7 @@
   list's `data-ldrop`. Checked at the same time: Use Info is the Editor's Use Report (`50_wg_editor_uses.js`).
 
 - **A file dropped on the Object Window makes a record of the tab's type named after it, as in the Construction Set**
-  (`r42_cs.md` 1, WM_DROPFILES; `50_wg_editor_objects.js` `dropFiles`, `fileDropArm`). The CS's shortcut for
+  (`cs-ghidra/archive/r42_cs.md` 1, WM_DROPFILES; `50_wg_editor_objects.js` `dropFiles`, `fileDropArm`). The CS's shortcut for
   dropping a mesh to make a static or an item: each file's base name (without folders or extension) becomes the id
   of a new record of the tab's type, on the tabs the CS takes files on (activators through creatures, and potions;
   not leveled lists, spells or enchantments). An id past 31 characters is refused ("Filename too long"), and so is
@@ -1422,18 +1457,18 @@
 
 
 - **Script Edit notes two more of the unpatched game's script bugs** (`editcore` `mwscript::check::game_bugs`,
-  `cs-ghidra/r37.md` 1, `r39_settle.md` 9 c, the Code Patch's numbers from `r34.md`). GetWeaponType with a lockpick or
+  `cs-ghidra/archive/r37.md` 1, `cs-ghidra/archive/r39_settle.md` 9 c, the Code Patch's numbers from `cs-ghidra/archive/r34.md`). GetWeaponType with a lockpick or
   a probe in hand: the game reads the weapon's type byte from those records too, where it is the 25th character of the
   item's name, so it answers 0 (short blade) for any name of 24 characters or fewer (fix 158). GetLevel through a
   door's or a container's id: the unpatched game answers an actor's level only, and a lock's level is the Code Patch's
   (fix 120). Both are infos, like the other Code Patch notes. RaiseRank and LowerRank get no note: whether the
-  unpatched game saves the change is still unsettled (`r39_settle.md` 9 g says not to tell modders either way until the
+  unpatched game saves the change is still unsettled (`cs-ghidra/archive/r39_settle.md` 9 g says not to tell modders either way until the
   NPC reference's save writer is read). Checked, nothing changed: the Preview's GetSpellEffects already counts only a
   spell in force (abilities, diseases and curses from the record or AddSpell, and spells cast on the actor), not one
   the actor merely knows.
 
-- **The Preview draws NoSorter shapes in tree order among themselves, not by texture** (`cs-ghidra/r37.md` 4,
-  `r28.md` 2; `06_gl.js` `treeOrdered`, Gardenfell patch 0040). Morrowind.exe draws a blended NoSorter shape, and a
+- **The Preview draws NoSorter shapes in tree order among themselves, not by texture** (`cs-ghidra/archive/r37.md` 4,
+  `cs-ghidra/archive/r28.md` 2; `06_gl.js` `treeOrdered`, Gardenfell patch 0040). Morrowind.exe draws a blended NoSorter shape, and a
   blended shape under an off NiSortAdjustNode, at once where its walk of the mesh's tree reaches it. The Preview draws
   them after the solids (its own choice, kept: a pool's water after the pool's bottom) and went by texture among
   themselves; it now goes by each shape's place in a depth-first walk of its mesh. That place came only for shapes under
@@ -1448,7 +1483,7 @@
   Window menu, Icon folder…; `50_wg_editor_qmenu.js` `chooseIconDir`, commands.rs `icon_override`). The Editor draws
   an icon from the chosen folder before any data folder's: the folder holds what `Icons\` holds (`m\tx_sword.tga`
   for `Icons\m\tx_sword.tga`), found without case, a `.tga` or `.bmp` looked for as `.dds` first as the game looks
-  (`cs-ghidra/r19.md` 1), nothing outside the folder. It is a pref, kept between runs; "Stop using the icon folder"
+  (`cs-ghidra/archive/r19.md` 1), nothing outside the folder. It is a pref, kept between runs; "Stop using the icon folder"
   goes back to the data folders, and a change draws the open record's icon again. Only what the Editor draws: the
   game, the plugin and every check of the load order still see the data folders' own icons. An icon found nowhere
   still draws `Icons\Default Icon.tga`, as the game does. Not modeled: the game's own order between an archive and a
@@ -1459,7 +1494,7 @@
 
 - **The magic effects the game keeps on an actor are worked out in the Preview's fights** (`93_wg_magic.js`
   `WgMagic.land`, `frame`, `end`; `92_wg_combat.js` `effects`, `castChance`; `73_wg_scripts.js` `readScene`,
-  `actorStep`; `commands.rs` `actor_magic_tables`). The game (`cs-ghidra/r45_magic.md` 2 and 3): Swift Swim, Water
+  `actorStep`; `commands.rs` `actor_magic_tables`). The game (`cs-ghidra/archive/r45_magic.md` 2 and 3): Swift Swim, Water
   Walking, Jump, Levitate, Slow Fall, Invisibility, Chameleon, Sanctuary, Paralyze and Silence are counters on the
   actor, each rolled once and taken back at expiry (a NoMagnitude one counts 1). Paralyze is resisted by Resist
   Paralysis and Silence by Resist Magicka, both as a chance; Silence makes the cast chance 0 and Paralyze stops the
@@ -1479,7 +1514,7 @@
   `magic_tables_send_the_gmst_ids_the_beasts_and_the_afflictions`.
 - **The Preview's walking body takes the game's fall rule, air control, Slow Fall, Water Walking and the player's own
   effects** (`71_wg_walk.js` `fall`, `land`, `speeds`, `eff`, `fatigueTerm`; `06_gl.js` `_walkStep`; `commands.rs`
-  `MOVEMENT_GMSTS`). The game (`r45_magic.md` 5.1-5.3): the fall is measured from where the body left the ground, not
+  `MOVEMENT_GMSTS`). The game (`cs-ghidra/archive/r45_magic.md` 5.1-5.3): the fall is measured from where the body left the ground, not
   from the top of a jump, and a landing in water is not one; past fFallDamageDistanceMin, d = fall - 300 - 1.5 x
   Acrobatics - Jump, the damage is (fFallDistanceBase + fFallDistanceMult x d) x (fFallAcroBase + fFallAcroMult x
   (100 - Acrobatics)), the health lost is damage x (1 - 0.25 x the fatigue term), and the body is knocked down when
@@ -1491,13 +1526,13 @@
   them. `game_settings.move` sends the nine GMSTs. The walk part of `magic.test.js`.
 - **GetStartingPos and GetStartingAngle follow Position, PositionCell and SetPos** (`73_wg_scripts.js` `startSet`,
   `_startAt`). In the game these three write the reference's stored placement, the block GetStartingPos/Angle read
-  (`cs-ghidra/r43_script.md` 2); Position also writes the Z rotation, wrapped into 0..2π, and keeps X and Y. The
+  (`cs-ghidra/archive/r43_script.md` 2); Position also writes the Z rotation, wrapped into 0..2π, and keeps X and Y. The
   Preview always answered the record's placement; it now answers what was last written there, per reference. `SetPos x
   …` in a script with a local named `x` now moves along X: the parser read the local's value and moved nothing
   (`AXIS`: the first argument of SetPos, SetAngle, Move, MoveWorld, Rotate and RotateWorld stays an axis word, as the
   game's compiler keeps it). `scripts_stats.test.js`.
 - **3D sounds in a global script are silent, loop sounds start only within 2048 units, and the VP forms play at their
-  pitch** (`73_wg_scripts.js` `sound`, `playAt`, `loop`, `pitch`). In the game (r43_script.md 2.3) PlaySound3D,
+  pitch** (`73_wg_scripts.js` `sound`, `playAt`, `loop`, `pitch`). In the game (cs-ghidra/archive/r43_script.md 2.3) PlaySound3D,
   PlaySound3DVP, PlayLoopSound3D and PlayLoopSound3DVP play nothing in a global script, which has no reference to play
   at; PlayLoopSound3D starts only while the player is closer than 2048 units, checked again on every call; the VP forms
   play at the pitch asked for, and PlaySound(3D)VP ignores the volume (the unpatched game; Code Patch fix 103) while
@@ -1505,13 +1540,13 @@
   global script's 3D sound is logged once and skipped, a loop out of range is logged and tried again on later calls,
   and the pitch sets the source's `playbackRate` (GetSoundPlaying's time is scaled by it). `scripts_stats.test.js`.
 - **GetLevel and SetLevel** (`73_wg_scripts.js` `levelOf`; `commands.rs` `actor_effect_tables`, `actor_level`). The game
-  reads the base record's level (vfunc +0x74, r43_script.md 3), so SetLevel changes every reference of that NPC. The
+  reads the base record's level (vfunc +0x74, cs-ghidra/archive/r43_script.md 3), so SetLevel changes every reference of that NPC. The
   engine now sends each actor's level from NPDT (an NPC's, an auto-calculated NPC's and a creature's); the player's
   comes from Scripts → From a save, and is 1 without one. `scripts_stats.test.js`, and the check-commands test
   `levels_spells_in_force_and_every_effect_slot_are_sent`.
 - **The attribute, skill and effect-slot families: 177 Get, Set and Mod functions** (`73_wg_scripts.js` `FAMILY`,
   `famGet`, `famSet`, `statsOf`, `effectSlot`; `92_wg_combat.js` `resist`; `commands.rs` `resist_slot`,
-  `constant_resists`). In the game (r43_script.md 3 and 5, r40_combat.md 1.1) Get answers an attribute's or skill's
+  `constant_resists`). In the game (cs-ghidra/archive/r43_script.md 3 and 5, cs-ghidra/archive/r40_combat.md 1.1) Get answers an attribute's or skill's
   current value, Set gives base and current the value, Mod adds to both with the base no lower than 0, and the effect
   slots are the actor's 24 floats, read and written directly (a value set is rounded to an integer). The Preview now
   keeps attributes and skills per actor from the record, and the fight and the walk read the same values; an
@@ -1521,7 +1556,7 @@
   SetResistMagicka also counts against Burden and Drain Strength. None of the 177 ran before. `scripts_stats.test.js`.
 - **GetEffect and GetSpellEffects answer for effects in force** (`73_wg_scripts.js` `effectOn`, `spellOn`,
   `inForceAdd`, `standIn`, `effectId`, `EFFECTS`; `92_wg_combat.js` the cast; `commands.rs` `actor_cspells`,
-  `spell_fx`). In the game (`cs-ghidra/r10.md` 2) GetEffect answers 1 for any entry of that effect in the actor's
+  `spell_fx`). In the game (`cs-ghidra/archive/r10.md` 2) GetEffect answers 1 for any entry of that effect in the actor's
   active-effect list, from any source, and GetSpellEffects when an entry's source is that spell; both answer 0 on
   anything but an NPC or creature. The engine now sends the spells of types 1-4 on each actor (its own and its race's)
   and every spell's effects with range and duration; a spell cast by a script (Cast, ExplodeSpell, a bolt that lands)
@@ -1530,7 +1565,7 @@
   `sEffect…` name or an index. Before, GetEffect was not run, and GetSpellEffects answered 1 for any spell the actor
   knew, or one cast on it in the last ten seconds. `scripts_stats.test.js`.
 - **The hit roll takes the effect slots, the armor rating takes Shield, and a paralyzed target takes the knockdown
-  damage** (`92_wg_combat.js` `hitChance`, `armorRating`, `damage`, the arrow hit). In the game (r10.md 3) the
+  damage** (`92_wg_combat.js` `hitChance`, `armorRating`, `damage`, the arrow hit). In the game (cs-ghidra/archive/r10.md 3) the
   attacker's term is Attack Bonus (slot 0) + the fatigue term × (skill + 0.2 Agility + 0.1 Luck) less its Blind (slot
   21); the defender's evasion is min(100, Sanctuary (slot 1)) + its fatigue term × (0.2 Agility + 0.1 Luck), and 0
   when it is down, has fatigue under 0 or has Paralysis (slot 22); Chameleon (11) and Invisibility (23) each take
@@ -1539,7 +1574,7 @@
   target that was down. `scripts_stats.test.js`.
 - **Walks and runs play at the game's rate** (`77_wg_ai.js` `gameRate`, `rateKind`, `followRate`, `leadOf`,
   `playRate`; `92_wg_combat.js` `anim`; `commands.rs` `AI_GMSTS` gains `fWereWolfRunMult`). In the game (0x540a90,
-  `cs-ghidra/r44_anim.md` 1e, `r9.md` 1) a locomotion group's rate is speed / its reference speed x the AI's speed
+  `cs-ghidra/archive/r44_anim.md` 1e, `cs-ghidra/archive/r9.md` 1) a locomotion group's rate is speed / its reference speed x the AI's speed
   scale, clamped 0..10; the speed is x 0.75 sideways and x fWereWolfRunMult for a werewolf's run; a follower's rate
   eases toward its leader's between 200 and 600 units; turns take the scale only in one mode, and the weapon groups have
   a rate of their own. The Preview's `playRate` was pace / the clip's speed, clamped 0.25..4, with no sidestep factor
@@ -1548,21 +1583,21 @@
   expects the clamp at 10.
 - **An idle is chosen in the game's order, and a wanderer rolls once per AI tick** (`77_wg_ai.js` `chooseIdle`,
   `idleState`, `wanderTick`, `still`, `idle`; `73_wg_scripts.js` the wander case; `92_wg_combat.js` `anim`). The game
-  (ChooseIdleGroup 0x53ded0, UpdateWanderTick 0x533f10, PickWanderIdle 0x533be0; `r44_anim.md` 1b and 2): IdleCrossbow,
+  (ChooseIdleGroup 0x53ded0, UpdateWanderTick 0x533f10, PickWanderIdle 0x533be0; `cs-ghidra/archive/r44_anim.md` 1b and 2): IdleCrossbow,
   then IdleSneak, IdleSwim and IdleSpell, then the wander idle's number or the drawn weapon's stance idle; a group the
   model lacks falls back to the plain number, then Idle; the wander roll is made every AI tick while no chosen idle
   plays, with no timer. The Preview waited 2-8 s at random and knew only Idle, Idle plus a stance and IdleSpell. Now
   the game's order, a wanderer in water plays IdleSwim, and the roll comes on the tick after an idle ends.
   `ai_rules.test.js`.
 - **Head tracking takes the game's candidates** (`77_wg_ai.js` `headCan`, `hiddenFrom`, `headFrame`). In the game
-  (0x56f4d0, `r9.md` 3) actors that are dead or dying, cannot act (fatigue below 0, knocked down or out) or are
+  (0x56f4d0, `cs-ghidra/archive/r9.md` 3) actors that are dead or dying, cannot act (fatigue below 0, knocked down or out) or are
   paralysed take no part, and a target with Invisibility, or Chameleon of 75 or more, is not looked at, either way round.
   The Preview left out only the dead and always looked at the player. Now those rules, plus disabled actors.
   `ai_headframe.test.js`.
 - **Group kinds, their text keys and release points, and the eye blink** (`viewcore/src/anim.rs` `GroupKind`,
   `group_kind`, `keys`, `releases`, `released_at`, `window`, `play_window`, `bad_notes`; `npc.rs` `is_beast`;
   `18_cellpreview.js` `WgBlink`; `10_preview.js` `ctrlTime`). The game (kind table 0x78b0a8, ParseAnimationTextKeys
-  0x4c30f0, UpdateActorAnimation 0x46c860, the blink at 0x470780; `r44_anim.md` 1d, 1g and 3b) has eight group kinds,
+  0x4c30f0, UpdateActorAnimation 0x46c860, the blink at 0x470780; `cs-ghidra/archive/r44_anim.md` 1d, 1g and 3b) has eight group kinds,
   each with its own key names and the keys where it gives its slot back; the eye stays open rand%300 x 0.01 + 2.0
   seconds, then the blink plays; beast races stand on base_animKnA. Before, a weapon, shield, pick or spell group
   without plain Start/Stop keys had no window, and the blink looped as its file had it. Now those groups are read by
@@ -1573,10 +1608,10 @@
 - **The AI's pace takes sneaking, Swift Swim and flying, and it reads the player's Invisibility and Chameleon and an
   NPC's own disposition** (`77_wg_ai.js` `speeds`, `effect`, `flying`, `magic`, `playerStatus`, `playerUnseen`,
   `hiddenFrom`, `fightExtras`, `dispOf`, `askDisp`, `helloLine`; `73_wg_scripts.js` `actorsFrame`; `commands.rs`
-  `AI_GMSTS` gains `fSneakSpeedMultiplier`, `fMinFlySpeed`, `fMaxFlySpeed`). The game (`r9.md` 1): a sneaking NPC
+  `AI_GMSTS` gains `fSneakSpeedMultiplier`, `fMinFlySpeed`, `fMaxFlySpeed`). The game (`cs-ghidra/archive/r9.md` 1): a sneaking NPC
   walks at x fSneakSpeedMultiplier and its run and swim follow from that walk; the swim is x (1 + Swift Swim / 100);
   the fly pace (0x5271f0) is (fMaxFlySpeed - fMinFlySpeed) x (Speed + Levitate) / 100 + fMinFlySpeed, x the
-  encumbrance factor, and is tried before the swim. Every NPC record stores a disposition byte (`r16.md` 1a), and
+  encumbrance factor, and is tried before the swim. Every NPC record stores a disposition byte (`cs-ghidra/archive/r16.md` 1a), and
   Invisibility or Chameleon above 74 stops the greeting, the fight test and head tracking (1b). The Preview had none of
   these paces, took the player's status only from two test switches, and had no disposition term in the fight score.
   Now the three paces are in (a Flies creature or a levitating actor moves at its fly pace), the player's and actors'
@@ -1586,7 +1621,7 @@
 - **The Editor's land saving writes each landscape's land textures in its own plugin's numbers, the LTEX before the
   LAND, numbered from 0 as the Construction Set does** (`editcore/src/build.rs` `number_land_textures`, `LandSpace`;
   `places.rs` `own_land_textures`, `own_land_texture`, `new_land`, `set_land_textures`; `inplace.rs`). Morrowind.exe
-  matches a VTEX value only against the LTEX records of the plugin that wrote it (`cs-ghidra/r45_ltex.md`), and the CS
+  matches a VTEX value only against the LTEX records of the plugin that wrote it (`cs-ghidra/archive/r45_ltex.md`), and the CS
   numbers a saved file's LTEX records 0, 1, 2, ... in the order it writes them. Before, new land with a texture wore
   the master's number with no LTEX in the patch, painting a plugin edited in place renumbered from 0 over the plugin's
   own numbers, and a new LTEX went after the LAND that uses it. Now each texture a landscape wears is copied into the
@@ -1598,26 +1633,26 @@
 - **A later plugin's record for a cell reference finds its reference only in the cell being loaded, by its full id and
   then by the low 24 bits of its number** (Gardenfell patch 0038: `gardenfell-world` `world.rs` `in_cell`,
   `by_low_index`, `LoadOpts::ref_low_index`, `LoadStats::refs_low_index`). Morrowind.exe (0x4dcbb0, 0x4dd6a0;
-  `cs-ghidra/r44_cells.md` 2.2) searches only the cell's own lists, so a plugin's new reference whose number matches a
+  `cs-ghidra/archive/r44_cells.md` 2.2) searches only the cell's own lists, so a plugin's new reference whose number matches a
   master reference in that cell takes it over, and a reference a move put in the cell is not found. The Preview
   resolved by full id world-wide. The rule is on for a Morrowind.ini setup and off for an `openmw.cfg` one, since
   OpenMW keys by full id. `gardenfell-world/tests/wraithguard_cells.rs`, now run by CI with `ltex`.
 - **A reference's XSCL is rounded to two decimals and clamped to 0.5-2.0, as the game keeps it**
   (`viewcore/src/rawrec.rs` `game_scale`, `world.rs` `game_scales`). The game's scale setter 0x4f0ea0 prints the scale
-  with `%.2f`, reads it back and clamps it to 0.5-2.0, and the CS uses the same code (`r44_cells.md` 2.1, `r13.md` 1).
+  with `%.2f`, reads it back and clamps it to 0.5-2.0, and the CS uses the same code (`cs-ghidra/archive/r44_cells.md` 2.1, `cs-ghidra/archive/r13.md` 1).
   The Preview drew 2.567 or 0.25 as written. `rawrec.rs` `a_reference_scale_is_two_decimals_within_half_and_double`;
   `viewcore/tests/ref_moves.rs`.
 - **An interior's water is read as the game reads it: of WHGT and INTV the last one read wins, and a cell behaving like
   an exterior has the sea at 0** (Gardenfell patch 0039: `gardenfell-tes3` `esp.rs` `CellHeader::of`,
   `settle_water`; the merge in `gardenfell-world` `world.rs`; `viewcore/src/rawrec.rs`). Morrowind.exe reads the
   level only for a plain interior (0x4dcbb0), and for a 0x80 cell its loader forces the water bit on with the level at
-  0 (0x4bd670; `r44_cells.md` 1.2 and 3). Before, WHGT won whenever a record had both, a canton took its WHGT, and a
+  0 (0x4bd670; `cs-ghidra/archive/r44_cells.md` 1.2 and 3). Before, WHGT won whenever a record had both, a canton took its WHGT, and a
   quasi-exterior with its water bit clear had no water. `wraithguard_cells.rs`
   `of_whgt_and_intv_the_last_read_wins`, `a_room_behaving_like_an_exterior_has_water_at_zero`; `rawrec.rs`.
 - **The Preview streams exterior cells as the game does, and that is the cells pill's new default** (`18_cellpreview.js`
   `GameStream`, `adjacentRings`, `adjacentSetting`, the camera in `_rebuildCellPreview`; `09_ui.js`, `19_settings.js`,
   `31_cellmap.js`, `11_events.js`, `02_body.html`; the key `preview.adjacent_game`). The game (0x486620, every frame;
-  `r44_cells.md` 1 and 5) keeps a fixed 3x3 about a centre cell, moves the centre only once the player is 1024 units
+  `cs-ghidra/archive/r44_cells.md` 1 and 5) keeps a fixed 3x3 about a centre cell, moves the centre only once the player is 1024 units
   into a neighbor, and within 2048 units of the centre cell's border loads, without drawing, the 5x5's outer cells on
   that side. The Preview loaded 0 to 3 rings about the chosen cell, "this cell only" by default. Now "as the game · 3x3,
   ring ahead" draws the 3x3, watches the eye (walking or flying) or the orbit pivot every 400 ms, loads the ring cells
@@ -1628,7 +1663,7 @@
 - **The Preview's weather changes as the game's does** (`25_sky.js` `step`, `roll`, `timerFires`, `regionState`,
   `startTransition`, `mix`, `at`; `06_gl.js`; "Weather changes" in `02_body.html`, `11_events.js`, `19_settings.js`;
   `viewcore/src/world.rs` `RegionDef.weather`, `weather.rs` `records_json`; `commands/sound.rs`). The game
-  (`cs-ghidra/r43_sky.md` 1): RollRegionWeatherFromChances 0x4812a0 checks `rand() % 100` against the running sum of a
+  (`cs-ghidra/archive/r43_sky.md` 1): RollRegionWeatherFromChances 0x4812a0 checks `rand() % 100` against the running sum of a
   region's ten chance bytes, and a region whose chances total under 100 keeps its weather when the roll lands past the
   total; every region is rolled at start and again each time the timer passes the next change, [Weather] Hours Between
   Weather Changes (12) later; the weather follows the player's region, set at once with no current weather, otherwise
@@ -1643,7 +1678,7 @@
   Changes and Precip Gravity from Morrowind.ini or openmw.cfg. `ui/tests/editor/sky_weather_r43.test.js`; viewcore
   `weather_records_and_moons_come_from_the_ini_or_openmw_cfg`.
 - **Masser and Secunda are in the sky** (`25_sky.js` `moons`, `moon`, `moonPhase`; `06_gl.js` the sky shader's
-  `moonUV`). The game (r43_sky.md 3, 0x43ce50): both moons run on one clock, stage = (days passed + 16) % 24, three days
+  `moonUV`). The game (cs-ghidra/archive/r43_sky.md 3, 0x43ce50): both moons run on one clock, stage = (days passed + 16) % 24, three days
   a phase; each rises at fmod(stage x Daily Increment, 24) and crosses 180 degrees in (Sunset - Sunrise) / Speed hours;
   its alpha is the hour fade times the horizon fade, at most Glare View, and its shadow disc is set by Early Fade Angle.
   The Preview had no moons. Now each is drawn as its phase's texture, its shadow hiding the stars behind it, from the
@@ -1667,7 +1702,7 @@
   `sky_weather_r43.test.js`.
 - **ChangeWeather sets that region's weather, and ModRegion, GetMasserPhase and GetSecundaPhase run**
   (`73_wg_scripts.js`; `25_sky.js` `changeWeather`, `modRegion`). The game's ChangeWeather (0x50c354, 0x4812f0) sets
-  only that region's weather and changes the view only when the player is in it (`r43_script.md` 2.2); ModRegion
+  only that region's weather and changes the view only when the player is in it (`cs-ghidra/archive/r43_script.md` 2.2); ModRegion
   writes the ten chance bytes and rolls again at once. The Preview changed its one picker for any region and did not
   run ModRegion. Now ChangeWeather on another region is logged as not seen, and on the player's region fades in (with
   "Weather changes" on) or moves the picker (off); ModRegion writes the chances as bytes (300 becomes 44); the phase
@@ -1766,7 +1801,7 @@
 ### Added (the Preview's fights against the game, 2026-12-20)
 
 - **An NPC's arrow leads a moving target** (`92_wg_combat.js` `aim`, `track`). The unpatched game (0x572970,
-  `cs-ghidra/r40_combat.md` 3) aims an NPC's arrow, bolt or thrown weapon along its own facing, pitched at 0.7 of the
+  `cs-ghidra/archive/r40_combat.md` 3) aims an NPC's arrow, bolt or thrown weapon along its own facing, pitched at 0.7 of the
   target's height, when the target is within 512 units, moves at 1 unit a second or less (its speed x 1.25) or is
   within 1 unit of its movement goal; otherwise it leads along the target's movement toward that goal, across the ground
   only, with two time-of-flight guesses at the ammunition's speed x fProjectileMaxSpeed (fThrownWeaponMaxSpeed thrown),
@@ -1775,7 +1810,7 @@
   `combat.test.js`.
 - **The heal choice takes cures, potions, summons and Bound items** (`92_wg_combat.js` `findSpell`, `hurts`,
   `utilityPick`, `summonPick`, `boundPick`, `potionPick`, `potionWith`, `drink`, `decide`; `viewcore` `npc.rs`
-  `PotionDef`; `commands.rs` `potions`, `potion_all`). The unpatched ChooseCombatAction (r40_combat.md 2.1-2.6) looks at
+  `PotionDef`; `commands.rs` `potions`, `potion_all`). The unpatched ChooseCombatAction (cs-ghidra/archive/r40_combat.md 2.1-2.6) looks at
   potions first, on every decision, with no roll and no magicka: the most valuable ALCH it carries that is not already in
   force, for a Bound item, then Absorb, Fortify or Restore Health under half health, the same for Fatigue, a counter to a
   harmful effect on it, and Silence, Reflect or Resist Magicka against a target with a spell ready (summon potions never
@@ -1789,7 +1824,7 @@
   and `spell_all` and `potion_all` carry each effect's skill as a ninth column. `resist.test.js`; the Rust tests
   `potions_the_actors_carry_are_sent` and npc.rs `skills_abilities_and_the_clothing_flag_are_read`.
 - **Absorb Attribute and Absorb Skill** (`92_wg_combat.js` `absorbStat`, `dotOff`, `effects`, `dotsFrame`;
-  `93_wg_magic.js` `removeType`, `removeEffect`). In the game (0x4627f0, 0x462cc0; r40_combat.md 5) one roll at the
+  `93_wg_magic.js` `removeType`, `removeEffect`). In the game (0x4627f0, 0x462cc0; cs-ghidra/archive/r40_combat.md 5) one roll at the
   start, reduced by Resist Magicka: the target loses that much of the attribute or skill (floor 0), the caster, when it
   is an actor, gains it (no cap), and at the end the target gets it back (no higher than before) and the caster loses it
   (floor 0). The Preview did nothing for 85 and 89. Now the per-actor values (`statsOf`, `famSet`) change, so the
@@ -1797,14 +1832,14 @@
 - **A fight between NPCs starts as the game starts one** (`73_wg_scripts.js` `struck`, `inCombat`, `hostile`,
   `allies`, `hurt`; `92_wg_combat.js` `effects`). In the game a weapon hit (0x556f40) or a harmful spell (0x516d90) is
   hostile only when the victim is already in the striker's enemy list (for the player, any non-ally), and then, if
-  either is not yet fighting, AddHostilityBetweenGroups (r40_combat.md 4.3) runs; a striker hitting its own ally leaves
+  either is not yet fighting, AddHostilityBetweenGroups (cs-ghidra/archive/r40_combat.md 4.3) runs; a striker hitting its own ally leaves
   its group first. Before, every blow made the two sides hostile. Now a StartCombat on an NPC draws it in at the first
   blow, a victim already fighting keeps to its fight, a harmful spell draws the target in like a blow, an NPC that
   strikes its follower fights it alone, the player's followers join when the player is hit, and GetAttacked is set only
   by the player's side on an NPC. `combat.test.js`.
 - **OnKnockout and OnMurder** (`73_wg_scripts.js` `fn`, `hurt`, `alertOf`, `alertSet`, `combatEnd`, `startcombat`;
   `92_wg_combat.js` `knockOut`). In the game these are bits on the reference, set by the event and cleared by the first
-  reader (`cs-ghidra/r39_settle.md` 7): OnKnockout as fatigue under 0 knocks the actor out, OnMurder when damage kills an
+  reader (`cs-ghidra/archive/r39_settle.md` 7): OnKnockout as fatigue under 0 knocks the actor out, OnMurder when damage kills an
   NPC (never a creature) whose enemy list is empty or holds the player and whose group is not the aggressor's. Before,
   OnMurder was always 0 and OnKnockout answered only while the actor was down. The group's alert state (0 the
   assaulted side, 1 the aggressor's) is set by StartCombat and a hostile hit and cleared when the fight ends.
@@ -1812,7 +1847,7 @@
 - **An NPC's worn constant enchantments work beyond resistances while it fights** (`92_wg_combat.js` `enchApply`;
   `73_wg_scripts.js` `enemyAdd`, `combatEnd`; `commands.rs` `worn_enchant_fx`, `fight_enchant_fx`, `actor_ench_fx`,
   `constant_resists`; `npc.rs` `enchant_fx`). AddEnemy (0x52cf40) puts a non-player's worn constant-effect enchantments
-  on and the fight's end (0x558720) takes them off (r40_combat.md 1.2; fix 190 keeps them). The Preview modeled only
+  on and the fight's end (0x558720) takes them off (cs-ghidra/archive/r40_combat.md 1.2; fix 190 keeps them). The Preview modeled only
   their resistances, and only Resist and Weakness to Magicka from worn items. Now the resistance slots come from the
   whole ENCH record (a ring's Resist Fire, Chameleon or Sanctuary counts in the hit roll), and while the NPC fights it
   also gets Fortify and Drain Attribute and Skill, Fortify and Drain Health, Magicka and Fatigue, and `93_wg_magic.js`'s
@@ -1822,7 +1857,7 @@
   stepping away** (`77_wg_ai.js` `look`, `fightFor`, `alarmScore`, `avoidScore`, `fightExtras`, `inCombat`;
   `73_wg_scripts.js` `react`, `alertSet`, `alertOf`, `bounty`, `nearFighter`, the arrest and step-away walks,
   `SetPCCrimeLevel`, `ModPCCrimeLevel`, `PayFine`, `GetPCCrimeLevel`; Scripts panel "Player bounty"). The game
-  (`cs-ghidra/r42_fight.md` 1.2-1.4, 0x530750): the candidates are the player and every actor outside the scanner's ally
+  (`cs-ghidra/archive/r42_fight.md` 1.2-1.4, 0x530750): the candidates are the player and every actor outside the scanner's ally
   group within 7168, scored as avoid, fight, confront, the last at or above 100 and the best winning. A guard scores 100
   only against a target in combat that is a creature whose group struck first (alert 1) and is alone in it, a werewolf,
   or the player as a known werewolf. An NPC with Alarm that sees the player with a bounty of at least iCrimeThreshold
@@ -1835,27 +1870,27 @@
   The arrest dialogue itself is the game's: the NPC stands by the player until the bounty is under 100.
   `ui/tests/editor/fight_r42.test.js`; `ai_r16.test.js` and `ai_r27.test.js` updated.
 - **A werewolf player makes NPCs flee** (`77_wg_ai.js` `fleeScore`, `wolfFlee`, `fleeWins`, `playerKnownWerewolf`,
-  `playerWerewolf`; Scripts panel "Player werewolf"). The game (r42_fight.md 2.1-2.2, r16.md 1c): an NPC below
+  `playerWerewolf`; Scripts panel "Player werewolf"). The game (cs-ghidra/archive/r42_fight.md 2.1-2.2, cs-ghidra/archive/r16.md 1c): an NPC below
   iWereWolfLevelToAttack (20) facing a werewolf takes iWereWolfFleeMod (100) as its flee value when Flee is under 100,
   and a flee score strictly above 100 wins even over the weapon and spell scores while the player is a known werewolf
   (`PCKnownWerewolf`; NPCs only) or in werewolf form. Before, werewolves were left out of the flee. The Preview has no
   transformation, so a test switch stands in for the form. `fight_r42.test.js`.
 - **The player keeps an enemy list, and a hunted actor with no foe of its own runs from the player**
-  (`73_wg_scripts.js` `hostile`, `pcFoeAdd`, `pcFighting`, `huntedBy`, `retarget`). In the game (r42_fight.md 2.4 c,
+  (`73_wg_scripts.js` `hostile`, `pcFoeAdd`, `pcFighting`, `huntedBy`, `retarget`). In the game (cs-ghidra/archive/r42_fight.md 2.4 c,
   0x54a7a0) an actor with no valid enemy left that the player, in combat, still lists takes the player as its target
   and flees (Flee 0 drops the flee); AddHostilityBetweenGroups covers the player's group. Before, the player had no list
   and a blow on the player made nobody hostile. Now its followers join, the hunted actor runs, and its fight ends once
   the player no longer lists it. `fight_r42.test.js`.
 - **The 3 s pulse casts the situational buffs** (`92_wg_combat.js` `situationalPick`, `gameMode`;
-  `73_wg_scripts.js` `actorStep`). When the game's pulse re-decides a fighter already in a mode (r42_fight.md 4,
-  r40_combat.md 2.4, 0x538240), the 33% spell roll also looks for: with a weapon, bare hands or a Touch spell, Levitate
+  `73_wg_scripts.js` `actorStep`). When the game's pulse re-decides a fighter already in a mode (cs-ghidra/archive/r42_fight.md 4,
+  cs-ghidra/archive/r40_combat.md 2.4, 0x538240), the 33% spell roll also looks for: with a weapon, bare hands or a Touch spell, Levitate
   when it cannot fly and its target stands more than 128 higher or flies, then Sanctuary, then Shield; with a bow or a
   Target spell, Chameleon; fleeing, Invisibility, then Chameleon (cost x cast chance, affordable, not in force, a tie to
   the later). Before, the pulse only cleared the mode and Shield landed nothing. Now the actor readies the buff (a
   fleer stops to cast it), and Shield adds to effect slot 18, which the armor rating reads. `fight_r42.test.js`.
 - **Code Patch switches for fixes 24, 96, 134 and 192, and "Follow the Code Patch's record"** (`19_wg_codepatch.js`
   `FIXES`, `fromRecord`; `92_wg_combat.js` `reach`, `fleeClear`, `potionPick`, `drink`; `73_wg_scripts.js` the
-  AIActivate package, `areaActors`; `13_mo2.js`; `commands.rs` `mcpApplied`). From `cs-ghidra/r40_mcp_b.md`, each off
+  AIActivate package, `areaActors`; `13_mo2.js`; `commands.rs` `mcpApplied`). From `cs-ghidra/archive/r40_mcp_b.md`, each off
   by default (the unpatched game): 96, a weapon's reach under 1 counts as it is (unpatched: as 1; GetAttackReach
   0x5584c0); 134, a flee stands at fFleeDistance whatever the foe fights with (unpatched: just out of the foe's melee
   reach, never from a bow or a spell; 0x549da0), and an AIActivate package ends once it has activated (unpatched: it
@@ -1869,7 +1904,7 @@
   changed. `ui/tests/editor/codepatch.test.js`.
 - **PositionCell checks the cell, Rotate wraps, RotateWorld turns about the world axis, and SkipAnim holds the pose**
   (`73_wg_scripts.js` `positioncell`, `ownCellNamed`, `rotate`, `rotateworld`, `turnWorld`, `getangle`, `skipanim`;
-  the audit's F-03 to F-05). The game (`cs-ghidra/r43_script.md` 2.2; MWSE's IDA names `op_PositionCell` 0x5063b3,
+  the audit's F-03 to F-05). The game (`cs-ghidra/archive/r43_script.md` 2.2; MWSE's IDA names `op_PositionCell` 0x5063b3,
   `ScriptHelpers::relocateReference` 0x50edd0, `op_RotateWorld` 0x506ac4, `ActorAnimationData::setSkipAnim` 0x46c850):
   PositionCell's destination is the reference's own cell when the name is its cell's, else the interior of that name,
   and with neither it does nothing; Rotate adds to the stored rotation and wraps it into 0..2π; RotateWorld turns the
@@ -1879,7 +1914,7 @@
   cell name only warns, another interior takes the object out of the scene (GetDisabled stays 0), the two rotations
   follow the game, and SkipAnim puts a pooled actor's animation clocks back by the frame's time.
   `ui/tests/editor/scripts_r43.test.js`.
-- **TODO's open animation, magic and weather questions checked against MWSE's IDA names** (`cs-ghidra/r47_mwse_ida.md`,
+- **TODO's open animation, magic and weather questions checked against MWSE's IDA names** (`cs-ghidra/archive/r47_mwse_ida.md`,
   from the IDA export of MWSE's Morrowind.exe database). The animation reference speeds (+0x3aa, one table per group,
   which r44's separate walk and swim fields are entries of) are written by `calcRootMovement` 0x46fd80 from the NIF's
   root travel between two text-key times; the blink and talk times are the head mesh's "Blink Start"/"Blink Stop" and
@@ -1888,7 +1923,7 @@
   The AI tick rate is not in the export. TODO's items point to the note.
 
 - **OnPCHitMe and the player's friendly-fire count** (`73_wg_scripts.js` `struck`, `hostile`, `pcHitMe`, `combatEnd`).
-  In the game (`cs-ghidra/r40_combat.md` 4.3, `r39_settle.md`, 0x556320 and the gate 0x556ed0) a member of either side
+  In the game (`cs-ghidra/archive/r40_combat.md` 4.3, `cs-ghidra/archive/r39_settle.md`, 0x556320 and the gate 0x556ed0) a member of either side
   whose script has a local short OnPCHitMe, when the other side is the player, has it set to 1 instead of joining the
   fight; and the player striking a member of its own group is let off three times (the victim's +0x36e count) and
   turns it hostile on the fourth, the count cleared when the victim's fight ends. The Preview had neither. The
@@ -1905,7 +1940,7 @@
   `the_game_state_a_save_holds`; `scripts_r43.test.js`.
 
 - **The Attack voice, and Code Patch fix 119 for creatures** (`77_wg_ai.js` `attackVoice`, `voiceLine`; `73_wg_scripts.js`
-  `enemyAdd`; `92_wg_combat.js` `swingStart`; `19_wg_codepatch.js`). In the game (`cs-ghidra/r40_mcp_b.md` fix 119)
+  `enemyAdd`; `92_wg_combat.js` `swingStart`; `19_wg_codepatch.js`). In the game (`cs-ghidra/archive/r40_mcp_b.md` fix 119)
   AddEnemy (0x530470) and the swing's start (0x5411c0, at a target that is no creature) have an NPC say a line of the
   Voice topic Attack; the Code Patch's fix 119 lets every actor but the player speak them. The Preview spoke no attack
   lines. Now an NPC says the first Attack line that passes its filters (read through the Editor's links, as the Hello
@@ -1947,7 +1982,7 @@
 
 - **NPCs slid at the game's own speeds: a walk mesh for every pace** (`77_wg_ai.js` `playRate`, `loop`, `standIn`,
   `upgrade`; `73_wg_scripts.js` `warm`, `nextWarm`, `releaseStandIns`, `warmDone`). Since the actors moved at the speeds
-  of `r9.md` (Speed, and the race's weight as `r33.md` has it) each had a pace of its own, and a walk is played at
+  of `cs-ghidra/archive/r9.md` (Speed, and the race's weight as `cs-ghidra/archive/r33.md` has it) each had a pace of its own, and a walk is played at
   its pace over the clip's velocity, to two decimals: each rate a mesh of its own, built. A town's paces (195 to 285
   units a second against a 120 clip) asked for 76 of them, built three at a time, and an actor waited where it stood for
   its own (a minute at most) and then glided in its idle pose. Now: the rate is in steps of 0.05 (16 meshes for that
@@ -1996,7 +2031,7 @@
   asked again), it is farther than the AI's reach from the camera, or the walk has not started yet. `actorinfo.test.js`
   holds each (one broken on purpose to see it fail).
 - **A bolt is drawn as the game's own effect mesh** (`73_wg_scripts.js` `boltMesh`, `boltRot`, `boltMeshFree`,
-  `drawBolts`; `cs-ghidra/r30.md`). The bolt was lines in the effect's color. It is now the static the spell's effect
+  `drawBolts`; `cs-ghidra/archive/r30.md`). The bolt was lines in the effect's color. It is now the static the spell's effect
   names as its bolt (MGEF BVFX; `VFX_DefaultBolt` when none, as OpenMW has it), moved to the head of the bolt and
   turned so the model's +Y points along its flight. The renderer moves an object in place only once it is drawn live and
   a new one takes a scene build, so each model has a pool of at most 3 objects the page placed, parked far below the
@@ -2006,7 +2041,7 @@
   for an object, the move to the head, no lines for a bolt with a mesh, a second bolt asking for another, the object
   parked and reused, the default model, and the bolt objects not counted as walls (broken on purpose to see it fail).
 - **A bolt stops at walls and objects** (`commands.rs` `scene_bolt_ray`, `bolt_cast`; `73_wg_scripts.js` `wallAhead`,
-  `wallCandidates`; `cs-ghidra/r30.md`). A bolt flew through everything but actors and the ground. At the launch the page
+  `wallCandidates`; `cs-ghidra/archive/r30.md`). A bolt flew through everything but actors and the ground. At the launch the page
   now sends the program the segment to the bolt's range and the renderer's objects whose box it crosses (nearest 64,
   not the caster's or an actors'); the program places their collision shapes (the ones `nearby.castRay` and first
   person use) and, outside, the land, on a collider of its own (the Lua's exists only while OpenMW Lua runs), and
@@ -2018,7 +2053,7 @@
   a failed question, an interior with nothing to ask).
 - **A Cast's bolt: a Target-range effect flies and can miss** (`73_wg_scripts.js` `launchBolt`, `boltsFrame`,
   `endBolt`, `drawBolts`; `viewcore/npc.rs` `Bolt`, `spell_target`, `mgef`; `commands.rs` `spell_bolts`;
-  `cs-ghidra/r30.md` 1, the TODO's last Ghidra item). The game launches a projectile for a Target effect and the effect
+  `cs-ghidra/archive/r30.md` 1, the TODO's last Ghidra item). The game launches a projectile for a Target effect and the effect
   lands on whatever the bolt hits, not on the actor the script named; the Preview landed it on the named actor at once.
   A Cast whose spell has a Target effect (any, not only the four effects the page works out) now launches one bolt: its
   Self and Touch effects land at the release, its Target effects where the bolt ends. The bolt flies straight at where the
@@ -2026,7 +2061,7 @@
   (a pause stops it), and meets the first living actor with a body, the ground, or the end of its range (8192 units); the
   log says who it hit, that it was not the one aimed at, or that it missed. It is drawn as lines in the viewport in the
   effect's own color, with a ring where it ended. The speed rule is OpenMW's (the game's own use was not read), and the
-  body cylinder, the range and the aim height are assumptions; its mesh is not drawn (`r30.md` says so). The MGEF records are read for it (INDX, MEDT's speed and color, BVFX), and a later plugin's spell that has
+  body cylinder, the range and the aim height are assumptions; its mesh is not drawn (`cs-ghidra/archive/r30.md` says so). The MGEF records are read for it (INDX, MEDT's speed and color, BVFX), and a later plugin's spell that has
   no Target effect takes the earlier one's bolt away (a test caught that merge). A spell the data has no bolt for, and
   ExplodeSpell, land at once as before. Tests: `npc.rs`, `commands.rs`, and `scripts_bolt.test.js` (new: the table, the
   release and the landing, an actor in the way, a target that steps aside, the ground, the drawing, the old path).
@@ -2055,22 +2090,22 @@
 ### Added (the Preview's fights, round 2: Ghidra `cs-ghidra/r39_*.md`, 2026-12-14)
 
 - **Knockdown, knockout, fatigue and death as the unpatched game has them** (`92_wg_combat.js` `tick`, `knockOut`;
-  r39_down.md). A knockdown lasts its KnockDown group; fatigue under 0 knocks out until it is above 0 again (KnockOut
+  cs-ghidra/archive/r39_down.md). A knockdown lasts its KnockDown group; fatigue under 0 knocks out until it is above 0 again (KnockOut
   held; double damage, no dodge); every actor regains fFatigueReturnBase + fFatigueReturnMult x Endurance a second;
   death at health 1 or below. The critical strike is the player's only.
-- **Bows, crossbows and thrown weapons** (`shoot`, `arrowsFrame`; `commands.rs` ammo; r39_ranged.md): the equip pass
+- **Bows, crossbows and thrown weapons** (`shoot`, `arrowsFrame`; `commands.rs` ammo; cs-ghidra/archive/r39_ranged.md): the equip pass
   picks the ammunition; archers shoot from max(fProjectileMaxSpeed, 1000) x the ammo's speed, at the Release key, the
   damage fixed then (bow + ammo chop range), arrows falling 22.5 units/s², landing only on the shooter's enemies, the
   hit rolled where they land, kept by the victim 75% of the time.
 - **Spells in a fight** (`decide`, `spellPick`, `castChance`, `castStart`, `castStep`, `effects`; `commands.rs`
-  `actor_spells`, `spells`, `spell_all`, `mgef_info`; r39_spells.md): an NPC picks its best harmful spell by mult x cost
+  `actor_spells`, `spells`, `spell_all`, `mgef_info`; cs-ghidra/archive/r39_spells.md): an NPC picks its best harmful spell by mult x cost
   x cast chance against its weapon score, pays magicka and fatigue at the start, rolls at the Release key, Self, Touch
   and Target (bolts) effects; damage, restore and elemental effects once or every frame over their duration.
 - **Wear, strafing, drawing and sheathing** (`wear`, `armorWear`, `armorRating`, `strafe`, `drawStart`, `sheathe`;
-  r39_wear.md): weapons and armor lose condition and scale damage and rating by it, break and come off; a sidestep
+  cs-ghidra/archive/r39_wear.md): weapons and armor lose condition and scale damage and rating by it, break and come off; a sidestep
   12.6% of the time in reach at 0.75 of the walk; the weapon drawn (Equip Start to Stop, in hand at Equip Attach) on
   first sight of the target while running at it, put away when the fight ends.
-- **The target each step** is the nearest enemy within 4000 units (r39_settle.md 1).
+- **The target each step** is the nearest enemy within 4000 units (cs-ghidra/archive/r39_settle.md 1).
 - Not done from r39 and r40: a weapon's lead on a moving target (resistances, Absorb, the heal and buff choice,
   StopCombat by ally groups and the groups joining: below).
 
@@ -2086,15 +2121,15 @@
 ### Fixed (the Editor)
 
 - **A cell the Construction Set saved with an "initially disabled" reference loads, and keeps it** (Gardenfell patch
-  0035, `gardenfell-tes3` `reference.rs` `disabled`; `gardenfell-g7` `type_record`; `cs-ghidra/r41_cs.md` 4). The CS
+  0035, `gardenfell-tes3` `reference.rs` `disabled`; `gardenfell-g7` `type_record`; `cs-ghidra/archive/r41_cs.md` 4). The CS
   writes a one-byte ZNAM in such a reference, and both the CS and the game disable the reference when they read it.
   Both readers refused the tag, so the whole cell failed to load in the Preview. Robin's reader now keeps it as
   `Reference::disabled` and writes it back after TNAM, before DATA or DELE; G7's reader still refuses it, so a cell that
-  has one goes to Robin's. (r40_cs.md had read ZNAM as write-only; r41 found the loaders' switch.)
+  has one goes to Robin's. (cs-ghidra/archive/r40_cs.md had read ZNAM as write-only; r41 found the loaders' switch.)
 
 ### Added (the Preview)
 
-- **Code Patch switches** (Preview > Code Patch; `19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`;
+- **Code Patch switches** (Preview > Code Patch; `19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`;
   `codepatch.test.js`). The Preview shows the unpatched game; each Morrowind Code Patch fix it models now has a switch,
   all off by default and saved with the Preview's settings: 190 (an NPC's constant enchantments stay on after a fight), 20 (every magnitude equally likely), 40 (a fist's damage
   x Strength / 40), 73 (no race weight in the walk), 95 (StopSound stops the named sound alone), 132 (PlayGroup on the
@@ -2105,7 +2140,7 @@
 ### Changed (the Preview's scripts, r46 answers)
 
 - **PlaceAtMe, GetDetected and SayDone as the game** (`73_wg_scripts.js`; `scripts_r43.test.js`;
-  `cs-ghidra/r46_todo.md`). PlaceAtMe and PlaceAtPC put their copies in the player's cell with the anchor's whole
+  `cs-ghidra/archive/r46_todo.md`). PlaceAtMe and PlaceAtPC put their copies in the player's cell with the anchor's whole
   rotation and no cap of 20 (the page stops at 200 a call, with a warning); GetDetected asks whether any non-allied NPC
   in sight notices the subject named (it had the direction reversed); SayDone on a reference with no animation kills
   the script with the game's message. GetCurrentAIPackage's numbering was already the game's for a loaded actor.
@@ -2114,18 +2149,18 @@
 
 - **SetDelete 0 brings a deleted reference back; StartCombat marks its target attacked (GetAttacked 1); Drop on a
   non-actor warns; ChangeWeather outside 0-9 warns and does nothing; ForceWeather warns that it is not a game function**
-  (`73_wg_scripts.js`; `scripts_r43.test.js`; `cs-ghidra/r43_script.md` 2).
+  (`73_wg_scripts.js`; `scripts_r43.test.js`; `cs-ghidra/archive/r43_script.md` 2).
 
 ### Changed (the Preview's fights, magic)
 
-- **Dispel and Cure Poison** (`92_wg_combat.js` `cure`; `resist.test.js`; `cs-ghidra/r45_magic.md` 2). Dispel takes
+- **Dispel and Cure Poison** (`92_wg_combat.js` `cure`; `resist.test.js`; `cs-ghidra/archive/r45_magic.md` 2). Dispel takes
   each running effect of a cast spell off with its rolled magnitude as the percent chance; Cure Poison ends every Poison.
   A Resist or Weakness taken off gives its slot back.
 
 ### Changed (the Preview's land)
 
 - **Land textures from the plugin that painted the land only, as the game** (Gardenfell patch 0037 `ltex_for`,
-  `ltex_for_with`, `ltex_misses`; `cell_data` `ltex_fallback`; `cs-ghidra/r45_ltex.md`). Morrowind.exe clears every
+  `ltex_for_with`, `ltex_misses`; `cell_data` `ltex_fallback`; `cs-ghidra/archive/r45_ltex.md`). Morrowind.exe clears every
   land texture's index after each plugin it reads, so a cell's land matches only its own plugin's LTEX, and a tile whose
   index that plugin has no LTEX for is drawn with the default land texture (OpenMW the same). The Preview fell back to an
   earlier plugin's LTEX; it now draws the default, and the connect report lists each plugin that paints land with
@@ -2135,13 +2170,13 @@
 ### Added (the Preview's animation)
 
 - **A switch for OpenMW's animation blending** (Preview > Scene > **Smooth animation changes (OpenMW)**, on by default;
-  `78_wg_animblend.js` `switchedOn`; `cs-ghidra/r44_anim.md` 1). Morrowind.exe has no blend: a new group starts at its
+  `78_wg_animblend.js` `switchedOn`; `cs-ghidra/archive/r44_anim.md` 1). Morrowind.exe has no blend: a new group starts at its
   Start key at once. Switched off, the Preview snaps as the game does.
 
 ### Changed (the Preview's scripts)
 
 - **The script functions against the game's interpreter** (`73_wg_scripts.js`; `scripts_r43.test.js`;
-  `cs-ghidra/r43_script.md`, every one of the 445 opcodes mapped to its case). Activate no longer sets OnActivate (the
+  `cs-ghidra/archive/r43_script.md`, every one of the 445 opcodes mapped to its case). Activate no longer sets OnActivate (the
   game runs the activation itself, so `if OnActivate ... Activate` does not loop); GetPCCell reads the player's own cell
   only, not a loaded neighbor; GetDeadCount is a tally of deaths; OnMurder stays 0 (the Preview's player kills no one);
   Position keeps the X and Y rotation, and on the player says the game would teleport it; GetLineOfSight is known by its
@@ -2154,7 +2189,7 @@
 
 - **Looking for fights, joining, fleeing and the 3-second pulse, as the unpatched game** (`73_wg_scripts.js`
   `actorStep`; `77_wg_ai.js` `fleeWins`; `92_wg_combat.js` `newPulse`, `fleeClear`; `fight_scan.test.js`;
-  `cs-ghidra/r42_fight.md`). An actor not fighting looks once a second, each at its own offset: it joins a fight its ally
+  `cs-ghidra/archive/r42_fight.md`). An actor not fighting looks once a second, each at its own offset: it joins a fight its ally
   (a follower, its leader) is in within 7168 units, and starts one only against the player (the game scores no one
   outside the player's side). A fighter chooses its weapon, spell or heal at its first step and again every 3 seconds,
   and flees only when its flee score (counted at 100) is above both its weapon's and its best attack spell's score; a
@@ -2162,7 +2197,7 @@
   out of sight, and stops at once with Flee 0. It no longer ends the fight at fFleeDistance.
 
 - **Absorb, and the AI's heal and buff choice** (`92_wg_combat.js` `utilityPick`, `gain`; `resist.test.js`;
-  `cs-ghidra/r40_combat.md` 2, 5). Absorb Health, Magicka and Fatigue take from the target what the caster gains (up to
+  `cs-ghidra/archive/r40_combat.md` 2, 5). Absorb Health, Magicka and Fatigue take from the target what the caster gains (up to
   its most), once or every frame for the duration. When an NPC decides how to fight, on a 33% roll and with magicka it
   first looks for a heal (health or fatigue under half: Absorb, Fortify or Restore) or a counter to a target that has a
   spell ready (Silence, Reflect, Resist Magicka), the best cost x cast chance it can pay for and does not already have in
@@ -2170,7 +2205,7 @@
   game does. Not modeled: cures for effects on it, potions, summons and bound items.
 
 - **Resistances** (`92_wg_combat.js` `resist`, `resistRoll`; `actor_resists`; `resist.test.js`;
-  `cs-ghidra/r40_combat.md` 1). Each actor has the game's resistance slots: its abilities' Resist and Weakness
+  `cs-ghidra/archive/r40_combat.md` 1). Each actor has the game's resistance slots: its abilities' Resist and Weakness
   effects always, its worn constant enchantments' from its first enemy to the fight's end (the Code Patch's fix 190,
   a new switch, keeps them on), and Resist and Weakness effects for their duration, taken back exactly at the end.
   An effect lands x (1 - r / 100), r rolled once as it starts: the slot it consults (Fire, Frost, Shock, Poison and
@@ -2179,7 +2214,7 @@
   100 it does not land. Resist Normal Weapons cuts an unenchanted weapon's damage, not a fist's.
 
 - **StopCombat ends the actor's side and its target's, not every fight in the scene** (`73_wg_scripts.js` `allies`,
-  `hostile`; `cs-ghidra/r39_settle.md` 2, `r40_combat.md` Q4). A hit makes the two ally groups hostile, so a follower
+  `hostile`; `cs-ghidra/archive/r39_settle.md` 2, `cs-ghidra/archive/r40_combat.md` Q4). A hit makes the two ally groups hostile, so a follower
   joins its leader's fight; the target pick counts the player fCombatDistance nearer (it was the current target) and a
   tie goes to the later enemy.
 
@@ -2194,10 +2229,10 @@
   moving the actors by their own: they slid in a frozen pose until the camera moved (Static: "if I right click the
   screen and wiggle the mouse ... they walk again"). A running scene is not still; a paused one is.
 
-### Added (the Preview's fights: Ghidra `cs-ghidra/r38.md`, 2026-12-14)
+### Added (the Preview's fights: Ghidra `cs-ghidra/archive/r38.md`, 2026-12-14)
 
 - **A melee fight as the unpatched game runs it** (`ui/src/92_wg_combat.js`, new; `73_wg_scripts.js` `actorStep`,
-  `hurt`; r38.md 3). An actor with a target closes to its weapon's reach (its reach x fCombatDistance; bare hands
+  `hurt`; cs-ghidra/archive/r38.md 3). An actor with a target closes to its weapon's reach (its reach x fCombatDistance; bare hands
   fHandToHandReach x 128), running when more than 128 away; swings when the game's timer says (fCombatDelayNPC + a
   random part); picks the swing the game's way (the best of the weapon's three 81%, then 10% and 9%; bare hands and a
   creature's attacks by thirds) and its strength (0.1 + rand%100 / 100); rolls to hit at the release (skill, Agility,
@@ -2209,17 +2244,17 @@
   was not read). The settings are the load order's (`AI_GMSTS` +25; the exe's defaults otherwise). Not yet: spells,
   bows, the critical strike, wear, resistances, strafing.
 - **Swings, hits and deaths are animated on the pool** (`18_cellpreview.js` `WgAnimPool.set`, `keys`; `anim.rs`
-  `group_keys`; r38.md 2). The legs play the stance's idle or move (the drawn weapon's suffix: hh, 1h, 2c, 2w), the torso
+  `group_keys`; cs-ghidra/archive/r38.md 2). The legs play the stance's idle or move (the drawn weapon's suffix: hh, 1h, 2c, 2w), the torso
   and arms the swing's stretch of its weapon group by its text keys (Start to Max Attack held while it winds up, Min Hit
   to the follow-through's Stop), as the game's slots do; a hit or a knockdown plays on the whole body. The pool keeps
   the stances, the weapon groups, the hits, knockdowns and deaths, and `anim_pool` sends each group's own text keys.
   A fighter's weapon is drawn at the start of its fight (`previewDrawWeapon`: its mesh with `drawn`, one build).
-- **Enemies as the game keeps them** (`73_wg_scripts.js` `enemyAdd`, `retarget`, `combatEnd`; r38.md 1). An actor has a
+- **Enemies as the game keeps them** (`73_wg_scripts.js` `enemyAdd`, `retarget`, `combatEnd`; cs-ghidra/archive/r38.md 1). An actor has a
   list of enemies and one target, the first that can be fought: StartCombat adds to it without telling the foe; a blow
   draws the victim in (and adds the striker to the list of one already fighting); a death leaves every list and each
   hunter takes its next enemy or ends its fight; StopCombat ends every actor's.
 - **The equipment the game gives an NPC, drawn and fought with** (`commands.rs` `auto_equip`, `actor_fight_tables`;
-  `viewcore/npc.rs` `choose_kit`, `WearDef`; `world.rs` `FightDef`; r37.md 3). The auto-equip pass now picks a weapon as
+  `viewcore/npc.rs` `choose_kit`, `WearDef`; `world.rs` `FightDef`; cs-ghidra/archive/r37.md 3). The auto-equip pass now picks a weapon as
   the exe does (the highest weapon skill above 0, in the order Long Blade, Axe, Spear, Short Blade, Marksman, Blunt;
   of its weapons the strongest single attack), takes the shield off for a two-handed weapon, a bow or a crossbow, wears
   two rings, and skips a beast's armor by its parts only as the exe does (hair does not count; no fallback by type). The
@@ -2232,7 +2267,7 @@
 
 - **An actor switches animation at once: no mesh is built for a walk, a run or an idle** (`18_cellpreview.js`
   `WgAnimPool`, `previewSwapActor`, `previewWarmActor`, `liveBatches`, `liveReplace`; `commands.rs` `anim_pool`,
-  `model_kfs`; `viewcore/anim.rs` `group_tracks`; `preview.rs` `kf_data_members`; `cs-ghidra/r37.md` 5). Every group
+  `model_kfs`; `viewcore/anim.rs` `group_tracks`; `preview.rs` `kf_data_members`; `cs-ghidra/archive/r37.md` 5). Every group
   an actor played was a mesh of its own, built by the engine for each group and each rate, seconds each: since every
   actor walks at its own pace (r9, r33), a town's people each waited for their own walk mesh, or glided in their idle.
   The renderer poses every bone in the page from each animated link's keys and clock, so none of that is needed: a
@@ -2249,7 +2284,7 @@
   four slots, the idle, a group the pool lacks and back, the warm-up; each broken on purpose to see it fail),
   `anim.rs` (`group_tracks`), `ai_routes.test.js`.
 
-### Changed (as the unpatched game does: Ghidra `cs-ghidra/r37.md`, 2026-12-14)
+### Changed (as the unpatched game does: Ghidra `cs-ghidra/archive/r37.md`, 2026-12-14)
 
 - **A walk plays at the pace of the stride as it is drawn** (`77_wg_ai.js` `playRate`, `stretch`; `73_wg_scripts.js`
   `warm`). An NPC is drawn stretched along its walk by its race's weight (`npc.rs`), so its stride is that much longer
@@ -2258,7 +2293,7 @@
   the same amount the other way. The rate now divides by the stretch: the race's weight times the reference's scale (1
   for a creature). `ai_walk_rates.test.js`.
 - **The bolt as the unpatched game flies it** (`73_wg_scripts.js` `launchBolt`, `endBolt`, `castSpell`, `areaActors`;
-  `viewcore/npc.rs` `spell_fx`, `bolt_speed`; `commands.rs` `spell_bolts`; r37.md 1). It starts at an actor caster's
+  `viewcore/npc.rs` `spell_fx`, `bolt_speed`; `commands.rs` `spell_bolts`; cs-ghidra/archive/r37.md 1). It starts at an actor caster's
   chest (0.7 of its height) half a body ahead along its facing, and at an activator's own origin with no offset (it
   started 64 up for both); its speed is the average MGEF speed of all the spell's effects, not the first Target
   effect's; the game has no range, so the Preview's cap is 32768 units (was 8192) and a missed bolt flies on to the
@@ -2266,15 +2301,15 @@
   the actors around that point. Not modeled: the game's lead on a walking target beyond 512 units, and a player caster
   firing along the view. Tests: `npc.rs` (the average), `scripts_bolt.test.js` (the start points, the area at a land
   hit, the new numbers).
-- **SayDone waits for the voice; StopSound stops what the game stops** (`73_wg_scripts.js`; r37.md 1). SayDone read a
+- **SayDone waits for the voice; StopSound stops what the game stops** (`73_wg_scripts.js`; cs-ghidra/archive/r37.md 1). SayDone read a
   key `Say` never wrote, so it was always done. StopSound stopped only a loop of that name; the unpatched game also
   stops every voice and one-shot sound the reference has playing, whatever the name given. `scripts_r22.test.js`.
 - **PlayGroup and LoopGroup play on the lower body, as in the unpatched game** (`73_wg_scripts.js`, `anim.rs`'s note;
-  r37.md 1). The all-three-slots request r29 read is the Code Patch's own code; the game asks for its first slot
+  cs-ghidra/archive/r37.md 1). The all-three-slots request r29 read is the Code Patch's own code; the game asks for its first slot
   alone, so an NPC's upper body and arms keep what they were doing. A creature whose bones are not Biped plays whole.
   Script Edit notes it (an info, `check.rs` `game_bugs`). `scripts_r22.test.js`, `check.rs`.
 - **Script Edit's game-bug notes cover dialogue results** (`check.rs` `result_game_bugs`, `scripts.rs` `result_check`;
-  r37.md 2). The game compiles a result when the line is said and runs it as a script, so Random 256, a 65th-84th
+  cs-ghidra/archive/r37.md 2). The game compiles a result when the line is said and runs it as a script, so Random 256, a 65th-84th
   local set from a global, AddItem of a levelled list and the rest are noted there too, by the speaker's locals.
 
 ## 5.0.8
@@ -2683,9 +2718,9 @@
   itself; `vp.noengine_body` uses a real ’ (and now names Wraithguard). Packs should drop their `<b>` tags and add
   the two keys; `viewcore/data/catalog.json` and the template `lang.en.toml` have them.
 
-### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/r11.md` to `r20.md`)
+### Changed (as the game and the Construction Set do: read in Ghidra, 2026-12-07; notes `cs-ghidra/archive/r11.md` to `cs-ghidra/archive/r20.md`)
 
-- **Script Edit warns where the CS's compiler or the game goes wrong** (`check.rs`; `r11.md`, `r12.md`, `r15.md`).
+- **Script Edit warns where the CS's compiler or the game goes wrong** (`check.rs`; `cs-ghidra/archive/r11.md`, `cs-ghidra/archive/r12.md`, `cs-ghidra/archive/r15.md`).
   The compiler's output is unchanged. The CS: a `;` inside a string starts a comment; MessageBox `%`s counted over
   the whole line, 10 or more refused; `else if` (read as `else`, the condition dropped); `->` inside a string or
   twice on a line; a line of 512 characters or more; a lone CR; a Say text over 511 bytes; `Random` without a
@@ -2699,9 +2734,9 @@
   start script calling a function that needs a reference with no `ref->`. Nesting now warns at the 11th level, where
   the CS refuses (it was the 10th); the 20-`elseif` warning is softer (the game has no limit); a reference with no
   placed object says the whole script stops working.
-  Also (`r15.md`): `set a to a-1` (the CS reads `a-1` as one word and refuses it; `a - 1` is fine), `(player->`
+  Also (`cs-ghidra/archive/r15.md`): `set a to a-1` (the CS reads `a-1` as one word and refuses it; `a - 1` is fine), `(player->`
   with the parenthesis glued on (misread), and a `;` comment before a lone CR.
-- **The Preview runs MWScript as the game does** (`73_wg_scripts.js`; `r12.md`). A script that errors is dead for
+- **The Preview runs MWScript as the game does** (`73_wg_scripts.js`; `cs-ghidra/archive/r12.md`). A script that errors is dead for
   the session, for every reference using it; division by zero kills it; int/int arithmetic truncates and a
   function's result is a float; floats are 32-bit (`set f to 0.1` then `f == 0.1` is false); shorts wrap at 16 bits
   and longs at 32; a condition takes one comparator; OnActivate is cleared when read; MenuMode is 1 while a
@@ -2709,7 +2744,7 @@
   GetDistance to a target that is not loaded or in another interior is 3.4028235e38; PlaceAtPC/PlaceAtMe with a
   count of 0 or less places nothing; an endless `while` is stopped with a line saying the game would hang.
   `scripts_quirks.test.js` (new).
-- **Dialogue as the game reads it** (`dialogue.rs`, `dialogue_graph.rs`, `verify.rs`; `r14.md`). Hyperlinked
+- **Dialogue as the game reads it** (`dialogue.rs`, `dialogue_graph.rs`, `verify.rs`; `cs-ghidra/archive/r14.md`). Hyperlinked
   words: a case-insensitive prefix after the text's start, a space, a newline or a quote, no end-of-word check
   ("Balmora" links inside "Balmoran"), the first topic in load order wins, `@word#` marks are honored; Map and Flags
   follow. A deleted response stays in the chain as an anchor, and a later plugin re-adding it leaves it deleted
@@ -2719,7 +2754,7 @@
   Refusal's test is reversed. Only Greeting 0 to 9 are tried, the first match wins. The speaker's rank is compared
   whenever it is not -1, and a new response starts at -1. A duplicate journal index or a second quest name is a
   warning naming the response the game uses, not an error.
-- **References and land** (`r13.md`). A later plugin's record for a reference that leaves out its position,
+- **References and land** (`cs-ghidra/archive/r13.md`). A later plugin's record for a reference that leaves out its position,
   rotation or scale keeps the earlier plugin's (`ordercore::refs::inherited_from`, `build::carry_geometry`): so a
   later plugin cannot reset a scale to 1, since the CS never writes a scale of 1. A scale outside 0.5-2.0 is
   clamped, as both programs do, not refused (`places.rs`); Verify warns on a loaded one, and on a patch LAND that
@@ -2727,16 +2762,16 @@
   is, a checkerboard: a quad whose x and y are both even or both odd from (x,y) to (x+1,y+1), any other from
   (x+1,y) to (x,y+1) (`physcore`, `luarun.rs` `ground`, `17_cell.js`, `18_cellpreview.js`), and Gardenfell's
   groundcover sampler places on it too (patch 0031). The game's own ground-height query reads the stored heights
-  and picks the triangle by the same rule (`r21.md`). The old single diagonal matched Groundcover Generator's
+  and picks the triangle by the same rule (`cs-ghidra/archive/r21.md`). The old single diagonal matched Groundcover Generator's
   placements, not the game's ground, so on half the quads Gardenfell's grass now sits a little differently.
-- **Sky and fog** (`25_sky.js`; `r20.md`). Stars fade out from Sunrise Time minus Stars Pre-Sunrise Finish, over
+- **Sky and fog** (`25_sky.js`; `cs-ghidra/archive/r20.md`). Stars fade out from Sunrise Time minus Stars Pre-Sunrise Finish, over
   one fade (04:00-06:00 in vanilla), and fade with the weather's Glare View; sunrise and sunset colors peak at the
   middle of their window; the sun moves on the game's straight path with its constants (the -0.268 tilt was
   OpenMW's); land fog depth ramps between night and day over Fog Depth Change Speed from sunrise and sunset;
   underwater fog follows the game's four fixed anchors. `sky_timing.test.js` (new). The ini's Fog Depth Change
   Speed and Sun Glare Fader Max are not read yet (the game's defaults are used).
 - **Verify and the record forms follow what the CS and the game accept** (`verify.rs`, `50_wg_editor_build.js`,
-  `50_wg_editor_record.js`, `53_wg_record_forms.js`; `r17.md`, `r18.md`, `r19.md`). Now warnings, not errors: a class
+  `50_wg_editor_record.js`, `53_wg_record_forms.js`; `cs-ghidra/archive/r17.md`, `cs-ghidra/archive/r18.md`, `cs-ghidra/archive/r19.md`). Now warnings, not errors: a class
   with an attribute or skill twice (both log "contains invalid data" and load it), a leveled-list entry with no id
   (both drop it), a race's height or weight out of range, a spell with no effects, a magnitude maximum below its
   minimum (the game's spell-making menu refuses it, the CS does not). Now info, a new level Verify draws apart:
@@ -2746,13 +2781,13 @@
   The forms take the CS's clamps: weapon damage minimum 0 and maximum 1 up, kept in order as you type; NPC level
   0-65535; the unconfirmed 0-255 marks on disposition, reputation, rank, gold, health and AI are gone. A missing
   icon previews as `Icons\Default Icon.tga`.
-- **The NPC form takes the rest of the CS's limits** (`r21.md`): health, magicka and fatigue 0-65535, disposition
+- **The NPC form takes the rest of the CS's limits** (`cs-ghidra/archive/r21.md`): health, magicka and fatigue 0-65535, disposition
   0-100, reputation 0-255, Fight, Flee and Alarm 0-100, Hello 0-65535, and the AI packages' duration 0-24, time of
   day 0-23 and idle chances 0-100; the eight attributes 0-255 now sit on the field a real NPC has (they were on
   fields no NPC record carries). A skill above 255 is marked as one the CS resets to 0, not to 255. Verify warns on
   a loaded NPC's disposition, or an actor's Fight, Flee or Alarm, above 100; "no magic effects" is a warning on
   Enchanting and Alchemy too (the CS accepts it; the game's menus only refuse to make one).
-- **Actors and the first-person body** (`77_wg_ai.js`, `71_wg_walk.js`; `r16.md`). An actor over its capacity
+- **Actors and the first-person body** (`77_wg_ai.js`, `71_wg_walk.js`; `cs-ghidra/archive/r16.md`). An actor over its capacity
   (fEncumbranceStrMult x Strength) stops; an NPC's walk is divided by its race's weight; a guard fights a werewolf,
   or a creature fighting an NPC, at 100; iWereWolfFightMod; a flyer's height comes off the fight distance; a
   running jump launches 0.707 up and 0.707 forward, and fJumpRunMultiplier's default is the exe's 1.2 (OpenMW's is
@@ -2765,23 +2800,23 @@
   (`06_gl.js`, minimal diff). An auto-calculated NPC has no stats here, so it never stops for weight; Feather,
   Burden and fortified or drained Strength are not counted.
 
-### Changed (as the game and the Construction Set do: Ghidra notes `r22.md` to `r26.md`, 2026-12-07)
+### Changed (as the game and the Construction Set do: Ghidra notes `cs-ghidra/archive/r22.md` to `cs-ghidra/archive/r26.md`, 2026-12-07)
 
-- **Script Edit knows the CS's console words** (`r22.md`). The 53 words of the CS's keyword table after the
+- **Script Edit knows the CS's console words** (`cs-ghidra/archive/r22.md`). The 53 words of the CS's keyword table after the
   language words (ToggleAI, ToggleCollision, ToggleGodMode, FillMap...) are valid in a script: the CS compiles each
   to its opcode and the game runs them. Script Edit called about 38 of them unknown; now it compiles them as the CS
   does (BetaComment and CreateMaps emit nothing). ToggleAI's alias is `TAI`; `TA` was wrong. Nothing that compiled
   before compiles differently.
-- **The Preview runs these as the game does** (`73_wg_scripts.js`, `r22.md`): AddItem adds the count's size, and a
+- **The Preview runs these as the game does** (`73_wg_scripts.js`, `cs-ghidra/archive/r22.md`): AddItem adds the count's size, and a
   count of 0 adds 1 with the game's "Count of 0 not allowed on items"; RemoveItem of 0 or less removes nothing;
   GetSquareRoot kills the script unless its argument is a local of 0 or more; `Random 0` kills it, and Random never
   passes 32767; a frame is capped at 0.2 s (it was 0.1); a reference deleted by SetDelete stops running its script.
 - **Footsteps and creature sounds come from the animation's text keys** (`viewcore/src/anim.rs`,
-  `91_wg_animsound.js` (new), `r24.md`): `Sound:` keys play their sound and `SoundGen:` keys their creature's SNDG
+  `91_wg_animsound.js` (new), `cs-ghidra/archive/r24.md`): `Sound:` keys play their sound and `SoundGen:` keys their creature's SNDG
   sound (Left, Right, SwimLeft, SwimRight, Moan, Roar, Scream, Land), when the animation's clock passes them; an NPC
   plays Left and Right as foot sounds. The first-person body keeps its stride timing (the Preview's own) and no
   longer plays made-up swim steps. Not modeled: an NPC's boots (steps use bare feet) and a key's pitch.
-- **The record forms are laid out as the CS's dialogs** (`53_wg_record_forms.js`, `r24.md`): the NPC form has the
+- **The record forms are laid out as the CS's dialogs** (`53_wg_record_forms.js`, `cs-ghidra/archive/r24.md`): the NPC form has the
   eight attributes and health, magicka and fatigue; level beside class and rank beside faction; gold with the AI.
   The Creature form has Attack 1-3 and a None movement box. NPCs' and creatures' persist flag reads "Corpses
   persist". Spell and Enchanting effects run Range, Attribute/Skill, Effect, Area, Duration, Min, Max; a potion's
@@ -2793,14 +2828,14 @@
   offer the race's and sex's head and hair parts, as the CS's lists do. A **Dialogue** button opens the Dialogue
   window's In game tab with that actor speaking. An NPC's or creature's model reads "Animation file". Adding a
   package of a kind the actor had none of no longer fails (`edit::coerce`).
-- **The sun, fog and land** (`25_sky.js`, `commands.rs`, `places.rs`; `r20.md`, `r23.md`). The sun disc fades in
+- **The sun, fog and land** (`25_sky.js`, `commands.rs`, `places.rs`; `cs-ghidra/archive/r20.md`, `cs-ghidra/archive/r23.md`). The sun disc fades in
   over Sunrise Duration from Sunrise Time and out over Sunset Duration from Sunset Time, invisible at night, capped
   by the weather's Glare View; it turns to the Sun Disc Sunset Color only over the last stretch before sunset, with
   no sunrise tint. Fog starts at far - depth x (far - near) and ends at far, so depth 0 is a hard edge at the far
   distance. Fog Depth Change Speed and Sun Glare Fader Max are read from Morrowind.ini or openmw.cfg. Land that
   has heights but no normals is lit flat, as the game lights it. New land with the default texture is written as the
   CS's first height stroke writes it: heights only, no VTEX.
-- **Verify** (`r23.md`, `r25.md`, `r19.md`): a LAND with heights but no normals, and an exterior cell with flags of
+- **Verify** (`cs-ghidra/archive/r23.md`, `cs-ghidra/archive/r25.md`, `cs-ghidra/archive/r19.md`): a LAND with heights but no normals, and an exterior cell with flags of
   0x100 or more (the game reads it as a corrupt interior), are warnings in the game's own words; a path grid point
   with more than 255 links is an error in a patch (the CS stores the count in a byte); a region whose weather chances
   don't total 100 is a warning, not an error (both programs only log it); a faction naming an attribute or skill
@@ -2809,26 +2844,26 @@
   archives first and switches an entry off only for a newer loose file), while Wraithguard shows the loose one.
 - Comments that overstated the CS: it writes a plugin's own masters (it does not force Morrowind.esm), nothing
   forces actors persistent, and Land Mult scales the CS's mouse drag.
-- **Gravity is the game's** (`r26.md`): 627.2 units a second squared (9.8 x 64), read where the game builds its
+- **Gravity is the game's** (`cs-ghidra/archive/r26.md`): 627.2 units a second squared (9.8 x 64), read where the game builds its
   physics settings and uses it for a jump. It was 686-690; the Preview's physics now counts 64 units to the meter,
   and a jump is a little lower.
-- **Drop to ground works as the CS's F key** (`50_wg_editor_move.js`, `r26.md`): from each of the object's lowest
+- **Drop to ground works as the CS's F key** (`50_wg_editor_move.js`, `cs-ghidra/archive/r26.md`): from each of the object's lowest
   vertices, straight down, to the nearest surface (a hit 0.1 or more below; outdoors the land too, even above, which
   lifts a sunk object), for the whole selection; only the height changes. Vertices are taken in their rest pose.
-- **Lighting mode 0 as the game's light manager sets it** (Gardenfell patch 0032, `06_gl.js`, `r26.md`; Static
+- **Lighting mode 0 as the game's light manager sets it** (Gardenfell patch 0032, `06_gl.js`, `cs-ghidra/archive/r26.md`; Static
   approved the vendored change): a shape whose vertex colors are its emissive source is drawn with lighting off, its
   texture times its vertex colors, as before; one whose source is 0 or 2 is its texture times its material's
   emissive, the vertex colors unused, where it showed the vertex colors.
 - The Object Window's deleted mark says the CS writes "DELETED"; the game's `X<name>.KF` beside `X<name>.NIF` is found
   with or without the X `.nif` (a test).
 - **NiSortAdjustNode sorts as the game's does** (Gardenfell patch 0034, `preview.rs`, `10_preview.js`, `06_gl.js`;
-  `r26.md`; Static approved the vendored change). A node with mode 1 (off) keeps its subtree's blended shapes
+  `cs-ghidra/archive/r26.md`; Static approved the vendored change). A node with mode 1 (off) keeps its subtree's blended shapes
   together, in tree order, unsorted; mode 2 (subsort) sorts its subtree as one unit, its shapes among themselves; both
   take their place in the far-to-near order by the group's center. Mode 0 and any other value change nothing. The
   game draws an "off" subtree at once during its walk; keeping it together is the nearest the page's sort comes. The
   mesh payload gains a section at its end; an older one reads as having no groups.
 - **Particles under lighting mode 0** follow the same rule as shapes (`28_particles.js`).
-- **NPC footsteps by their boots** (`r16.md`, `r24.md`): the engine sends each NPC's boots weight class (by the load
+- **NPC footsteps by their boots** (`cs-ghidra/archive/r16.md`, `cs-ghidra/archive/r24.md`): the engine sends each NPC's boots weight class (by the load
   order's iBootsWeight, fLightMaxMod and fMedMaxMod), and the steps play light, medium or heavy, bare without boots,
   and the water pair where the feet are under the water's level. The game's rule for which boots an NPC wears was
   not read; the first boots in its inventory are used.
@@ -2836,7 +2871,7 @@
   Flies flag is sent with the actor).
 - Gardenfell patch 0033, comments only: the root transform, the detail map's UV set and the `.kf` pairing now say
   what Morrowind.exe does, or that it was not found.
-- **NPCs put on armor and clothing as the game does** (`commands.rs` `auto_equip`, `r27.md`): a pass over the
+- **NPCs put on armor and clothing as the game does** (`commands.rs` `auto_equip`, `cs-ghidra/archive/r27.md`): a pass over the
   inventory in order; a piece of armor is worn if its rating times the NPC's skill for its weight class, over
   iBaseArmorSkill, beats the piece already in that slot and the NPC's Unarmored threshold; clothing goes by value
   within its slot; boots and shoes, and gauntlets and gloves, take each other off; beast races skip head and foot
@@ -2848,22 +2883,22 @@
 - **Weight and Strength:** an NPC's and its race's abilities add Burden and take off Feather, and Fortify and Drain
   Strength change its capacity, as the game counts current Strength. Spells in force and enchanted items are not
   counted.
-- **The sun's glare tints the screen** (`25_sky.js`, `06_gl.js`, `weather.rs`; `r27.md`): as the game draws it, a
+- **The sun's glare tints the screen** (`25_sky.js`, `06_gl.js`, `weather.rs`; `cs-ghidra/archive/r27.md`): as the game draws it, a
   full-screen wash in Sun Glare Fader Color (white if the ini doesn't say), strongest at midday looking at the sun, gone
   15 degrees off it (Sun Glare Fader Angle Max), with nothing in the way hiding it. Outdoors, above water.
 - **NoSorter:** a blended shape with the flag is drawn unsorted, with or without an alpha test, as the game's alpha
   sorter refuses it. The game's 3 animation slots against OpenMW's 4 are written down in `anim.rs`.
 - Gardenfell's `patches/check_series.sh` works in a folder whose path has a space in it.
-- **The game's animation slots are documented right** (`viewcore/src/anim.rs`, `r28.md`): the game's Special slot is
+- **The game's animation slots are documented right** (`viewcore/src/anim.rs`, `cs-ghidra/archive/r28.md`): the game's Special slot is
   the left arm (the left clavicle, arm, hand and fingers); Upper is the spine, neck, head, right arm and weapon bone;
   Lower the pelvis, legs and tails; the three are separate bone sets with their own clocks, root motion from Lower. So
   OpenMW's LowerBody, Torso plus RightArm, and LeftArm are the game's three (the note before said LeftArm had none).
-- **NiSortAdjustNode groups are drawn when the game draws them** (`06_gl.js`, `r28.md`): before the sorted blended
+- **NiSortAdjustNode groups are drawn when the game draws them** (`06_gl.js`, `cs-ghidra/archive/r28.md`): before the sorted blended
   pass, an "off" group with the NoSorter shapes, a "subsort" group sorted far to near among itself. The page still
   draws NoSorter shapes after all solids, where the game draws them in tree order among them (labeled as the page's).
 - **A fall stops speeding up at 4005.5 units a second**, the game's cap (`71_wg_walk.js`, `06_gl.js`, physcore).
 - The weather tests no longer share a temporary folder when run in parallel (three failed at random in CI).
-- **Constant effects count wherever the game counts them** (`npc.rs`, `commands.rs`, `73_wg_scripts.js`; `r27.md`): a
+- **Constant effects count wherever the game counts them** (`npc.rs`, `commands.rs`, `73_wg_scripts.js`; `cs-ghidra/archive/r27.md`): a
   constant-effect enchantment on an item an NPC ends up wearing adds its Burden, Feather and Strength change, as the
   game applies it while worn; a creature's own abilities (its spell list) count as an NPC's do; and an ability a script
   adds or takes away (AddSpell, RemoveSpell) changes the sums while the Preview runs. **Cast** (on its target) and
@@ -2871,32 +2906,32 @@
   the Preview's clock and take them off when it ends; casting the same spell again restarts it (assumed, not read in
   the exe). The log names what was applied and says when a spell's other effects are not worked out. Every modeled
   effect lands on the target whatever its range, and area is not modeled.
-- **A script's Cast lands where the game lands it** (`73_wg_scripts.js`, `r30.md`): the caster is the script's own
+- **A script's Cast lands where the game lands it** (`73_wg_scripts.js`, `cs-ghidra/archive/r30.md`): the caster is the script's own
   reference (a global script casts nothing); Self effects land on the caster, Touch and Target effects on the named
   target, everything on the caster for ExplodeSpell; Burden, Feather and Fortify or Drain Strength roll a whole number
   between their minimum and maximum once per cast; the same spell from the same caster replaces its last cast, from
   another caster adds a second. A Target spell's projectile is not modeled.
-- **NPCs hold their torch when the game's NPCs do** (`18_cellpreview.js`, `npc.rs`, `r30.md`): indoors whenever the
+- **NPCs hold their torch when the game's NPCs do** (`18_cellpreview.js`, `npc.rs`, `cs-ghidra/archive/r30.md`): indoors whenever the
   cell is dark (its ambient summing under 0.8), at any hour; outdoors from 20:00 to 6:00 when the weather is dark
   enough (its ambient under 0.6, under 1.2 after 20:00). The first light it can carry, in inventory order, in place
   of the shield. Changing the weather redraws them. It was OpenMW's rule, night only.
-- **What the game plays on the left arm** (`r29.md`): a script's PlayGroup and LoopGroup play on all three of the
+- **What the game plays on the left arm** (`cs-ghidra/archive/r29.md`): a script's PlayGroup and LoopGroup play on all three of the
   game's slots, the whole body (the Preview's per-bone-group mask is OpenMW's); no group the game plays on the left
   arm alone was found. Comments say so in `anim.rs` and `73_wg_scripts.js`.
-- **A spell's area reaches the actors around its target** (`73_wg_scripts.js` `areaActors`, `npc.rs`, `r30.md` 3): a
+- **A spell's area reaches the actors around its target** (`73_wg_scripts.js` `areaActors`, `npc.rs`, `cs-ghidra/archive/r30.md` 3): a
   Cast's or ExplodeSpell's Touch or Target effect with an area also lands on every other living, enabled actor (the
   player, the scene's NPCs and creatures, those a script placed) within area x 22.1 units of the actor it hit, with
   the same magnitude; the caster is never in its own area, and Self effects have none. The log names each actor
   reached. The spell table sent to the page carries each effect's area (a new last column of `spell_effects`). The
   game measures to body centres; the Preview measures between positions.
 - **Resist Magicka works against a Cast's Burden and Drain Strength** (`73_wg_scripts.js` `castSpell`, `npc.rs`,
-  `commands.rs`; new note `cs-ghidra/r31.md`): what lands is the magnitude less the target's Resist Magicka (less its
+  `commands.rs`; new note `cs-ghidra/archive/r31.md`): what lands is the magnitude less the target's Resist Magicka (less its
   Weakness to Magicka, which makes it stronger) as a percent, and nothing at 100 or more; the log gives the roll and
   the share resisted. Feather and Fortify Strength are never resisted, as in the game. An actor's Resist Magicka comes
   from its abilities and worn constant enchantments, and AddSpell / RemoveSpell move it (`actor_consts` and
   `ability_consts` gain it as a last column). The game's Willpower and Luck saving throw adds under one point for these
   effects and is left out.
-- **The unpatched game's script bugs, in Script Edit** (`check.rs` `game_bugs`; new note `cs-ghidra/r32.md`, from the
+- **The unpatched game's script bugs, in Script Edit** (`check.rs` `game_bugs`; new note `cs-ghidra/archive/r32.md`, from the
   Morrowind Code Patch's list of fixes, checked in Ghidra where it mattered): `Random` with a multiple of 256 (a
   warning: the game crashes); a set of locals 65-84 to an expression naming a global or an object; `PlaySoundVP` and
   `PlaySound3DVP` with a volume (the game ignores it); `SetAngle` on the U, V or W axis (only the Code Patch has them);
@@ -2910,24 +2945,24 @@
 - **The walk's game-setting fallbacks are the game's own** (`commands.rs` `MOVEMENT_GMSTS`, `71_wg_walk.js`): when no
   plugin sets them, walk 150-300, run 1.5, athletics 1.5, encumbrance 0.75, sneak 0.5 and fly 300, as the AI already
   used (they were 100-200, 1.75, 1.0, 0.3, 0.75 and 50). The greeting distance multiplier and greeting time fall back to 10 and 3.
-- **The Ghidra project's Morrowind.exe had the Morrowind Code Patch applied** (new note `cs-ghidra/r33.md`, with the
+- **The Ghidra project's Morrowind.exe had the Morrowind Code Patch applied** (new note `cs-ghidra/archive/r33.md`, with the
   list of functions the patch changed, `mcp_changed_functions.txt`): readings of the patched game, compared with the
   untouched `Morrowind.Original.exe`, are corrected to the unpatched game:
   - an NPC's walk is scaled up by its race weight (heavier races cover more ground), not divided by it (`speeds`);
   - a `Cast`'s magnitude reaches its top value only on one draw in 32768, as the game rolls it (`castSpell`);
   - NPCs take the first light in their inventory in the dark, whether or not it can be carried (`npc.rs`).
   METHOD.md now says to read the original; the cited places still to recheck are listed in r33.
-- **The rest of r33's list, rechecked** (new note `cs-ghidra/r34.md`): the fight score, carrying capacity, the
+- **The rest of r33's list, rechecked** (new note `cs-ghidra/archive/r34.md`): the fight score, carrying capacity, the
   light-and-shield swap, head tracking and the script loop are the unpatched game as read; the Code Patch changed only
   some script command cases. Two of those now run the unpatched game's way in the Preview: `MoveWorld` on Z moves the
   speed plus the frame time every frame, and `GetAngle` on an NPC or creature reads its placed (or last `SetAngle`)
   rotation, not the way it has since turned. Script Edit notes the first.
-- **The last cited places, rechecked** (new note `cs-ghidra/r35.md`): notes only. In the unpatched game, a plugin's
+- **The last cited places, rechecked** (new note `cs-ghidra/archive/r35.md`): notes only. In the unpatched game, a plugin's
   moved reference is matched by the master's place ANDed with its load-order slot, falling back to any reference in the
   cell with the same index; spell-casting fatigue multiplies its base; CellChanged's frame-start copy is the Code Patch's.
   r12, r16 and r25 are corrected; the bone sets, the area hit test and the camera stand.
 - **The patch build warns when the unpatched game would look up a changed reference in the wrong plugin**
-  (`build::master_slot_warnings`, `cs-ghidra/r35.md`): Morrowind.exe finds a reference by ANDing its master's place
+  (`build::master_slot_warnings`, `cs-ghidra/archive/r35.md`): Morrowind.exe finds a reference by ANDing its master's place
   in the patch's master list with that master's place in the load order; when a patch skips a plugin between its
   masters (Morrowind.esm and Bloodmoon.esm with Tribunal.esm loaded, say) the two disagree and the game may change
   another plugin's reference with the same index. The build log names the master and how to avoid it.
@@ -2936,13 +2971,13 @@
   list is its place in the load order and the warning above cannot arise. Off by default (the patch then needs those
   plugins); not for a plugin edited in place, which keeps its own masters.
 - **Head tracking and the AI's swim depth follow the load order's game settings** (`77_wg_ai.js`,
-  `commands.rs` `AI_GMSTS`; `cs-ghidra/r36.md`): fMaxHeadTrackDistance, fInteriorHeadTrackMult and fSwimHeightScale
+  `commands.rs` `AI_GMSTS`; `cs-ghidra/archive/r36.md`): fMaxHeadTrackDistance, fInteriorHeadTrackMult and fSwimHeightScale
   were fixed numbers; a plugin's values now apply, the unpatched exe's 400, 0.5 and 0.9 when none sets them.
 - **Verify notes a game setting the game does not know** (`verify.rs`, `editcore/data/gmst_names.txt` from MWSE's list):
   an info, since nothing in the game reads it (a script, Lua or another tool may), with the known name one or two
   letters away when there is one ("Did you mean fMinWalkSpeed?").
 - **The editor's Game Settings list shows a category, the value and the game's default** (`editcore/src/gmst.rs`,
-  `columns.rs`; `cs-ghidra/r36.md`). Category is Wraithguard's own grouping by the words in a setting's name
+  `columns.rs`; `cs-ghidra/archive/r36.md`). Category is Wraithguard's own grouping by the words in a setting's name
   (Movement, Combat, Magic, Social, Crime and sneaking, Services, Werewolf, Levelling, AI, Sound, Graphics,
   Respawning, Fatigue; Text for the s* settings, Other for the few left over). Game default is the unpatched
   Morrowind.exe's own value for each of the 341 number settings, read from its table of defaults: what the game uses
@@ -2966,17 +3001,17 @@
 
 - **The page no longer polls a link nothing serves** (`45_wg_nav.js`): `WgNav.poll` asked the Python app's loopback
   (`wg_post`, gone since 5.0) when a `poll` link was set; nothing sets one now. MANIFEST's stale `wg` line went with it.
-- **A GetFactionReaction statement is compiled with its amount** (`compiler.rs`; `cs-ghidra/r7.md`): the game reads an
+- **A GetFactionReaction statement is compiled with its amount** (`compiler.rs`; `cs-ghidra/archive/r7.md`): the game reads an
   amount after the two factions for Get as for Set and Mod, and the Editor's compiler wrote none, so the game read the
   next instruction's first bytes as the amount and the rest of the script wrongly. It now writes the amount given, or
   0 with a warning (the Construction Set refuses it without one). In a condition no amount is written, as there.
-- **NIF 4.0.0.0 and 4.0.0.1 meshes are read** as 4.0.0.2 (the game takes 3.3.0.4 to 4.0.0.2, `r6.md`; Gardenfell
+- **NIF 4.0.0.0 and 4.0.0.1 meshes are read** as 4.0.0.2 (the game takes 3.3.0.4 to 4.0.0.2, `cs-ghidra/archive/r6.md`; Gardenfell
   patch 0028); Check meshes refused them. Check meshes also notes every root after a mesh's first, which the game
   never attaches.
 - **A plain record after a move edits the moved reference where it stands**, as the Construction Set and the game
-  do (read in Ghidra, `cs-ghidra/r4.md`): a later plugin's record for a reference an earlier plugin moved is applied
+  do (read in Ghidra, `cs-ghidra/archive/r4.md`): a later plugin's record for a reference an earlier plugin moved is applied
   to it in the moved-to cell, its position included, however far the move went: the Construction Set saves a move
-  in the home cell's record and carries every move out after all plugins load (`r5.md`). Was: the reference went back home (Gardenfell patch 0023, now
+  in the home cell's record and carries every move out after all plugins load (`cs-ghidra/archive/r5.md`). Was: the reference went back home (Gardenfell patch 0023, now
   `0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch`; `ordercore::refs::standing`; the Editor's
   winning reference keeps the move; Verify's NPC placements). `move_cases.json`: one case turned round, two new.
 - **Interior cell names match whatever their case** in the viewer's scene keys, history, favorites, doors and the
@@ -3027,7 +3062,7 @@
   unnamed exterior "Wilderness"), the references' Object ID, Type and Ownership (the Editor adds From), and a
   door's and travel service's markers as drawn markers, not references one can select.
 - **A patch is saved as the Construction Set saves a plugin** (`editcore` `plugin.rs` `cs_layout`, `build.rs`
-  `cs_order`; `q1_save.md`). A fresh patch's records come in its order: GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL,
+  `cs_order`; `cs-ghidra/archive/q1_save.md`). A fresh patch's records come in its order: GMST, GLOB, CLAS, FACT, RACE, SOUN, SKIL,
   MGEF, SCPT, REGN, BSGN, SSCR, LTEX, SPEL, the objects, each CELL with its LAND and PGRD, SNDG, then each topic
   with its responses (journals first; a topic's responses keep their order, so PNAM/NNAM are untouched). A plugin
   edited in place keeps its own order. Each record's flags are written masked to the three the Construction Set
@@ -3040,11 +3075,11 @@
   a faction's reaction -128 to 128, an object's, spell's or enchantment's other whole numbers 0 to 2^31-1; names,
   scripts and icons hold 31 characters. The Construction Set clamps silently on save; the Editor marks the field
   and keeps the value. Test: `editor/record_ranges.test.js`.
-- **More load checks** (`editcore` `verify.rs`; `q3_q6_dialogue_load.md`): a trap spell with no effects, one not on
+- **More load checks** (`editcore` `verify.rs`; `cs-ghidra/archive/q3_q6_dialogue_load.md`): a trap spell with no effects, one not on
   Touch, or an Absorb effect; a trapped soul that is not a creature with a soul value; two default Skin body parts
   for one race, sex, vampire and part (not Head or Hair; ids with ".1st" left out).
 - **Path grid mode takes the Construction Set's keys** (`54_wg_pathgrid_edit.js`, `06_gl.js`, `50_wg_editor_move.js`;
-  `q7_pathgrid_keys.md`). A still right-click adds a point at the surface under the cursor, unlinked, and selects it
+  `cs-ghidra/archive/q7_pathgrid_keys.md`). A still right-click adds a point at the surface under the cursor, unlinked, and selects it
   (500 units out along the view with nothing under it); a right-drag still turns the camera (past 5 pixels; not
   under the WASD scheme, where the right button already looks). Ctrl+click links or unlinks the clicked point and
   keeps the previous one selected (it selected the clicked one). X or Y held while dragging a point keeps it on
@@ -3055,7 +3090,7 @@
   Biped Anim, Enchantment (`editcore` `columns.rs`). Tests: the 13 `cells_*` goldens, `search_cases.json`,
   `link_cases.json` (titles only).
 - **Path grid mode's Fix invalid points, on F11 as in the Construction Set** (`54_wg_pathgrid_edit.js` `fixInvalid`,
-  `fixPoints`; `r2_load_prefs.md`). In an exterior, a point in the sea (on or above the land, below 0) is removed,
+  `fixPoints`; `cs-ghidra/archive/r2_load_prefs.md`). In an exterior, a point in the sea (on or above the land, below 0) is removed,
   and one under the land is raised to the land + 5, or removed where the land is at or below 0. In an interior with
   water, a point below the water is removed. Then exact duplicates (equal x, y and z) and unlinked points go. It is
   one undoable change, with the count in a toast; an empty grid or one over 2000 points only gets a warning. Also on
@@ -3077,7 +3112,7 @@
 - **Script Edit: two more warnings.** `StopScript` naming the script itself only keeps it from running again (the rest
   of the run still happens); a bare name another script declares but this one does not names that script and
   suggests a declaration or `script.var` (`check.rs` `advice`, `check_script_with`).
-- **Script Edit: the Construction Set's compiler, read in Ghidra** (`check.rs`; `cs-ghidra/r1_compiler.md`,
+- **Script Edit: the Construction Set's compiler, read in Ghidra** (`check.rs`; `cs-ghidra/archive/r1_compiler.md`,
   `r1_signatures.tsv`). Warnings only; the compiler's output is unchanged.
   - In a condition or a `set`, the CS reads a word as a variable first: this script's locals, then a global, then
     any other script's local, and only then a function or a record. A record id given there that is also such a
@@ -3098,7 +3133,7 @@
 ### Added (Construction Set and CSSE render window)
 
 - **Preview NPCs turn their heads** toward the nearest actor, or the player (the camera), by the game's rules
-  (`cs-ghidra/r9.md` 3): within 400 units (half in a plain interior), front half only, the game's angle limits and
+  (`cs-ghidra/archive/r9.md` 3): within 400 units (half in a plain interior), front half only, the game's angle limits and
   clamps, eased over 0.2 s. A setting beside "Fight on sight", on by default. The engine's animation links now carry
   each node's name (`preview.rs`; Gardenfell patch 0029), and the renderer turns one actor's head without touching
   others that share its skeleton (`R.setBoneTurn`). Tests: `head_turn.test.js`, `ai_headtrack.test.js`,
@@ -3108,20 +3143,20 @@
   `live_carried.test.js`.
 - **A walk's velocity is measured as OpenMW measures it** (`viewcore::anim::velocity`): the accumulation node's
   position interpolated at the last Loop Start and Loop Stop keys (else Start and Stop), not the keys inside them.
-- **Script Edit: three things the game does silently** (`check.rs`; `cs-ghidra/r10.md` 4, 5): a Set or Mod stat
+- **Script Edit: three things the game does silently** (`check.rs`; `cs-ghidra/archive/r10.md` 4, 5): a Set or Mod stat
   function on a reference that is not an NPC or creature does nothing; `ref.var` on a record with no script is
   skipped; a function after `Choice` on its line is taken as button text and never run.
 - **Preview AI: fight on sight** (Scripts panel, Game state, off by default; `WgAI.startsFight`): an actor whose
-  fight score against the player reaches 100 within 7168 units starts combat, by the game's rule (`r8.md` 3). Test:
+  fight score against the player reaches 100 within 7168 units starts combat, by the game's rule (`cs-ghidra/archive/r8.md` 3). Test:
   `ai_fightnear.test.js`.
-- **The Preview's actors move at the game's speeds** (`77_wg_ai.js` `speeds`; `cs-ghidra/r9.md`): walk from Speed between
+- **The Preview's actors move at the game's speeds** (`77_wg_ai.js` `speeds`; `cs-ghidra/archive/r9.md`): walk from Speed between
   fMinWalkSpeed and fMaxWalkSpeed (creatures their own pair), run by fBaseRunMultiplier and fAthleticsRunBonus,
   swimming by the SwimRun pair; the animation's rate follows the pace. Settings from the load order, else the game's.
   Test: `speed.test.js`.
 - **An NPC says its Hello voice line when it greets** (`WgAI.hello`): the Voice topic's first matching response, as
   the game picks it (speaker, cell, disposition, race, class, faction, rank, sex), through the Editor's dialogue
   links, when the Preview's sounds are on. Test: `hello_voice.test.js`.
-- **The Preview's AI follows the game's rules** (`77_wg_ai.js`; read in Ghidra, `cs-ghidra/r8.md`): a greeting at Hello x
+- **The Preview's AI follows the game's rules** (`77_wg_ai.js`; read in Ghidra, `cs-ghidra/archive/r8.md`): a greeting at Hello x
   iGreetDistanceMultiplier from the player (no disposition), armed once and again past twice that, the NPC turning to
   face for iGreetDuration; fleeing by the game's flee score (Flee, health, distance) to a path grid node or straight
   away, until fFleeDistance; the fight score with disposition; wander idles picked as the game rolls them. The game
@@ -3143,12 +3178,12 @@
   `dialogue_cases.json`.
 - **F1 opens the Use Report** for the selected object, or the Object Window's selected record, as CSSE's (remappable,
   Keys panel). Test: `cs_keys.test.js`; the Keys panel goldens.
-- **Verify: a weapon type the game cannot handle** (`r5.md` 2), read from the record's own bytes, which the reader
+- **Verify: a weapon type the game cannot handle** (`cs-ghidra/archive/r5.md` 2), read from the record's own bytes, which the reader
   hides: 14 to 127 are forced to ShortBladeOneHand by the game and the Construction Set; 128 and up are read as
   negative and index the game's tables out of range, likely a crash when the weapon hits.
-- **Script Edit's statement-form id checks compared with the Construction Set's** (`r1_compiler.md`, "Wraithguard
+- **Script Edit's statement-form id checks compared with the Construction Set's** (`cs-ghidra/archive/r1_compiler.md`, "Wraithguard
   compared"): the compiler already refuses every missing id the CS does; its leveled-list warnings now quote the CS.
-- **The clipboard keys are the Construction Set's** (Static, 2026-11-30; `r3.md` 4): Ctrl+C copies the selected
+- **The clipboard keys are the Construction Set's** (Static, 2026-11-30; `cs-ghidra/archive/r3.md` 4): Ctrl+C copies the selected
   references, Ctrl+X cuts (a door or travel marker or a blocked reference is copied, not deleted), Ctrl+V pastes them
   all in front of the camera (where the view's center meets the scene), Ctrl+Shift+V pastes the first, Ctrl+D copies
   the first selected and pastes it so. Paste in place, paste under the pointer and duplicate on top stay in the Quick
@@ -3162,7 +3197,7 @@
   and Verify (one function, `verify.rs` `fix_path_grid`). The test counts and changes nothing; the fix asks first
   (how many grids, from which plugins), then queues every changed grid into the patch as one undo step. Test:
   `editor/pathgrid_all.test.js`; `probe_pathgrids_all.rs` times it (619 synthetic plugins: test 2-3 s, fix 9 s).
-- **Deleted records are written as the Construction Set writes them** (`plugin.rs` `cs_stub`; `r3.md` 1). A record a
+- **Deleted records are written as the Construction Set writes them** (`plugin.rs` `cs_stub`; `cs-ghidra/archive/r3.md` 1). A record a
   master or an earlier plugin has, deleted by the patch: NAME and DELE only (SKIL and MGEF their INDX; a topic NAME,
   DATA and DELE, its DATA one byte as the game's own files have it where the CS writes four; scripts and land
   textures in full, as the CS keeps them; responses and start scripts in full then DELE; cells as before; land, path
@@ -3173,7 +3208,7 @@
   deletes opens in the record dialog as the plugins before it have it, with Undelete where Delete was; undeleting
   takes the whole record back from the plugin before the deletion. Before, such a record could not be opened. Test:
   `editor/undelete.test.js`, `tests/inplace.rs`.
-- **Verify: spells as the Construction Set loads them** (`verify.rs`; `r3.md` 2). No magnitude or no duration set to 1;
+- **Verify: spells as the Construction Set loads them** (`verify.rs`; `cs-ghidra/archive/r3.md` 2). No magnitude or no duration set to 1;
   an ability, blight, disease or curse given range Self and area 0; a range the effect does not allow changed; a
   magnitude over 100 capped for the effects flagged so. Ingredients are left alone, as the CS leaves them.
 - **A Biped creature's collision is posed as its picture is**: from the base animation's idle, under its own `.kf`.

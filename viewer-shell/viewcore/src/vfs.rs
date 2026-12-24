@@ -23,7 +23,7 @@ pub struct OlderLoose {
 
 /// Morrowind.exe registers an archive and then switches off each entry whose loose twin under
 /// `Data Files` has a later modified time than the archive file
-/// (`DisableArchiveEntriesWithNewerLooseFiles`, `cs-ghidra/r24.md`), so a loose file wins
+/// (`DisableArchiveEntriesWithNewerLooseFiles`, `cs-ghidra/archive/r24.md`), so a loose file wins
 /// there only when it is newer than the archive; Wraithguard always lets the loose file win.
 /// For each archive the overlay holds, these are the loose files (the one the overlay would
 /// resolve, from the roots' own file times) that the engine would pass over. Only for a setup

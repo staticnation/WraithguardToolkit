@@ -37,7 +37,7 @@ module.exports = async (t) => {
   t.ok(P.running({}) === false && P.running({ run: true }) === true && P.running({ alwaysRun: true }) === true && P.running({ run: true, alwaysRun: true }) === false, 'walk, Run, Always Run');
   P._held = {}; t.ok(P.walking() === true, 'the game walks by default');
 
-  // ---- the third-person camera (r52_followups.md 6): 180 behind, pulled in by the hit's fraction (at least 0.1) less 3.
+  // ---- the third-person camera (cs-ghidra/archive/r52_followups.md 6): 180 behind, pulled in by the hit's fraction (at least 0.1) less 3.
   const back = [1, 0, 0];
   t.ok(P.cameraDist([0, 0, 100], back, null, null) === 180, 'nothing in the way: 180');
   t.ok(P.cameraDist([0, 0, 100], back, () => ({ t: 90 }), null) === 87, 'a wall at 90: 90 less 3');
@@ -191,7 +191,7 @@ module.exports = async (t) => {
   t.ok(J(nav) === '["walk"]' && typeof R.playKeys === 'function' && R.playRules === P, 'walking, with the game\'s keys and rules');
   t.ok(R.thirdDist > 0 && R.cam.tx === 50 && R.cam.ty === 60 && R.cam.tz === 124, 'third person about the head at the spot: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
   t.ok(R.thirdDist === 180 && R.cam.dist === 180 && typeof R.fovY === 'function', 'the game\'s 180 units behind, and its FOV');
-  // The pivot: race height x 124 over the feet, the walking eye standing 116 over them (r52_followups.md 6).
+  // The pivot: race height x 124 over the feet, the walking eye standing 116 over them (cs-ghidra/archive/r52_followups.md 6).
   w.WgScripts.actors = w.WgScripts.actors || new Map();
   const was = w.WgScripts.actors.get('player'), menus = w.WgMenus;
   w.WgScripts.actors.set('player', { race: 'High Elf', sex: 'f' });
@@ -201,7 +201,7 @@ module.exports = async (t) => {
   t.ok(P.lift() === 8, 'no record: height 1');
   if (was) w.WgScripts.actors.set('player', was); else w.WgScripts.actors.delete('player');
   if (menus) w.WgMenus = menus; else delete w.WgMenus;
-  // A jump (r52_magic.md): 3 + 10 x the load off the fatigue bar, and the body's Fatigue percent follows.
+  // A jump (cs-ghidra/archive/r52_magic.md): 3 + 10 x the load off the fatigue bar, and the body's Fatigue percent follows.
   w.WgWalk = { st: { encumbrance: 0, fatigue: 100 } };
   P.jumped(3 + 10 * 0.2);
   t.ok(A.fp === 195 && w.WgWalk.st.fatigue === 97.5, 'a jump at a fifth of the load: 5 fatigue: ' + [A.fp, w.WgWalk.st.fatigue]);
@@ -242,14 +242,14 @@ module.exports = async (t) => {
   t.ok(asked === 1 && w.App.cellSel.name === 'Balmora, Council Club', 'the other cell is asked for');
   t.ok(R.cam.tx === 10 && R.cam.ty === 20 && R.cam.tz === 30 + 116 && !P._going, 'the player stands at the door marker: ' + J([R.cam.tx, R.cam.ty, R.cam.tz]));
   t.ok(d.querySelector('#wgPlayHud .load').hidden && d.querySelector('#wgPlayHud .fade').style.opacity === '0', 'the bar and the black are gone');
-  // ---- a plugin's lock and trap in the tooltip (r52_misc.md 9; activating takes them in 95_wg_play_fight.js).
+  // ---- a plugin's lock and trap in the tooltip (cs-ghidra/archive/r52_misc.md 9; activating takes them in 95_wg_play_fight.js).
   const door = { refKey: 'd2', doorDef: { name: 'Wooden Door', open: 'Door Open', close: '' }, lock: { level: 20, locked: true, key: 'key_a', trap: 'trap_x' }, door: null };
   aim = { t: 100, obj: door };
   t.ok(J(P.tipFor(aim)) === '["Wooden Door","Lock Level: 20","Trapped"]', 'the tooltip of a locked, trapped door: ' + J(P.tipFor(aim)));
   heard.length = 0;
   P.FADE = 1; await P.goDoor({ cell: 'Balmora, Council Club', pos: [1, 2, 3] }, door.doorDef);
   t.ok(J(heard) === '["Door Open"]', 'a load door plays its open sound: ' + J(heard));
-  // ---- a swinging door (r52_misc.md 9, 14): a quarter turn in a second, its sounds, turned back when used again.
+  // ---- a swinging door (cs-ghidra/archive/r52_misc.md 9, 14): a quarter turn in a second, its sounds, turned back when used again.
   let rz = 0.5; const stopped = [];
   w.WgScripts.rotOf = () => [0, 0, rz]; w.WgScripts.place = (x, c) => { rz = c.rot[2]; }; w.WgScripts.oneShotsStop = (x, id) => stopped.push(id);
   const swing = { refKey: 'd3', id: 'a door', doorDef: { name: 'Door', open: 'Door Open', close: 'Door Close' }, door: null };
@@ -259,7 +259,7 @@ module.exports = async (t) => {
   P.useDoor(swing); t.ok(heard[1] === 'Door Close' && stopped.pop() === 'door open', 'used while opening: it turns back');
   P.useDoor(swing); P.swingStep(2); t.ok(heard[2] === 'Door Open' && Math.abs(rz - 0.5 - Math.PI / 2) < 1e-9 && !P.swingStep(0.1), 'used while closing: open, and stops there');
   P.useDoor(swing); P.swingStep(2); t.ok(heard[3] === 'Door Close' && Math.abs(rz - 0.5) < 1e-9, 'an open door closes to where it was placed');
-  // ---- the game's own rebound keys (r50_ui.md 5): slot 1 over the defaults.
+  // ---- the game's own rebound keys (cs-ghidra/archive/r50_ui.md 5): slot 1 over the defaults.
   P._regKeys = { Forward: P.pack({ dev: 0, code: 0xc8 }, { dev: -1, code: -1 }), Use: P.pack({ dev: 1, code: 2 }, { dev: -1, code: -1 }), Jump: 0 };
   const km = P.keymap({});
   t.ok(P.codeOf('forward', km) === 'ArrowUp' && P.mouseOf('use', km) === 2 && P.codeOf('jump', km) === null && P.codeOf('back', km) === 'KeyS', 'rebound, unbound and default: ' + J([km.forward, km.use, km.jump]));

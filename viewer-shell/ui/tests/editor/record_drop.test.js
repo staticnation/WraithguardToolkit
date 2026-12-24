@@ -1,7 +1,7 @@
 /* A record dragged from the Object Window onto an edit dialog's list (src/50_wg_editor_record.js `dropList`,
    `listTakes`, `dropOnList`; src/51_wg_editor_ui.js `fieldAt`, `dragMove`): the lists the Construction Set
-   takes drops on (cs-ghidra/r42_cs.md 1, drag) and its kind rules; a leveled list's level, self test and
-   sort (r52_cs.md 1). */
+   takes drops on (cs-ghidra/archive/r42_cs.md 1, drag) and its kind rules; a leveled list's level, self test and
+   sort (cs-ghidra/archive/r52_cs.md 1). */
 'use strict';
 const { page, EDITOR } = require('./harness');
 

@@ -4,11 +4,11 @@
 
    - The records come from the load order (`play_data`, viewcore playdata.rs); frames,
      fonts and icons from the install's own files, read at run time and never shipped.
-     Element names are the game's (cs-ghidra/r46_tables.md Table A), as `data-el`.
+     Element names are the game's (cs-ghidra/archive/r46_tables.md Table A), as `data-el`.
    - Menu Mode holds the world (scripts run with MenuMode on; 73_wg_scripts.js asks
      `holds()`), as the dialogue window does.
    - Inventory: the game's four filters, equip by the game's slots, drop, tooltips,
-     weight against fEncumbranceStrMult x Strength (cs-ghidra/r16.md 4), which the
+     weight against fEncumbranceStrMult x Strength (cs-ghidra/archive/r16.md 4), which the
      walking body feels.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
@@ -17,7 +17,7 @@
  *  actor, a container, a merchant) has `items` (id to count); beside the count, `_cond`, `_tools` and `_charge` are those of
  *  its active copy (the one worn or in use), which the fight, the magic and the Lua read, and `_spare` holds the others that
  *  are not as new: id -> [{c: condition, u: uses, q: charge}]. The rest of the count is as new. Who a thing was stolen from
- *  stays with the kind, as in the game (`A._stolen`, cs-ghidra/r61_stolen_goods.md 1).
+ *  stays with the kind, as in the game (`A._stolen`, cs-ghidra/archive/r61_stolen_goods.md 1).
  *  A copy is named by a key: the id alone (its only row, or no copy in particular), or the id and which: `w` the active
  *  one, `f` one as new, a number for `_spare`. */
 const WgCopies={
@@ -346,7 +346,7 @@ const WgMenus={
     return true;
   },
 
-  /* ---- weight (r16.md 4) ------------------------------------------------------------------ */
+  /* ---- weight (cs-ghidra/archive/r16.md 4) ------------------------------------------------------------------ */
 
   /** The burden: each item's weight x its count; Burden and Feather from abilities join it, never below 0. */
   burden(A){
@@ -451,7 +451,7 @@ const WgMenus={
   /** The windows dressed: the shared look first (its rules stand under these). */
   prepare(){ if(typeof WgLook==='object') WgLook.prepare(); this.styles(); this.tipEl(); },
   say(text){ if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(text); else toast(text, 'warn', 3000); },
-  /** One of the game's two frames (r58_menus.md 1.1): the drag menu, with its title row and a second frame around the
+  /** One of the game's two frames (cs-ghidra/archive/r58_menus.md 1.1): the drag menu, with its title row and a second frame around the
    *  content, or the fixed frame, whose heading is a line of its own. `fill`: the content keeps to the window and scrolls
    *  in its own panes. */
   win(name, title, style, o){
@@ -535,7 +535,7 @@ const WgMenus={
 
   /* ---- the inventory window --------------------------------------------------------------- */
 
-  /** A stack's tile (r58_menus.md 1.2): the icon on its background, the count at the bottom right (10000 and up in K). */
+  /** A stack's tile (cs-ghidra/archive/r58_menus.md 1.2): the icon on its background, the count at the bottom right (10000 and up in K). */
   tile(el, it, attrs, A, more){
     const n=it.count<10000? String(it.count) : Math.floor(it.count/1000)+'K';
     const c=wgEl('div', Object.assign({class:'wg-cell'+(it.equipped? ' on' : '')+(it.r.ench? ' ench' : ''), 'data-el':el, 'data-id':it.id, role:'button', 'aria-label':it.name+(it.count>1? ' ('+it.count+')' : '')}, attrs||{}),
@@ -626,6 +626,7 @@ const WgMenus={
         else if(it.slot) this.equip(it.key);
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.key);
         else if(it.r.t==='BOOK' && typeof WgPlayBooks==='object') WgPlayBooks.use(it.id);
+        else if((it.r.t==='ALCH' || it.r.t==='INGR') && typeof WgPlayItems==='object') WgPlayItems.use(it.key);   // drunk or eaten (95_wg_play_items.js)
         this.draw();
       };
       return c;
@@ -664,7 +665,7 @@ const WgMenus={
     const max=A.max||[0, 0, 0];
     const race=this.rec('races', A.race), sign=this.rec('signs', A.sign), cls=this.classOf(A);
     const box=(...kids)=>wgEl('div', {class:'gm-box', style:'flex:none'}, kids);
-    // Three boxes at the left (r58_menus.md 3): the bars, who the player is, the attributes.
+    // Three boxes at the left (cs-ghidra/archive/r58_menus.md 3): the bars, who the player is, the attributes.
     const left=wgEl('div', {class:'gm-sb', 'data-el':'MenuStat_left_main', 'data-keep':'', style:'flex:0 0 228px;min-width:0;overflow:hidden auto;display:flex;flex-direction:column;gap:8px;padding:4px'},
       box(this.bar(W('sHealth', 'Health'), +A.hp||0, +max[0]||0, 'health', 'MenuStat_health_layout'),
         this.bar(W('sMagic', 'Magicka'), +A.mp||0, +max[1]||0, 'magic', 'MenuStat_magica_layout'),
@@ -769,7 +770,7 @@ const WgMenus={
     };
     const spell=x=>()=>[x.name].concat((x.sp.fx||[]).map(e=>this.effectText(e)));
     const head=(k, d, k2, d2)=>wgEl('div', {class:'wg-head wg-row'}, wgEl('span', null, W(k, d)), k2? wgEl('span', null, W(k2, d2)) : null);
-    // One pane, three lists with dividers between them (r58_menus.md 3); the abilities after them are ours.
+    // One pane, three lists with dividers between them (cs-ghidra/archive/r58_menus.md 3); the abilities after them are ours.
     const out=[head('sTypePower', 'Powers'), m.powers.map(x=>line('spell', x, '', spell(x))), WgLook.divider(),
       head('sTypeSpell', 'Spells', 'sCostChance', 'Cost/Chance'), m.spells.map(x=>line('spell', x, (x.sp.cost|0)+'/'+Math.floor(this.castChance(A, x.id)), spell(x))), WgLook.divider(),
       head('sMagicItem', 'Magic Items', 'sCostCharge', 'Cost/Charge'), m.items.map(x=>line('item', x, x.en.type===0? '' : this.useCost(A, x.en)+'/'+this.chargeLeft(A, x.id, x.en), ()=>this.itemTip(x.id, 1, A)))];
@@ -818,7 +819,7 @@ const WgMenus={
       'min-width:200px;max-width:min(92vw,428px);max-height:86vh');
   },
   _notes:[],
-  /** How long a message stays: its length x fMessageTimePerChar seconds, with no minimum (cs-ghidra/r52_misc.md 11). */
+  /** How long a message stays: its length x fMessageTimePerChar seconds, with no minimum (cs-ghidra/archive/r52_misc.md 11). */
   noteTime(text){ return String(text).length*this.gm('fMessageTimePerChar', 0.1)*1000; },
   /** A message box without buttons: three at once, the oldest giving way (`ui_messagePlayer` 0x5f90c0). False
    *  outside Play or before the records are read. */
@@ -870,7 +871,9 @@ const WgMenus={
   /** The default activation (also a script's `Activate` on itself): the container, the body or the item taken. */
   open_(o){
     const k=this.kindAt(o);
-    if(!k || k==='actor') return false;
+    // A living NPC activated while sneaking: its pockets (95_wg_play_items.js); else it is someone to talk to.
+    if(k==='actor') return typeof WgPlayItems==='object' && !!WgPlayItems.canPick(o) && (WgPlayItems.pickpocket(o), true);
+    if(!k) return false;
     if(typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)){ this.say('Locked'); return true; }
     // A book opens to be read, with Take (95_wg_play_books.js).
     if(k==='item'){ if(!(typeof WgPlayBooks==='object' && WgPlayBooks.activate(o))) this.take(o); }
@@ -980,6 +983,7 @@ const WgMenus={
   /** Moves `n` of `id` out of the container (`take`) or into it. A container has no capacity check yet but its own. */
   move(key, n, take){
     const c=this._cont, A=this.player(); if(!c) return false;
+    if(c.pick) return typeof WgPlayItems==='object' && WgPlayItems.move(key, n, take);   // pickpocketing rolls each stack
     const [id, at]=WgCopies.split(key), got=take? WgCopies.take(c.C, id, n, at, true) : WgCopies.take(A, id, n, at), count=got.n; if(!count) return false;
     const [to_id, each]=take? this.stack(id) : [id, 1];
     WgCopies.give(take? A : c.C, to_id, count*each, got.ds);
@@ -992,8 +996,10 @@ const WgMenus={
   drawContainer(){
     const c=this._cont; if(!c) return;
     const A=this.player(), W=(k, d)=>this.word(k, d);
+    // Pickpocketing: what the victim wears is not offered (95_wg_play_items.js `worn`).
+    const worn=c.pick && typeof WgPlayItems==='object'? WgPlayItems.worn(c.C) : null;
     const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
-      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown).map(it=>{   // an id the load order's records lack is left out
+      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id))).map(it=>{   // an id the load order's records lack is left out
         const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
         cell.onclick=e=>{ this.hideTip(); this.move(it.key, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
         return cell;
@@ -1005,18 +1011,22 @@ const WgMenus={
     if(rid) rid.onclick=()=>{ all.onclick(); if(!P.dispose(c.C) && typeof WgPlay==='object') WgPlay.say(W('sDisposeCorpseFail', 'This body stays where it is.')); };
     const close=wgEl('button', {'data-el':'MenuContents_closebutton'}, W('sClose', 'Close'));
     close.onclick=()=>this.closeContainer();
-    // The pack at the left, the container at the right, as the game opens its inventory beside it (r58_menus.md 4).
+    // The pack at the left, the container at the right, as the game opens its inventory beside it (cs-ghidra/archive/r58_menus.md 4).
     const size='width:min(46vw,420px);height:min(70vh,320px)';
     const mine=this.win('MenuInventory', this.readied(A), size, {fill:true}), its=this.win('MenuContents', c.name, size, {fill:true});
     wgSet(mine.body, wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_EncumbranceBar', A), wgEl('span', null, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
       pane(A.items, false, 'MenuInventory_scrollpane'));
     wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, pane(c.C.items, true, 'MenuContents_scrollpane'),
-      wgEl('div', {class:'gm-end'}, rid, all, close));
+      wgEl('div', {class:'gm-end'}, rid, c.pick? null : all, close));
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
     const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
     [...d.el.querySelectorAll('[data-keep]')].forEach((p, i)=>{ p.scrollLeft=at[i]||0; });
   },
-  closeContainer(){ const c=this._cont; this._cont=null; this.undialog('MenuContents'); if(c && c.worth>0) this.theft(c.worth); },
+  closeContainer(){
+    const c=this._cont; this._cont=null; this.undialog('MenuContents');
+    if(c && c.pick){ if(typeof WgPlayItems==='object') WgPlayItems.close(c); return; }   // pickpocketing: one more roll
+    if(c && c.worth>0) this.theft(c.worth);
+  },
 
   /* ---- the map -------------------------------------------------------------------------------- */
 
@@ -1029,7 +1039,7 @@ const WgMenus={
   holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu && !(typeof WgPlay==='object' && WgPlay._left)); },
   /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the view
    *  [left, top, width, height]: the Preview's own arrangement, unless Morrowind.ini's [MenuStates] has the player's
-   *  (r58_menus.md 2). Moved by the title and sized by any edge, as the game's; a double click on the title puts it back.
+   *  (cs-ghidra/archive/r58_menus.md 2). Moved by the title and sized by any edge, as the game's; a double click on the title puts it back.
    *  The places are kept in the browser: the INI is only read. */
   WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.01, 0.31, 0.98]]],
   MIN:[0.16, 0.18],     // no window smaller than this (width, height)

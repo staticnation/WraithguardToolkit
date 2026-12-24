@@ -38,7 +38,7 @@ Object.assign(WgEditor, {
     if(plain && K('grid')){ this.gridOn=!this.gridOn; toast('Snap to grid '+(this.gridOn? 'on: '+this.grid+' units' : 'off'),'ok',1800); this.savePrefs(); return true; }
     if(plain && K('undo')){ this.undo(); return true; }
     if(plain && K('redo')){ this.redo(); return true; }
-    // The Construction Set's clipboard (r3.md q4): Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes every
+    // The Construction Set's clipboard (cs-ghidra/archive/r3.md q4): Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes every
     // copied reference in front of the camera, Ctrl+Shift+V the first only, Ctrl+D copies the first
     // selected and pastes it. Paste in place and under the pointer are the Quick Menu's now.
     if(plain && K('copy') && this.clipTargets().length) return this.copySel();

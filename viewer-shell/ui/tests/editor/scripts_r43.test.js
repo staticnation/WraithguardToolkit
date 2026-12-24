@@ -1,4 +1,4 @@
-/* The MWScript runner against r43 (cs-ghidra/r43_script.md): Activate leaves OnActivate at 0 (no loop); GetPCCell reads
+/* The MWScript runner against r43 (cs-ghidra/archive/r43_script.md): Activate leaves OnActivate at 0 (no loop); GetPCCell reads
    the player's own cell only; GetDeadCount is a tally; OnMurder stays 0; Get/Set/Mod Hello, Fight, Flee, Alarm;
    Lock and GetLocked; Position keeps X and Y rotation; MessageBox %d warns; GetLineOfSight is a name. */
 'use strict';

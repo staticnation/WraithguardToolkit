@@ -1,5 +1,5 @@
 /* Play's menus (src/95_wg_play_menus.js, PLAY_PLAN.md P4): the inventory's filters and sort, the equip slots,
-   the weight against Strength (cs-ghidra/r16.md 4) and the windows' element names (r46_tables.md Table A). */
+   the weight against Strength (cs-ghidra/archive/r16.md 4) and the windows' element names (cs-ghidra/archive/r46_tables.md Table A). */
 'use strict';
 const { page } = require('./harness');
 

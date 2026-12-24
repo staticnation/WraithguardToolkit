@@ -1,6 +1,6 @@
 # The game settings Morrowind.exe knows, by its index (the names MWSE documents, viewcore/src/lua_api/mwse.json `enums.gmst`;
 # a test keeps the two the same). One per line: index, a tab, the name, and for a number setting a tab and the unpatched
-# exe's own default (its GMST table, /Morrowind.Original.exe 0x79ac28 back, cs-ghidra/r36.md; what the game uses when no plugin sets it).
+# exe's own default (its GMST table, /Morrowind.Original.exe 0x79ac28 back, cs-ghidra/archive/r36.md; what the game uses when no plugin sets it).
 0	sMonthMorningstar
 1	sMonthSunsdawn
 2	sMonthFirstseed

@@ -1,5 +1,5 @@
-// The Editor's reports and its use count, as the Construction Set makes them (cs-ghidra/r49_cs_compare.md 4.1,
-// r52_cs.md 6), from the loaded world: the patch pool's changes are not in it.
+// The Editor's reports and its use count, as the Construction Set makes them (cs-ghidra/archive/r49_cs_compare.md 4.1,
+// cs-ghidra/archive/r52_cs.md 6), from the loaded world: the patch pool's changes are not in it.
 
 use super::*;
 use viewcore::land::{Land, VERTS};

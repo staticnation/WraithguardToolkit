@@ -1,5 +1,5 @@
-/* The rest of r42_fight.md in the Preview (73_wg_scripts.js, 77_wg_ai.js, 92_wg_combat.js): the pulse's situational
-   buffs (r40_combat.md 2.4), the werewolf flee rules (2.1-2.2), a hunted actor with no foe running from the player
+/* The rest of cs-ghidra/archive/r42_fight.md in the Preview (73_wg_scripts.js, 77_wg_ai.js, 92_wg_combat.js): the pulse's situational
+   buffs (cs-ghidra/archive/r40_combat.md 2.4), the werewolf flee rules (2.1-2.2), a hunted actor with no foe running from the player
    (2.4 c), the guards' rule and the bounty confront (1.2-1.3) and a bystander stepping away from a fight (1.4).
    (The setup is fight_scan.test.js's.) */
 'use strict';
@@ -43,7 +43,7 @@ module.exports = async (t) => {
   const P = S.actorOf({ player: true }, true);
   const reset = () => { for (const X of S.actors.values()) { X.enemies = []; X.combat = null; X._fleeing = false; X._hunted = false; X._avoid = false; X._arrest = false; X._idleFlag = false; X._alert = null; X._cb = null; X._pulse = null; } logged.length = 0; };
 
-  // ---- 1. The pulse's situational buffs (r40_combat.md 2.4): by the mode it is in, on the 33% spell roll.
+  // ---- 1. The pulse's situational buffs (cs-ghidra/archive/r40_combat.md 2.4): by the mode it is in, on the 33% spell roll.
   const spell = (k, kind, cost, ...fx) => S.spellDefs.set(k, { kind, cost, flags: 0, effects: fx });
   spell('float', 0, 10, [10, -1, 0, 0, 30, 10, 10]);
   spell('sanct', 0, 12, [42, -1, 0, 0, 30, 10, 10]);
@@ -89,7 +89,7 @@ module.exports = async (t) => {
   t.ok(A._cb && A._cb.mode === 'util' && A._cb.spell === 'invis' && !A._fleeing && logged.some(l => /readies invis \(stops fleeing\)/.test(l)), 'the pulse: Invisibility readied, the flee dropped: ' + logged.join(' | '));
   A.rates = [0, 0, 0, 0];
 
-  // ---- 2. The werewolf flee rules (r42_fight.md 2.1-2.2).
+  // ---- 2. The werewolf flee rules (cs-ghidra/archive/r42_fight.md 2.1-2.2).
   reset();
   const g = W.gs.ai;
   t.ok(g.iWereWolfFleeMod === 100 && g.iWereWolfLevelToAttack === 20 && g.iCrimeThreshold === 100 && g.iCrimeThresholdMultiplier === 10, 'the exe\'s defaults');
@@ -181,7 +181,7 @@ module.exports = async (t) => {
   reset(); P.enemies = []; S.state.pcBountySuspended = false; cells[0].refs[3].pos = [0, 0, 0]; S.moved.delete('g1');
   S.react(G, look(G));
   t.ok(G._arrest, 'coming again');
-  // The guard's pay line (r52_dialogue.md 7.2): SetPCCrimeLevel 0 clears the bounty; PayFine takes no gold and keeps the
+  // The guard's pay line (cs-ghidra/archive/r52_dialogue.md 7.2): SetPCCrimeLevel 0 clears the bounty; PayFine takes no gold and keeps the
   // bounty, and ends the arrest and the fights with the player's side.
   const stmt = text => { const e = S.parse('begin x\n' + text + '\nend'); return e.body ? e.body[0] : (e.stmts || e.list || [])[0]; };
   const b0 = S.bounty();
@@ -200,7 +200,7 @@ module.exports = async (t) => {
   reset(); P.enemies = [];
   const rf = look(G); S.react(G, rf);
   t.ok(rf.kind === 'confront' && G.combat && G.combat.player && (P.enemies || []).some(e => e.key === 'g1') && logged.some(l => /bounty of 1100/.test(l)), 'at 1000 and up: both sides hostile, a fight');
-  // r48_guards.md: the confront is a guard's alone; the byte, Resist arrest, the pursuit branch and the step-away's vetoes.
+  // cs-ghidra/archive/r48_guards.md: the confront is a guard's alone; the byte, Resist arrest, the pursuit branch and the step-away's vetoes.
   S.state.pcBounty = 500; S.state.pcBountySuspended = false; G.rates = [0, 0, 0, 90];
   { const Q2 = Q; Q2.guard = false; Q2.rates = [0, 0, 0, 90]; t.ok(W.alarmScore(S, Q2) === 0, 'an NPC that is no guard never confronts'); Q2.rates = [0, 0, 0, 0]; }
   G.down = 1; t.ok(W.alarmScore(S, G) === 0, 'a guard knocked down: none'); G.down = 0;
@@ -240,7 +240,7 @@ module.exports = async (t) => {
   cells[0].refs[5].pos = [300, 300, 0]; S.moved.delete('p1');
   Po._idleFlag = true; t.ok(!look(Po), 'its idle flag set (its own fight ended): it does not step away');
   Po._idleFlag = false; S.combatEnd(Po); t.ok(Po._idleFlag === true, 'set by the end of its fight');
-  // r48_guards.md 3: the idle flag is the scan's, and the active package vetoes the step away (0x531d70).
+  // cs-ghidra/archive/r48_guards.md 3: the idle flag is the scan's, and the active package vetoes the step away (0x531d70).
   Po._idleFlag = true; S.react(Po, { kind: 'avoid', T: ta, score: 100 }); t.ok(Po._idleFlag === false, 'the scan clears the idle flag when it found something');
   Po._avoid = true; cells[0].refs[5].pos = [700, 0, 0]; S.moved.delete('p1'); S.actorStep(Po, 0.1, 100, 200, W);
   t.ok(Po._idleFlag === true, 'the end of a step away sets it (aiActorAvoid)'); Po._idleFlag = false; cells[0].refs[5].pos = [300, 300, 0]; S.moved.delete('p1');
@@ -253,7 +253,7 @@ module.exports = async (t) => {
   Po._idleFlag = false; Q.ai = { kind: 'follow', who: ta, done: false };
   const rj = look(Q); t.ok(rj && rj.kind === 'fight' && rj.T.key === 'b1' && rj.score === 100, 'an ally\'s foe: 100 (it joins)');
 
-  // ---- 6. r48_combat_stats.md: the blow reads current Strength, the hit roll the running counters.
+  // ---- 6. cs-ghidra/archive/r48_combat_stats.md: the blow reads current Strength, the hit roll the running counters.
   reset(); A.move = A.move || {}; const base = C.attr(A, 0);
   t.ok(C.strengthNow(A) === base, 'no Fortify: the sheet\'s Strength');
   A.move.strengthMod = 25; t.ok(C.strengthNow(A) === base + 25, 'Fortify Strength 25 counts in the blow: ' + C.strengthNow(A));

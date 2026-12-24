@@ -1,8 +1,8 @@
-/* The game's weather in the Preview (cs-ghidra/r43_sky.md, 25_sky.js): region rolls from the REGN chances, the timer
+/* The game's weather in the Preview (cs-ghidra/archive/r43_sky.md, 25_sky.js): region rolls from the REGN chances, the timer
    by Hours Between Weather Changes, following the player's region with the Transition Delta crossfade, ChangeWeather and
    ModRegion acting on one region, the moons' shared clock, the star dome's turn, rain from the weather record, thunder,
    the storms' alpha ramp and the glare occlusion; 44_wg_precip.js's rain pool; ChangeWeather/ModRegion in 73_wg_scripts.js.
-   cs-ghidra/r52_sky.md: the moons' phase order, arc and alpha, DaysPassed, the wind's walk, the thunder flash on the sun
+   cs-ghidra/archive/r52_sky.md: the moons' phase order, arc and alpha, DaysPassed, the wind's walk, the thunder flash on the sun
    and fog, the loop sounds' volumes and the code defaults. */
 'use strict';
 const vm = require('vm');

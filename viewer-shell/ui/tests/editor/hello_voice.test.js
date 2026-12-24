@@ -1,5 +1,5 @@
 /* The Hello voice (77_wg_ai.js `helloMatch`, `helloPick`, `helloLine`, `hello`; Morrowind.exe,
-   cs-ghidra/r9.md section 2): the first INFO of the Voice topic in its order whose filters pass,
+   cs-ghidra/archive/r9.md section 2): the first INFO of the Voice topic in its order whose filters pass,
    read through the Editor's links, its sound played at the actor. */
 'use strict';
 const vm = require('vm');

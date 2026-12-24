@@ -135,7 +135,7 @@ pub const CS_FLAGS: u32 = 0x0020 | 0x0400 | 0x2000;
 /// - the flags masked to [`CS_FLAGS`] (the TES3 header's own are kept), and none at all
 ///   on a cell (its deletion is its `DELE`);
 /// - a region with no display name given its id as one (`FNAM`), as the Construction Set's
-///   loader does before it writes the region back (`cs-ghidra/r41_cs.md` 3);
+///   loader does before it writes the region back (`cs-ghidra/archive/r41_cs.md` 3);
 /// - a cell's own `DELE` right after its `NAME` (the crate writes it after `AMBI`);
 /// - a dialogue response's `QSTN`/`QSTF`/`QSTR` after its conditions and `BNAM` (the crate
 ///   writes them before), ahead of its `DELE`;
@@ -152,7 +152,7 @@ pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
     if tag != *b"TES3" {
         let flags = u32::from_le_bytes(record[12..16].try_into().unwrap()) & CS_FLAGS;
         deleted = flags & 0x20 != 0;
-        // A cell is written with no header flags at all (`cs-ghidra/r41_cs.md` 1: the
+        // A cell is written with no header flags at all (`cs-ghidra/archive/r41_cs.md` 1: the
         // writer for a cell loaded from a file, which is every cell a patch overrides): a
         // deleted one says so with its `DELE` after `NAME` alone. A cell new to the patch
         // goes through the other writer (the 0x2420 mask), but a deleted new cell is not
@@ -212,12 +212,12 @@ pub fn cs_layout(mut record: Vec<u8>) -> Vec<u8> {
 }
 
 /// A region's bytes with an `FNAM` after its `NAME` when it has none: the Construction
-/// Set's loader falls back to the id for an empty display name (`cs-ghidra/r41_cs.md` 3),
+/// Set's loader falls back to the id for an empty display name (`cs-ghidra/archive/r41_cs.md` 3),
 /// so a region it re-saves always has one. The rest stays as the crate writes it, which is
-/// the Construction Set's order (`r42_cs.md` 4: `NAME`, `FNAM`, `WEAT` of 10 bytes, `BNAM`
+/// the Construction Set's order (`cs-ghidra/archive/r42_cs.md` 4: `NAME`, `FNAM`, `WEAT` of 10 bytes, `BNAM`
 /// when set, `CNAM`, then one `SNAM` of 33 bytes per sound). A deleted region does not come
 /// here: it is the stub (`NAME`, `DELE`), the save `SavePluginFile` reaches for a form
-/// loaded from a file (`r41_cs.md` 1); the `DELE`-first branch of the region's own writer
+/// loaded from a file (`cs-ghidra/archive/r41_cs.md` 1); the `DELE`-first branch of the region's own writer
 /// only runs for a live form, which is never deleted.
 fn region_name(record: Vec<u8>) -> Vec<u8> {
     let Some(subs) = subrecords(&record) else { return record };
@@ -242,7 +242,7 @@ fn region_name(record: Vec<u8>) -> Vec<u8> {
 }
 
 /// A deleted record's bytes as the Construction Set writes it (its save routine for a form
-/// that came from a loaded file and is marked deleted; `cs-ghidra/r3.md` 1 and `q1_save.md`
+/// that came from a loaded file and is marked deleted; `cs-ghidra/archive/r3.md` 1 and `cs-ghidra/archive/q1_save.md`
 /// (c)). A deleted record that no loaded file has is not written at all; that is the
 /// build's to decide, not this function's (see `Plan::only_own`). By type:
 /// - `SKIL` and `MGEF`: `INDX` and `DELE`;
@@ -1164,7 +1164,7 @@ mod tests {
 
     #[test]
     fn a_cell_is_written_with_no_header_flags() {
-        // cs-ghidra/r41_cs.md 1: a cell loaded from a file gets header flags 0; a deleted one
+        // cs-ghidra/archive/r41_cs.md 1: a cell loaded from a file gets header flags 0; a deleted one
         // says so with DELE after NAME alone, and still reads back deleted.
         let flags_at = |b: &[u8]| u32::from_le_bytes(b[12..16].try_into().unwrap());
         let mut cell = blank(tes3::esp::TES3Object::Cell(Default::default()));
@@ -1180,7 +1180,7 @@ mod tests {
 
     #[test]
     fn a_region_with_no_display_name_gets_its_id_as_one() {
-        // cs-ghidra/r41_cs.md 3: the CS's loader falls back to the id; r42_cs.md 4: its order.
+        // cs-ghidra/archive/r41_cs.md 3: the CS's loader falls back to the id; cs-ghidra/archive/r42_cs.md 4: its order.
         let mut region = blank(tes3::esp::TES3Object::Region(Default::default()));
         region["id"] = "Ash Region".into();
         region["sounds"] = serde_json::json!([["ash wind", 40]]);

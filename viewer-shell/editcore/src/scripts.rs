@@ -354,7 +354,7 @@ impl Editor {
     pub fn result_check(&self, text: &str, speaker: &str, stored: bool) -> Value {
         let compiler = self.script_compiler();
         let mut messages = messages_json(&compiler.check_result(text, speaker));
-        // The unpatched game's script bugs, as Script Edit notes them in a script (r37.md 2: a result runs the same way).
+        // The unpatched game's script bugs, as Script Edit notes them in a script (cs-ghidra/archive/r37.md 2: a result runs the same way).
         let locals = (!speaker.is_empty()).then(|| compiler.script_locals(speaker)).flatten();
         let locals: [Vec<String>; 3] = locals.map_or_else(Default::default, |l| l.map(|names| names.iter().map(|n| crate::mwscript::records::from_bytes(n)).collect()));
         let kinds = |id: &str| compiler.index.find(&crate::mwscript::records::to_bytes(id)).map(|r| r.rtype);

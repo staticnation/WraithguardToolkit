@@ -7,20 +7,21 @@
    - the start form: a cell, a spot, the character (stats, a preset or a save) and the camera;
    - the player as an actor of the Scripts' world (`WgScripts.actorOf({player:true})`);
    - the game's key map (the 34 actions, their default scan codes, the registry's packed form),
-     for the walking body (`R.playKeys`);
-   - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/r50_ui.md 6);
+     for the walking body (`R.playKeys`); Auto Run (`R.playHeld`); the mouse at the game's rate (`R.playLook`);
+   - Toggle POV tapped or held (the camera's swing round the player), and the first person's drop while sneaking;
+   - the game's collision rules: 46 degree slope limit, 32 unit step (cs-ghidra/archive/r50_ui.md 6);
    - doors: a pure plan for a teleport door and the cell change through it; locks, keys, traps and sounds;
-   - message boxes and the cell's name, timed as the game times them (r52_misc.md 11);
+   - message boxes and the cell's name, timed as the game times them (cs-ghidra/archive/r52_misc.md 11);
    - the game's camera: FOV 75, the third person 180 units behind the head with no zoom, pulled in by what is in the
-     way (cs-ghidra/r52_followups.md 6); a jump's fatigue off the fatigue bar (r52_magic.md);
+     way (cs-ghidra/archive/r52_followups.md 6); a jump's fatigue off the fatigue bar (cs-ghidra/archive/r52_magic.md);
    - the HUD in the game's proportions and the install's own colors (Morrowind.ini [FontColor]) and art: the
      crosshair mesh's texture, the compass arrow, the sneak icon and the weapon and magic slots in the game's thin border;
    - the game's videos (96_wg_video.js): the two logos on entering, the intro on a new game when
      Morrowind.ini's [PreLoad] names a first cell, and the install's videos listed on the start form.
 
-   Facts come from the game's binary notes (cs-ghidra/r50_ui.md); menu art, fonts, colors and the
+   Facts come from the game's binary notes (cs-ghidra/archive/r50_ui.md); menu art, fonts, colors and the
    INI are read from the user's install at run time and never shipped. Keys are NOT in
-   Morrowind.ini: the game keeps them in the registry (r50_ui.md 5); these are its defaults.
+   Morrowind.ini: the game keeps them in the registry (cs-ghidra/archive/r50_ui.md 5); these are its defaults.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
@@ -38,7 +39,7 @@ const WgPlay={
     if(v) this.button(); else { if(this.on) this.leave(); const b=$('#btnPlay'); if(b) b.remove(); }
   },
 
-  /* ---- the game's keys (r50_ui.md 5) ---------------------------------------------------- */
+  /* ---- the game's keys (cs-ghidra/archive/r50_ui.md 5) ---------------------------------------------------- */
 
   /** The 34 actions in the game's index order: [registry value name, id used here]. */
   ACTIONS:[['Forward','forward'], ['Back','back'], ['SlideLeft','left'], ['SlideRight','right'], ['Use','use'], ['Activate','activate'],
@@ -135,7 +136,7 @@ const WgPlay={
   /* ---- the walking body's rules ---------------------------------------------------------- */
 
   /** What the game's physics world holds: the walkable slope (cos 46 degrees at the world object +0x1c), the step (32.0 at 0x7b1e1c) and
-   *  the distance under which the feet count as on the floor (64.0 at 0x7b1e18), cs-ghidra/r50_ui.md 6. */
+   *  the distance under which the feet count as on the floor (64.0 at 0x7b1e18), cs-ghidra/archive/r50_ui.md 6. */
   RULES:{slopeDeg:46, step:32, ground:64},
   slopeCos(){ return Math.cos(this.RULES.slopeDeg*Math.PI/180); },
   /** A floor is standing ground when its normal's up component is above the limit's cosine. */
@@ -156,6 +157,55 @@ const WgPlay={
 
   /** Run or walk: the game walks unless Run is held, and Always Run flips that (and Auto Run walks on by itself). */
   running(held){ return !!(held.run) !== !!(held.alwaysRun); },
+
+  /* ---- the mouse's rate (cs-ghidra/archive/r52_misc.md 10) ------------------------------------------- */
+
+  /** The game turns by radians = mouse counts x sensitivity, with no frame time and no other factor (`playerGameInputHandler`
+   *  0x568910): across by `Horizontal Sensitivity` (the world controller's +0xec), up and down by `Mouse Sensitivity` (+0xe8),
+   *  both 0.002 (the constructor 0x40dcbc) unless the registry has the player's; `Mouse Flip Y` negates the up and down. */
+  SENSITIVITY:0.002,
+  /** The rates in force: {h, v, flip}, the registry's (`game_keys`, Windows) or the game's own. */
+  mouse(){
+    const g=this._regKeys||{}, rate=v=>{ v=+v; return isFinite(v) && v>0 && v<1? v : this.SENSITIVITY; };
+    return {h:rate(g['Horizontal Sensitivity']), v:rate(g['Mouse Sensitivity']), flip:g['Mouse Flip Y']===true || g['Mouse Flip Y']===1};
+  },
+  /** Radians for a pixel the pointer moves, [across, up and down], for the renderer's look (06_gl.js `playLook`). A pixel is taken
+   *  as `ratio` mouse counts (the screen's device pixels a page pixel: a guess, as the system's pointer speed stands between
+   *  the two); `scale` is the Preview's look speed, 1 unless it was moved, so at its default the rate is the game's. */
+  lookRates(ratio, scale){
+    const m=this.mouse(), k=(+ratio>0? +ratio : 1)*(+scale>0? +scale : 1);
+    return [m.h*k, m.v*k*(m.flip? -1 : 1)];
+  },
+
+  /* ---- Auto Run (cs-ghidra/archive/r45_magic.md 4.4) ----------------------------------------------------- */
+
+  /** A press of Auto Run turns it on or off; while on, Forward is held for the player whenever no direction key is, and a
+   *  direction key held or pressed turns it off (`playerGameInputHandler` 0x568910, +0x5b8). Nothing moves while the
+   *  controls are off or a menu holds the world; it stays on for after. */
+  _autoRun:false,
+  toggleAutoRun(){
+    if(typeof WgScripts==='object' && WgScripts.controlsOff) return false;   // the controller does not run (+0x5b0)
+    this._autoRun=!this._autoRun;
+    return true;
+  },
+  /** The keys the walking body reads (06_gl.js `playHeld`): the held ones, with Forward while Auto Run is on. */
+  autoRunKeys(keys){
+    const k=keys||{};
+    if(!this._autoRun) return k;
+    if(k.W || k.S || k.A || k.D){ this._autoRun=false; return k; }
+    if((typeof WgScripts==='object' && WgScripts.controlsOff) || (typeof WgMenus==='object' && WgMenus.holds()) || (typeof WgTalk==='object' && WgTalk.open)
+      || (typeof WgPlayFight==='object' && WgPlayFight.stuck())) return k;
+    return Object.assign({}, k, {W:true});
+  },
+
+  /* ---- the sneak's drop (cs-ghidra/archive/r62_first_person.md 1, cs-ghidra/archive/r58_open.md 8) ------------------------------ */
+
+  /** In the first person a sneaking player's eye and body stand `i1stPersonSneakDelta` x race height lower (`updateCameraTransforms`
+   *  0x542e60); the third person's pivot does not move. The setting is the load order's, else the game's 10. */
+  sneakDrop(){
+    const M=typeof WgMenus==='object'? WgMenus : null, d=M && M.gm? M.gm('i1stPersonSneakDelta', 10) : 10;
+    return Math.max(0, +d||0)*this.raceHeight();
+  },
 
   /* ---- doors ----------------------------------------------------------------------------- */
 
@@ -180,7 +230,7 @@ const WgPlay={
   /* ---- activation and doors ---------------------------------------------------------------- */
 
   reach:192,            // iMaxActivateDist: the load order's (`game_settings`' activate), else the game's usual 192
-  FADE:1000,            // ms: the fade out before a cell change and in after it (r50_play_research.md 2.4)
+  FADE:1000,            // ms: the fade out before a cell change and in after it (cs-ghidra/archive/r50_play_research.md 2.4)
   _going:false,
   async readReach(){
     try{
@@ -215,7 +265,7 @@ const WgPlay={
     return !!(obj && obj.lock && obj.lock.trap && !(F && F._noTrap && F._noTrap.has(obj.refKey||obj.key)));
   },
   /** The tooltip's lines for what is aimed at, or null: a door's name, where a load door leads, its lock and trap
-   *  (r52_misc.md 9, the rows' order M); an actor's name. */
+   *  (cs-ghidra/archive/r52_misc.md 9, the rows' order M); an actor's name. */
   tipFor(hit){
     const o=hit && hit.obj, to=o && this.leads(o.door);
     // An item or container's (95_wg_play_menus.js), else an actor's name (95_wg_play_talk.js).
@@ -250,7 +300,7 @@ const WgPlay={
     this.goThrough(o.door, o.doorDef);
     return true;
   },
-  /* ---- swinging doors (cs-ghidra/r52_misc.md 9, 14) ------------------------------------------- */
+  /* ---- swinging doors (cs-ghidra/archive/r52_misc.md 9, 14) ------------------------------------------- */
 
   SWING:{angle:Math.PI/2, speed:Math.PI/2},   // a quarter turn at a quarter turn a second (`updateDoorMovement` 0x4e7210)
   _doors:new Map(),   // ref key -> {t, def, base, a, dir}: how far it stands from its placed angle, and which way it goes
@@ -395,7 +445,7 @@ const WgPlay={
     if(typeof WgPlaySplash==='object' && WgPlaySplash.shown) WgPlaySplash.progress(Math.max(0.1, frac));
   },
 
-  /** Mark, Recall and the Interventions (0x463580, 0x463650, 0x463820, 0x463900; cs-ghidra/r67_teleports.md). Refused with a
+  /** Mark, Recall and the Interventions (0x463580, 0x463650, 0x463820, 0x463900; cs-ghidra/archive/r67_teleports.md). Refused with a
    *  message while teleporting is off. Mark keeps the place, the facing and the cell; Recall with no mark, and an
    *  Intervention that finds no marker, do nothing and say nothing. An Intervention keeps the way the player faces. The player goes
    *  alone. */
@@ -494,7 +544,7 @@ const WgPlay={
     return A;
   },
 
-  /* ---- the HUD: the game's proportions, the install's colors (r50_ui.md 2, 4) --------------- */
+  /* ---- the HUD: the game's proportions, the install's colors (cs-ghidra/archive/r50_ui.md 2, 4) --------------- */
 
   /** The INI's colors when the install's own cannot be read (the stock Morrowind.ini). */
   COLORS:{health:[200,60,30], magic:[53,69,159], fatigue:[0,150,60], misc:[0,205,205], weapon_fill:[200,60,30], magic_fill:[200,60,30],
@@ -533,7 +583,7 @@ const WgPlay={
     return [row('health', A.hp, (A.max||[])[0], col.health), row('magic', A.mp, (A.max||[])[1], col.magic), row('fatigue', A.fp, (A.max||[])[2], col.fatigue)];
   },
 
-  /* ---- the install's own HUD art (r50_ui.md 2, 3): read at run time, never shipped ----------- */
+  /* ---- the install's own HUD art (cs-ghidra/archive/r50_ui.md 2, 3): read at run time, never shipped ----------- */
 
   _art:new Map(),
   /** A texture of the install (loose or in a BSA) as an image URL, or null. */
@@ -619,7 +669,7 @@ const WgPlay={
   },
   /** The icon shows while sneaking goes unnoticed: every fSneakUseDelay (1 s) each living actor within fSneakUseDist (500) that
    *  sees the player rolls to notice (the rule of OpenMW's `Actors::updateSneaking`). A window that ends unnoticed with
-   *  someone that near exercises Sneak (cs-ghidra/r54_play_skills.md 1). */
+   *  someone that near exercises Sneak (cs-ghidra/archive/r54_play_skills.md 1). */
   SNEAK:{dist:500, delay:1000},
   _sneakAt:0, _sneakSeen:false, _sneakNear:false,
   sneakHidden(now){
@@ -744,11 +794,11 @@ const WgPlay={
     if(this._hud) this._hud.hidden=true;
     if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
   },
-  /** A Play session keeps its changes (globals, journal and its entries, the topics heard, the books read): written on leaving, read on entering. */
+  /** A Play session keeps its changes (globals, journal and its entries, the topics heard, the books read, the quick keys): written on leaving, read on entering. */
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
     const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year, toRespawn:st.toRespawn,
-      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : []};
+      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, quick:(this.session && this.session.quick)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : []};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
   },
@@ -766,6 +816,8 @@ const WgPlay={
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.load(snap.spawns);
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
     if(this.session && snap.mark && Array.isArray(snap.mark.pos) && !this.session.mark) this.session.mark=snap.mark;
+    if(this.session && Array.isArray(snap.quick) && snap.quick.length===10 && !this.session.quick && typeof WgQuick==='object')
+      this.session.quick=snap.quick.map(v=>WgQuick.valid(v)? v : null);
     return snap;
   },
 
@@ -780,7 +832,7 @@ const WgPlay={
     }catch(_){ /* the stock colors stand */ }
   },
 
-  /* ---- the game's videos (r50_play_research.md 1.5, 1.6) ------------------------------------------ */
+  /* ---- the game's videos (cs-ghidra/archive/r50_play_research.md 1.5, 1.6) ------------------------------------------ */
 
   /** The logos and the intro play unless the start form's switch is off (a Wraithguard switch: the game has none). */
   videosOn(){ try{ return localStorage.getItem('wgPlayVideos')!=='0'; }catch(_){ return true; } },
@@ -837,7 +889,9 @@ const WgPlay={
     const plan=this.startPlan(form);
     this._doors.clear();
     // A place marked before stays marked, but not into a save's game.
-    this.session={form:Object.assign({}, form), started:true, plan, mark:(!(form && form.carry) && this.session && this.session.mark)||null};
+    // The quick keys too (a save's own are not read).
+    const keep=!(form && form.carry) && this.session;
+    this.session={form:Object.assign({}, form), started:true, plan, mark:(keep && this.session.mark)||null, quick:(keep && this.session.quick)||null};
     this._playWalk=null; this._playSwitches=null;
     if(form && form.carry && typeof WgPlaySpawn==='object') WgPlaySpawn.renew();   // a save is another world
     // Play left while this waits (the cell, the intro): nothing more is put on the Preview.
@@ -864,6 +918,7 @@ const WgPlay={
     this.carry(plan.carry);
     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
     if(typeof WgPlayBooks==='object') WgPlayBooks.forget();   // a new game has read no books
+    if(typeof WgTalk==='object' && WgTalk.forget) WgTalk.forget();   // nor heard of any topic (another game's list goes)
     if(form && form.carry && typeof WgPlayMap==='object') WgPlayMap.forget();   // another character's map
     if(this._card) this._card.hidden=true;
     this.hud();
@@ -963,22 +1018,26 @@ const WgPlay={
     if(R._walkLand) R._walkLand(plan.pos? plan.pos[2] : null);   // onto what is under the marker, not over it
     R.playKeys=e=>this.keyHook(e);
     R.playRules=this;
+    R.playLook=()=>this.lookRates(typeof devicePixelRatio==='number'? devicePixelRatio : 1, R.lookSensitivity? R.lookSensitivity() : 1);
+    R.playHeld=k=>this.autoRunKeys(k);
     this.fov(true);
     this.third(plan.third);
     return true;
   },
-  /** The game's camera (`updateCameraMode` 0x542570, cs-ghidra/r52_followups.md 6): the third person stands 180 units
-   *  behind the pivot, with no wheel zoom (the walking camera ignores the wheel); FOV 75 degrees, across (r5.md 3). What
+  /** The game's camera (`updateCameraMode` 0x542570, cs-ghidra/archive/r52_followups.md 6): the third person stands 180 units
+   *  behind the pivot, with no wheel zoom (the walking camera ignores the wheel); FOV 75 degrees, across (cs-ghidra/archive/r5.md 3). What
    *  is in the way (0x5434f0) scales the offset by the hit's fraction of it, at least 0.1, then pulls it 3 units toward
    *  the pivot. The pivot is the player's position plus race height x 124 (`lift`: that over the walking body's eye). */
   CAM:{dist:180, minFrac:0.1, pull:3, fov:75, height:124, eye:116},
   /** How far above the walking eye the third person's pivot stands, for the player's race and sex (RACE's height;
    *  1 while the records are not read). */
-  lift(){
+  lift(){ return this.raceHeight()*this.CAM.height-this.CAM.eye; },
+  /** The player's race height for its sex (RACE's), 1 while the records are not read. */
+  raceHeight(){
     const S=typeof WgScripts==='object'? WgScripts : null, A=S && S.actors && S.actors.get('player');
     const r=A && typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('races', A.race) : null;
     const h=r && r.h? +r.h[A.sex==='f'? 1 : 0] : 0;
-    return (h>0? h : 1)*this.CAM.height-this.CAM.eye;
+    return h>0? h : 1;
   },
   /** First or third person. The pivot is the head and the camera stands `d` behind it in the third. */
   third(on, d){
@@ -986,7 +1045,7 @@ const WgPlay={
     d=d||this.CAM.dist;
     const was=R.thirdDist>0;
     if(on && typeof WgMenus==='object' && WgMenus.load) WgMenus.load();   // the race's height, for the pivot
-    if(on && !was){ const e=R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camStep(); this.camLoop(); if(typeof WgPlayBody==='object') WgPlayBody.start(); }
+    if(on && !was){ const e=R._eye? R._eye() : R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camStep(); this.camLoop(); if(typeof WgPlayBody==='object') WgPlayBody.start(); }
     // Back to the head: the pivot, not where the camera stood behind it.
     else if(!on && was){ const c=R.cam, e=[c.tx, c.ty, c.tz], ce=Math.cos(c.el); R.thirdDist=0; c.dist=1;
       c.tx=e[0]-ce*Math.cos(c.az); c.ty=e[1]-ce*Math.sin(c.az); c.tz=e[2]-Math.sin(c.el); }
@@ -996,8 +1055,8 @@ const WgPlay={
   /** How far behind the pivot `p` the third-person camera stands along `u` (unit, from the pivot toward the camera):
    *  the full offset, or where `ray(o, d, max)` (the objects) or the land under `ground(x, y)` (outdoors; null indoors)
    *  first stands in the way, as the game takes it. */
-  cameraDist(p, u, ray, ground){
-    const D=this.CAM.dist;
+  cameraDist(p, u, ray, ground, full){
+    const D=full>0? full : this.CAM.dist;
     let t=D;
     const h=ray? ray(p, u, D) : null;
     if(h && isFinite(h.t) && h.t<t) t=h.t;
@@ -1022,9 +1081,13 @@ const WgPlay={
   },
   /** The third person's camera distance now, after what is in the way (`cameraDist`). */
   camStep(){
-    const R=App.R, c=R.cam, ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)], up=this.lift();
+    const R=App.R, c=R.cam, sw=this._swing;
+    let up=this.lift(), full=this.CAM.dist;
+    // The swing: round the look point, its height kept between the swing's two bounds (`swingBounds`).
+    if(sw){ const b=this.swingBounds(sw.dist); c.el=Math.max(b.lo, Math.min(b.hi, c.el)); up=b.up; full=sw.dist/Math.cos(c.el); }
+    const ce=Math.cos(c.el), u=[ce*Math.cos(c.az), ce*Math.sin(c.az), Math.sin(c.el)];
     if(R.thirdLift!==up){ R.thirdLift=up; R.dirty=true; }
-    const d=this.cameraDist([c.tx, c.ty, c.tz+up], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null);
+    const d=this.cameraDist([c.tx, c.ty, c.tz+up], u, R._walkRay? (o, dd, m)=>R._walkRay(o, dd, m) : null, R.groundZ? (x, y)=>R.groundZ(x, y) : null, full);
     if(Math.abs(c.dist-d)>1e-3){ c.dist=d; R.dirty=true; }
   },
   /** Every frame in the third person (`camStep`); not while a cell loads: what stands there is another cell's. */
@@ -1038,6 +1101,53 @@ const WgPlay={
       this._camRaf=requestAnimationFrame(frame);
     };
     this._camRaf=requestAnimationFrame(frame);
+  },
+  /* ---- Toggle POV held: the camera's swing (cs-ghidra/archive/r58_open.md 8) ---------------------------- */
+
+  /** Let go within 0.25 s, Toggle POV changes first and third person; held longer, the camera swings round the player until
+   *  it is let go, and then stands where it was. The swing starts 140 behind, the wheel takes it from 75 to 500, the mouse
+   *  goes round and from half the look height under the look point to the look height over it, and the camera looks at the
+   *  player at race height x 100. The player does not turn meanwhile (cs-ghidra/archive/r45_magic.md 4.8); it walks the way it faced. */
+  SWING:{hold:0.25, dist:140, min:75, max:500, look:100, low:-0.5, high:1, wheel:25},
+  _pov:null, _swing:null,
+  /** For a swing `dist` across: the camera's pitch bounds `lo`..`hi` and the look point's lift over the walking eye `up`. */
+  swingBounds(dist){
+    const S=this.SWING, H=this.raceHeight()*S.look, D=dist>0? dist : S.dist;
+    return {lo:Math.atan2(S.low*H, D), hi:Math.atan2(S.high*H, D), up:H-this.CAM.eye};
+  },
+  povDown(){
+    if(this._pov) return;
+    this._pov={timer:setTimeout(()=>{ if(this._pov && !this._swing) this.swingStart(); }, this.SWING.hold*1000)};
+  },
+  povUp(){
+    const p=this._pov; this._pov=null; if(!p) return;
+    clearTimeout(p.timer);
+    if(this._swing) this.swingEnd(); else this.third(!(App.R && App.R.thirdDist>0));
+  },
+  swingStart(){
+    const R=typeof App==='object' && App.R; if(!R || !R.cam || !this.on) return false;
+    const c=R.cam, first=!(R.thirdDist>0);
+    this._swing={first, az:c.az, el:c.el, dist:this.SWING.dist};
+    R.walkAz=c.az;                       // the player keeps its heading (06_gl.js `_walkStep`, 73_wg_scripts.js `rotOf`)
+    if(first) this.third(true, this.SWING.dist);
+    c.el=0;
+    this._wheel=e=>{
+      if(!this._swing || !e.deltaY) return;
+      e.preventDefault();
+      const S=this.SWING; this._swing.dist=Math.max(S.min, Math.min(S.max, this._swing.dist+Math.sign(e.deltaY)*S.wheel));
+    };
+    window.addEventListener('wheel', this._wheel, {passive:false, capture:true});
+    this.camStep();
+    R.dirty=true;
+    return true;
+  },
+  swingEnd(){
+    const R=typeof App==='object' && App.R, s=this._swing; this._swing=null;
+    if(this._wheel){ window.removeEventListener('wheel', this._wheel, {capture:true}); this._wheel=null; }
+    if(!R || !s) return;
+    R.walkAz=null; R.cam.az=s.az; R.cam.el=s.el;
+    if(s.first) this.third(false); else if(R.thirdDist>0) this.camStep();
+    R.dirty=true;
   },
   /** The game's field of view while Play holds the camera: 75 degrees across, the height's from the window's shape. */
   fov(on){
@@ -1082,6 +1192,12 @@ const WgPlay={
     return !!(this._going || this.arriving || (bar && !bar.hidden) || (typeof WgPlaySplash==='object' && WgPlaySplash.shown)
       || (typeof WgChargen==='object' && WgChargen._starting));
   },
+  /** Whether the player's keys reach the world now: no menu, conversation or load screen up, and the player can act (the
+   *  game's input mode -1, cs-ghidra/archive/r45_magic.md 4.6). */
+  inWorld(){
+    return !this.loadingScreen() && !(typeof WgTalk==='object' && WgTalk.open) && !(typeof WgMenus==='object' && WgMenus.holds())
+      && !(typeof WgPlayFight==='object' && WgPlayFight.stuck());
+  },
   /** Whether the mouse turns the head now: Play runs, and nothing is up that needs the pointer. */
   wantsLook(){
     if(!this.on || !this._lookDown || this._lookOff || !(this.session && this.session.started)) return false;
@@ -1124,14 +1240,18 @@ const WgPlay={
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
       if(acts.includes('alwaysRun') && !e.repeat){ this._alwaysRun=this._held.alwaysRun=!this._held.alwaysRun; }
-      if(acts.includes('pov') && !e.repeat && !(typeof WgChargen==='object' && WgChargen.off.has('viewswitch'))){ e.preventDefault(); this.third(!(App.R && App.R.thirdDist>0)); }
+      // A direction pressed ends Auto Run; Auto Run's own key turns it on or off.
+      if(acts.some(a=>a==='forward' || a==='back' || a==='left' || a==='right')) this._autoRun=false;
+      if(acts.includes('autoRun') && !e.repeat && this.inWorld()){ e.preventDefault(); this.toggleAutoRun(); }
+      if(acts.includes('pov') && !e.repeat && this.inWorld() && !(typeof WgChargen==='object' && WgChargen.off.has('viewswitch'))){ e.preventDefault(); this.povDown(); }
       if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); } };
-    this._ku=e=>{ if(this.actionsFor(e.code).includes('run')) this._held.run=false; };
+    this._ku=e=>{ const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=false; if(acts.includes('pov')) this.povUp(); };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
     this._timer=setInterval(()=>this.tick(), 100);
     this.compassLoop();
     if(typeof WgPlayFight==='object') WgPlayFight.begin();
     if(typeof WgMenus==='object') WgMenus.begin();
+    if(typeof WgQuick==='object') WgQuick.begin();
     if(typeof WgChargen==='object') WgChargen.resume();
     // A script's MessageBox still waiting from before Play was left is drawn again.
     if(typeof WgScripts==='object' && WgScripts.msg && WgScripts.drawMsg) WgScripts.drawMsg();
@@ -1147,6 +1267,7 @@ const WgPlay={
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
     if(typeof WgMenus==='object') WgMenus.end();
+    if(typeof WgQuick==='object') WgQuick.end();
     if(typeof WgPlayMap==='object') WgPlayMap.leave();
     if(this._timer){ clearInterval(this._timer); this._timer=0; }
   },
@@ -1157,13 +1278,16 @@ const WgPlay={
     if(this._swingRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._swingRaf);
     this._swingRaf=0;
     if(typeof WgScripts==='object' && WgScripts.place && this._doors && [...this._doors.values()].some(d=>d.dir)) this.swingStep(10);
-    const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
+    if(this._pov){ clearTimeout(this._pov.timer); this._pov=null; }
+    if(this._swing) this.swingEnd();
+    this._autoRun=false;
+    const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; R.playLook=null; R.playHeld=null; R.walkAz=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
     if(this._camRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._camRaf);
     this._camRaf=0;
     if(this._mapRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._mapRaf);
     this._mapRaf=0;
   },
-  /** The body jumped (71_wg_walk.js `jumped`): its fatigue off the player's bar (cs-ghidra/r52_magic.md "The jump's
+  /** The body jumped (71_wg_walk.js `jumped`): its fatigue off the player's bar (cs-ghidra/archive/r52_magic.md "The jump's
    *  cost and skill use"), and the body's Fatigue percent follows. */
   jumped(cost){
     const A=(typeof WgScripts==='object' && WgScripts.actors)? WgScripts.actors.get('player') : null;
@@ -1346,12 +1470,12 @@ const WgPlay={
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
     'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds, and does not stop for whoever stands in its way.',
-    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Services: the windows have the game\'s parts and sizes (cs-ghidra/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/archive/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
-    'Keys: on Windows, the keys you rebound in the game are read from the registry; elsewhere the game\'s defaults. Joystick bindings and the mouse sensitivity are not read.',
+    'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){
@@ -1401,7 +1525,7 @@ const WgPlay={
     this.drawSlots(A);
   },
 
-  /* ---- the weapon and magic slots (r50_ui.md 2; the name's 4 seconds: r52_misc.md 11) ------------- */
+  /* ---- the weapon and magic slots (cs-ghidra/archive/r50_ui.md 2; the name's 4 seconds: cs-ghidra/archive/r52_misc.md 11) ------------- */
 
   /** What the two slots show: {weapon, magic}, each {id, name, icon, frac}, `frac` null for no bar. The weapon is the one in the
    *  right hand at its condition, bare hands an empty slot (the hand-to-hand icon's path is not in the notes); the magic is the
@@ -1456,7 +1580,7 @@ const WgPlay={
     clearTimeout(this._slotT);
     if(n) this._slotT=setTimeout(()=>{ el.hidden=true; }, 4000);
   },
-  /* ---- messages and names (r52_misc.md 11) --------------------------------------------------- */
+  /* ---- messages and names (cs-ghidra/archive/r52_misc.md 11) --------------------------------------------------- */
 
   msgPerChar:0.1,   // fMessageTimePerChar (the exe's default)
   MSGS:3,

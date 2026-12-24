@@ -26,7 +26,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | `getEncumbrance`, `getCapacity`, `getWalkSpeed`, `getRunSpeed`, `getCurrentSpeed`, `isSwimming`, `isOnGround`, `canMove`, `getKnockedDown` | fixed | `WgMenus.burden`, `capacity`, the walking body | in |
 | `getBirthSign`, `getCrimeLevel`, `isCharGenFinished`, and `setBirthSign`, `setCrimeLevel`, `setKnockedDown` | kept in the Lua, or true | `A.sign`, the bounty, `CharGenState` | in |
 | `isWerewolf`, `types.Player.addTopic`, `quests` (stage, `finished`) | kept in the Lua | the werewolf state, the topics the player knows, the journal; `finished` is kept with the session | in |
-| Factions (`getFactions`, rank, reputation, expelled; join, leave, set and modify rank and reputation, expel, clear) | the record's, kept in the Lua | `A.factions`, which the stats window, ownership and dialogue read | part: dialogue reads the factions and ranks, not reputation or expelled |
+| Factions (`getFactions`, rank, reputation, expelled; join, leave, set and modify rank and reputation, expel, clear) | the record's, kept in the Lua | `A.factions`, `facRep`, `facOut`, which the stats window, ownership and dialogue read | in |
 | `getBarterGold`, `setBarterGold` | 0 | what the merchant has left to trade with, else its record's | in |
 | `NPC.getDisposition`, `setBaseDisposition`, `modifyBaseDisposition` | the record's | the disposition Play works out | in |
 
@@ -38,7 +38,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | `item:remove`, `split`, `moveInto`, `teleport` | not on an item | `items`, a dropped reference | in |
 | `getEquipment`, `setEquipment`, `hasEquipped` | empty, nothing | `A.equipped`; an NPC's weapon and armor read | part: only the player's is changed |
 | `itemData` (condition, charge) | kept in the Lua | the condition and charge of the copy in use | part: Play keeps each copy's own (`WgCopies`), but the Lua sees only the copy in use |
-| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, a repair tool | part: no book, scroll or ingredient use from the Lua (Play opens a book from the pack, but `UseItem` does not reach it yet) |
+| `UseItem`, `I.ItemUsage`, `onConsume` | missing | equip, drink, eat, a repair tool (`95_wg_play_items.js`: as from the pack, `onConsume` for a potion and an ingredient) | part: no book or scroll use from the Lua (Play opens a book from the pack, but `UseItem` does not reach it yet) |
 | `onActivated`, `onActivate`, `I.Activation`, `onTeleported`, `onQuestUpdate`, `onPlayerAdded`, `onNewGame`, `Died` | not sent | the Activate key (through `WgLua.activate`), doors, the journal | in |
 
 ## 3. Keys, the mouse and the controls
@@ -91,7 +91,6 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
 5. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
 6. Each copy of an item as its own object to the Lua (Play already keeps each copy's condition).
-7. Faction reputation and expelled in Play's dialogue.
 
 ## Tried with
 

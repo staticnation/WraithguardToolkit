@@ -209,7 +209,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
 - `patches/0023-a-plain-record-edits-a-moved-reference-where-it-stands.patch` (reworked 2026-12-01, twice; it
   first made a plain record "un-move" the reference, 2026-11-09, the opposite): a plain record (no MVRF, not
   deleted) for a reference an earlier plugin moved away is applied to that same reference where the move put
-  it, as the Construction Set and Morrowind.exe load it (`cs-ghidra/r5.md` question 1, which corrects `r4.md`):
+  it, as the Construction Set and Morrowind.exe load it (`cs-ghidra/archive/r5.md` question 1, which corrects `cs-ghidra/archive/r4.md`):
   the move is saved in the reference's home cell and carried out only after every plugin has loaded, so the
   record always finds the reference there, wherever it was moved. One reference, in the cell it was moved to,
   with the later record's fields, its position included (`world.rs`, `moved_to_now`, `apply_edits` and
@@ -259,7 +259,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
 - `patches/0028-nif-read-4000.patch`: `gardenfell_nif` reads NIF 4.0.0.0 and 4.0.0.1 as it reads 4.0.0.2
   (`stream::VERSION_MIN`, `stream::reads_version`; `Stream::parse` and `walk` accept the version word
   0x04000000 to 0x04000002, `nif::parse`'s header-line check accepts the three lines). Morrowind.exe accepts
-  3.3.0.4 through 4.0.0.2 inclusive (`cs-ghidra/r6.md` 1), and 40 corpus meshes (most of Properly Smoothed Meshes)
+  3.3.0.4 through 4.0.0.2 inclusive (`cs-ghidra/archive/r6.md` 1), and 40 corpus meshes (most of Properly Smoothed Meshes)
   are 4.0.0.0; the crate has no version conditional in any block, so the layouts agree for Morrowind's block
   types. A file is written back with the version it came with. 3.x and anything above 4.0.0.2 are still refused.
   Tests: `stream.rs` `four_zero_zero_zero_and_one_read_like_four_zero_zero_two` (run by CI with `--lib`) and
@@ -269,7 +269,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
 - `patches/0029-nif-animlink-node-name.patch`: `AnimLink` carries its node's `name` (`nif.rs`: set from the node
   record where a chain is built; empty in the synthetic links of `skeleton.rs`'s test and Wraithguard's
   `viewcore::anim`). Wraithguard's Preview finds Bip01 Head by it, to turn an NPC's head as the game does
-  (`cs-ghidra/r9.md` 3). Nothing in these crates reads it, so the engine runs as before. Static approved this
+  (`cs-ghidra/archive/r9.md` 3). Nothing in these crates reads it, so the engine runs as before. Static approved this
   vendored change on 2026-12-01.
 - `patches/0030-nif-transforms-in-glam.patch`: `nif.rs`'s `apply`, `rotate` and `mul` do their arithmetic in glam
   (`rot3`, `pos3`; GLAM-PLAN step 1), the same operations in the same order as the row sums they replaced; `mul`
@@ -279,7 +279,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   type. Static approved this vendored change on 2026-12-07.
 - `patches/0031-land-checkerboard-cut.patch`: `land.rs`'s `tri` cuts each quad as Morrowind.exe and the
   Construction Set do, in a checkerboard: x + y even from (x, y) to (x+1, y+1), odd from (x+1, y) to (x, y+1)
-  (Wraithguard `cs-ghidra/r13.md`, `r21.md`: the game's land index buffer and its own ground-height query). Height,
+  (Wraithguard `cs-ghidra/archive/r13.md`, `cs-ghidra/archive/r21.md`: the game's land index buffer and its own ground-height query). Height,
   normal and slope all follow, since they go through `tri`. The old single diagonal matched Groundcover
   Generator's placements (152,911 measured), not the game's ground; the module doc says so.
   `quads_are_cut_in_a_checkerboard_as_the_game_cuts_them` checks both parities. Static approved this vendored
@@ -288,24 +288,24 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   vertex source above 2 is stored as 1 (`vcol_mode`), for shapes and particles, and the `unlit` field's doc says
   what the game does: source 1 (or above 2) turns lighting off, the shape is its texture times its vertex
   colours; source 0 or 2 keeps lighting on with every light off and a black ambient, the shape is its texture
-  times its material's emissive (Wraithguard `cs-ghidra/r26.md`, Morrowind.exe's NiDX8LightManager SetState and
+  times its material's emissive (Wraithguard `cs-ghidra/archive/r26.md`, Morrowind.exe's NiDX8LightManager SetState and
   UpdateLights, read in Ghidra). The page's shader (`06_gl.js`, Wraithguard's side) draws the two cases.
   Static approved this vendored change on 2026-12-07.
 - `patches/0033-comments-as-the-game-does.patch`: comments only. `nif.rs`'s root-transform note says what
   Morrowind.exe does (it clones the model's root as the reference's own node; that the pose replaces it is
   inferred), the detail map's UV-set note no longer claims the game's rule (none was found), and
   `gardenfell-world`'s `kf_beside` names the game's `X<name>.KF` rule and its startup extraction (Wraithguard
-  `cs-ghidra/r26.md`). Static approved this vendored change on 2026-12-07.
+  `cs-ghidra/archive/r26.md`). Static approved this vendored change on 2026-12-07.
 - `patches/0034-sort-adjust-node-modes.patch`: an NiSortAdjustNode's sorting mode reaches the drawn parts.
   `Node.sort_mode`; `DrawPart.sort_mode`, `sort_group` and `sort_order` from the nearest NiSortAdjustNode above
   a shape with mode 1 (off: its subtree drawn at once, in tree order, unsorted) or 2 (subsort: sorted among
-  itself), as Morrowind.exe's NiSortAdjustNode::Display does (Wraithguard `cs-ghidra/r26.md`); mode 0 and any
+  itself), as Morrowind.exe's NiSortAdjustNode::Display does (Wraithguard `cs-ghidra/archive/r26.md`); mode 0 and any
   other value (Grouped, 64) leave the ordinary rule. `sort_rules`, with the test
   `the_nearest_off_or_subsort_node_rules_its_subtree`. The page sorts by them (Wraithguard's side). Static
   approved this vendored change on 2026-12-07.
 - `patches/0035-reference-znam-initially-disabled.patch`: a reference's ZNAM (one byte, 0) is read into
   `Reference::disabled` and written back where the CS puts it, after TNAM and before DATA or DELE; both the CS and
-  Morrowind.exe disable the reference when they read it (Wraithguard `cs-ghidra/r41_cs.md` 2). It was refused as
+  Morrowind.exe disable the reference when they read it (Wraithguard `cs-ghidra/archive/r41_cs.md` 2). It was refused as
   unexpected, so a cell holding one failed to load. Static approved it (2026-12-14). Test:
   `an_initially_disabled_reference_round_trips`. Corrected 2026-12-20: ZNAM is a save's disabled flag, not a
   Construction Set "initially disabled" setting (no CS control sets it; G7, tes3's maintainer, calls it .ess only);
@@ -318,9 +318,9 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   Morrowind.exe does (it clears every LTEX's index after each plugin; OpenMW the same), and an index the plugin has no
   LTEX for draws the default land texture, as VTEX 0 does. `ltex_for_with(.., true)` keeps the old fall back down the
   load order; `ltex_misses` lists the lands that use an index their plugin has no LTEX for. Evidence: Wraithguard's
-  `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-15). Test: `tests/ltex.rs`, updated.
+  `cs-ghidra/archive/r45_ltex.md`. Static approved it (2026-12-15). Test: `tests/ltex.rs`, updated.
 - `patches/0038-ref-lookup-in-the-loaded-cell.patch`: the reference a later plugin's record edits is found as
-  Morrowind.exe finds it (0x4dcbb0, 0x4dd6a0; Wraithguard `cs-ghidra/r44_cells.md` 2.2): among the references of the
+  Morrowind.exe finds it (0x4dcbb0, 0x4dd6a0; Wraithguard `cs-ghidra/archive/r44_cells.md` 2.2): among the references of the
   cell being loaded only, by its full id and then by the low 24 bits of its number, so a plugin's own new reference
   whose number equals a master's reference in the same cell takes that reference over, and a record for a master's
   reference that is not in the cell edits the one there with the same number. A reference a move put in the cell is
@@ -328,7 +328,7 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   off for an `openmw.cfg` install by `for_order_file`, as OpenMW keys by the full id) and the count
   `LoadStats::refs_low_index`. Test: `tests/wraithguard_cells.rs`. Static approved it (2026-12-21).
 - `patches/0039-interior-water-as-the-game-reads-it.patch`: an interior's water level as Morrowind.exe reads it
-  (0x4dcbb0, 0x4bd670; Wraithguard `cs-ghidra/r44_cells.md` 1.2 and 3). `CellHeader::of`: `WHGT` and `INTV` are one
+  (0x4dcbb0, 0x4bd670; Wraithguard `cs-ghidra/archive/r44_cells.md` 1.2 and 3). `CellHeader::of`: `WHGT` and `INTV` are one
   field, the last of them read wins (it was `WHGT` wherever a record had both), and only a plain interior has a level
   (none for a cell that behaves like an exterior, 0x80). The merge: a room that behaves like an exterior has water at
   0 (the loader forces its water bit on), and a record that makes a room behave like an exterior drops the level it
@@ -336,33 +336,33 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
 - `patches/0040-every-shape-has-its-tree-order.patch`: `DrawPart::sort_order` filled on every shape, not only one
   under an off or subsort NiSortAdjustNode (patch 0034): its place in the same depth-first walk (`tree_order_map`,
   the walk of `sort_rules` with every node ruled). Morrowind.exe draws a blended NoSorter shape at once where the walk
-  reaches it (Wraithguard `cs-ghidra/r28.md` 2, `r37.md` 4), so the renderer needs that order for those shapes too.
+  reaches it (Wraithguard `cs-ghidra/archive/r28.md` 2, `cs-ghidra/archive/r37.md` 4), so the renderer needs that order for those shapes too.
   The sort mode and group are unchanged (0 and none outside such a node). Test `every_node_has_its_tree_order`. Static approved
   it (2026-12-21).
 - `patches/0041-coverage-comments-say-whose-fade-it-is.patch`: comments only. `coverage.rs` said its even fade between
   two sub-cells was the game's and what the ground is drawn with. Morrowind.exe, the Construction Set and OpenMW fade a
-  sub-cell only into its north and west neighbors (Wraithguard `cs-ghidra/r56_land_blend.md`), and Wraithguard's page
+  sub-cell only into its north and west neighbors (Wraithguard `cs-ghidra/archive/r56_land_blend.md`), and Wraithguard's page
   now draws it so; the fade stays as the rule for where grass may stand. Gardenfell changes as patches are approved
   (Static, 2026-12-22).
 - `patches/0042-no-land-texture-fallback.patch`: takes out what 0037 had left of the old fall back down the load order
   (`ltex_for_with(.., true)`), which Morrowind.exe never does; only a viewer switch used it, and that is gone too. An
   index its plugin has no LTEX for draws the default land texture, always; `ltex_misses` still lists those lands.
-  Evidence: Wraithguard's `cs-ghidra/r45_ltex.md`. Static approved it (2026-12-22). Test: `tests/ltex.rs`, updated.
+  Evidence: Wraithguard's `cs-ghidra/archive/r45_ltex.md`. Static approved it (2026-12-22). Test: `tests/ltex.rs`, updated.
 - `patches/0043-cellref-lock.patch`: `CellRef::lock` (`RefLock`: the lock level `FLTV`, the key `KNAM` and the trap
   `TNAM`, as the plugin wrote them; none when a reference has none of the three), so Play mode's doors and containers
-  carry their lock in the cell data. Evidence: `loadReference` 0x4de380 (Wraithguard `cs-ghidra/r52_misc.md` 9). Test:
+  carry their lock in the cell data. Evidence: `loadReference` 0x4de380 (Wraithguard `cs-ghidra/archive/r52_misc.md` 9). Test:
   `ui/tests/editor/play_fight.test.js` and `magic.test.js` on the fields. Static approved Gardenfell changes made as
   patches (2026-12-22).
 - `patches/0044-clouds-maximum-percent-and-timescale-clouds.patch`: `ini_json_with` sends each weather's `Clouds Maximum
   Percent` (`cloudsMaxPercent`, 1 when the ini has none) and the `[Weather]` block's `Timescale Clouds`
   (`timing.timescaleClouds`, on for 1 or true), from Morrowind.ini and openmw.cfg's `fallback=Weather_` lines alike, so
   the page can scroll and fade the cloud layers as Morrowind.exe does (`updateClouds` 0x43ec20, `updateCloudLayer`
-  0x43ed00; Wraithguard `cs-ghidra/r52_sky.md` 7). Test: `tests/wraithguard_weather.rs`
+  0x43ed00; Wraithguard `cs-ghidra/archive/r52_sky.md` 7). Test: `tests/wraithguard_weather.rs`
   `clouds_maximum_percent_and_timescale_clouds_are_read`. Static approved Gardenfell changes made as patches (2026-12-22).
 - `patches/0045-nif-replace-mode-and-uv-sets-past-the-end.patch`: a NiTexturingProperty's apply mode REPLACE makes the
   shape unlit and its texture alone (vertex colours unused, white emissive), and a dark, detail, glow or decal map naming
   a UV set past the end takes the shape's last set, not the first. Evidence: 0x6bb200, 0x6b56b0, 0x6b439c (Wraithguard
-  `cs-ghidra/r58_open.md` 28). Test: `tests/detail.rs` `apply_mode_replace_is_the_texture_alone`. Static approved
+  `cs-ghidra/archive/r58_open.md` 28). Test: `tests/detail.rs` `apply_mode_replace_is_the_texture_alone`. Static approved
   Gardenfell changes made as patches (2026-12-22).
 
 ## File hashes (SHA-256)

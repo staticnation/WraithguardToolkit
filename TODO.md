@@ -9,18 +9,18 @@ not kept here, unless it is the only way an item gets closed.
 ## Play mode
 
 Where each part stands and what is open: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 2. `cs-ghidra/r50_*`, `r52_*`
-and `r58_menus.md` hold what the game does.
+and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 
-**Player body** (`95_wg_play_body.js`, `cs-ghidra/r62_first_person.md`)
+**Player body** (`95_wg_play_body.js`, `cs-ghidra/archive/r62_first_person.md`)
 - Both bodies play the fight's clips but have not been seen on the real install yet.
 - The arrow on the bow, the camera's own sway with the first-person clip, a carried torch's light and flame, werewolf
   and vampire bodies, the shine of an enchantment.
-- Inventory figure: a first version stands in the inventory with what it wears; left (`cs-ghidra/r63_paper_doll.md`, how in
+- Inventory figure: a first version stands in the inventory with what it wears; left (`cs-ghidra/archive/r63_paper_doll.md`, how in
   its section 8): the game's pose, camera and light, a skeleton's own background shapes, click to take off, drag on to
   wear; and its test.
 - The player has no head before the race menu has run, in the world and in the picture.
 
-**Leveled spawns** (`cs-ghidra/r65_leveled_spawns.md`)
+**Leveled spawns** (`cs-ghidra/archive/r65_leveled_spawns.md`)
 - Not yet run on the real install: read the Log's "spawned ... in ... ms" and "NPCs with leveled items" lines there.
 - A save's own spawns and corpses are not read; a session keeps leveled spawns, not the placed actors' deaths.
 - A merchant's stock is rolled apart from what lies on the merchant's body.
@@ -30,14 +30,15 @@ and `r58_menus.md` hold what the game does.
   whether enemies come at the game's distance; whether bodies stay down after a door is opened.
 - Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors.
 - Mark and Recall: a Morrowind save's own mark is not read; the flash on arriving by an Intervention (`VFX_Summon_end`).
-- Joystick bindings and mouse sensitivity are not read; the game's look speed is mouse counts x sensitivity
-  (`r52_misc.md` 10).
+- Joystick bindings are not read; the view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1);
+  the idle orbit camera after `fVanityDelay` (`cs-ghidra/archive/r45_magic.md` 4.11). The controls' guesses are under
+  "Guesses to confirm or correct in Ghidra (Play's controls)" below.
 
 **HUD, menus and videos**
 - The hand-to-hand icon's path is not read;
   the enchantment mark on a magic item's HUD slot is not drawn.
 - The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
-  prompt on drop; using a potion or ingredient.
+  prompt on drop.
 - Two menus at once (`duet_plans/REVIEW.md` 17): Menu Mode opens under a video, beside the death panel and under a
   MessageBox, and one Esc can close two things.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
@@ -49,8 +50,11 @@ and `r58_menus.md` hold what the game does.
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
 
 **Fight, magic and crime**
-- Stolen goods offered to an enchanting service or taken by a pickpocket; which prison's chest holds the confiscated
-  ones (`r61_stolen_goods.md`).
+- Stolen goods offered to an enchanting service; which prison's chest holds the confiscated ones
+  (`cs-ghidra/archive/r61_stolen_goods.md`).
+- Eating an ingredient and pickpocketing are Play's guesses after OpenMW (`95_wg_play_items.js`); each guess and the
+  address to read for it is under "Guesses to confirm or correct in Ghidra" below.
+- The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
 - Timed Fortify and Drain effects of spells and items (but Absorb's and Strength's), and the vitals an attribute raised
   by worn things would raise.
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
@@ -61,14 +65,29 @@ and `r58_menus.md` hold what the game does.
 **Dialogue, factions and services**
 - The Spellmaking, Enchanting and Companion Share windows.
 - Whether intimidate or taunt start combat on the spot.
-- Whether a quest index has an entry before the journal notice shows (`r14.md` 4).
-- Macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); rank requirements in the stats window.
+- Whether a quest index has an entry before the journal notice shows (`cs-ghidra/archive/r14.md` 4).
+- Rank requirements in the stats window.
 - Guild commands: check in the game how one without an ID picks the faction (ours: the speaker's), the expulsion
   message, and RaiseRank and LowerRank on NPCs.
 - The player's skills beyond the start form's three start at 30.
 - Voice: the Intruder and Thief triggers, a head under water, voice x master volume; the head does not move its mouth
   (the engine does not send its Talk Start and Talk Stop keys).
-- The player's starting topic list (`r52_dialogue.md` 6).
+- The topics a save knows are not read (each game starts with none); whether a new game's start adds any is unread
+  (`cs-ghidra/archive/r52_dialogue.md` 6).
+- Guesses in Play's faction conditions to confirm or correct in Ghidra (`editcore/src/dialogue_game.rs`; the filter's
+  function cases in `DialogueInfo::filter` 0x4b0190, the disposition in `NPC::getDisposition` 0x4da330):
+  - A faction the player joined that has no entry in the speaker's faction's reaction list counts as reaction 0
+    (`reaction`, used by Reaction Low and High and the disposition). Read what the reaction lookup returns for a missing
+    faction, and whether such a faction is skipped instead.
+  - The disposition's "lowest reaction toward a joined faction" leaves out factions the player was expelled from, as
+    Reaction Low does (`disposition`, `sorted_standing`). Read whether 0x4da330's fallback loop tests the expelled flag.
+  - Rank Requirement for one not in the faction looks at rank 0's requirements (`rank_requirement`): read whether it is
+    rank 0 or rank 1 ("rank 0 when not joined", `dialogue_and_journal.md`), and the favored-skill count test (open, M).
+  - Rank Requirement compares the sheet's attributes and skills (`95_wg_play_talk.js` `stateFor`, `baseAttributes`,
+    `baseSkills`) as the base values; read which fields the game takes, and check whether Play's sheet includes fortify
+    effects.
+  - When two joined factions tie for the lowest reaction, the disposition takes the first by id; read the order the game
+    walks the player's factions in.
 
 **Character creation**
 - The birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; start spells are tried in id
@@ -84,23 +103,62 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 `viewer-shell/cs-ghidra/`; how to ask it: `viewer-shell/cs-ghidra/METHOD.md`. Facts only, no code taken.
 
 - **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: torch and shield shown only
-  with the off hand free (`r29.md`, once the Preview's NPCs draw weapons). r52's high-confidence findings are applied but
+  with the off hand free (`cs-ghidra/archive/r29.md`, once the Preview's NPCs draw weapons). r52's high-confidence findings are applied but
   for what the sections below still list, and ZNAM's default (`cs-ghidra/PLAN.md` row 13), which waits on two Ghidra
   checks: whether anything in the CS calls 0x547bb0 from a dialog, and whether Morrowind.exe's 0x4de380 reads a
   plugin's ZNAM as well as a save's.
-- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/r40_mcp_a.md`, `r40_mcp_b.md`, `r40_mcp_d.md`), left: 134's NPC
+- **Guesses to confirm or correct in Ghidra (Play's items and pickpocketing).** Each is in the code until its read:
+  - Eating an ingredient (`95_wg_play_items.js` `eat`): its first effect only; a d100 over (Alchemy + 0.2 Intelligence +
+    0.1 Luck) x the fatigue term has no effect; the duration and magnitude from the roll and the effect's base cost; used
+    up either way; Alchemy use 1 on success; Play's own "has no effect." message; the sound `Swallow`. Read
+    `game_eatIngredient` 0x5d1ea8 (named in `cs-ghidra/archive/r52_rest_level.md` 4.3, L).
+  - The pickpocket roll (`95_wg_play_items.js` `caught`): 2 x the thief's (Agility x 0.2 + Luck x 0.1 + Sneak) x fatigue
+    term less the victim's with 10 x fPickPocketMod x the stack's value added, floored by Sneak / iPickMinChance and capped
+    at iPickMaxChance (defaults 0.3, 5, 75). Read 0x52afd0 (`GUESS_RollPickpocketSuccess`, `cs-ghidra/archive/r46_mwse.md`;
+    the Code Patch's fix 77 changes it, `cs-ghidra/archive/r40_mcp_a.md`).
+  - The pickpocket window (`95_wg_play_items.js` `close`, `worn`, `move`, `canPick`): a roll with no value as it closes;
+    what the victim wears not offered; things put into the victim's pockets with no roll; no Take All; who can be
+    pickpocketed (a living NPC, not fighting, not down); Sneak use 1 per stack taken. Read the Contents menu's pickpocket
+    branch from `UI_showContentsMenu` 0x5b4220, its pick around 0x5b55ca-0x5b5bd6 and the Sneak use at 0x5b5971.
+  - The pickpocket's witnesses (`73_wg_scripts.js` `commitCrime`): the victim first, then everyone near. Read who fills the
+    list (the Contents menu's `checkAlarmRadius` call 0x5b5869, `cs-ghidra/archive/r48_crimes.md` 1.3).
+  - Drinking from the pack (`95_wg_play_items.js` `drink`): the sound `Drink`. Read which sound the player's drink plays.
+  - A fighter whose hidden target went unnoticed (`73_wg_scripts.js` `hiddenPick`, `actorStep`) stands the step out. Read
+    what `aiActorCombat` 0x559120 does when `selectAttackableHostile` 0x549fb0 finds no target (`cs-ghidra/archive/r52_misc.md` 4).
+- **Guesses to confirm or correct in Ghidra (Play's controls).** Each is in the code until its read:
+  - Next and Previous Weapon and Spell's order (`95_wg_play_quick.js` `weapons`, `magicList`, `cycleWeapon`, `cycleSpell`) is
+    OpenMW's: the weapons carried by name without arrows and bolts, the magic window's list, both wrapping round, a spell
+    chosen but not readied. Read `PlayerNextWeapon` 0x56c090, `PlayerPrevWeapon` 0x56c2a0, `PlayerNextSpell` 0x56c4e0 and
+    `PlayerPrevSpell` 0x56c690: the list walked, what is skipped (thrown, broken, lockpicks), whether the weapon comes to
+    hand.
+  - What a quick key does (`95_wg_play_quick.js` `use`) is OpenMW's: an item worn and a weapon drawn, a book read, a potion
+    or ingredient used, a spell or enchanted item chosen and magic readied. Read `UseQuickKey` 0x6085c0 for each kind, a key
+    with nothing on it, a thing no longer carried, and the 4-slot wait at 0x7d5598; and the quick keys window's own words
+    (Play uses `sQuickMenuTitle`, `sQuickMenuInstruc`, `sQuickMenu1` to `sQuickMenu4`, OpenMW's names).
+  - The registry's mouse values (`viewcore/src/winkeys.rs` `mouse_from_values`) are read as a 4-byte little-endian float of
+    any value type, Mouse Flip Y as a byte. Read `writeRegistrySettings` 0x4293a0 (and its reader near 0x428e68) for the
+    type each is written with.
+  - The swing on a held Toggle POV (`95_wg_play.js` `SWING`, `swingBounds`): 140 taken as the distance across and the height
+    as the camera over the look point; the wheel's step of 25 a notch; the change of view on a tap happening on release.
+    Read the swing's camera code from `setupCameras` 0x566500 and `MobilePlayer_setVanityState` 0x567960 on.
+  - `i1stPersonSneakDelta`'s 10 where the load order sets none (`95_wg_play.js` `sneakDrop`): check the exe's GMST default
+    table.
+  - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
+    turn with the game's on Windows.
+- **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`, `cs-ghidra/archive/r40_mcp_d.md`), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
-  knock-down or a head under water (check against `r40_mcp_d.md`); the meaning of the changes `r40_mcp_d.md` marks M.
-- **Fights between actors** (`cs-ghidra/r42_fight.md`, `r48_guards.md`), left: the crimes the Preview has no layer for
-  (`r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
+  knock-down or a head under water (check against `cs-ghidra/archive/r40_mcp_d.md`); the meaning of the changes `cs-ghidra/archive/r40_mcp_d.md` marks M.
+- **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
+  (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as
-  dismissed and the guard attacks); the sneak roll in the combat's target choice (`r50_stealth.md` 6: how often the game
-  asks is not read). From a Morrowind save, the cells and references the save changed are not read.
-- **The CS's Object Window** (`cs-ghidra/r52_cs.md`, `r49_cs_compare.md` 4). For the Editor to do:
+  dismissed and the guard attacks); in the combat's target choice the other enemies' `isTargetAttackable` (reach and
+  path) is not asked, only the hidden player's sneak roll. From a Morrowind save, the cells and references the save
+  changed are not read.
+- **The CS's Object Window** (`cs-ghidra/archive/r52_cs.md`, `cs-ghidra/archive/r49_cs_compare.md` 4). For the Editor to do:
   - Leveled lists (r52 1): the CS's flags test (bit 3) before a list is sorted, whose meaning is not read.
   - **Decision (Static):** a file dropped from outside `Data Files\Meshes\` makes nothing, as in the CS (a mod
     manager's or OpenMW's data folder included): say if those should still make a record.
-- **The CS's text tables** (`cs-ghidra/r59_text_tables.md`; `editcore/src/texttables.rs`): the Hint Guide (0x44b870,
+- **The CS's text tables** (`cs-ghidra/archive/r59_text_tables.md`; `editcore/src/texttables.rs`): the Hint Guide (0x44b870,
   its format is not read).
 
 ## Security
@@ -135,7 +193,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 ## Creature animation (Preview)
 
 - A filled bone (a base key for a bone the creature's `.kf` leaves out): vanilla leaves such a bone undriven
-  (`cs-ghidra/r19.md`), Wraithguard fills it from the base as OpenMW does. A vanilla switch, if wanted.
+  (`cs-ghidra/archive/r19.md`), Wraithguard fills it from the base as OpenMW does. A vanilla switch, if wanted.
 - Try a Dremora's, a spider's and the magic archer daedra's `.kf` (`cargo run --example kfdump` in
   `gardenfell-nif` shows a `.kf`'s root and keys).
 
@@ -158,18 +216,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - The Preview on a weak GPU: the "reflection: objects" and "objects" passes each on and off, on an Intel UHD;
   the Report's split of the OpenMW Lua round trip on Static's install.
 
-## Scripts against the game (`cs-ghidra/r43_script.md` 5)
+## Scripts against the game (`cs-ghidra/archive/r43_script.md` 5)
 
 - Left of F-03 to F-05: PositionCell into another interior takes the object out of the
   scene only (the Preview shows one cell); an exterior's grid square picking the cell is not modeled; SkipAnim (one frame
   a call, as the game) holds only an actor drawn from its animation pool (the game holds any animated reference for
-  that frame, `r52_anim.md` 6).
+  that frame, `cs-ghidra/archive/r52_anim.md` 6).
 - Attributes and skills of the player outside a save, and creatures' 27 skills: the Preview has no values for them
   (stand-ins and 0, logged). Auto-calculated NPCs have theirs.
 
-## Animation against the game (`cs-ghidra/r44_anim.md`, ranked at its end)
+## Animation against the game (`cs-ghidra/archive/r44_anim.md`, ranked at its end)
 
-- From `cs-ghidra/r52_anim.md`: `WgAI.arrived` (the game's arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
+- From `cs-ghidra/archive/r52_anim.md`: `WgAI.arrived` (the game's arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
   the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
 - Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
   by nothing read.
@@ -181,41 +239,41 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   +0x2f8 / +0x2fc "Talk Start" / "Talk Stop" (r47 3, `setHead` 0x4704b0): `WgBlink` should read those keys from the
   head mesh; the lip-sync level (+0x2ec) driving the talk morph is not modeled.
 
-## Cells against the game (`cs-ghidra/r44_cells.md`, ranked at its end)
+## Cells against the game (`cs-ghidra/archive/r44_cells.md`, ranked at its end)
 
 - Streaming: the game also keeps 25 exterior and 5 interior cells cached and evicts the oldest only when full; the
-  Preview's cell cache does not copy that. The retail INI raises them to 32 and 10 (`r58_open.md` 31).
+  Preview's cell cache does not copy that. The retail INI raises them to 32 and 10 (`cs-ghidra/archive/r58_open.md` 31).
 
-## Magic and the player against the game (`cs-ghidra/r45_magic.md` section 6, `r52_magic.md`)
+## Magic and the player against the game (`cs-ghidra/archive/r45_magic.md` section 6, `cs-ghidra/archive/r52_magic.md`)
 
 - Effects not modeled, by value: Cure Corprus (no Corprus effect; its worsening every 24 hours is r52_magic's). The
   model fade of Invisibility and Chameleon is not drawn (`WgMagic.alpha` has the numbers). Invisibility ending on a
-  pick or probe, an enchanted item's cast, alchemy, repair and recharge (`r52_followups.md` 4: the Preview has none of
+  pick or probe, an enchanted item's cast, alchemy, repair and recharge (`cs-ghidra/archive/r52_followups.md` 4: the Preview has none of
   these actions), and Levitate refused while levitation is disabled (the Preview has no DisableLevitation switch).
-  Lock and Open (`r52_followups.md` 3) do not look at a reference's owner, so Open's trespass is not filed, and any
+  Lock and Open (`cs-ghidra/archive/r52_followups.md` 3) do not look at a reference's owner, so Open's trespass is not filed, and any
   non-actor counts as a door or container.
   A script's `Cast`/`ExplodeSpell` still
   works out only Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others).
 - Reflect and Spell Absorption do not turn away Burden, Feather and the Strength effects (`73_wg_scripts.js`
-  `castSpell`; `cs-ghidra/r58_open.md` 3). Chameleon's alpha limits, 0.25 and the player's 0.75 (7).
-- Formulas read and not in the Preview (`r52_magic.md`; Light and Night Eye: `r46_todo.md` 6): Soultrap's gem choice;
+  `castSpell`; `cs-ghidra/archive/r58_open.md` 3). Chameleon's alpha limits, 0.25 and the player's 0.75 (7).
+- Formulas read and not in the Preview (`cs-ghidra/archive/r52_magic.md`; Light and Night Eye: `cs-ghidra/archive/r46_todo.md` 6): Soultrap's gem choice;
   Vampirism's head; Sun Damage's scale (the Preview has no soul gems or vampires).
 - The player: a jump's fatigue is taken in Play only (outside it the Fatigue slider has no maximum); the Acrobatics uses
   are not counted. A knockdown from a fall is only reported. NPCs neither jump nor take fall damage.
 
-## Decomp coverage next (`cs-ghidra/r42_game.md`, `r45_classes.md`)
+## Decomp coverage next (`cs-ghidra/archive/r42_game.md`, `cs-ghidra/archive/r45_classes.md`)
 
-- Classes: what `r46_classes.md` section 4 lists as not done (some vtable slots at low confidence, the package
+- Classes: what `cs-ghidra/archive/r46_classes.md` section 4 lists as not done (some vtable slots at low confidence, the package
   vtables' slots 1-3, the NPC and Creature instance interfaces, Reference's slot 5-10 overrides).
-- MWSE's names (`cs-ghidra/r47_ida_names.md`): create functions at the 33 MWSE addresses Ghidra has none for.
-- Check: r39_spells.md's "NPC_ record +0xdc list = spells" against r46_classes.md (vtable slot 55, +0xdc, is the AI
+- MWSE's names (`cs-ghidra/archive/r47_ida_names.md`): create functions at the 33 MWSE addresses Ghidra has none for.
+- Check: cs-ghidra/archive/r39_spells.md's "NPC_ record +0xdc list = spells" against cs-ghidra/archive/r46_classes.md (vtable slot 55, +0xdc, is the AI
   package list; the spell list is slot 54): r39 likely meant a field offset. The 34 low-confidence vtable slots left uncreated.
 - Still thin: the script engine's helpers, sky and weather particles, the NetImmerse renderer (0x6c-0x6f), the UI
   (0x58-0x63).
 
-## Sky and weather in the Preview (`cs-ghidra/r43_sky.md`, ranked at its end)
+## Sky and weather in the Preview (`cs-ghidra/archive/r43_sky.md`, ranked at its end)
 
-- Moons (`cs-ghidra/r52_sky.md` 1-2): the arc's frame (the game
+- Moons (`cs-ghidra/archive/r52_sky.md` 1-2): the arc's frame (the game
   turns progress x 180 about X, then Axis Offset about Z; the moon node's start is not read, so the Preview keeps its
   arc from the east), which angle key is which field (M), and the moon-phase script functions.
 - Rain and storms (r52_sky 3-6): the rain's tilt is taken as downwind (the note's sign depends on the matrix convention). Blight's disease roll
@@ -229,9 +287,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
-- AI, wander (`cs-ghidra/r58_open.md` 10): six path failures in a row drop the grid for that actor; the Preview keeps trying.
+- AI, wander (`cs-ghidra/archive/r58_open.md` 10): six path failures in a row drop the grid for that actor; the Preview keeps trying.
 - An arrow with a cast-on-strike enchantment should also go off where it meets the water, area and all
-  (`cs-ghidra/r58_open.md` 16).
+  (`cs-ghidra/archive/r58_open.md` 16).
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,
   BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where (the camera, input and console built-ins
   may change some of their errors). The mods are not in the repo: add their folders to
@@ -242,16 +300,16 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   startKey/stopKey stretch on an actor not drawn from its animation pool, and crossfades on objects that are not live;
   `addVfx`'s bone, its particle texture override, and a one-shot effect's real length (taken down after 2 s).
 - AI (`77_wg_ai.js`): an actor that is not live waits for the scene to be redrawn. Left of the exe's rules
-  (`cs-ghidra/r8.md`, `r9.md`, `r16.md` 1a): the disposition is the record's byte only (the actor's running modifier
+  (`cs-ghidra/archive/r8.md`, `cs-ghidra/archive/r9.md`, `cs-ghidra/archive/r16.md` 1a): the disposition is the record's byte only (the actor's running modifier
   and the player's race, Personality, faction, bounty, disease and drawn-weapon terms need a player the Preview lacks,
-  and SetDisposition/ModDisposition are not run); crimes only as the player's Attack and Killing (`r48_crimes.md`); no werewolf actors (the guard rule reads
+  and SetDisposition/ModDisposition are not run); crimes only as the player's Attack and Killing (`cs-ghidra/archive/r48_crimes.md`); no werewolf actors (the guard rule reads
   PCKnownWerewolf only); actors keep room by a fixed radius, not collision. Pace: nothing sets an actor's sneak
   (ForceSneak is not run), and a flyer moves at its fly pace along the path grid, not in the air. Hello voice: the
   INFO's six condition slots and the player's factions are not evaluated (no dialogue state), and it needs the Editor
   open on an OpenMW setup.
 - MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
   adds the running magic effects).
-- Combat against the exe (`cs-ghidra/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`, smaller: the target choice starts at 4000 units
+- Combat against the exe (`cs-ghidra/archive/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`, smaller: the target choice starts at 4000 units
   and rolls the sneak check for a hidden player every step (`73_wg_scripts.js` / `77_wg_ai.js`).
 
 ## MWScript compiler
@@ -299,7 +357,7 @@ Open questions and Static's decisions, not gaps:
 ## Meshes and distant view
 
 - "Optimize draw order": compare with G7's Blender exporter on the same mesh.
-- The 40 corpus meshes at NIF 4.0.0.0 (patch 0028): the game reads 4.0.0.0 to 4.0.0.2 alike (`cs-ghidra/r19.md`);
+- The 40 corpus meshes at NIF 4.0.0.0 (patch 0028): the game reads 4.0.0.0 to 4.0.0.2 alike (`cs-ghidra/archive/r19.md`);
   run Check meshes on the corpus to see all 40 read, and see what OpenMW does with 4.0.0.0.
 - Check meshes' guess repair (`dbs_meatstick.nif`'s two "Emitter" roots): see the mesh in OpenMW before and after;
   the first root's guess is the one that decides what the game shows.
@@ -318,4 +376,4 @@ Open questions and Static's decisions, not gaps:
 - glam (`viewer-shell/GLAM-PLAN.md`): a benchmark and a test on a
   real skinned fixture (Robin's `fixture/`).
 
-**Dialogue, left on 2026-12-23:** the "all topics" switch belongs in Play's options, not the dialogue window; the pressed colors of links and choices; `AF_SaveTarhielCheck` (AFFresh.esm) wrote its journal entry because `GetPos` of an object in no loaded cell answers 0 (likely; fixed only for objects a script has found once: `73_wg_scripts.js` `target`), and `Disable` on such an object, as the `Startup` script does by the dozen, is lost instead of kept for when its cell loads; clickable words in the journal; the book and scroll sounds; the barter gold's stamp and the window closing after an accepted offer (`r52_services.md` 2).
+**Dialogue, left on 2026-12-23:** the "all topics" switch belongs in Play's options, not the dialogue window; the pressed colors of links and choices; `AF_SaveTarhielCheck` (AFFresh.esm) wrote its journal entry because `GetPos` of an object in no loaded cell answers 0 (likely; fixed only for objects a script has found once: `73_wg_scripts.js` `target`), and `Disable` on such an object, as the `Startup` script does by the dozen, is lost instead of kept for when its cell loads; clickable words in the journal; the book and scroll sounds; the barter gold's stamp and the window closing after an accepted offer (`cs-ghidra/archive/r52_services.md` 2).

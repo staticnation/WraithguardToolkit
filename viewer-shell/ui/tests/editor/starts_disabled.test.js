@@ -1,4 +1,4 @@
-/* References with ZNAM (a save's disabled flag, cs-ghidra/r41_cs.md 2, corrected): the engine's flag 8 reaches the
+/* References with ZNAM (a save's disabled flag, cs-ghidra/archive/r41_cs.md 2, corrected): the engine's flag 8 reaches the
    page as `startsDisabled`; with no scripts running the cell leaves them out unless Preview > Scene > "Hide ZNAM
    references" is off; with scripts running they start in the disabled set once (GetDisabled 1), Enable shows them, and switching
    the setting off shows them again but keeps a script's own Disable. */

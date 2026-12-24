@@ -4,7 +4,7 @@
 
 use super::*;
 
-/* ---- videos (cs-ghidra/r50_play_research.md 1) ---------------------------------------------
+/* ---- videos (cs-ghidra/archive/r50_play_research.md 1) ---------------------------------------------
 
    The page asks what there is (`video_list`, with Morrowind.ini's names for the logos and the
    intro), opens one (`video_open`) and then takes its frames in order, a few at a time
@@ -238,7 +238,7 @@ pub(super) fn video_close(id: u32) -> Result<(), String> {
     Ok(())
 }
 
-/* ---- the load screens' pictures (cs-ghidra/r50_play_research.md 2.1) ------------------------
+/* ---- the load screens' pictures (cs-ghidra/archive/r50_play_research.md 2.1) ------------------------
 
    `LoadScreenManager::initLoadScreens` lists `Data Files\Splash\*.tga` with FindFirstFile: the loose
    files in that folder only, no archive and no folder under it. Over the data folders a later

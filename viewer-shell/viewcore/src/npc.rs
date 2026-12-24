@@ -56,7 +56,7 @@ pub struct NpcOpts {
     pub worn: Option<Vec<String>>,
     /// Who it is, in place of the record's: Play's character (`look`).
     pub look: Option<Look>,
-    /// Its body for the first person (`first`, after `look`; cs-ghidra/r62_first_person.md): the `.1st` skeleton and
+    /// Its body for the first person (`first`, after `look`; cs-ghidra/archive/r62_first_person.md): the `.1st` skeleton and
     /// animations, the parts [`first_part`] leaves, no race size, and a part [`CAMERA_PART`] at the skeleton's camera.
     pub first: bool,
     /// `roll=<id>*<count>|...`: what its leveled lists gave (Play rolls them, once an actor), in their place ([`rolled_items`]).
@@ -199,7 +199,7 @@ pub struct WearDef {
     pub torch: bool,
     /// A LOCK or PROB record: held as a weapon by Play's character only.
     pub tool: bool,
-    /// Any LIGH record, carriable or not: what the unpatched game's NPCs take out in the dark (cs-ghidra/r33.md).
+    /// Any LIGH record, carriable or not: what the unpatched game's NPCs take out in the dark (cs-ghidra/archive/r33.md).
     pub light: bool,
     /// AODT's or CTDT's type.
     pub kind: u32,
@@ -215,7 +215,7 @@ pub struct WearDef {
     pub radius: f32,
     pub colour: [u8; 3],
     /// WPDT: chop, slash and thrust, each its minimum and maximum (the auto-equip takes the weapon with the highest of
-    /// the three maxima, cs-ghidra/r37.md 3), the speed and the reach.
+    /// the three maxima, cs-ghidra/archive/r37.md 3), the speed and the reach.
     pub attack: [u8; 6],
     pub speed: f32,
     pub reach: f32,
@@ -230,7 +230,7 @@ impl WearDef {
     }
 
     /// Whether a weapon takes both hands or is shot, so the game takes the shield (and any light) off when it is
-    /// equipped (cs-ghidra/r37.md 3): a long blade two-handed (2), the two-handed blunts (4, 5), a spear (6), a battle
+    /// equipped (cs-ghidra/archive/r37.md 3): a long blade two-handed (2), the two-handed blunts (4, 5), a spear (6), a battle
     /// axe (8), a bow (9) and a crossbow (10). The one-handed (0, 1, 3, 7) and thrown (11) keep them.
     pub fn two_handed(&self) -> bool {
         self.weapon && matches!(self.kind, 2 | 4 | 5 | 6 | 8 | 9 | 10)
@@ -284,7 +284,7 @@ pub struct NpcTables {
     /// the earlier one's bolt away.
     pub spell_target: HashMap<String, Option<i32>>,
     /// SPEL, every type but ability: every effect's id, in order. A bolt's speed is the average of their MGEF speeds
-    /// (cs-ghidra/r37.md 1: the unpatched game's SpellProjectile aim, over all the spell's effects, any range).
+    /// (cs-ghidra/archive/r37.md 1: the unpatched game's SpellProjectile aim, over all the spell's effects, any range).
     pub spell_fx: HashMap<String, Vec<i32>>,
     /// MGEF: a magic effect's bolt, by the effect's id (INDX). The later plugin's record replaces the earlier.
     pub mgef: HashMap<i32, Bolt>,
@@ -297,7 +297,7 @@ pub struct NpcTables {
     pub spells: HashMap<String, SpellDef>,
     /// SPEL ids in the order the load order first has them, which the pick for an auto-calculated NPC goes by.
     pub spell_order: Vec<String>,
-    /// ALCH: every potion's value and effects, by lowercased id: what an actor drinks in a fight (cs-ghidra/r40_combat.md 2.6).
+    /// ALCH: every potion's value and effects, by lowercased id: what an actor drinks in a fight (cs-ghidra/archive/r40_combat.md 2.6).
     pub potions: HashMap<String, PotionDef>,
     /// ENCH: a constant-effect enchantment's (ENDT type 3) every effect whole, as `SpellDef::effects` has them; an
     /// enchantment of any other type has none. By lowercased id.
@@ -455,7 +455,7 @@ pub fn wants(tag: Tag) -> bool {
 }
 
 /// A spell's bolt speed, as a multiplier of the bolt speed setting: the average of the MGEF speeds of all its effects
-/// that have an MGEF record (any range), 1 when that is not above 0 (cs-ghidra/r37.md 1: the unpatched game's aim).
+/// that have an MGEF record (any range), 1 when that is not above 0 (cs-ghidra/archive/r37.md 1: the unpatched game's aim).
 pub fn bolt_speed(fx: &[i32], mgef: &HashMap<i32, Bolt>) -> f32 {
     let speeds: Vec<f32> = fx.iter().filter_map(|e| mgef.get(e)).map(|b| b.speed).filter(|v| v.is_finite()).collect();
     let avg = if speeds.is_empty() { 0.0 } else { speeds.iter().sum::<f32>() / speeds.len() as f32 };
@@ -636,7 +636,7 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                     target = Some(id);
                 }
                 // Weakness to Magicka (31) and Resist Magicka (93) too: the actor's resistance a Cast's Burden and Drain
-                // Attribute are resisted by (cs-ghidra/r31.md).
+                // Attribute are resisted by (cs-ghidra/archive/r31.md).
                 if matches!(id, 7 | 8 | 17 | 79 | 31 | 93) {
                     let attr = s.data[3] as i8 as i32;
                     effects.push([id, attr, i32le(s.data, 16), i32le(s.data, 20)]);
@@ -926,7 +926,7 @@ fn is_first(npc: &NpcDef) -> bool {
 }
 
 /// The animation file an NPC stands on, in the game's order (PickNpcAnimationFileName 0x4d5df0,
-/// cs-ghidra/r44_anim.md 3b): the record's own model when it names one, else a beast race's
+/// cs-ghidra/archive/r44_anim.md 3b): the record's own model when it names one, else a beast race's
 /// `base_animKnA.nif`, else `base_anim.nif` or, for a woman, `base_anim_female.nif` (the names the
 /// settings give, [`crate::models::Models::skeleton`]). The game puts a woman's file over the man's
 /// (groups hers lacks come from his); here her file is read alone.
@@ -1028,7 +1028,7 @@ fn is_vampire(npc: &NpcDef) -> bool {
 
 /// [`choose`], and the shield, weapon and torch the NPC carries.
 ///
-/// `worn`: what the game's auto-equip pass leaves on the NPC (the program's `auto_equip`, cs-ghidra/r27.md 2 and r37.md 3:
+/// `worn`: what the game's auto-equip pass leaves on the NPC (the program's `auto_equip`, cs-ghidra/archive/r27.md 2 and cs-ghidra/archive/r37.md 3:
 /// armour by its rating against the NPC's armour skill, clothing by value, the weapon by its best weapon skill and its
 /// strongest attack), passed in as item ids: the NPC is drawn in exactly those. `None` (an auto-calculated NPC, whose
 /// skills the game works out from its class and level): the best item of each slot by rating or value, and the most
@@ -1057,8 +1057,8 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
         if w.tool && worn.is_some() && npc.id.is_empty() && on(item) {
             weapon = weapon.or(Some(w));
         }
-        // The game takes the FIRST light in inventory order (cs-ghidra/r30.md 5), not the best one, and in the unpatched
-        // game a light that cannot be carried too (the Can Carry test is the Morrowind Code Patch's fix 134; r33.md).
+        // The game takes the FIRST light in inventory order (cs-ghidra/archive/r30.md 5), not the best one, and in the unpatched
+        // game a light that cannot be carried too (the Can Carry test is the Morrowind Code Patch's fix 134; cs-ghidra/archive/r33.md).
         if (w.light || w.torch) && torch.is_none() {
             torch = Some(w);
         }
@@ -1079,7 +1079,7 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             *cur = Some(w);
         }
     }
-    // A weapon in both hands, or a bow: the game takes the shield off (r37.md 3).
+    // A weapon in both hands, or a bow: the game takes the shield off (cs-ghidra/archive/r37.md 3).
     if weapon.is_some_and(WearDef::two_handed) {
         best[12] = None;
     }
@@ -1140,7 +1140,7 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
     Kit { chosen, shield: best[12].filter(|w| w.parts.is_empty()), weapon, torch }
 }
 
-/// What a body part becomes in the first person (`setBodyPartForItem` 0x473cb0, cs-ghidra/r62_first_person.md 4): the chest
+/// What a body part becomes in the first person (`setBodyPartForItem` 0x473cb0, cs-ghidra/archive/r62_first_person.md 4): the chest
 /// and the hands are another record, the part's ID with `.1st`; the arms and the shield stay; nothing else shows. `None`:
 /// it is not put on. An empty ID (an item that bares a place) stays one.
 fn first_part(t: &NpcTables, prt: usize, id: &str) -> Option<String> {
@@ -1369,7 +1369,7 @@ mod tests {
         assert_eq!(current.as_slice(), &[2]);
     }
 
-    /* The animation file by race and sex, as PickNpcAnimationFileName has it (cs-ghidra/r44_anim.md 3b): a beast
+    /* The animation file by race and sex, as PickNpcAnimationFileName has it (cs-ghidra/archive/r44_anim.md 3b): a beast
        race (RADT flag 2: Argonian, Khajiit) stands on base_animKnA whatever its sex; a record's own model comes first. */
     #[test]
     fn a_beast_race_stands_on_base_anim_kna() {
@@ -1394,7 +1394,7 @@ mod tests {
         assert_eq!(file(&npc("Argonian", false, "own\\anim.nif")), "own\\anim.nif");
     }
 
-    /// The first person's parts (cs-ghidra/r62_first_person.md 4).
+    /// The first person's parts (cs-ghidra/archive/r62_first_person.md 4).
     #[test]
     fn the_first_person_wears_its_own_chest_and_hands_and_no_head_or_legs() {
         let mut t = NpcTables::default();
@@ -1433,7 +1433,7 @@ mod tests {
         assert!(person_of(&t, "meshes/a.nif").is_none());
     }
 
-    /* What the auto-equip pass and the constant effects need (cs-ghidra/r27.md 2 and 5): an NPC's
+    /* What the auto-equip pass and the constant effects need (cs-ghidra/archive/r27.md 2 and 5): an NPC's
        27 skills from a full NPDT (none from the short, auto-calculated one), a race's abilities, a
        clothing record's flag, and an ability's Burden, Feather, Fortify and Drain effects. */
     #[test]
@@ -1541,7 +1541,7 @@ mod tests {
         collect(&mut raw, *b"WEAP", &rec(&[(b"NAME", b"steel_longsword\0".to_vec()), (b"WPDT", wpdt)]));
         let sw = &raw.tables.wear["steel_longsword"];
         assert_eq!((sw.kind, sw.rank, sw.speed, sw.reach, sw.attack, sw.attack_max(), sw.two_handed()), (1, 80, 1.25, 1.5, [2, 12, 3, 11, 1, 7], 12, false));
-        // The bolt's speed: the average over every effect of the spell that has an MGEF (r37.md 1), 1 when none has one.
+        // The bolt's speed: the average over every effect of the spell that has an MGEF (cs-ghidra/archive/r37.md 1), 1 when none has one.
         assert_eq!(raw.tables.spell_fx["sap"], vec![7, 17, 17, 14]);
         assert_eq!(bolt_speed(&raw.tables.spell_fx["fireball"], &raw.tables.mgef), 1.5, "both Fire Damage");
         assert_eq!(bolt_speed(&[7, 14, 99], &raw.tables.mgef), 1.25, "Burden 1.0 and Fire 1.5; 99 has no MGEF and is not counted");
@@ -1571,7 +1571,7 @@ mod tests {
         assert!(raw.tables.castable["fire_ring"].is_none());
         collect(&mut raw, *b"BOOK", &rec(&[(b"NAME", b"Sc_Fire\0".to_vec()), (b"ENAM", b"cast_ench\0".to_vec())]));
         assert_eq!(raw.tables.scrolls["sc_fire"], "cast_ench");
-        // A potion: ALDT's value and its effects (cs-ghidra/r40_combat.md 2.6); not an item to wear.
+        // A potion: ALDT's value and its effects (cs-ghidra/archive/r40_combat.md 2.6); not an item to wear.
         let aldt = [0f32.to_le_bytes(), 35i32.to_le_bytes(), 0i32.to_le_bytes()].concat();
         collect(&mut raw, *b"ALCH", &rec(&[(b"NAME", b"P_Restore_Health_S\0".to_vec()), (b"ALDT", aldt), (b"ENAM", effect(75, -1, 10, 20))]));
         assert_eq!(raw.tables.potions["p_restore_health_s"], PotionDef { value: 35, effects: vec![[75, 0, -1, 0, 0, 0, 10, 20]] });
@@ -1715,7 +1715,7 @@ mod tests {
         let light = |rank| WearDef { torch: true, light: true, rank, model: "l\\t.nif".into(), ..Default::default() };
         t.wear.insert("weak".into(), light(1));
         t.wear.insert("strong".into(), light(50));
-        // A light that cannot be carried: the unpatched game takes it all the same (r33.md).
+        // A light that cannot be carried: the unpatched game takes it all the same (cs-ghidra/archive/r33.md).
         t.wear.insert("lamp".into(), WearDef { light: true, rank: 7, model: "l\\lamp.nif".into(), ..Default::default() });
         t.wear.insert("shield".into(), WearDef { armor: true, kind: 0, rank: 5, model: "a\\s.nif".into(), ..Default::default() });
         let npc = |items: &[&str]| NpcDef { items: items.iter().map(|i| (1, i.to_string())).collect(), ..Default::default() };
@@ -1726,7 +1726,7 @@ mod tests {
         assert_eq!(first(&["lamp", "weak"]), Some(7), "a non-carry light first: taken");
     }
 
-    /// What the auto-equip pass leaves worn is what is drawn (r37.md 3), and a weapon in both hands, a bow or a crossbow
+    /// What the auto-equip pass leaves worn is what is drawn (cs-ghidra/archive/r37.md 3), and a weapon in both hands, a bow or a crossbow
     /// takes the shield off, with the pass or without.
     #[test]
     fn the_kit_is_what_the_pass_leaves_and_a_two_handed_weapon_drops_the_shield() {

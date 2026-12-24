@@ -1,4 +1,4 @@
-/* The Construction Set's clipboard keys (r3.md q4). Ctrl+C copies every selected reference (a Ctrl+click
+/* The Construction Set's clipboard keys (cs-ghidra/archive/r3.md q4). Ctrl+C copies every selected reference (a Ctrl+click
    group or a box); Ctrl+V pastes all of them in front of the camera, Ctrl+Shift+V the first only, Ctrl+D
    copies and pastes the first; the Quick Menu keeps paste in place. A group keeps its places from each
    other; it goes in as one change

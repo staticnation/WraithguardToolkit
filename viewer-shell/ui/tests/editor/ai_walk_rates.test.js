@@ -32,7 +32,7 @@ module.exports = async (t) => {
 
   // ---- the rate is in steps of 0.05.
   t.ok(W.playRate('m', 'walkforward', 150) === 1.25 && W.playRate('m', 'WalkForward', 140) === 1.15 && W.playRate('m', 'WalkForward', 141) === 1.2 && W.playRate('m', 'WalkForward', 100) === 0.85 && W.playRate('m', 'WalkForward', 1000) === 8.35 && W.playRate('m', 'WalkForward', 5000) === 10 && W.playRate('m', 'Idle', 150) === 1,
-    'rates in steps of 0.05, clamped to 10 as the game (r44_anim.md 1e), 1 for a group that does not travel: ' + [150, 140, 141, 100, 1000, 5000].map(p => W.playRate('m', 'WalkForward', p)));
+    'rates in steps of 0.05, clamped to 10 as the game (cs-ghidra/archive/r44_anim.md 1e), 1 for a group that does not travel: ' + [150, 140, 141, 100, 1000, 5000].map(p => W.playRate('m', 'WalkForward', p)));
   const rates = new Set(); for (let p = 195; p <= 285; p += 0.5) rates.add(W.playRate('m', 'WalkForward', p));
   t.ok(rates.size <= 20, 'a town\'s paces (195 to 285) are ' + rates.size + ' meshes, not the ~90 two decimals asked for');
   t.ok([...rates].every(r => Math.abs(r * 20 - Math.round(r * 20)) < 1e-9), 'each on the grid');
@@ -48,7 +48,7 @@ module.exports = async (t) => {
     'stretch: race weight times the reference\'s scale; a creature and an unknown actor 1: ' + [W.stretch('nord'), W.stretch('mudcrab'), W.stretch('nobody')]);
   S.actors.delete('nord'); S.inst.delete('nord'); S.actors.delete('mudcrab');
 
-  // ---- the game's rate (r44_anim.md 1e, 0x540a90): which groups scale, the sidestep's 0.75, the clamp, the follower.
+  // ---- the game's rate (cs-ghidra/archive/r44_anim.md 1e, 0x540a90): which groups scale, the sidestep's 0.75, the clamp, the follower.
   t.ok(W.rateKind('WalkForward') === 'move' && W.rateKind('RunLeft1h') === 'move' && W.rateKind('SneakBack2w') === 'move' && W.rateKind('SwimRunForward') === 'move' && W.rateKind('Jumphh') === 'move'
     && W.rateKind('TurnLeft') === 'turn' && W.rateKind('SwimTurnRight') === 'turn' && W.rateKind('TurnRight2c') === 'turn' && W.rateKind('SpellTurnLeft') === ''
     && W.rateKind('WeaponOneHand') === 'weapon' && W.rateKind('Crossbow') === 'weapon' && W.rateKind('HandToHand') === '' && W.rateKind('Idle1h') === '' && W.rateKind('SpellCast') === '' && W.rateKind('Death1') === '',

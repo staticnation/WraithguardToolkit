@@ -442,7 +442,7 @@ pub(super) struct RefRow {
     pub(super) pos: [f32; 3],
     pub(super) plugin: String,
     pub(super) owner: String,
-    /// Its `ZNAM`: a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/r41_cs.md` 2, corrected).
+    /// Its `ZNAM`: a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/archive/r41_cs.md` 2, corrected).
     pub(super) disabled: bool,
 }
 

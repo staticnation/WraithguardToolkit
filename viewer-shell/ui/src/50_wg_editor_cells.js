@@ -176,7 +176,7 @@ Object.assign(WgEditor, {
     const refCell=r.refCell||'', cellPlugins=r.plugins||null;
     const nm=this.part('edCellName'); if(nm) nm.textContent=(r.name||cell)+' - '+this.refs.length+' references';
     // The Construction Set's columns, Ownership among them (an NPC, or a faction and rank).
-    // A reference with ZNAM (a save's disabled flag, which the Construction Set cannot set: cs-ghidra/r41_cs.md 2,
+    // A reference with ZNAM (a save's disabled flag, which the Construction Set cannot set: cs-ghidra/archive/r41_cs.md 2,
     // corrected) is greyed and says so: Morrowind.exe starts it disabled, OpenMW stops reading the cell's references there.
     const refRows=this.refs.map((x,i)=>{
       const ic=this.ICONS[x[2]]||'';

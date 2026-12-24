@@ -30,7 +30,7 @@
 //! cell (MVRF/CNDT) and a later plugin C has a plain record for it in the home cell. The
 //! Construction Set and Morrowind.exe save the move in the home cell's record and carry every move
 //! out only after all plugins have loaded, so C's record always finds the same reference, wherever
-//! B moved it, and applies to it (`cs-ghidra/r5.md`, question 1): one reference, in B's cell, with
+//! B moved it, and applies to it (`cs-ghidra/archive/r5.md`, question 1): one reference, in B's cell, with
 //! C's fields. There is no distance or interior rule.
 
 /// The plugin a reference's master index names, read in the plugin it is in: `0` the
@@ -89,7 +89,7 @@ pub struct Standing {
 /// before `at` that has it (`has[i]`), `None` when none does. A later reference record keeps
 /// the earlier position, rotation and scale when it has no DATA or XSCL: the reused reference
 /// is never reset in those, only its extra data is cleared and the record's own subrecords
-/// are applied (`cs-ghidra/r13.md` section 1; Construction Set `FUN_005369f0`, Morrowind.exe
+/// are applied (`cs-ghidra/archive/r13.md` section 1; Construction Set `FUN_005369f0`, Morrowind.exe
 /// `FUN_004de380`). So a scale of 1, which the Construction Set never writes, cannot undo an
 /// earlier plugin's scale.
 pub fn inherited_from(has: &[bool], at: usize) -> Option<usize> {

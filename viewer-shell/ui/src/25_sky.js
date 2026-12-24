@@ -16,7 +16,7 @@
    in 06_gl.js are a port of MGE's formulas fed from here. Nothing in it touches where
    grass goes.
 
-   The interpolation is the game's own (Morrowind.exe, cs-ghidra/r20.md): night → sunrise
+   The interpolation is the game's own (Morrowind.exe, cs-ghidra/archive/r20.md): night → sunrise
    colour → day → sunset colour → night, with each of the four colour kinds (sky, fog,
    ambient, sun) having its own pre/post times. The sunrise window runs from Sunrise Time
    minus pre to Sunrise Time plus Sunrise Duration plus post; the first half of it fades
@@ -144,7 +144,7 @@ const Sky={
       scatter: Object.assign({}, this.DEFAULT_SCATTER),
       // How fast the cloud sheet drifts (the ini's `Cloud Speed`).
       cloudSpeed: (ini && ini.cloudSpeed!=null)? +ini.cloudSpeed : 1,
-      // How far into a change its clouds are fully in (the ini's `Clouds Maximum Percent`; r52_sky.md 7).
+      // How far into a change its clouds are fully in (the ini's `Clouds Maximum Percent`; cs-ghidra/archive/r52_sky.md 7).
       cloudsMaxPercent: (ini && ini.cloudsMaxPercent!=null && isFinite(ini.cloudsMaxPercent))? +ini.cloudsMaxPercent : 1,
     };
     void dflt;
@@ -183,9 +183,9 @@ const Sky={
       fogDepthChangeSpeed: g('fogDepthChangeSpeed',1), sunGlareFaderMax: g('sunGlareFaderMax',0.8),
       sunGlareFaderAngleMax: g('sunGlareFaderAngleMax',15),   // degrees (r27 item 3; ini default 15)
       sunGlareFaderColor: this._glareColor(t.sunGlareFaderColor),
-      precipGravity: g('precipGravity',300),   // the rain's fall, units a second: the code default (cs-ghidra/r52_sky.md 6)
+      precipGravity: g('precipGravity',300),   // the rain's fall, units a second: the code default (cs-ghidra/archive/r52_sky.md 6)
       snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
-      timescaleClouds: t.timescaleClouds===true || t.timescaleClouds===1,   // the clouds scroll by game hours (r52_sky.md 7)
+      timescaleClouds: t.timescaleClouds===true || t.timescaleClouds===1,   // the clouds scroll by game hours (cs-ghidra/archive/r52_sky.md 7)
     };
   },
 
@@ -328,7 +328,7 @@ const Sky={
   },
 
   /* =====================================================================================
-     The weather simulation (cs-ghidra/r43_sky.md 1). Off by default: the Weather picker's
+     The weather simulation (cs-ghidra/archive/r43_sky.md 1). Off by default: the Weather picker's
      choice stands, as before. With "Weather changes" on (`simulate`) the game's rules run:
      - every region has a current weather, rolled from its REGN chances (the ten signed bytes,
        `rand() % 100` against their running sum; past a total under 100 it keeps its
@@ -346,7 +346,7 @@ const Sky={
   next:null, blend:0,             // the weather fading in, and how far (manager +0x40, +0x170)
   /* Days passed, counted on by the clock crossing midnight. It starts from the scripts'
      DaysPassed global when they have it (a save or a script setting it), else at 1, as a new
-     game writes it (cs-ghidra/r52_sky.md 2). */
+     game writes it (cs-ghidra/archive/r52_sky.md 2). */
   days:1,
   _daysTaken:null,                // the DaysPassed value last taken
   _hourSeen:null, _nextChange:null,
@@ -354,7 +354,7 @@ const Sky={
   playerRegion:null,              // the region `step` last found the player in (null: not yet)
   _snap:true,                     // no current weather yet (game start, an interior): set at once
   rand(){ return Math.random(); },
-  /** Transition Delta's code defaults, used when the ini gives none (cs-ghidra/r52_sky.md 6). */
+  /** Transition Delta's code defaults, used when the ini gives none (cs-ghidra/archive/r52_sky.md 6). */
   TRANSITION_DELTA:{Clear:0.03, Cloudy:0.03, Foggy:0.03, Overcast:0.03, Rain:0.03, Thunderstorm:0.04, Ashstorm:0.035,
                     Blight:0.04, Snow:0.03, Blizzard:0.03},
   /** The weather's index in the game's order (Clear 0 .. Blizzard 9), -1 for none. */
@@ -544,7 +544,7 @@ const Sky={
     return !!k && k===p;
   },
 
-  /* ---- Thunder (UpdateThunderWeather 0x44c760, r43 4; cs-ghidra/r52_sky.md 4) --------------
+  /* ---- Thunder (UpdateThunderWeather 0x44c760, r43 4; cs-ghidra/archive/r52_sky.md 4) --------------
      Thunderstorm's own update: while its weight w is at least Thunder Threshold, each frame
      a strike when rand01 <= 0.2 x w x Thunder Frequency x dt. A strike picks one of the n
      thunder sounds the setup has, sound i (from 0), and adds (n - i) / n to the flash level
@@ -585,7 +585,7 @@ const Sky={
     if(typeof WgSound==='object' && WgSound.thunder && WgSound.place && WgSound.place.on) WgSound.thunder(name, i);
   },
 
-  /* ---- Wind (cs-ghidra/r52_sky.md 3) ------------------------------------------------------
+  /* ---- Wind (cs-ghidra/archive/r52_sky.md 3) ------------------------------------------------------
      Each weather's base speed is min(Wind Speed x 8, 70). Each frame its stored speed (the
      base when none) moves by (rand - 0.5) x k x base, and the step is kept only while the result
      stays strictly between base / 2 and 2 x base: k is 0.5 for rain and thunder, 1 for the
@@ -619,7 +619,7 @@ const Sky={
     return v;
   },
 
-  /* ---- Weather loop sounds (cs-ghidra/r52_sky.md 5), for 63_wg_sound.js -------------------
+  /* ---- Weather loop sounds (cs-ghidra/archive/r52_sky.md 5), for 63_wg_sound.js -------------------
      Each weather in the blend: its ambient loop at volume x w, playing from w >= 0.05 and
      stopped below; a rain weather's rain loop at volume x (w - Rain Threshold) /
      (1 - Threshold), clamped to 0..1, or x w while both sides of a change are rain or thunder.
@@ -689,7 +689,7 @@ const Sky={
     return w>=T? (w-T)/(1-T) : 0;
   },
 
-  /* ---- The moons (r43 3: [Moons], LoadMoonsFromIni 0x43ce50; cs-ghidra/r52_sky.md 1, Moon::update 0x444e20) --------
+  /* ---- The moons (r43 3: [Moons], LoadMoonsFromIni 0x43ce50; cs-ghidra/archive/r52_sky.md 1, Moon::update 0x444e20) --------
      One clock for both: phase day = (floor(DaysPassed) + 16) % 24, three days a phase. The
      textures by phase day, from 0: one_wan, new, one_wax, half_wax, three_wax, full,
      three_wan, half_wan (r52 1). After the first frame a moon takes a new phase day (its rise
@@ -800,14 +800,14 @@ const Sky={
     return O.k;
   },
 
-  /** The incoming cloud layer's opacity t into a change (`updateCloudLayer` 0x43ed00, r52_sky.md 7):
+  /** The incoming cloud layer's opacity t into a change (`updateCloudLayer` 0x43ed00, cs-ghidra/archive/r52_sky.md 7):
    *  min(t / its Clouds Maximum Percent, 1); the current layer's is 1 minus that. */
   cloudOpacity(t, maxPercent){
     t=Math.max(0, Math.min(1, +t||0));
     const m=+maxPercent;
     return (m>0 && isFinite(m))? Math.min(1, t/m) : (t>0? 1 : 0);
   },
-  /** One frame of the two cloud layers' scroll (`updateClouds` 0x43ec20, r52_sky.md 7). `st` holds the layers' V
+  /** One frame of the two cloud layers' scroll (`updateClouds` 0x43ec20, cs-ghidra/archive/r52_sky.md 7). `st` holds the layers' V
    *  ({v0, v1, w0, w1, hour}: the current and incoming layers and the weather each shows); `now` is `at()`'s answer,
    *  `dt` real seconds, `hour` the game hour, `pace` the Time slider's (1 at the game's own pace). Each second a layer's
    *  V grows by 0.005 x its weather's Cloud Speed x 0.5; with the ini's Timescale Clouds, by game hours passed x
@@ -842,7 +842,7 @@ const Sky={
   },
 
   /** Everything the frame needs at one hour: the current weather's, blended with the one
-      fading in (cs-ghidra/r43_sky.md 1: every colour, the fog and the Glare View a linear
+      fading in (cs-ghidra/archive/r43_sky.md 1: every colour, the fog and the Glare View a linear
       blend, current x (1 - blend) and next x blend), and the moons. */
   at(hour){
     hour = ((hour%24)+24)%24;
@@ -854,7 +854,7 @@ const Sky={
       for(const k of ['sky','fog','ambient','sun','sunDisc']) a[k]=LC(a[k],b[k]);
       for(const k of ['sunVis','sunGlare','stars','glare']) a[k]=L(a[k],b[k]);
       /* The clouds are two layers, each at its own weather's Cloud Speed; the incoming one's opacity is
-         min(t / its Clouds Maximum Percent, 1) and the current one's 1 minus that (r52_sky.md 7). */
+         min(t / its Clouds Maximum Percent, 1) and the current one's 1 minus that (cs-ghidra/archive/r52_sky.md 7). */
       a.cloudNext=b.cloud; a.cloudSpeedNext=b.cloudSpeed; a.cloudBlend=this.cloudOpacity(t, b.cloudsMaxPercent);
     }
     a.next=(nx && t>0)? nx : null; a.blend=a.next? t : 0;

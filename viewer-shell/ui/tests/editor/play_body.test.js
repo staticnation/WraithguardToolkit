@@ -1,4 +1,4 @@
-/* The player's own bodies in Play (src/95_wg_play_body.js; cs-ghidra/r62_first_person.md): their names for the engine, the
+/* The player's own bodies in Play (src/95_wg_play_body.js; cs-ghidra/archive/r62_first_person.md): their names for the engine, the
    group the legs play, the fight's clip times in another clip, and one body shown at a time. */
 'use strict';
 const { page } = require('./harness');

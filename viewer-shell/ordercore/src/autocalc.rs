@@ -1,6 +1,6 @@
 //! An auto-calculated NPC's numbers, which its record does not store: what the game works out
 //! from the race, sex, class and level (`NPCBase::calcActorAutoSpells` 0x4d78f0;
-//! `cs-ghidra/r52_services.md` 11). Plain numbers in and out, so that the Editor's services
+//! `cs-ghidra/archive/r52_services.md` 11). Plain numbers in and out, so that the Editor's services
 //! (`editcore::play_services`) and the viewer's scene (`viewcore`: the fight, the AI, the
 //! auto-equip pass) work them out in one place.
 
@@ -167,7 +167,7 @@ impl SpellRules {
 /// The skill each school is cast with, in the schools' order.
 const SCHOOL_SKILL: [usize; 6] = [11, 13, 10, 12, 14, 15];
 
-/// The spells the game gives an auto-calculated NPC (`calcActorAutoSpells` 0x4d78f0; `cs-ghidra/r52_services.md` 11), as
+/// The spells the game gives an auto-calculated NPC (`calcActorAutoSpells` 0x4d78f0; `cs-ghidra/archive/r52_services.md` 11), as
 /// places in `spells`, which are in the order the load order first has them. They take the place of the record's own.
 /// `school` is an effect's school (0..6) and base cost by its id (MGEF); `has` whether the race gives the spell already.
 ///

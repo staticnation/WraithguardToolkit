@@ -1,4 +1,4 @@
-//! The Construction Set's "Test/Fix all path grids" (`cs-ghidra/r3.md` question 5, `r2_load_prefs.md`
+//! The Construction Set's "Test/Fix all path grids" (`cs-ghidra/archive/r3.md` question 5, `cs-ghidra/archive/r2_load_prefs.md`
 //! question 6): every cell's path grid in the load order's final state - each cell's winning PGRD, the
 //! patch's changes over it - given the Construction Set's "Fix invalid points" (`verify::fix_path_grid`, the
 //! rules Verify's report shares), exterior against the winning LAND's heights, interior against its winning

@@ -500,6 +500,7 @@ const WgPlayLua={
   async use(id){
     const S=this.S(), A=this.player(), M=WgMenus, r=M.item(id); if(!A || !(Math.abs(A.items.get(id)|0)>0)) return;
     if(M.slotOf(r)) M.equip(id);
+    else if((r.t==='ALCH' || r.t==='INGR') && typeof WgPlayItems==='object'){ if(r.t==='INGR' || WgPlayItems.potionDef(id)) WgPlayItems.use(id); else WgLua.say('', 'skip', 'UseItem: '+id+' has no effects Play knows'); }   // drunk or eaten as from the pack (95_wg_play_items.js)
     else if(r.t==='ALCH'){
       if(!S.potionDefs.has(id)) try{ const got=S.readScene(unpackTables(await Engine.bytes('scene_scripts', {ids:[id]}))); for(const m of ['potionDefs', 'mgefInfo']) for(const [k, x] of Object.entries(got[m]||{})) S[m].set(m==='mgefInfo'? +k : k, x); }catch(_){}
       WgCombat.drink(S, A, id); M.encumber(A);

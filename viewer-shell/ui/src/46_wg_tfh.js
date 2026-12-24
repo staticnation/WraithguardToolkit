@@ -153,7 +153,7 @@ const Tfh={
     if(rd.owner) own.push(row('Owner', [id('NPC_', rd.owner), rd.ownerName? ' '+rd.ownerName : null]));
     if(rd.faction) own.push(row('Faction owner', [id('FACT', rd.faction), rd.rank!=null && rd.rank>=0? [' ',wgEl('span',{class:'from'},'rank '+rd.rank+' and up may take it')] : null]));
     if(rd.ownerGlobal) own.push(row('Owned while', [id('GLOB', rd.ownerGlobal), ' ', wgEl('span',{class:'from'},'is 0 (a rented bed, a gift)')]));
-    // The game's rule (cs-ghidra/r44_cells.md, FLTV and KNAM): above 0 is locked at that level; 0 or below is unlocked
+    // The game's rule (cs-ghidra/archive/r44_cells.md, FLTV and KNAM): above 0 is locked at that level; 0 or below is unlocked
     // with the level kept as its size; 0x7fffffff is read as 0; and a key that names a record locks it whatever the
     // level. A lock that is not a number reads as level 0, never NaN.
     if(rd.lock!=null){
@@ -167,7 +167,7 @@ const Tfh={
     if(rd.charge!=null) own.push(row('Charge', String(rd.charge)));
     if(rd.uses!=null) own.push(row('Health / uses', String(rd.uses)));
     if(rd.count!=null && rd.count!==1) own.push(row('Count', String(rd.count)));
-    // UNAM, which the Construction Set writes and honors; the game's loader skips it (cs-ghidra/r44_cells.md).
+    // UNAM, which the Construction Set writes and honors; the game's loader skips it (cs-ghidra/archive/r44_cells.md).
     if(rd.blocked) own.push(row('Blocked', ['yes ', wgEl('span',{class:'from'},'(Construction Set only; the game does not read it)')]));
     const actor=b.tag==='NPC_'||b.tag==='CREA';
     const base=[];

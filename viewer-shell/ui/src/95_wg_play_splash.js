@@ -1,7 +1,7 @@
 /* =====================================================================================
    Wraithguard: Play's load screens (PLAY_PLAN.md, "Bink video and load screens"). A new game and a
    start from a save show a picture from the install's `Data Files\Splash` behind the loading bar, as
-   the game does (cs-ghidra/r50_play_research.md 2):
+   the game does (cs-ghidra/archive/r50_play_research.md 2):
    - only for a new game, loading a save and starting up: a door or travel keeps the fade and the bar
      alone (2.4);
    - a random loose `.tga` of `Splash` (the program lists them, `splash_list`; archives are not searched),

@@ -1,6 +1,6 @@
 /* Play's character creation (src/95_wg_play_chargen.js, PLAY_PLAN.md P4): the class quiz's scoring
-   (cs-ghidra/r50_play_research.md 3.4), the numbers a new character gets (3.3), the Morrowind.ini questions and the
-   menus' element names (r46_tables.md Table A), driven through the menus. */
+   (cs-ghidra/archive/r50_play_research.md 3.4), the numbers a new character gets (3.3), the Morrowind.ini questions and the
+   menus' element names (cs-ghidra/archive/r46_tables.md Table A), driven through the menus. */
 'use strict';
 const { page } = require('./harness');
 

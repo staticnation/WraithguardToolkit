@@ -12,26 +12,26 @@
      points Morrowind's AI walks): A* from the grid point nearest the actor to the one nearest
      where it is going, the exterior cells' grids joined where their points meet across a
      border. With neither, a straight line;
-   - the record's own pace, the exe's (cs-ghidra/r9.md section 1): walk from its Speed by
+   - the record's own pace, the exe's (cs-ghidra/archive/r9.md section 1): walk from its Speed by
      fMinWalkSpeed ... fMaxWalkSpeed (a creature's fMinWalkSpeedCreature ...), run and swim from
      its Athletics (`speeds`); it moves at that pace, the walk or run animation is played at the
      rate that matches it (`playRate`, the game's rate with the clip's speed as its reference:
-     r44_anim.md 1e), not the other way round;
-   - greetings (Morrowind.exe, viewer-shell/cs-ghidra/r8.md): only the player; within Hello x
+     cs-ghidra/archive/r44_anim.md 1e), not the other way round;
+   - greetings (Morrowind.exe, viewer-shell/cs-ghidra/archive/r8.md): only the player; within Hello x
      iGreetDistanceMultiplier units (3D, no disposition), armed once and again only past twice
      that; the actor turns to the player for iGreetDuration seconds, cancelled past
      fGreetDistanceReset; not for a follow, escort or activate package. Its "Hello" Voice line
-     is picked as the exe does (r9.md section 2, `helloPick`: the first INFO of the topic, in its
+     is picked as the exe does (cs-ghidra/archive/r9.md section 2, `helloPick`: the first INFO of the topic, in its
      order, whose filters pass) and played (`hello`, hook `onHello`);
    - fleeing: the exe's flee score against its fight score (`fleeScore`, `fightScore`), at 100
      it runs - to a random pathgrid node, else straight away - until fFleeDistance from its foe;
    - fight start: `fightScore` / `fightStarts` (Fight, the distance and, for an NPC, its
      disposition), at 100 within 7168 units; flee wins when its score is higher; the look once a
-     second (`look`, cs-ghidra/r42_fight.md 1): joining an ally's fight, the guards' rule, the Fight
+     second (`look`, cs-ghidra/archive/r42_fight.md 1): joining an ally's fight, the guards' rule, the Fight
      score against the player's side, the bounty confront and stepping away from a fight within 640;
    - room: a moving actor keeps out of another's;
    - wander: a grid point within the package's distance of where it began, walked to; there,
-     each frame while no idle plays (the game has no AI tick: cs-ghidra/r52_anim.md 4), each
+     each frame while no idle plays (the game has no AI tick: cs-ghidra/archive/r52_anim.md 4), each
      of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its chance), the
      highest roll below its threshold winning (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
      state (`chooseIdle`: crossbow, sneak, swim, spell, then the idle or the weapon's stance);
@@ -42,7 +42,7 @@
    The actors still step rather than glide (the scene is rebuilt a few times a second; TODO,
    The viewer). Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
-/** The AI's game settings with Morrowind.exe's own defaults (viewer-shell/cs-ghidra/r8.md, the
+/** The AI's game settings with Morrowind.exe's own defaults (viewer-shell/cs-ghidra/archive/r8.md, the
  *  exe's GMST table read in Ghidra); the load order's replace them (`game_settings`' `ai`; the
  *  ESM may override some of these, r8 did not verify which). */
 const AI_GMSTS={
@@ -50,26 +50,26 @@ const AI_GMSTS={
   fAIFleeFleeMult:1.0, fAIFleeHealthMult:10.0, fFleeDistance:3000,
   iFightDistanceBase:20, fFightDistanceMultiplier:0.005, fFightDispMult:1.0,
   fIdleChanceMultiplier:1.0,
-  // Movement (r9.md section 1): the exe's defaults; Morrowind.esm sets its own.
+  // Movement (cs-ghidra/archive/r9.md section 1): the exe's defaults; Morrowind.esm sets its own.
   fMinWalkSpeed:150, fMaxWalkSpeed:300, fMinWalkSpeedCreature:5, fMaxWalkSpeedCreature:300,
   fEncumberedMoveEffect:0.75, fBaseRunMultiplier:1.5, fAthleticsRunBonus:1.5,
   fSwimRunBase:0.5, fSwimRunAthleticsMult:0.1,
-  // An NPC's sneak (its walk, and so its run and swim, times this) and the fly pace's range (r9.md 1: 0x4af, 0x3cf, 0x3d0).
+  // An NPC's sneak (its walk, and so its run and swim, times this) and the fly pace's range (cs-ghidra/archive/r9.md 1: 0x4af, 0x3cf, 0x3d0).
   fSneakSpeedMultiplier:0.5, fMinFlySpeed:5, fMaxFlySpeed:300,
-  // The sneak roll (r50_stealth.md 1, `sneakNoticed`) and the fall distance `canReach` stands within: the exe's own defaults.
+  // The sneak roll (cs-ghidra/archive/r50_stealth.md 1, `sneakNoticed`) and the fall distance `canReach` stands within: the exe's own defaults.
   fSneakDistanceBase:0.5, fSneakDistanceMultiplier:0.0005, fSneakViewMult:1.5, fSneakNoViewMult:0.5, fSneakSkillMult:1, fSneakBootMult:-0.5, fFallDamageDistanceMin:300,
   // Play's player in a fight (95_wg_play_fight.js): the critical strike, the difficulty, the reach's cone.
   fCombatCriticalStrikeMult:4, fDifficultyMult:5, fCombatAngleXY:60, fCombatAngleZ:60,
-  // r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
+  // cs-ghidra/archive/r16.md: capacity is fEncumbranceStrMult x Strength; iWereWolfFightMod adds to an NPC's fight score against a werewolf.
   fEncumbranceStrMult:5, iWereWolfFightMod:100,
-  // A low-level NPC's flee from a werewolf (r16.md 1c, r42_fight.md 2.1) and the bounty confront (r42_fight.md 1.2).
+  // A low-level NPC's flee from a werewolf (cs-ghidra/archive/r16.md 1c, cs-ghidra/archive/r42_fight.md 2.1) and the bounty confront (cs-ghidra/archive/r42_fight.md 1.2).
   iWereWolfFleeMod:100, iWereWolfLevelToAttack:20, iCrimeThreshold:100, iCrimeThresholdMultiplier:10,
-  // A werewolf's run plays faster by this (the animation rate only, r9.md 1; the Preview has no werewolf actors yet).
+  // A werewolf's run plays faster by this (the animation rate only, cs-ghidra/archive/r9.md 1; the Preview has no werewolf actors yet).
   fWereWolfRunMult:1.5,
-  // Head tracking's range and its factor indoors, and how deep an actor stands to swim (r9.md; the unpatched exe's
-  // defaults, checked in /Morrowind.Original.exe's GMST table, r36.md).
+  // Head tracking's range and its factor indoors, and how deep an actor stands to swim (cs-ghidra/archive/r9.md; the unpatched exe's
+  // defaults, checked in /Morrowind.Original.exe's GMST table, cs-ghidra/archive/r36.md).
   fMaxHeadTrackDistance:400, fInteriorHeadTrackMult:0.5, fSwimHeightScale:0.9,
-  // A fight (92_wg_combat.js `g`; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults.
+  // A fight (92_wg_combat.js `g`; cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md): the unpatched exe's defaults.
   fFatigueBase:1, fFatigueMult:1, fCombatKODamageMult:2, fCombatArmorMinMult:0.25, fHandtoHandHealthPer:0.1, fFatigueAttackBase:1, fFatigueAttackMult:1, fWeaponFatigueMult:0.2, fKnockDownMult:0.5, iKnockDownOddsBase:25, iKnockDownOddsMult:25, fCombatDistance:128, fHandToHandReach:0.7, fCombatDelayNPC:0.1, fCombatDelayCreature:0.1, fSwingBlockBase:0.5, fSwingBlockMult:0.5, iBlockMinChance:5, iBlockMaxChance:50, fFatigueBlockBase:1, fFatigueBlockMult:1, fWeaponFatigueBlockMult:0.2, fFatigueReturnBase:1.5, fFatigueReturnMult:1, fEndFatigueMult:0.01,
   // The rest a fight reads (92_wg_combat.js `GS`, the exe's defaults): wear, shots, casts, the choice of an attack, recharging.
   fWeaponDamageMult:0.1, fProjectileMinSpeed:400, fProjectileMaxSpeed:1000, fThrownWeaponMinSpeed:100, fThrownWeaponMaxSpeed:500,
@@ -77,7 +77,7 @@ const AI_GMSTS={
   fEffectCostMult:0.5, fFatigueSpellBase:1, fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000, fCombatInvisoMult:0.2, fElementalShieldMult:0.1,
   fMagicItemRechargePerSecond:0.00277777, fFatigueRunBase:1.5, fFatigueRunMult:1.5,
 };
-/** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/r48_crimes.md 6, read from the exe's GMST
+/** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/archive/r48_crimes.md 6, read from the exe's GMST
  *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
  *  for their readers (`gs.crime`); the engine sends both (commands.rs `AI_GMSTS`), a setting the load order has in place
  *  of the default here. */
@@ -103,7 +103,7 @@ const WgAI={
   /** Why the last Hello voice did not play (empty when it did). */
   helloNote:'',
   /** How far apart two actors keep. The Preview's own number: the exe has no such constant (it
-   *  measures with the actors' bounding boxes; r16.md 1d), so do not call it the game's. */
+   *  measures with the actors' bounding boxes; cs-ghidra/archive/r16.md 1d), so do not call it the game's. */
   ROOM:56,
   /** How far an actor notices another to fight (FUN_00530750). */
   FIGHT_RANGE:7168,
@@ -269,7 +269,7 @@ const WgAI={
 
   /* ---- pace, greetings, fleeing, room --------------------------------------------------- */
 
-  /** An actor's pace in units a second, the exe's (r9.md section 1, over `gs.ai`):
+  /** An actor's pace in units a second, the exe's (cs-ghidra/archive/r9.md section 1, over `gs.ai`):
    *  - NPC walk = fMinWalkSpeed + (fMaxWalkSpeed - fMinWalkSpeed) x Speed/100, times
    *    (1 - fEncumberedMoveEffect x burden/capacity) when `move.burden` and `move.capacity` are
    *    known (capacity may be given as `move.strength`: fEncumbranceStrMult x Strength; the Preview
@@ -277,19 +277,19 @@ const WgAI={
    *    times the race's weight for its sex, `move.weight` (RADT; unknown: 1). The unpatched game's walk
    *    has no race term, but it draws the body scaled by that weight and the steps carry with it, so a
    *    heavier race covers more ground (the Morrowind Code Patch's fix 73 divides by the weight to cancel
-   *    that, which is what r16.md 2 read in a patched exe; cs-ghidra/r33.md);
+   *    that, which is what cs-ghidra/archive/r16.md 2 read in a patched exe; cs-ghidra/archive/r33.md);
    *  - creature walk = fMinWalkSpeedCreature + (fMaxWalkSpeedCreature - fMinWalkSpeedCreature) x Speed/100
    *    (no race weight);
    *  - run = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics/100) x walk (a creature has no Athletics: 0);
    *  - an NPC that sneaks (`A.sneak`; the movement flag's bit 10): its walk x fSneakSpeedMultiplier, and so its run and
-   *    swim too (r9.md 1: the run and swim are worked from that walk). Nothing in the Preview sets `sneak` yet (its
+   *    swim too (cs-ghidra/archive/r9.md 1: the run and swim are worked from that walk). Nothing in the Preview sets `sneak` yet (its
    *    actors do not sneak: ForceSneak is not run), so it is there for a layer that does;
    *  - swim = (fSwimRunBase + fSwimRunAthleticsMult x Athletics/100) x the walk (`swimWalk`) or the run (`swimRun`),
    *    x (1 + Swift Swim/100) (`effect`: the actor's Swift Swim magnitude, 0x5270b0);
    *  - fly (`fly`, FUN_005271f0) = (fMaxFlySpeed - fMinFlySpeed) x (Speed/100 + Levitate/100) + fMinFlySpeed, x the
    *    same encumbrance factor (a creature's too); the one pace of an actor that flies (`flying`: a creature with the
    *    Flies flag, or Levitate on it), run or not, ahead of the swim (the dispatcher 0x53e1a0's order).
-   *  An NPC or creature whose burden is above its capacity (strictly) does not move (r16.md 1e):
+   *  An NPC or creature whose burden is above its capacity (strictly) does not move (cs-ghidra/archive/r16.md 1e):
    *  every pace is 1 and `stopped` is true. Each pace is at least 1, so a pace is never a divisor of 0. */
   speeds(A){
     const g=this.gs.ai, m=(A && A.move)||{speed:50, athletics:30, creature:false};
@@ -321,10 +321,10 @@ const WgAI={
     if(M && typeof M.mag==='function'){ try{ v=Math.max(v, +M.mag(A, name)||0); }catch(_){ } }
     return v;
   },
-  /** Whether an actor moves at its fly pace (the movement flag's bit 13, r9.md 1): a creature with the Flies flag
+  /** Whether an actor moves at its fly pace (the movement flag's bit 13, cs-ghidra/archive/r9.md 1): a creature with the Flies flag
    *  (`flies`, from its record) or one with Levitate on it (`effect`). */
   flying(A){ return !!(A && (A.flies || this.effect(A, 'levitate')>0)); },
-  /** An actor's burden against its capacity (r16.md 4, r27.md 5): capacity = `move.capacity`, else
+  /** An actor's burden against its capacity (cs-ghidra/archive/r16.md 4, cs-ghidra/archive/r27.md 5): capacity = `move.capacity`, else
    *  fEncumbranceStrMult x its current Strength: `move.strength` (the record's) plus `move.strengthMod`
    *  (Fortify less Drain Strength from its abilities), not below 0; burden = `move.burden`, else the sum of
    *  weight x |count| over `move.items` (a Map or [[id, count]]) by `move.itemWeight(id)`, plus
@@ -347,7 +347,7 @@ const WgAI={
     const p=WgScripts.posOf(A.t);
     return w.z-p[2]>(+this.gs.ai.fSwimHeightScale||0.9)*128;
   },
-  /** An NPC's disposition as the AI takes it (the fight score, the Hello filter; r16.md 1a): `A.disp` when something
+  /** An NPC's disposition as the AI takes it (the fight score, the Hello filter; cs-ghidra/archive/r16.md 1a): `A.disp` when something
    *  set it, else its record's stored byte (every NPC record has one, the auto-calculated form too; clamped 0..100 as
    *  the loader does), read once through the engine's `lua_record` (`baseDisposition`) and null until it is in (no
    *  term). The game's own value adds the actor's running modifier and the player's terms (fDispRaceMod for a shared
@@ -377,14 +377,14 @@ const WgAI={
   /** The exe's flee score (FUN_00538d60) against a foe `dist` away: 0 with no flee value, else
    *  iFightDistanceBase - fFightDistanceMultiplier x dist + the value, which is Flee itself from
    *  100 up, else fAIFleeFleeMult x Flee + (1 - health fraction) x fAIFleeHealthMult, or iWereWolfFleeMod
-   *  for `wolf` (an NPC below iWereWolfLevelToAttack whose foe is a werewolf: r42_fight.md 2.1, `wolfFlee`). (A fleer
+   *  for `wolf` (an NPC below iWereWolfLevelToAttack whose foe is a werewolf: cs-ghidra/archive/r42_fight.md 2.1, `wolfFlee`). (A fleer
    *  with Flee 0 drops the flee at once, 2.4 b: the callers test the stat.) */
   fleeScore(flee, hpFrac, dist, wolf){
     const g=this.gs.ai, f=+flee||0;
     const v=f>=100? f : wolf? g.iWereWolfFleeMod : g.fAIFleeFleeMult*f+(1-Math.min(1, Math.max(0, hpFrac)))*g.fAIFleeHealthMult;
     return v===0? 0 : g.iFightDistanceBase-g.fFightDistanceMultiplier*dist+v;
   },
-  /** Whether the werewolf term replaces A's flee value against `foe` (r42_fight.md 2.1): A is an NPC whose level is below
+  /** Whether the werewolf term replaces A's flee value against `foe` (cs-ghidra/archive/r42_fight.md 2.1): A is an NPC whose level is below
    *  iWereWolfLevelToAttack and the foe has the werewolf flag (+0x10 bit 10). The Preview's actors are never werewolves;
    *  the player has the flag when its werewolf form is on (`playerWerewolf`, the Scripts panel's test switch: the
    *  Preview has no transformation). */
@@ -393,20 +393,20 @@ const WgAI={
     const lvl=+A.level || (A.fight && +A.fight.level) || 1;
     return lvl<this.gs.ai.iWereWolfLevelToAttack;
   },
-  /** The exe's fight score against a target `dist` away (FUN_00530a20, r16.md 1c): Fight, plus
+  /** The exe's fight score against a target `dist` away (FUN_00530a20, cs-ghidra/archive/r16.md 1c): Fight, plus
    *  iWereWolfFightMod for an NPC against a werewolf, plus the distance term when that is above 0
    *  (the distance less the vertical separation for a flying or swimming actor), plus
    *  fFightDispMult x (50 - disposition) for an NPC (`disp`: the live disposition, else its base;
    *  unknown is 50, no term). Attacks at 100 (`fightStarts`).
    *  `x` (all optional, all off unless a caller knows them; `fightExtras` makes it):
    *  `invisible` (the target's Invisibility, nonzero) or `chameleon` (its Chameleon, above 74): 0 at once, before the guard
-   *  rule (r27.md 6; the exe's early 100s for an enemy already listed are not modeled, so nothing comes before it);
-   *  the guard rule (r42_fight.md 1.3 rule 4): `guard` (the actor's class id is "guard") against a target in combat
+   *  rule (cs-ghidra/archive/r27.md 6; the exe's early 100s for an enemy already listed are not modeled, so nothing comes before it);
+   *  the guard rule (cs-ghidra/archive/r42_fight.md 1.3 rule 4): `guard` (the actor's class id is "guard") against a target in combat
    *  (`fighting`, its flag bit 16) that is a werewolf (`werewolf`: the player a known werewolf, the Global
    *  `PCKnownWerewolf` nonzero) or a lone aggressor creature (`aggressor`: its group's alert state 1 and a group of one):
    *  100 at once; `werewolf` alone: the fight mod for an NPC; `vertical` (the height between the
    *  two, for a flying or swimming actor).
-   *  `pursuit` (the guard's fourth branch, r48_guards.md 2: the player in combat with a bounty whose arrest was settled,
+   *  `pursuit` (the guard's fourth branch, cs-ghidra/archive/r48_guards.md 2: the player in combat with a bounty whose arrest was settled,
    *  the "bounty suspended" byte, and the guard not itself arresting): 100 as well. */
   fightScore(fight, dist, disp, npc, x){
     const g=this.gs.ai, f=+fight||0; x=x||{};
@@ -426,7 +426,7 @@ const WgAI={
    *  - Against the player: `werewolf` when the Global `PCKnownWerewolf` is nonzero (a known werewolf: that
    *    global, not the form flag), and the player's Invisibility and Chameleon (`playerStatus`).
    *  - Against a creature: `aggressor` when its group's alert state is 1 (it struck first: 73_wg_scripts.js `alertOf`)
-   *    and its group is itself alone (r42_fight.md 1.3 rule 4; r16.md 1c read "its first enemy an NPC and fewer than
+   *    and its group is itself alone (cs-ghidra/archive/r42_fight.md 1.3 rule 4; cs-ghidra/archive/r16.md 1c read "its first enemy an NPC and fewer than
    *    2 enemies" there, r42 is the later reading and is followed). An actor's Invisibility and Chameleon (`hiddenFrom`).
    *  - `vertical`, when given. */
   fightExtras(A, target, vertical){
@@ -439,7 +439,7 @@ const WgAI={
       if(ps.invisible) x.invisible=1;
       if(ps.chameleon>0) x.chameleon=ps.chameleon;
       if(S && this.inCombat(S, {key:'player'})) x.fighting=true;
-      // The guard's crime-pursuit branch (0x530a20, r48_guards.md 2): a bounty, the bounty-suspended byte set (an arrest
+      // The guard's crime-pursuit branch (0x530a20, cs-ghidra/archive/r48_guards.md 2): a bounty, the bounty-suspended byte set (an arrest
       // refused or its talk done), the guard not arresting itself (its flag bit 20, `_arrestBit`) and the character made.
       if(A && A.guard && !A._arrestBit && S && S.bounty && S.bounty()>0 && S.state && S.state.pcBountySuspended) x.pursuit=true;
     }else{
@@ -457,7 +457,7 @@ const WgAI={
     return !!(B.combat || (B.enemies && B.enemies.length));
   },
 
-  /* ---- the look (cs-ghidra/r42_fight.md 1: the scan 0x558bc0 and the reaction chooser 0x530750) ---- */
+  /* ---- the look (cs-ghidra/archive/r42_fight.md 1: the scan 0x558bc0 and the reaction chooser 0x530750) ---- */
   /** What an actor not engaged does on its look, once a second (73_wg_scripts.js `actorStep`): {kind, T, score} or null.
    *  Candidates: the player, then every other living, enabled actor not in its ally group, within 7168 units (the same-cell
    *  test for an interior is left out: the Preview's loaded cells are the scene). For each, in the game's order of
@@ -486,13 +486,13 @@ const WgAI={
     }
     if(!pick) return null;
     // What it picked it must be able to attack (`isTargetAttackable` with no sneak test, 0x5309d2), see (the same line of sight)
-    // and, a player who sneaks or is hidden, notice: the sneak roll (`checkIfDetectedByActor`, 0x5309e9; r50_stealth.md 1).
+    // and, a player who sneaks or is hidden, notice: the sneak roll (`checkIfDetectedByActor`, 0x5309e9; cs-ghidra/archive/r50_stealth.md 1).
     if(typeof S.targetAttackable==='function' && !S.targetAttackable(A, pick.T, false)) return null;
     if(S.los && !S.los(A.t, pick.T)) return null;
     if(pick.T.player && !this.sneakNoticed(S, A, pick.T)) return null;
     return pick;
   },
-  /** The fight's score against T (0x530a20 `MACT::aiActionFightWeighting`, r42_fight.md 1.3), B its state: a hidden
+  /** The fight's score against T (0x530a20 `MACT::aiActionFightWeighting`, cs-ghidra/archive/r42_fight.md 1.3), B its state: a hidden
    *  target 0; an ally of A's in combat with T in its enemy list: 100 (it joins, at any distance); the guard rule
    *  (`fightScore`); then only a target on the player's side (the player, its followers and escorts) is scored, by Fight,
    *  distance and disposition, and only with "fight on sight" on (`fightNear`), and not when its flee would win (the
@@ -515,10 +515,10 @@ const WgAI={
     const sc=this.fightScore((A.rates && A.rates[1])||0, d, this.dispOf(A), npc, x);
     return sc>=100 && !this.flees(A, d, x)? sc : 0;
   },
-  /** The step-away score (0x531d70, `MACT::aiActionLookAtWeighting` in MWSE's IDA names; r42_fight.md 1.4): 100 when A is
+  /** The step-away score (0x531d70, `MACT::aiActionLookAtWeighting` in MWSE's IDA names; cs-ghidra/archive/r42_fight.md 1.4): 100 when A is
    *  not in combat and its idle flag (+0xc0, set as its own fight ended: 73_wg_scripts.js `combatEnd`) is clear, T is seen,
    *  in combat and within 640 units, and A is not in T's enemy list. Its idle flag is the exe's `persistedAIState` (+0xc0,
-   *  r48_guards.md 3); 0x564df0 is `AIPlanner::getActivePackage`, whose own veto is not modeled: an actor with an
+   *  cs-ghidra/archive/r48_guards.md 3); 0x564df0 is `AIPlanner::getActivePackage`, whose own veto is not modeled: an actor with an
    *  unfinished package that is not a Wander, or a Wander with no range as its only package, does not step away
    *  (`packageHolds`); the distance is under 640, not up to it. */
   avoidScore(S, A, B, T, d){
@@ -526,11 +526,11 @@ const WgAI={
     if(this.packageHolds(A)) return 0;
     if(this.hiddenFrom(T.player? T : B) || !this.inCombat(S, T.player? T : B)) return 0;
     if((B.enemies||[]).some(e=>S.sameRef(e, A.t))) return 0;
-    // 0x521b50 / 0x521b60: A in T's ally group, or in its enemy list (r48_guards.md 3), either way no step away.
+    // 0x521b50 / 0x521b60: A in T's ally group, or in its enemy list (cs-ghidra/archive/r48_guards.md 3), either way no step away.
     if(!T.player && S.allies(T).includes(A)) return 0;
     return 100;
   },
-  /** The package veto of the step away (0x564df0 `AIPlanner::getActivePackage`; r48_guards.md 3, read from the disassembly of
+  /** The package veto of the step away (0x564df0 `AIPlanner::getActivePackage`; cs-ghidra/archive/r48_guards.md 3, read from the disassembly of
    *  0x531d70): an active package that is not done and is anything but a Wander holds the actor; a Wander with no distance
    *  holds it only when it is the planner's one package. A finished or missing package does not. */
   packageHolds(A){
@@ -538,8 +538,8 @@ const WgAI={
     if(ai.kind!=='wander') return true;
     return !(ai.range>0) && !(A.packages && A.packages.length>1);
   },
-  /** The bounty confront's score against the player (0x531870, `MACT::aiActionAlarmWeighting`; r42_fight.md 1.2, corrected by
-   *  r48_guards.md 1): a GUARD only (the class id "guard": 0x52d770 is `MACT::isGuard`, not a package test) that is not
+  /** The bounty confront's score against the player (0x531870, `MACT::aiActionAlarmWeighting`; cs-ghidra/archive/r42_fight.md 1.2, corrected by
+   *  cs-ghidra/archive/r48_guards.md 1): a GUARD only (the class id "guard": 0x52d770 is `MACT::isGuard`, not a package test) that is not
    *  knocked down or out, with Alarm, the player not knocked down, seen (Invisibility off, Chameleon under 75), a bounty at
    *  iCrimeThreshold or more (73_wg_scripts.js `bounty`) and the bounty not suspended (`pcBountySuspended`: the player's
    *  byte +0x668, cleared by a crime): Alarm + 0.1 x bounty, counted at 100. */
@@ -552,13 +552,13 @@ const WgAI={
     return sc>=100? sc : 0;
   },
   /** Whether the player is a known werewolf as the AI reads it (`GUESS_IsPlayerWerewolfState` 0x56dd20,
-   *  `MACP::getIsKnownWerewolf` in MWSE's IDA names; r27.md 4): the Global `PCKnownWerewolf` nonzero. */
+   *  `MACP::getIsKnownWerewolf` in MWSE's IDA names; cs-ghidra/archive/r27.md 4): the Global `PCKnownWerewolf` nonzero. */
   playerKnownWerewolf(){
     const S=typeof WgScripts==='object'? WgScripts : null;
     const k=S && S.state && S.state.globals && S.state.globals.get('pcknownwerewolf');
     return !!(k && +k.v!==0);
   },
-  /** The player's werewolf form (its flag word's bit 10, r42_fight.md 2.1-2.2): the Preview has no transformation, so a
+  /** The player's werewolf form (its flag word's bit 10, cs-ghidra/archive/r42_fight.md 2.1-2.2): the Preview has no transformation, so a
    *  test switch in the Scripts panel's game state stands in. Kept in `wg.aiPlayerWerewolf`. */
   _pWolf:null,
   get playerWerewolf(){
@@ -581,7 +581,7 @@ const WgAI={
     }
     return {invisible, chameleon};
   },
-  /** Whether the player cannot be seen as the exe's tests have it (r27.md 6): Invisibility nonzero or
+  /** Whether the player cannot be seen as the exe's tests have it (cs-ghidra/archive/r27.md 6): Invisibility nonzero or
    *  Chameleon above 74 (`playerStatus`). The greeting, the fight score and head tracking all stop. */
   playerUnseen(){ const s=this.playerStatus(); return s.invisible || s.chameleon>74; },
   /* The player's status for the tests (the Preview has no player effects): kept in `wg.aiPlayerInvisible` and
@@ -626,7 +626,7 @@ const WgAI={
     try{ localStorage.setItem('wg.aiPlayerStealth', JSON.stringify(this._pStealth)); }catch(_){ }
     return this._pStealth;
   },
-  /** The sneak roll (`ProcessManager::detectSneak` 0x570600, r50_stealth.md 1): whether `A` notices `T` once it sees it. Only
+  /** The sneak roll (`ProcessManager::detectSneak` 0x570600, cs-ghidra/archive/r50_stealth.md 1): whether `A` notices `T` once it sees it. Only
    *  the player is ever hidden (any other target: noticed). The player's term is
    *    fatigue term x (Sneak x fSneakSkillMult + 0.2 Agility + 0.1 Luck, only while it sneaks, + boots' weight x fSneakBootMult)
    *    x (fSneakDistanceBase + distance x fSneakDistanceMultiplier) + its Chameleon (+ 100 with Invisibility);
@@ -653,7 +653,7 @@ const WgAI={
     const r=roll!=null? roll : Math.floor(Math.random()*100);
     return !(r<mine-theirs);
   },
-  /** Whether `A` can get to a point (`MACT::canReachPosition` 0x528630, r50_stealth.md 2), as `targetAttackable` asks it: the
+  /** Whether `A` can get to a point (`MACT::canReachPosition` 0x528630, cs-ghidra/archive/r50_stealth.md 2), as `targetAttackable` asks it: the
    *  game's last test is `canStandAtPosition`: a floor within fFallDamageDistanceMin under the point (the land's, or an object's
    *  surface). The earlier shortcuts (an actor on a path package, one fleeing) are the Preview's own walk, taken as reaching.
    *  A point on the actor, or with no floor known: reachable. */
@@ -670,7 +670,7 @@ const WgAI={
   fightStarts(fight, dist, disp, npc, x){
     return dist<=this.FIGHT_RANGE && this.fightScore(fight, dist, disp, npc, x)>=100;
   },
-  /** Whether the Preview's actors start a fight on their own by proximity (r8.md 3): off unless
+  /** Whether the Preview's actors start a fight on their own by proximity (cs-ghidra/archive/r8.md 3): off unless
    *  asked (Scripts panel, "Game state"), because a mod that sets Fight high makes a town
    *  hostile the moment the camera walks in. Kept in `wg.aiFightNear`. */
   _fightNear:null,
@@ -684,14 +684,14 @@ const WgAI={
     this._fightNear=!!on;
     try{ localStorage.setItem('wg.aiFightNear', on? '1' : '0'); }catch(_){ }
   },
-  /* ---- head tracking (r9.md section 3, Morrowind.exe FUN_0046f910) --------------------- */
+  /* ---- head tracking (cs-ghidra/archive/r9.md section 3, Morrowind.exe FUN_0046f910) --------------------- */
   /** The exe's numbers: fMaxHeadTrackDistance (400; the load order's, `gs.ai`) times the target's scale over the
    *  actor's, times fInteriorHeadTrackMult (0.5) in a room not flagged to behave like an exterior;
    *  in front only; a target counts when |sin yaw| <= 0.7 or |sin pitch| <= 0.9; the turn is
-   *  those sines clamped to 0.6 and 0.8, taken as radians (cs-ghidra/r52_followups.md 7). `EYE`: how high an eye
+   *  those sines clamped to 0.6 and 0.8, taken as radians (cs-ghidra/archive/r52_followups.md 7). `EYE`: how high an eye
    *  stands over the feet (scene units, times scale), standing in for the exe's bounding-box height. `RATE`: the
    *  game's ease, 0.2 of the way a tick at 15 ticks a second, so 3 a second of the way to the target; `SNAP`: under
-   *  this the head is there (cs-ghidra/r52_anim.md 5). */
+   *  this the head is there (cs-ghidra/archive/r52_anim.md 5). */
   HEAD:{YAW_SIN:0.7, PITCH_SIN:0.9, YAW_CAP:0.6, PITCH_CAP:0.8, RATE:3, SNAP:0.01, EYE:116, BONE:'bip01 head'},
   /** Whether actors turn their heads to look at others. On by default; kept in `wg.aiHeadTrack`. */
   _headTrack:null,
@@ -736,7 +736,7 @@ const WgAI={
     return best;
   },
   /** One step of the head toward where it should be (`to`: {yaw, pitch}, or null: the game clears its targets to 0
-   *  after each step, so a head with nothing to look at eases back ahead). The game's (cs-ghidra/r52_anim.md 5): each
+   *  after each step, so a head with nothing to look at eases back ahead). The game's (cs-ghidra/archive/r52_anim.md 5): each
    *  angle moves 0.2 x ticks of the way, ticks being 15 / frames per second - 3 x dt, about 3 a second, the same at
    *  any frame rate - and is set to its target once it is within 0.01. */
   headEase(cur, to, dt){
@@ -745,9 +745,9 @@ const WgAI={
     cur.yaw=one(cur.yaw, ty); cur.pitch=one(cur.pitch, tp);
     return cur;
   },
-  /** Whether an actor takes part in head tracking, as the one looking or the one looked at (the caller 0x56f4d0, r9.md 3,
-   *  r44_anim.md "Head tracking"): not dead or dying (state 0x12/0x13; the Preview's `dead`, `dying`), not disabled, able
-   *  to act (CanActorAct 0x527580: fatigue at or above 0, not knocked down or out; cs-ghidra/r39_backlog.md), and not
+  /** Whether an actor takes part in head tracking, as the one looking or the one looked at (the caller 0x56f4d0, cs-ghidra/archive/r9.md 3,
+   *  cs-ghidra/archive/r44_anim.md "Head tracking"): not dead or dying (state 0x12/0x13; the Preview's `dead`, `dying`), not disabled, able
+   *  to act (CanActorAct 0x527580: fatigue at or above 0, not knocked down or out; cs-ghidra/archive/r39_backlog.md), and not
    *  paralysed (+0x348 at 1 or more: `paralyzed`, which nothing in the Preview sets yet). */
   headCan(B){
     if(!B || B.dead || B.dying) return false;
@@ -756,7 +756,7 @@ const WgAI={
     if(B.out || +B.down>0 || +B.fp<0) return false;
     return !(+B.paralyzed>=1);
   },
-  /** Whether a target is hidden from the one looking (r9.md 3: its Invisibility nonzero or its Chameleon at 75 or more,
+  /** Whether a target is hidden from the one looking (cs-ghidra/archive/r9.md 3: its Invisibility nonzero or its Chameleon at 75 or more,
    *  checked both ways): the player by `playerUnseen`, an actor by `WgMagic.unseen` when 93_wg_magic.js is on the page,
    *  or by `invisible` (nonzero) and `chameleon` (a percent) on its state. */
   hiddenFrom(B){
@@ -804,7 +804,7 @@ const WgAI={
   startsFight(A, d){
     if(!this.fightNear || !A || A.dead || A.combat || A.key==='player') return false;
     const fight=(A.rates && A.rates[1])||0, npc=A.tag==='NPC_';
-    // A flying or swimming actor's vertical separation is taken off the distance (`fightScore`; r16.md 1c): a creature with the Flies flag (`A.flies`, from its record) or one in deep water.
+    // A flying or swimming actor's vertical separation is taken off the distance (`fightScore`; cs-ghidra/archive/r16.md 1c): a creature with the Flies flag (`A.flies`, from its record) or one in deep water.
     let vertical=0;
     if(typeof WgScripts==='object' && A.t && (A.flies || this.swimming(A))){ const p=WgScripts.posOf(A.t), q=WgScripts.posOf({player:true}); vertical=p[2]-q[2]; }
     const x=this.fightExtras(A, null, vertical);
@@ -820,7 +820,7 @@ const WgAI={
     if(fs<100) return false;
     return fs>this.fightScore((A.rates && A.rates[1])||0, dist, this.dispOf(A), A.tag==='NPC_', x);
   },
-  /** Whether a fighter flees, decided with its mode (cs-ghidra/r42_fight.md 2.2): the flee score counts at 100 and wins
+  /** Whether a fighter flees, decided with its mode (cs-ghidra/archive/r42_fight.md 2.2): the flee score counts at 100 and wins
    *  only above both its weapon's score and its best attack spell's (`C`: 92_wg_combat.js). Against `foe` (its target)
    *  the werewolf term may stand in for the value (`wolfFlee`). And a score strictly above 100 flees even when it does
    *  not win, while the player is a known werewolf (the Global `PCKnownWerewolf`, `playerKnownWerewolf`) and A is not a
@@ -857,13 +857,13 @@ const WgAI={
     S.place(t, {rot:r});
     return Math.abs(e)<=Math.PI/4;
   },
-  /** The greeting, as Morrowind.exe has it (r8.md section 1): only the player is greeted, at
+  /** The greeting, as Morrowind.exe has it (cs-ghidra/archive/r8.md section 1): only the player is greeted, at
    *  less than Hello x iGreetDistanceMultiplier (3D, no disposition check). Armed once: after it
    *  starts it does not again until the player has been past twice that distance. For
    *  iGreetDuration seconds the actor turns to the player, cancelled once the player is past
    *  fGreetDistanceReset. Not for a follow, escort or activate package. True while it greets (a
    *  wanderer stands for it). Not while the player is unseen (Invisibility nonzero or Chameleon above 74,
-   *  r8.md and r27.md 6: `playerUnseen`, the Preview's two switches): no greeting starts and one under way ends. */
+   *  cs-ghidra/archive/r8.md and cs-ghidra/archive/r27.md 6: `playerUnseen`, the Preview's two switches): no greeting starts and one under way ends. */
   greet(A, dt){
     const hello=(A.rates && A.rates[0])||0, S=WgScripts, g=this.gs.ai;
     if(!hello || A.key==='player') return false;
@@ -886,7 +886,7 @@ const WgAI={
     }
     return false;
   },
-  /* ---- the "Hello" Voice line (r9.md section 2) ------------------------------------------ */
+  /* ---- the "Hello" Voice line (cs-ghidra/archive/r9.md section 2) ------------------------------------------ */
 
   /** Whether one Voice INFO passes for this speaker, in the exe's order of tests (FUN_004b0190):
    *  deleted, speaker id, cell (a case-insensitive prefix of the player's cell name), the
@@ -988,7 +988,7 @@ const WgAI={
     }
     return null;
   },
-  /** The Attack voice (cs-ghidra/r40_mcp_b.md fix 119; r40_combat.md 4.3): AddEnemy (0x530470) and the swing's start
+  /** The Attack voice (cs-ghidra/archive/r40_mcp_b.md fix 119; cs-ghidra/archive/r40_combat.md 4.3): AddEnemy (0x530470) and the swing's start
    *  (0x5411c0, a target that is no creature) have an NPC say a line of the Voice topic Attack; the Code Patch's fix 119
    *  lets creatures speak too (never the player). How often the game picks a line (0x528f80) is not read: the Preview
    *  speaks when the actor is not already speaking. `why`: 'enemy' or 'swing'. */
@@ -1124,7 +1124,7 @@ const WgAI={
     path.push(to.slice());
     return path;
   },
-  /** Where a wanderer at `pos` goes next (`AIPackageWander` 0x533d00, cs-ghidra/r58_open.md 10). `range` or more from
+  /** Where a wanderer at `pos` goes next (`AIPackageWander` 0x533d00, cs-ghidra/archive/r58_open.md 10). `range` or more from
    *  `home`: back to it. Else any point of its cell's path grid, with no test of range or height (the walk itself stops
    *  at `range`: `strayed`); with no grid, 128 + rand % (range - 128) off home on x and on y, either way on each. */
   wanderPoint(home, range, pos){
@@ -1148,7 +1148,7 @@ const WgAI={
    *  idle slots (Idle2 ... Idle9) rolls rand % 100 (`rand`: a function giving [0, 1), else
    *  Math.random) and is a candidate when the roll is below int(fIdleChanceMultiplier x its
    *  chance); the highest roll wins (a roll of 0 never does), else null and it walks on. Matches PickWanderIdle
-   *  (r44_anim.md 2); the group then played is `chooseIdle`'s. */
+   *  (cs-ghidra/archive/r44_anim.md 2); the group then played is `chooseIdle`'s. */
   pickIdle(chances, rand){
     const m=this.gs.ai.fIdleChanceMultiplier, rn=rand||Math.random;
     let best=null, top=0;
@@ -1159,10 +1159,10 @@ const WgAI={
     return best;
   },
 
-  /** The idle groups by the game's group number (r44_anim.md 1b): 0 Idle, 1-8 Idle2-Idle9, 9-12 the stances' (Idlehh,
+  /** The idle groups by the game's group number (cs-ghidra/archive/r44_anim.md 1b): 0 Idle, 1-8 Idle2-Idle9, 9-12 the stances' (Idlehh,
    *  Idle1h, Idle2c, Idle2w), 13 IdleSwim, 14 IdleSpell, 15 IdleCrossbow, 16 IdleSneak, 17 IdleStorm (nothing read picks it). */
   IDLES:['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6', 'Idle7', 'Idle8', 'Idle9', 'Idlehh', 'Idle1h', 'Idle2c', 'Idle2w', 'IdleSwim', 'IdleSpell', 'IdleCrossbow', 'IdleSneak', 'IdleStorm'],
-  /** The idle the game plays (ChooseIdleGroup 0x53ded0, r44_anim.md 1b), in its order: a drawn crossbow (weapon type 10)
+  /** The idle the game plays (ChooseIdleGroup 0x53ded0, cs-ghidra/archive/r44_anim.md 1b), in its order: a drawn crossbow (weapon type 10)
    *  IdleCrossbow; sneaking, when the model has it, IdleSneak; in water, when it has it, IdleSwim; a spell readied
    *  IdleSpell; else `index` -1 the plain Idle, a wander idle (`wander`) the group of that number (1-8: Idle2-Idle9),
    *  otherwise the number plus the drawn weapon's stance (`st.sfx`: hh, 1h, 2c, 2w; none 0). A group the model lacks:
@@ -1196,7 +1196,7 @@ const WgAI={
     return st;
   },
   /** One frame of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
-   *  r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
+   *  cs-ghidra/archive/r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
    *  ('idle'), none walks it on ('walk'). Once a frame, no timer and no count: the next roll is at the next frame after
    *  the idle ends. The game has no AI tick: its AI decides for every actor every frame, its frame time held to 0.2 s
    *  (r52_anim 4); the Preview's actors' step (73_wg_scripts.js `actorsFrame`) is every drawn frame, held the same, so
@@ -1283,8 +1283,8 @@ const WgAI={
     U.set(key+'|'+rate, 1);
     Promise.resolve(previewWarmActor(key, group+'@0'+(rate!==1? '*'+rate : ''))).then(ok=>{ if(ok) this.markBuilt(model, group, rate); }, ()=>{}).then(()=>{ U.delete(key+'|'+rate); });
   },
-  /* ---- the playback rate (cs-ghidra/r44_anim.md 1e, r9.md 1: 0x540a90) ----------------------------------------- */
-  /** Which rate a group plays at in the game, by its name (r44_anim.md 1e, the group numbers of 1b): 'move' for the
+  /* ---- the playback rate (cs-ghidra/archive/r44_anim.md 1e, cs-ghidra/archive/r9.md 1: 0x540a90) ----------------------------------------- */
+  /** Which rate a group plays at in the game, by its name (cs-ghidra/archive/r44_anim.md 1e, the group numbers of 1b): 'move' for the
    *  locomotion groups 0x2b-0x7f (swim, walk, run, sneak and jump, each stance's), 'turn' for the turns among them
    *  (SwimTurn, Turn of each stance; SpellTurn is not one), 'weapon' for 0x8a-0x8f (Crossbow, BowAndArrow, ThrowWeapon,
    *  WeaponOneHand, WeaponTwoHand, WeaponTwoWide), '' for the rest (1: idles, hits, deaths, HandToHand, SpellCast...). */
@@ -1297,7 +1297,7 @@ const WgAI={
   },
   /** Whether a locomotion group goes sideways (neither the forward nor the back flag: the game's x 0.75). */
   strafes(group){ return /(left|right)(hh|1h|2c|2w)?$/i.test(String(group||'')) && this.rateKind(group)==='move'; },
-  /** The game's rate for a group (r44_anim.md 1e; r9.md 1, "Animation rate"; cs-ghidra/r52_anim.md 2-3), `o`:
+  /** The game's rate for a group (cs-ghidra/archive/r44_anim.md 1e; cs-ghidra/archive/r9.md 1, "Animation rate"; cs-ghidra/archive/r52_anim.md 2-3), `o`:
    *  - a locomotion group: speed / ref x `scale`, clamped to 0..10, the speed x 0.75 when it goes sideways and x
    *    fWereWolfRunMult for a werewolf's run (`werewolfRun`); 1 when `airborne` or the reference is unknown. `speed`:
    *    how fast it moves (units a second); `ref`: how fast the group moves the body, the game's stored short per
@@ -1356,7 +1356,7 @@ const WgAI={
   arrived(dx, dy, speed, dt, rate){
     return Math.abs(dx)+Math.abs(dy)<=Math.max(64, (+speed||0)*Math.max(0, +dt||0)*(+rate||0));
   },
-  /** A follower's rate eased toward its leader's (r44_anim.md 1e): when the leader's is lower, its own within 200 units
+  /** A follower's rate eased toward its leader's (cs-ghidra/archive/r44_anim.md 1e): when the leader's is lower, its own within 200 units
    *  is the leader's, from 200 to 600 it rises linearly (x 0.0025 a unit) to its own, past 600 it is its own. */
   followRate(own, lead, dist){
     if(!(lead<own) || !(dist<600)) return own;
@@ -1398,7 +1398,7 @@ const WgAI={
   },
   /** How much longer than the clip's an actor's stride is drawn: its race's weight (npc.rs stretches the body
    *  across by it, along the walk too) times its reference's scale. 1 when neither is known. Since the pace is
-   *  multiplied by the weight as the game has it (`speeds`, cs-ghidra/r33.md), a rate against the clip alone
+   *  multiplied by the weight as the game has it (`speeds`, cs-ghidra/archive/r33.md), a rate against the clip alone
    *  played a Nord's legs 25% faster than the ground they covered. */
   stretch(key){
     const S=WgScripts, A=S.actors && S.actors.get(key), r=S.inst && S.inst.get(key);

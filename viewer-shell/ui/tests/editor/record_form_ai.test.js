@@ -1,5 +1,5 @@
 /* The record forms' AI section (NPC and creature), biped grid (armor and clothing), Head and Hair pickers, Dialogue
-   button and Animation field (src/53_wg_record_forms.js; cs-ghidra/r24.md 1b). The records are the JSON the engine has
+   button and Animation field (src/53_wg_record_forms.js; cs-ghidra/archive/r24.md 1b). The records are the JSON the engine has
    (tes3conv's schema from the tes3 crate; editcore/tests/actor_shapes.rs holds the crate to these shapes): packages
    are `{type, ...}` entries, services one `A | B` flags string, a biped row `{biped_object_type, male_bodypart,
    female_bodypart}`. The stand-in engine applies each `editSet` to its record, so what a box sends is what the next

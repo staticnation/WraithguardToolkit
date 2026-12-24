@@ -1,4 +1,4 @@
-/* r42_fight.md in the Preview: an actor looks for targets once a second and joins an ally's fight within 7168; the 3 s
+/* cs-ghidra/archive/r42_fight.md in the Preview: an actor looks for targets once a second and joins an ally's fight within 7168; the 3 s
    pulse re-decides a fighter's mode; flee wins only above the weapon's and the best spell's score; a fleer stands once
    out of its foe's melee reach. (The setup is combat.test.js's.) */
 'use strict';

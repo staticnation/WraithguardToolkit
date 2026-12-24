@@ -323,7 +323,7 @@ fn func_map() -> &'static HashMap<Vec<u8>, Func> {
         data::FUNCTIONS
             .iter()
             .map(|&(name, opcode, flags, _ret, mut var)| {
-                // Wraithguard (r7.md): the Construction Set reads an amount after GetFactionReaction's two factions
+                // Wraithguard (cs-ghidra/archive/r7.md): the Construction Set reads an amount after GetFactionReaction's two factions
                 // (as it does for Set/ModFactionReaction), MWEdit's grammar refuses it. Accepted here, not required.
                 // Statement form: written as an i16 (0 when missing), the game's reader consumes it. Expression
                 // form (`if`, `set`): read and dropped, nothing written.
@@ -2249,7 +2249,7 @@ impl<'r> Compiler<'r> {
             return ERROR;
         }
         if func.opcode == OPCODE_GETFACTIONREACTION && self.func_statement && !self.amount_written {
-            // The game's statement reader always takes an i16 after the two factions (r7.md).
+            // The game's statement reader always takes an i16 after the two factions (cs-ghidra/archive/r7.md).
             self.add_short(0);
             self.amount_written = true;
         }

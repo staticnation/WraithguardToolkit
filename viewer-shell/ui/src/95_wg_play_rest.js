@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: Play's rest and wait (PLAY_PLAN.md P5), read in the game in
-   cs-ghidra/r52_rest_level.md 2 and 3.
+   cs-ghidra/archive/r52_rest_level.md 2 and 3.
 
    - The Rest key and a script's `ShowRestMenu` open the game's menu after its own checks;
      the hours then pass one at a time, each with the clock, the recovery, the one
@@ -51,7 +51,7 @@ const WgPlayRest={
     return !!(R && R.walk && R.walkSt && R.walkSt.ground===false && !this.wet());
   },
   /** The reference under the player's feet has the script named `lava`, the whole name, case ignored: only the Rest key
-   *  asks (0x41aca8, cs-ghidra/r58_open.md 12). Read off the drawn mesh, from the head down to a step below the feet. */
+   *  asks (0x41aca8, cs-ghidra/archive/r58_open.md 12). Read off the drawn mesh, from the head down to a step below the feet. */
   onLava(){
     const R=typeof App==='object' && App.R, S=this.S(); if(!R || !R._eye || !R.pickRay || !S || !S.inst) return false;
     const w=typeof WALK==='object'? WALK : {}, h=R.pickRay(R._eye(), [0, 0, -1]);
@@ -96,7 +96,7 @@ const WgPlayRest={
   },
   /** A script's `ShowRestMenu` (0x509583): enemies and wet feet only, and always the Rest form (a bed works in a cell
    *  that forbids sleeping). Another's bed, with an NPC seeing the player: the Trespass is filed here and no menu opens;
-   *  unseen, it opens and nothing is filed (0x5096a0, cs-ghidra/r58_open.md 11). */
+   *  unseen, it opens and nothing is filed (0x5096a0, cs-ghidra/archive/r58_open.md 11). */
   async fromScript(self){
     if(!(typeof WgPlay==='object' && WgPlay.on) || !this.player() || this.run) return false;
     if(this.enemiesNear()){ this.say(this.word('sNotifyMessage2', 'You cannot rest with enemies nearby.')); return false; }
@@ -215,7 +215,7 @@ const WgPlayRest={
     if(everyone && S.actors) for(const B of S.actors.values()) if(B!==A && !B.dead && B.max) this.recover(B, sleeping);
   },
   /** The hour for everything that runs by the clock: used items' charge (`game_restOneHour`,
-   *  cs-ghidra/r60_enchanted_items.md 3), spells in force, effects over time and the effects kept on actors. */
+   *  cs-ghidra/archive/r60_enchanted_items.md 3), spells in force, effects over time and the effects kept on actors. */
   hourRuns(){
     const S=this.S(); if(!S || !S.actors) return;
     const scale=S.global? S.global('timescale') : null, seconds=3600/((scale && +scale.v>0)? +scale.v : 30);
@@ -230,7 +230,7 @@ const WgPlayRest={
   },
   /** GameHour + 1 on `st`'s calendar, the one place hours turn into days (rest, waiting, travel, training, jail): the new
    *  hour. Past 24 it becomes 0 and the day turns; a month's length is read a month late, and after month 11 comes month
-   *  1, as the game has them (`advanceDay` 0x40ff50; r52_rest_level.md 0, 7). */
+   *  1, as the game has them (`advanceDay` 0x40ff50; cs-ghidra/archive/r52_rest_level.md 0, 7). */
   passHour(st, h){
     h=(+h||0)+1;
     if(!(h>24)) return h;
@@ -245,7 +245,7 @@ const WgPlayRest={
     return 0;
   },
   /** A month turned (`advanceDay` 0x40ff50): after the months left of them the containers that respawn are filled again
-   *  (`respawnContainers` 0x4c3b00; cs-ghidra/r58_open.md 13). */
+   *  (`respawnContainers` 0x4c3b00; cs-ghidra/archive/r58_open.md 13). */
   monthTurned(st){
     // The count is the global MonthsToRespawn, which the game makes as 1 when no plugin has it (r18): then the first turn
     // of a month fills them, and iMonthsToRespawn holds from there.

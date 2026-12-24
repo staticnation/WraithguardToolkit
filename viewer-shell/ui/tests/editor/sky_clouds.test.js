@@ -1,4 +1,4 @@
-/* The clouds at the game's speed (cs-ghidra/r52_sky.md 7; 25_sky.js cloudOpacity and cloudStep, 06_gl.js's two timers):
+/* The clouds at the game's speed (cs-ghidra/archive/r52_sky.md 7; 25_sky.js cloudOpacity and cloudStep, 06_gl.js's two timers):
    each layer's V by its own weather's Cloud Speed, by real time or with Timescale Clouds by the game hours, the wrap at 4,
    the incoming layer's opacity by its Clouds Maximum Percent, and the hand-over when a change ends. */
 'use strict';

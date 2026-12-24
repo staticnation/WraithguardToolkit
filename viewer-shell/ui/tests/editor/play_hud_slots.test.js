@@ -1,4 +1,4 @@
-/* Play's HUD weapon and magic slots (src/95_wg_play.js `slots`, `drawSlots`; cs-ghidra/r50_ui.md 2, r52_misc.md 11): the weapon in
+/* Play's HUD weapon and magic slots (src/95_wg_play.js `slots`, `drawSlots`; cs-ghidra/archive/r50_ui.md 2, cs-ghidra/archive/r52_misc.md 11): the weapon in
    hand at its condition, the readied spell without a bar, an enchanted item at its charge, the picked one's name once per change
    for 4 seconds, and nothing thrown with no records loaded. Condition and charge are the inventory's reads (95_wg_play_menus.js). */
 'use strict';

@@ -1,4 +1,4 @@
-/* (resist.test.js: the setup is combat.test.js's.) A melee fight (92_wg_combat.js; cs-ghidra/r10.md, r38.md) and the enemies behind it (73_wg_scripts.js `enemyAdd`,
+/* (resist.test.js: the setup is combat.test.js's.) A melee fight (92_wg_combat.js; cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md) and the enemies behind it (73_wg_scripts.js `enemyAdd`,
    `retarget`, `combatEnd`, `hurt`): the reach, the stance, the swing's type and strength, the hit and block chances, the
    damage through armor, a fist on fatigue, the knockdown, the death group; StartCombat, a blow drawing the victim in,
    StopCombat by ally groups, a death taking the body out of every list; and two NPCs fighting until one falls. */
@@ -50,8 +50,8 @@ module.exports = async (t) => {
   const ta = { key: 'a1', id: 'duelist_a', ref: cells[0].refs[0] }, tb = { key: 'b1', id: 'duelist_b', ref: cells[0].refs[1] }, tc = { key: 'c1', id: 'mudcrab', ref: cells[0].refs[2] };
   const A = S.actorOf(ta, true), B = S.actorOf(tb, true), M = S.actorOf(tc, true);
 
-  // ---- the slots (r40_combat.md 1): the ability always; the ring on from load, off after a fight, back at the next
-  // (cs-ghidra/r52_followups.md 1).
+  // ---- the slots (cs-ghidra/archive/r40_combat.md 1): the ability always; the ring on from load, off after a fight, back at the next
+  // (cs-ghidra/archive/r52_followups.md 1).
   t.ok(B.fight.resist[3] === 30 && C.resist(B, 3) === 30 && C.resist(B, 12) === 50, 'Resist Fire 30 from the ability; the ring\'s Resist Normal Weapons 50 is on from load');
   S.enemyAdd(B, ta);
   t.ok(C.resist(B, 12) === 50, 'in a fight the ring is still on, once');
@@ -66,7 +66,7 @@ module.exports = async (t) => {
   t.ok(C.resist(B, 12) === 50, 'fix 190 on: it stays after the fight');
   ctx.WgCodePatch.forced = {}; B._enchOn = false;
 
-  // ---- the worn constant enchantments' other effects (r40_combat.md 1.2): off after a fight, on with the next.
+  // ---- the worn constant enchantments' other effects (cs-ghidra/archive/r40_combat.md 1.2): off after a fight, on with the next.
   B.fight.enchFx = [[79, 3, -1, 20], [83, -1, 5, 10], [80, -1, -1, 25], [40, -1, -1, 30], [45, -1, -1, 5], [17, 6, -1, 50]];
   const agi0 = C.attr(B, 3), lb0 = B.fight.skills[5], hp0 = B.hp, per0 = C.attr(B, 6);
   t.ok(ctx.WgMagic.chameleon(B) === 0, 'after a fight: none of it');
@@ -104,7 +104,7 @@ module.exports = async (t) => {
   B.fight.resist[10] = 0; rolls = [0.99]; t.ok(C.resistRoll(A, B, 45, null) === 0, 'Paralyze, a high roll over the save: not resisted');
   rolls = [0]; t.ok(C.resistRoll(A, B, 45, null) === 100, 'a low roll under the save: resisted whole');
 
-  // ---- Absorb Fatigue 10, no duration (r40_combat.md 5): B loses what A gains, A up to its most.
+  // ---- Absorb Fatigue 10, no duration (cs-ghidra/archive/r40_combat.md 5): B loses what A gains, A up to its most.
   B.fight.resist[3] = 30; A.fp = 150; B.fp = 100; A.max[2] = 155;
   rolls = [0, 0.5]; C.effects(S, A, B, [[88, 0, 1, 0, 0, 10, 10]], null);
   t.ok(Math.abs(B.fp - 90) < 1e-9 && A.fp === 155, 'Absorb Fatigue 10: B 100 to 90, A 150 to its most 155: ' + [B.fp, A.fp]);
@@ -113,7 +113,7 @@ module.exports = async (t) => {
   C.dotsFrame(S, B, 1); C.dotsFrame(S, B, 1);
   t.ok(Math.abs(B.fp - 80) < 1e-9 && Math.abs(A.fp - 70) < 1e-9, 'Absorb Fatigue 10 for 2 s: 20 each way: ' + [B.fp, A.fp]);
 
-  // ---- Absorb Attribute and Skill (85, 89; r40_combat.md 5): once at the start, back at the end.
+  // ---- Absorb Attribute and Skill (85, 89; cs-ghidra/archive/r40_combat.md 5): once at the start, back at the end.
   rolls = [0, 0.5]; C.effects(S, A, B, [[85, 0, 1, 0, 2, 10, 10, -1]], null);
   t.ok(C.attr(B, 0) === 30 && C.attr(A, 0) === 70 && S.statsOf(B).attr[0] === 30, 'Absorb Strength 10: B 40 to 30, A 60 to 70: ' + [C.attr(B, 0), C.attr(A, 0)]);
   C.dotsFrame(S, B, 1); t.ok(C.attr(B, 0) === 30, 'still absorbed after 1 s (no change per frame)');
@@ -133,7 +133,7 @@ module.exports = async (t) => {
   t.ok(C.attr(B, 0) === 5 && C.attr(A, 0) === 60 && B.fight.skills[5] === 20 && C.skill(A) === 60 && !B.dots.some(x => x.fam), 'Dispel 100: Strength back to 5 (not past it), both Absorbs undone: ' + [C.attr(B, 0), C.attr(A, 0), B.fight.skills[5], C.skill(A)]);
   S.statsOf(B).attr[0] = 40;
 
-  // ---- the heal and buff choice (r40_combat.md 2): a 33% roll; health under half: Absorb, Fortify or Restore Health.
+  // ---- the heal and buff choice (cs-ghidra/archive/r40_combat.md 2): a 33% roll; health under half: Absorb, Fortify or Restore Health.
   S.spellDefs.set('heal_small', { kind: 0, cost: 5, flags: 0, effects: [[75, 0, 0, 0, 0, 10, 10]] });
   S.spellDefs.set('heal_big', { kind: 0, cost: 12, flags: 0, effects: [[75, 0, 0, 0, 0, 30, 30]] });
   S.spellDefs.set('fire_bite', { kind: 0, cost: 6, flags: 0, effects: [[14, 0, 1, 0, 0, 5, 5]] });
@@ -148,7 +148,7 @@ module.exports = async (t) => {
   A.mp = 50; A._cb = { timer: 0, th: 0, mode: null, drawn: false }; rolls = [0.1]; C.decide(S, A, B);
   t.ok(A._cb.mode === 'util' && C.reachFor(A) === Infinity, 'decided: a heal, cast at any distance');
 
-  // ---- cures (r40_combat.md 2.3): a Fire Damage running on A (10 for 5 s: 50, no roll) is countered by Resist Fire;
+  // ---- cures (cs-ghidra/archive/r40_combat.md 2.3): a Fire Damage running on A (10 for 5 s: 50, no roll) is countered by Resist Fire;
   // a Dispel whose most (5) is under the effect's magnitude is passed over.
   A.hp = A.max[0];
   S.spellDefs.set('resist_fire', { kind: 0, cost: 8, flags: 0, effects: [[90, 0, 0, 0, 30, 20, 20]] });
@@ -205,7 +205,7 @@ module.exports = async (t) => {
   for (const k of ['p_heal', 'p_fire_ward']) A.items.delete(k);
   A._cb = null; A.fight.spells = ['heal_small', 'heal_big', 'fire_bite'];
 
-  // ---- Dispel and Cure Poison (r45_magic.md 2).
+  // ---- Dispel and Cure Poison (cs-ghidra/archive/r45_magic.md 2).
   B.dots = []; B._rs = new Array(13).fill(0); B.fight.resist[3] = 0; B.fight.resist[9] = 0;
   rolls = [0, 0.5]; C.effects(S, A, B, [[27, 0, 1, 0, 5, 2, 2]], 'venom');
   rolls = [0, 0.5]; C.effects(S, A, B, [[28, 0, 1, 0, 5, 20, 20]], 'weak');
@@ -215,7 +215,7 @@ module.exports = async (t) => {
   rolls = [0, 0.5, 0]; C.effects(S, A, B, [[57, 0, 1, 0, 0, 100, 100]], null);
   t.ok(B.dots.length === 0 && Math.abs(C.resist(B, 3)) < 1e-9, 'Dispel 100: the Weakness off, its slot given back');
 
-  // ---- r48_harmful.md: the resist slots are integers; every harmful effect with a counter row is cured.
+  // ---- cs-ghidra/archive/r48_harmful.md: the resist slots are integers; every harmful effect with a counter row is cured.
   B.dots = []; B._rs = new Array(24).fill(0); B.fight.resist[3] = 0;
   const rr = C.resistRoll; C.resistRoll = () => 33;
   rolls = [0, 0.5]; C.effects(S, A, B, [[90, 0, 1, 0, 5, 15, 15]], null);

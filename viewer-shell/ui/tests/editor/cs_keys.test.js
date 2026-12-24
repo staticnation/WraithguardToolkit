@@ -1,4 +1,4 @@
-/* The Construction Set's render-window keys (its help file; the clipboard from Ghidra, r3.md q4):
+/* The Construction Set's render-window keys (its help file; the clipboard from Ghidra, cs-ghidra/archive/r3.md q4):
    Ctrl+V pastes in front of the camera, Ctrl+Shift+V the first only, Ctrl+D copies and pastes the
    first (the Quick Menu keeps paste in place and under the pointer), D deselects, T looks down at the
    selection, the arrows move the camera half a cell, and a right-drag on the selected

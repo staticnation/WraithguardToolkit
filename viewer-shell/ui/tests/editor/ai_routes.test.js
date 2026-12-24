@@ -182,7 +182,7 @@ module.exports = async (t) => {
   const keepGrid = W.grid; W.grid = null; R2._fleeTo = null;   // no grid: straight away from its foe
   S.actorsFrame(0.1);
   t.ok(R2._fleeAway && R2._fleeTo[0] > 3000, 'with no node, straight away from its foe ' + JSON.stringify(R2._fleeTo));
-  // It stops fleeing only past fFleeDistance and out of sight (r42_fight.md 2.4 a), and decides again.
+  // It stops fleeing only past fFleeDistance and out of sight (cs-ghidra/archive/r42_fight.md 2.4 a), and decides again.
   const losWas = S.los; S.los = () => false;
   for (let i = 0; i < 2000 && !S.log.some(l => /rat stops fleeing/.test(l.text)); i++) S.actorsFrame(0.1);
   t.ok(S.log.some(l => /rat stops fleeing/.test(l.text)) && S.dist(rat, guard) > W.FLEE && W.FLEE === 3000, 'and stops past fFleeDistance, out of sight ' + S.dist(rat, guard));
@@ -297,7 +297,7 @@ module.exports = async (t) => {
   delete ctx.WgDistantObjects;
 
   // The walk's rate: the actor's pace against how fast the walk carries the body (anim_groups'
-  // fourth number), the game's way (r44_anim.md 1e): clamped to 10, on the Preview's steps of 0.05; 1 with none known.
+  // fourth number), the game's way (cs-ghidra/archive/r44_anim.md 1e): clamped to 10, on the Preview's steps of 0.05; 1 with none known.
   (S._groupsDone || (S._groupsDone = new Map())).set('__npc/walker', [['WalkForward', 0, 1, 120], ['Idle', 2, 4, 0]]);
   t.ok(W.playRate('__npc/walker?flags', 'walkforward', 150) === 1.25 && W.playRate('__npc/walker', 'WalkForward', 1000) === 8.35 && W.playRate('__npc/walker', 'WalkForward', 2000) === 10 && W.playRate('__npc/walker', 'Idle', 150) === 1 && W.playRate('__npc/nobody', 'WalkForward', 150) === 1,
     'the walk played at the actor\'s pace against its velocity: ' + [W.playRate('__npc/walker', 'walkforward', 150), W.playRate('__npc/walker', 'WalkForward', 1000)]);
@@ -322,7 +322,7 @@ module.exports = async (t) => {
   t.ok(S.posOf(guard)[0] > q3[0] + 100, 'and forward is where it now faces');
   G2.luaAI = true; G2.ai = null;
 
-  // After a fight (r58_open.md 15): the fight's start keeps its spot, its end walks it back and turns it.
+  // After a fight (cs-ghidra/archive/r58_open.md 15): the fight's start keeps its spot, its end walks it back and turns it.
   S.place(guard, { pos: [1000, 1000, 0], rot: [0, 0, 1] });
   G2.dead = false; G2.combat = { player: true }; G2.enemies = [{ player: true }]; G2._post = null; G2._reactUntil = 0;
   S.actorStep(G2, 0.1, 150, 300, W);

@@ -612,7 +612,7 @@ pub(crate) fn move_of(r: &Value) -> (bool, Option<(i64, i64)>) {
 
 /// The version that stands for a reference, with where it stands: a plain record for a
 /// reference an earlier plugin moved is applied to it where it stands (the Construction Set
-/// and Morrowind.exe, `cs-ghidra/r5.md` question 1), so the last version's `moved_cell` is the
+/// and Morrowind.exe, `cs-ghidra/archive/r5.md` question 1), so the last version's `moved_cell` is the
 /// earlier move's. `mine` are the versions in
 /// load order, all from the home cell `cell` (a CELL record); `at` the winner among them.
 pub(crate) fn carry_move(cell: &Value, mine: &mut [(String, Value)], at: usize) {
@@ -858,7 +858,7 @@ pub fn build_header(masters: &[(String, u64)], num_objects: usize, description: 
 /// The masters whose references the unpatched game may look up wrongly in a plugin with this master list: a moved or
 /// changed reference names its master by its 1-based place `b` in the list, and Morrowind.exe takes the master's
 /// 1-based place `s` in the load order (Morrowind.esm 1) and looks for the reference with load place `b AND s`, then for
-/// the cell's first reference with the same index from any plugin (cs-ghidra/r35.md). When `b AND s` is not `s` that
+/// the cell's first reference with the same index from any plugin (cs-ghidra/archive/r35.md). When `b AND s` is not `s` that
 /// can be another plugin's reference. Only masters in `used` (lower case) are told; a master not in the load order is
 /// left to the missing-master warnings. The Morrowind Code Patch looks it up rightly.
 pub fn master_slot_warnings(masters: &[String], load_order: &[String], used: &HashSet<String>) -> Vec<String> {
@@ -951,7 +951,7 @@ pub struct Plan {
     pub only_own: HashSet<(String, String)>,
     /// Declare every plugin loaded before the patch's last master as a master too, so each master's place in the list
     /// is its place in the load order and the unpatched game finds the references the patch changes
-    /// (`master_slot_warnings`, cs-ghidra/r35.md). Not for a plugin edited in place, which keeps its own masters.
+    /// (`master_slot_warnings`, cs-ghidra/archive/r35.md). Not for a plugin edited in place, which keeps its own masters.
     pub fill_masters: bool,
 }
 
@@ -992,13 +992,13 @@ pub enum LandSpace {
 /// A landscape's texture numbers mean something only inside the plugin that wrote them:
 /// a `VTEX` value is one above the `index` (INTV) of one of that plugin's own `LTEX`
 /// records, and Morrowind.exe matches it against no other plugin's (it clears every
-/// LTEX's index after each plugin it reads; `cs-ghidra/r45_ltex.md`). So every landscape
+/// LTEX's index after each plugin it reads; `cs-ghidra/archive/r45_ltex.md`). So every landscape
 /// of `records` is read as the textures it wears in its own numbering (`spaces`, by its
 /// key in lower case; one not named is [`LandSpace::Own`]) and written again in this
 /// plugin's: each texture worn gets a land texture record in the file, a copy of its
 /// source's `LTEX` when the file has none of that id, and a number:
 /// - a new file is numbered as the Construction Set saves one: every `LTEX` it writes
-///   0, 1, 2, ... in the order written (`cs-ghidra/r45_ltex.md` section 2), so `have` is
+///   0, 1, 2, ... in the order written (`cs-ghidra/archive/r45_ltex.md` section 2), so `have` is
 ///   empty;
 /// - a file edited in place keeps its own numbers (`have`, its `(id, index)`: its
 ///   landscapes the build does not touch are copied as they lie), and an id it has not
@@ -1144,7 +1144,7 @@ pub fn build_records(
     }
     // A patch of only its own new records (new land and cells over the sea, say) names no
     // master. The Construction Set writes only the masters the plugin itself lists (a MAST and an
-    // 8-byte DATA each) and never adds Morrowind.esm on its own (`cs-ghidra/r25.md` R25-4). Wraithguard's
+    // 8-byte DATA each) and never adds Morrowind.esm on its own (`cs-ghidra/archive/r25.md` R25-4). Wraithguard's
     // own choice: the game's base file goes in anyway, because a plugin with none is one OpenMW reads
     // but tools and the engine's terrain expect a master.
     if masters.is_empty()
@@ -1170,7 +1170,7 @@ pub fn build_records(
     }
     say(format!("declaring {} master(s): {}", masters.len(), masters.join(", ")), &mut lines);
     // The unpatched game finds a reference the patch changes by ANDing the master's place in this list with that
-    // master's place in the load order (cs-ghidra/r35.md); where the two do not agree it may change another plugin's
+    // master's place in the load order (cs-ghidra/archive/r35.md); where the two do not agree it may change another plugin's
     // reference with the same index.
     let used: HashSet<String> = ref_edits.iter().map(|e| e.origin.to_lowercase()).chain(selections.iter().filter(|s| s.record_type == "Cell").map(|s| s.plugin.to_lowercase())).collect();
     for line in master_slot_warnings(&masters, load_order, &used) {

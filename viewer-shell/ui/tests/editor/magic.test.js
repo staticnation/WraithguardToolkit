@@ -1,4 +1,4 @@
-/* The magic effects kept on an actor (93_wg_magic.js; cs-ghidra/r45_magic.md 2, 3), landed through a fight's spell
+/* The magic effects kept on an actor (93_wg_magic.js; cs-ghidra/archive/r45_magic.md 2, 3), landed through a fight's spell
    (92_wg_combat.js `effects`): the counters (Chameleon, Invisibility, Sanctuary, Paralyze, Silence, Levitate, Jump) and
    their queries, Charm, Command, a Summon and a Bound item from the GMSTs' records, the beast race's refusal, a recast,
    Dispel by spell type and per spell, the disease cures and Remove Curse on the actor's own list, Cure Paralyzation;
@@ -69,11 +69,11 @@ module.exports = async (t) => {
   t.ok(M.sanctuary(P) === 25, 'Sanctuary 25 on the player');
   ctx.WgAI._pCham = 0;
 
-  // ---- a recast of the same spell by the same caster replaces it (r30.md 2).
+  // ---- a recast of the same spell by the same caster replaces it (cs-ghidra/archive/r30.md 2).
   spell('sanct_more', 0, [42, -1, 1, 0, 10, 10, 10]); rolls = [0]; cast('sanct_more', B); rolls = [0]; cast('sanct_more', B);
   t.ok(M.sanctuary(B) === 10 && B._mg.filter(x => x.e === 42).length === 1, 'recast: one instance, 10 not 20');
 
-  // ---- a recast ends the caster's earlier copy, all of it, before resistance (r58_open.md 4).
+  // ---- a recast ends the caster's earlier copy, all of it, before resistance (cs-ghidra/archive/r58_open.md 4).
   {
     const E = { key: 'e1', id: 'e', t: tb, dots: [], _mg: [], max: [100, 100, 100], hp: 100, mp: 100, fp: 100 };
     spell('burn', 0, [14, -1, 1, 0, 10, 5, 5], [40, -1, 1, 0, 10, 20, 20]);
@@ -88,7 +88,7 @@ module.exports = async (t) => {
     t.ok(E.dots.length === 2, 'the parts of one cast are one spell in force: ' + E.dots.length);
   }
 
-  // ---- Spell Absorption and Reflect (r58_open.md 3): each effect rolls; absorption pays the spell's cost.
+  // ---- Spell Absorption and Reflect (cs-ghidra/archive/r58_open.md 3): each effect rolls; absorption pays the spell's cost.
   {
     const E = { key: 'e2', id: 'e2', t: tb, dots: [], _mg: [], max: [100, 100, 100], hp: 100, mp: 10, fp: 100, fight: { shields: [[67, 50, false]] } };
     spell('zap', 0, [23, -1, 1, 0, 0, 7, 7], [23, -1, 1, 0, 0, 7, 7]);
@@ -108,7 +108,7 @@ module.exports = async (t) => {
     t.ok(!M.has(P, 49), 'no Calm on the player');
   }
 
-  // ---- an arrow is gone at the water (r58_open.md 16).
+  // ---- an arrow is gone at the water (cs-ghidra/archive/r58_open.md 16).
   {
     const n = logged.length, gz = ctx.App.R.groundZ;
     ctx.App.R.water = { z: 0 }; ctx.App.R.groundZ = () => -1000;
@@ -172,7 +172,7 @@ module.exports = async (t) => {
     [f.armor, f.gear, f.skills] = was; M.ids.delete(127); M.ids.delete(129);
   }
 
-  // ---- where a summon appears (r58_open.md 2): 132.6 ahead, else left, right, behind, else on the caster; on the ground.
+  // ---- where a summon appears (cs-ghidra/archive/r58_open.md 2): 132.6 ahead, else left, right, behind, else on the caster; on the ground.
   {
     const G = ctx.App.R.groundZ, was = [ctx.WgWalk.aiBlocked, ctx.WgWalk.aiFloor], at = S.posOf(A.t), turn = S.rotOf;
     S.rotOf = () => [0, 0, 0]; ctx.WgWalk.aiFloor = () => at[2] - 5; ctx.App.R.groundZ = () => at[2] - 5;
@@ -228,7 +228,7 @@ module.exports = async (t) => {
   rolls = [0, 0.5]; cast('rc', B); t.ok(M.afflictions(S, B).length === 2, 'Remove Curse 10, rolled 50: the curse stays');
   rolls = [0, 0.05]; cast('rc', B); t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus', 'rolled 5: the curse off');
 
-  // ---- Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/r52_magic.md): Fight and Flee, the kind tests.
+  // ---- Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/archive/r52_magic.md): Fight and Flee, the kind tests.
   spell('calmh', 0, [49, -1, 1, 0, 2, 20, 20]); spell('calmc', 0, [50, -1, 1, 0, 2, 20, 20]); spell('frenzyc', 0, [52, -1, 1, 0, 2, 15, 15]);
   spell('turn', 0, [101, -1, 1, 0, 2, 30, 30]);
   B.rates = [0, 50, 10, 0]; R.rates = [0, 40, 20, 0];
@@ -247,14 +247,14 @@ module.exports = async (t) => {
   M.frame(S, 2);
   t.ok(B.rates[1] === 50 && R.rates[1] === 40 && R.rates[2] === 20, 'all undone at the end: ' + [B.rates[1], R.rates[1], R.rates[2]]);
 
-  // ---- Remove Curse with a duration rolls again every frame (r52_magic.md).
+  // ---- Remove Curse with a duration rolls again every frame (cs-ghidra/archive/r52_magic.md).
   M.afflictions(S, B).push(['hex2', 4, false]); spell('rc3', 0, [100, -1, 1, 0, 3, 10, 10]);
   rolls = [0, 0.5]; cast('rc3', B);
   t.ok(M.afflictions(S, B).some(a => a[0] === 'hex2'), 'Remove Curse 10 for 3 s, its first roll 50: the curse stays');
   rolls = [0.99]; M.frame(S, 0.1); rolls = [0.05]; M.frame(S, 0.1);
   t.ok(!M.afflictions(S, B).some(a => a[0] === 'hex2'), 'a later frame rolls 5: the curse off');
 
-  // ---- Invisibility ends on an attack, a potion and the worn share; Chameleon stays (r52_followups.md 4).
+  // ---- Invisibility ends on an attack, a potion and the worn share; Chameleon stays (cs-ghidra/archive/r52_followups.md 4).
   rolls = [0]; cast('invis', B); rolls = [0]; cast('cham30', B);
   B._cb = { swing: { phase: 'wind' } }; M.frame(S, 0.01);
   t.ok(M.invisible(B), 'winding up a swing: still invisible');
@@ -268,7 +268,7 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   t.ok(M.cancelInvis(S, B, 'test') === 1 && !M.invisible(B) && B._enchDid.length === 1, 'a worn enchantment\'s Invisibility goes too');
   B._enchDid = null;
 
-  // ---- Lock and Open (r52_followups.md 3) on the Preview's lock levels.
+  // ---- Lock and Open (cs-ghidra/archive/r52_followups.md 3) on the Preview's lock levels.
   const door = { key: 'd1', id: 'door' };
   t.ok(/no lock/.test(M.lockOpen(S, door, 13, 50)) && !S.locks.has('d1'), 'Open on an object with no lock data: nothing');
   S.locks.set('d1', 30);
@@ -282,7 +282,7 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   M.lockOpen(S, chest, 13, 40); t.ok(!S.lockState(chest).locked && S.lockState(chest).level === 40, 'and opens it');
   S.locks.delete('c9');
 
-  // ---- the player's body (r45_magic.md 5): the fall rule, the air, Slow Fall, the player's effects.
+  // ---- the player's body (cs-ghidra/archive/r45_magic.md 5): the fall rule, the air, Slow Fall, the player's effects.
   Object.assign(W.st, { acrobatics: 0, fatigue: 100, jump: 0, slowFall: 0, levitate: 0, levOn: false });
   W.gm = Object.assign({}, W.GM, { fFatigueBase: 1, fFatigueMult: 1 });
   t.ok(W.fall(300, false) === null && W.fall(1000, true) === null, 'a fall of 300 or into water: nothing');
@@ -293,7 +293,7 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   // d = 800 - 300 - 150 = 350; damage = 35 x 0.25 = 8.75; not down (100 > 8.75).
   t.ok(Math.abs(f.damage - 8.75) < 1e-9 && !f.down, 'Acrobatics 100 forgives 150 units: ' + f.damage);
   t.ok(Math.abs(W.speeds().air - 1) < 1e-9 && (W.st.acrobatics = 0, Math.abs(W.speeds().air - 0.5) < 1e-9), 'in the air: all of the move at Acrobatics 100, half at 0');
-  // Slow Fall (r52_magic.md): gravity stays; every frame of a fall the speed is x (1 - magnitude / 200), and no fall hurts.
+  // Slow Fall (cs-ghidra/archive/r52_magic.md): gravity stays; every frame of a fall the speed is x (1 - magnitude / 200), and no fall hurts.
   const g0 = W.speeds().gravity; W.st.slowFall = 100;
   t.ok(W.speeds().gravity === g0 && W.fall(800, false) === null, 'Slow Fall 100: the world\'s gravity, and no fall damage');
   let air = { vz: -100, z0: 900 }, vel = [100, 0];

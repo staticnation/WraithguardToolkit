@@ -169,7 +169,7 @@ fn every_move_case_stands_where_the_editor_says() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-// ---- a plain record after a move (Phase 2b, cs-ghidra/r4.md) ---------------------------
+// ---- a plain record after a move (Phase 2b, cs-ghidra/archive/r4.md) ---------------------------
 
 /// A reference of `rock` at `pos` with scale `scale` (`XSCL`), moved to `to` when given; the
 /// way the Construction Set writes a full record (DATA always, XSCL when it is not 1).
@@ -236,14 +236,14 @@ fn a_plain_record_after_a_move_to_the_next_cell_edits_it_where_it_stands() {
 #[test]
 fn a_plain_record_after_a_move_far_away_is_still_one_reference_at_the_destination() {
     let w = a_b_c("far", (4, 1));
-    // The lookup always finds the reference (`cs-ghidra/r5.md`): one rock, at B's destination,
+    // The lookup always finds the reference (`cs-ghidra/archive/r5.md`): one rock, at B's destination,
     // with C's scale and position; none at home. (The model has no interior destination: a move
     // names an exterior grid.)
     assert_eq!(rocks(&w, (4, 1)), vec![(1.5, [8692.0, 8892.0, 0.0])]);
     assert!(rocks(&w, (1, 1)).is_empty());
 }
 
-/// A reference's XSCL as Morrowind.exe keeps it (`cs-ghidra/r44_cells.md` 2.1): printed with
+/// A reference's XSCL as Morrowind.exe keeps it (`cs-ghidra/archive/r44_cells.md` 2.1): printed with
 /// two decimals and read back, then clamped to 0.5-2.0. Before, the Preview drew 2.567 and 0.25
 /// as written.
 #[test]

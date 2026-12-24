@@ -1,4 +1,4 @@
-/* The game's exterior streaming (cs-ghidra/r44_cells.md 1 and 5; src/18_cellpreview.js `GameStream`, `adjacentRings`,
+/* The game's exterior streaming (cs-ghidra/archive/r44_cells.md 1 and 5; src/18_cellpreview.js `GameStream`, `adjacentRings`,
    `adjacentSetting`): a fixed 3x3 drawn, recentred once the player is 1024 units into a neighbour (|local| >= 5120);
    within 2048 of the centre cell's border (|local| > 2048) the 5x5's outer cells on that side loaded, not drawn; the
    cells pill's 'game' is the default and is saved as such; the ring counts 0..3 keep their fixed squares. */

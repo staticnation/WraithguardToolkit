@@ -141,7 +141,7 @@ module.exports = async (t) => {
   const crit = C.damage(P, B, Object.assign(sw(), { crit: true }), 0.7);
   t.ok(Math.abs(crit.raw - 4 * C.damage(P, B, sw(), 0.7).raw) < 1e-9, 'fCombatCriticalStrikeMult 4');
 
-  // ---- paralysis (r52_misc.md 1b): no double damage, and a fist goes to health.
+  // ---- paralysis (cs-ghidra/archive/r52_misc.md 1b): no double damage, and a fist goes to health.
   B._ss = []; B._ss[22] = 1;
   t.ok(C.damage(P, B, sw(), 0.7).raw === C.damage(P, A, sw(), 0.7).raw, 'a paralyzed target takes a blade\'s own damage');
   const punch = C.damage(P, B, { lo: 10, hi: 10, fist: true }, 1);
@@ -325,7 +325,7 @@ module.exports = async (t) => {
   t.ok(!F.trapOf(trapped) && crimes.length === 2, 'the probe disarms; no one\'s: no crime');
   delete ctx.WgMenus;
 
-  // ---- skill gain and the level (r52_rest_level.md 4 and 5).
+  // ---- skill gain and the level (cs-ghidra/archive/r52_rest_level.md 4 and 5).
   const recs = { skills: { 5: { attr: 0, spec: 0, use: [1] }, 26: { attr: 4, spec: 2, use: [1] } } };
   ctx.WgMenus = { holds: () => false, D: { gmst: {} }, SKILL_IDS: [], ATTR_NAMES: [], rec: (tb, id) => (recs[tb] || {})[id], classOf: () => ({ spec: 0, major: [5], minor: [26] }) };
   F.spawned(P, null); F.sheet(S, P);

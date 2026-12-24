@@ -1,4 +1,4 @@
-/* Play's view of a cell (src/95_wg_play_spawn.js; cs-ghidra/r65_leveled_spawns.md): a leveled list gives a real reference
+/* Play's view of a cell (src/95_wg_play_spawn.js; cs-ghidra/archive/r65_leveled_spawns.md): a leveled list gives a real reference
    once, kept over visits, rolled again after its body is cleared or when it gave nothing; the load order's delays; what is
    disabled goes and comes back in place; the list pick; MonthsToRespawn. */
 'use strict';

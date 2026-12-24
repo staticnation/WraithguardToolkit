@@ -1,5 +1,5 @@
 /* The look of Play's windows (src/95_wg_play_look.js): the game's bitmap font read and made into a font of the page, and
-   Morrowind.ini's [MenuStates] places (95_wg_play_menus.js, cs-ghidra/r58_menus.md 2). The font here is made up. */
+   Morrowind.ini's [MenuStates] places (95_wg_play_menus.js, cs-ghidra/archive/r58_menus.md 2). The font here is made up. */
 'use strict';
 const { page } = require('./harness');
 

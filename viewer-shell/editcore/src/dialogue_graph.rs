@@ -430,6 +430,10 @@ pub struct PlayState {
     /// Every faction the player is in, with the rank (lower id): from a save with several,
     /// in place of `pc_faction` and `pc_rank`.
     pub factions: HashMap<String, i64>,
+    /// The factions the player is expelled from (lower id), and the player's reputation in
+    /// each (Play: `expelled`, `factionReputation`; r52 1.2, 2).
+    pub expelled: HashSet<String>,
+    pub faction_rep: HashMap<String, f64>,
     /// The speaker's MWScript locals as the scene has them (lower name), over the values
     /// their script starts with.
     pub locals: HashMap<String, f64>,
@@ -438,7 +442,7 @@ pub struct PlayState {
     pub given: bool,
     /// Play mode: the game itself is asking, so every condition has an answer (what is not
     /// given is 0, as a new game has it) and the game's own rules for creatures and choices
-    /// hold (`cs-ghidra/r52_dialogue.md` 1). `None` for the Editor's rehearsal.
+    /// hold (`cs-ghidra/archive/r52_dialogue.md` 1). `None` for the Editor's rehearsal.
     pub game: Option<Box<crate::dialogue_game::GameFacts>>,
     /// Play's voice line (`MACT::sayDialogueVoice`, r52 4): the topic is a Voice one (Hello, Idle,
     /// Hit, ...), picked with the disposition tested; no topic list and no Info Refusal.
@@ -452,7 +456,7 @@ impl PlayState {
     }
 
     /// From the window's request (`state`: {pcSex, pcRace, pcFaction, pcRank, pcLevel,
-    /// npcRank, globals, journal, items, newGame}).
+    /// npcRank, globals, journal, items, newGame, factions, expelled, factionReputation}).
     pub fn from_request(cell: &str, disposition: i64, strict: bool, st: Option<&Value>) -> PlayState {
         let mut p = PlayState::basic(cell, disposition, strict);
         let Some(st) = st.filter(|v| v.is_object()) else { return p };
@@ -472,6 +476,8 @@ impl PlayState {
         p.items = map("items");
         p.locals = map("locals");
         p.factions = map("factions").into_iter().map(|(k, v)| (k, v.trunc() as i64)).collect();
+        p.expelled = st.get("expelled").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|f| f.trim().to_lowercase()).filter(|f| !f.is_empty()).collect();
+        p.faction_rep = map("factionReputation");
         p.new_game = st.get("newGame").is_some_and(truthy);
         p.given = true;
         p.game = st.get("game").filter(|g| g.is_object()).map(|g| Box::new(crate::dialogue_game::GameFacts::from_request(g)));
@@ -491,6 +497,17 @@ impl PlayState {
     /// Whether the player's factions are known (set, or read from a save).
     fn knows_factions(&self) -> bool {
         !self.factions.is_empty() || self.pc_faction.is_some()
+    }
+
+    /// The factions the player has joined and is not expelled from (lower id, rank from 0): the ones
+    /// whose reactions the disposition and Reaction Low and High read (r52 1.2, 2).
+    pub fn standing(&self) -> Vec<(String, i64)> {
+        let joined: Vec<(String, i64)> = if self.factions.is_empty() {
+            self.pc_faction.iter().filter(|f| f.as_str() != "-").map(|f| (f.to_lowercase(), self.pc_rank.unwrap_or(0))).collect()
+        } else {
+            self.factions.iter().map(|(f, r)| (f.clone(), *r)).collect()
+        };
+        joined.into_iter().filter(|(f, _)| !self.expelled.contains(f)).collect()
     }
 }
 
@@ -748,7 +765,7 @@ impl DialogueIndex {
         })
     }
 
-    /// Where a text names topics, as the game marks them (`FUN_004b1fc0`, `cs-ghidra/r14.md` section 3):
+    /// Where a text names topics, as the game marks them (`FUN_004b1fc0`, `cs-ghidra/archive/r14.md` section 3):
     /// every topic of the game's list (all kinds but Voice), in list order, marks each place it
     /// finds. A place is a case-insensitive prefix match that starts on a letter (or a high byte)
     /// after the start of the text, a space, a newline, a double quote, an apostrophe or a curly
@@ -1475,6 +1492,7 @@ impl Editor {
         let mut st = st.clone();
         // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
         let mut facts = None;
+        let mut standing = Vec::new();
         if let Some(g) = st.game.as_deref() {
             let gmst = |id: &str| self.play_find("GMST", id).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
             let num = |id: &str, d: f64| gmst(id).and_then(|v| v.as_f64()).unwrap_or(d);
@@ -1483,6 +1501,8 @@ impl Editor {
             let base = g.base_disposition.unwrap_or_else(|| found.record().get("data").and_then(|d| d.get("disposition")).and_then(Value::as_i64).unwrap_or(50));
             let disposition = crate::dialogue_game::disposition(base, &npc, fact.as_ref().map(|f| f.record()), &st, num);
             let globals = crate::dialogue_game::fine_globals(g.bounty, g.gold, num);
+            // The conditions on the player's standing in the speaker's faction: reactions, expelled, the next rank.
+            standing = crate::dialogue_game::faction_values(&faction, fact.as_ref().map(|f| f.record()), &st, g);
             let mut said = serde_json::Map::new();
             for id in crate::dialogue_game::PLAY_GMSTS {
                 if let Some(v) = gmst(id) {
@@ -1490,6 +1510,11 @@ impl Editor {
                 }
             }
             facts = Some((disposition, globals, said));
+        }
+        if let Some(g) = st.game.as_deref_mut() {
+            for (name, v) in standing {
+                g.values.insert(name.to_string(), v);
+            }
         }
         if let Some((disposition, globals, _)) = &facts {
             st.disposition = *disposition;

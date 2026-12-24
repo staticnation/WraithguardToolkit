@@ -1,4 +1,4 @@
-/* The game's videos (src/96_wg_video.js, cs-ghidra/r50_play_research.md 1): the program's batches read, the ini's names and
+/* The game's videos (src/96_wg_video.js, cs-ghidra/archive/r50_play_research.md 1): the program's batches read, the ini's names and
    the intro's condition, a video played to its end over the window with the keys held from the page, Esc only when the
    caller allows it, a second video waiting behind the first, a missing file said and passed, the game's sound paused and
    given back; Play's logos and intro (95_wg_play.js); and PlayBink in the scripts (73_wg_scripts.js), whose script waits

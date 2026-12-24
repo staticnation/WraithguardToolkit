@@ -1,4 +1,4 @@
-/* The MWScript runner against r22 (cs-ghidra/r22.md, 73_wg_scripts.js): AddItem adds |n| and 0 adds 1,
+/* The MWScript runner against r22 (cs-ghidra/archive/r22.md, 73_wg_scripts.js): AddItem adds |n| and 0 adds 1,
    RemoveItem of 0 or less removes nothing; GetSquareRoot in an expression needs a local >= 0 or the script
    dies; Random is rand() % n (15-bit, zero is a divide fault); the frame's dt clamps at 0.2; a deleted
    reference runs no script while a disabled one does. */
@@ -92,7 +92,7 @@ module.exports = async (t) => {
   const live = mk('kl'), off = mk('kd'), gone = mk('kx');
   S.disabled.add('kd'); S.deleted.add('kx');
   // Reading a global script's local through its id (no reference): the unpatched game reads the READING script's own
-  // local of the same type and place (r33.md), logged once; writing works (the Morrowind Code Patch's fix 164).
+  // local of the same type and place (cs-ghidra/archive/r33.md), logged once; writing works (the Morrowind Code Patch's fix 164).
   learn('gkeep', 'long first\nlong kept\nset first to 1\nset kept to 7');
   const gk = run('gkeep');
   learn('greader', 'long mine1\nlong mine2\nlong got\nset mine2 to 42\nset got to gkeep.kept\nset gkeep.kept to 9');
@@ -107,7 +107,7 @@ module.exports = async (t) => {
   t.ok(vol === 1, 'PlaySoundVP plays at full volume: ' + vol);
   S.sound = realSound;
   // GetAngle on an NPC: the reference's own rotation, not the way the AI has turned it; SetAngle sets that own rotation.
-  // MoveWorld on Z: speed + frame time every frame (the unpatched game; the Code Patch's fixes 143 and 175; r34.md).
+  // MoveWorld on Z: speed + frame time every frame (the unpatched game; the Code Patch's fixes 143 and 175; cs-ghidra/archive/r34.md).
   S.actorDefs.set('guard_r34', { tag: 'NPC_' });
   const gref = { id: 'guard_r34', key: 'g34', pos: [0, 0, 0], rot: [0, 0, 0.5], scale: 1 };
   const guard = { id: 'guard_r34', key: 'g34', ref: gref };
@@ -122,7 +122,7 @@ module.exports = async (t) => {
   S._dt = 0.1; call(box, 'moveworld', [W('z'), N(50)]); call(box, 'moveworld', [W('x'), N(50)]);
   const bp = S.posOf(box);
   t.ok(Math.abs(bp[2] - 150.1) < 1e-9 && Math.abs(bp[0] - 5) < 1e-9, 'MoveWorld Z 50 at dt 0.1: +50.1 in one frame; X: +5 ' + bp);
-  // r37 (cs-ghidra/r37.md 1): SayDone is false while the reference's voice plays (it read the wrong key: always
+  // r37 (cs-ghidra/archive/r37.md 1): SayDone is false while the reference's voice plays (it read the wrong key: always
   // true); StopSound stops the named sound, and also every voice and one-shot playing on that reference.
   const f = (self, name, args) => S.fn({ name, args: args || [] }, { run: { script: 'r37', locals: new Map() }, self });
   const Q = v => ({ k: 'str', v });
@@ -134,10 +134,10 @@ module.exports = async (t) => {
   call(guard, 'stopsound', [Q('Some Other Sound')]);
   t.ok(f(guard, 'saydone') === 1 && f(guard, 'getsoundplaying', [Q('Door Open')]) === 0, 'StopSound of another sound: its voice and one-shots stop too (SayDone 1)');
   t.ok(f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'another reference\'s sound plays on');
-  // With no reference: only what was played with none (r58_open.md 25).
+  // With no reference: only what was played with none (cs-ghidra/archive/r58_open.md 25).
   call(null, 'playsound', [Q('Door Open')]); call(null, 'stopsound', [Q('Door Open')]);
   t.ok(S.soundOn({ player: true }, 'Door Open') === false && f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'a global script stops its own PlaySound, no reference\'s sound');
-  // PlayGroup and LoopGroup: the unpatched game's first slot alone, the lower body (r37.md 1): mask 1.
+  // PlayGroup and LoopGroup: the unpatched game's first slot alone, the lower body (cs-ghidra/archive/r37.md 1): mask 1.
   const plays = []; const realPlay = S.playAnim;
   S.playAnim = (key, group, loops, speed, by, o) => { plays.push([key, group, by, o && o.mask]); return null; };
   call(guard, 'playgroup', [W('idle3'), N(1)]); call(guard, 'loopgroup', [W('idle4'), N(2), N(1)]);

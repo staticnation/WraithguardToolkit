@@ -33,14 +33,14 @@ const EXTRA_TIMING: [(&str, &str); 5] = [
     ("sunGlareFaderMax", "Sun Glare Fader Max"),
     // Degrees (r27 item 3); the page's default is 15.
     ("sunGlareFaderAngleMax", "Sun Glare Fader Angle Max"),
-    // The weather timer (cs-ghidra/r43_sky.md 1; the game's code default 12) and the rain's
+    // The weather timer (cs-ghidra/archive/r43_sky.md 1; the game's code default 12) and the rain's
     // fall (r43 4; code default 300).
     ("hoursBetweenWeatherChanges", "Hours Between Weather Changes"),
     ("precipGravity", "Precip Gravity"),
 ];
 
 /// The weather records' keys the game reads per weather that Gardenfell's reader does not
-/// send (cs-ghidra/r43_sky.md 1 and 4): (JSON name, the key after `Weather_<name>_`).
+/// send (cs-ghidra/archive/r43_sky.md 1 and 4): (JSON name, the key after `Weather_<name>_`).
 const WEATHER_KEYS: [(&str, &str); 12] = [
     ("transitionDelta", "Transition_Delta"),
     ("windSpeed", "Wind_Speed"),

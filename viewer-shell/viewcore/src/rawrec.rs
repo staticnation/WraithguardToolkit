@@ -137,7 +137,7 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
                     c.deleted = true;
                 }
             }
-            // A save's disabled flag; the Construction Set cannot set it (cs-ghidra/r41_cs.md 2, corrected).
+            // A save's disabled flag; the Construction Set cannot set it (cs-ghidra/archive/r41_cs.md 2, corrected).
             b"ZNAM" => {
                 if let Some(c) = cur.as_mut() {
                     c.disabled = true;
@@ -198,7 +198,7 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
     }
 }
 
-/// A reference's scale as Morrowind.exe keeps it (`cs-ghidra/r44_cells.md` 2.1, `r13.md` 1):
+/// A reference's scale as Morrowind.exe keeps it (`cs-ghidra/archive/r44_cells.md` 2.1, `cs-ghidra/archive/r13.md` 1):
 /// the XSCL float goes through the scale setter (0x4f0ea0), which prints it with `%.2f` and
 /// reads it back (two decimals, a half rounded away from zero as the CRT prints it) and
 /// clamps it to 0.5-2.0; the Construction Set's setter is the same code. A value that is not
@@ -257,7 +257,7 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
     /* Held aside rather than written straight into the header: a level can arrive
        before the `DATA` that says whether this is even an interior, and an exterior
        carrying one must not be read as a room with water. `WHGT` and `INTV` are one
-       field to the game, the last read wins (`cs-ghidra/r44_cells.md` 1.2). */
+       field to the game, the last read wins (`cs-ghidra/archive/r44_cells.md` 1.2). */
     let mut level: Option<f32> = None;
     let mut pos = 0usize;
     while pos + 8 <= body.len() {
@@ -306,7 +306,7 @@ pub fn parse_cell_header(body: &[u8]) -> CellHeader {
 
 /// The level counts only for a plain interior: Morrowind.exe reads WHGT and INTV only for a
 /// cell that is an interior and does not behave like an exterior (0x80); such a cell and an
-/// exterior have their water at 0 (`cs-ghidra/r44_cells.md` 1.2 and 3).
+/// exterior have their water at 0 (`cs-ghidra/archive/r44_cells.md` 1.2 and 3).
 fn settle_water(h: &mut CellHeader, level: Option<f32>) {
     h.water = if is_interior(h.flags) && h.flags & 0x80 == 0 { level } else { None };
 }
@@ -341,7 +341,7 @@ mod znam_tests {
         assert_eq!(header(0, &[i]), None);
     }
 
-    /// XSCL as the game keeps it: two decimals, then clamped to 0.5-2.0 (`cs-ghidra/r44_cells.md` 2.1).
+    /// XSCL as the game keeps it: two decimals, then clamped to 0.5-2.0 (`cs-ghidra/archive/r44_cells.md` 2.1).
     #[test]
     fn a_reference_scale_is_two_decimals_within_half_and_double() {
         let cases: [(f32, f32); 9] =
@@ -365,7 +365,7 @@ mod znam_tests {
         assert_eq!(out[0].scale, 2.0);
     }
 
-    /// A save's disabled flag (`ZNAM`, cs-ghidra/r41_cs.md 2, corrected) marks only its own reference.
+    /// A save's disabled flag (`ZNAM`, cs-ghidra/archive/r41_cs.md 2, corrected) marks only its own reference.
     #[test]
     fn a_znam_marks_its_reference_disabled() {
         let mut body = Vec::new();

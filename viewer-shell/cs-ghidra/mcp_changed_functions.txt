@@ -1,5 +1,5 @@
 # Functions of Morrowind.exe the Morrowind Code Patch changed: start, end, bytes changed, name in the TES CS project.
-# From a byte comparison of /Morrowind.exe (patched) and /Morrowind.Original.exe (2026-12-08; cs-ghidra/r33.md). Addresses only.
+# From a byte comparison of /Morrowind.exe (patched) and /Morrowind.Original.exe (2026-12-08; cs-ghidra/archive/r33.md). Addresses only.
 4012d8 401b10 6 FUN_004012d8
 402730 4027d0 18 FUN_00402730
 402b42 402b50 14 FUN_00402b42

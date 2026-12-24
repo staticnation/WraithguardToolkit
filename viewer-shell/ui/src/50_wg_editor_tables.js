@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard Editor (50_wg_editor.js): the Object Window's File menu: the Construction Set's text tables
-   (File > Export Data and Import Data; editcore's `texttables`, `cs-ghidra/r59_text_tables.md`).
+   (File > Export Data and Import Data; editcore's `texttables`, `cs-ghidra/archive/r59_text_tables.md`).
 
    A table is one kind of record in a tab-separated file, a row a record. Export writes the load order as the
    patch pool leaves it. Import shows what the file would change, and then puts it into the pool as one change.

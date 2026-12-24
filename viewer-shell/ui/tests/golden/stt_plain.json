@@ -563,7 +563,7 @@
      {
       "t": "label",
       "a": {
-       "title": "Test switch: the player is in werewolf form. Models the AI's werewolf rules (cs-ghidra/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf."
+       "title": "Test switch: the player is in werewolf form. Models the AI's werewolf rules (cs-ghidra/archive/r42_fight.md 2.1-2.2): an NPC below iWereWolfLevelToAttack flees it with iWereWolfFleeMod, and a fighter whose flee score is above 100 flees even when it does not win. Being a known werewolf is the Global PCKnownWerewolf."
       },
       "c": [
        {

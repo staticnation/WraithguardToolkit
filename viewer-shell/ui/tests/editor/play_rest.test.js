@@ -1,4 +1,4 @@
-/* Play's rest and wait (src/95_wg_play_rest.js; cs-ghidra/r52_rest_level.md 2 and 3): the menu's two forms, the hours
+/* Play's rest and wait (src/95_wg_play_rest.js; cs-ghidra/archive/r52_rest_level.md 2 and 3): the menu's two forms, the hours
    with their recovery and clock, until healed, the one interrupting creature, level-up only after a whole sleep, the
    refusals (enemies, the air), EnableRest. */
 'use strict';
@@ -79,7 +79,7 @@ module.exports = async (t) => {
   t.ok(R.key() === true && M.holds(), 'once the character is made it opens');
   M.undialog();
 
-  // ---- lava underfoot (r58_open.md 12): the Rest key only.
+  // ---- lava underfoot (cs-ghidra/archive/r58_open.md 12): the Rest key only.
   {
     const R0 = w.App.R;
     w.App.R = { _eye: () => [0, 0, 124], pickRay: () => ({ t: 124, obj: { refKey: 'floor' } }) };
@@ -100,7 +100,7 @@ module.exports = async (t) => {
     delete S.spellsFrame; if (keep) w.WgCombat = keep; else delete w.WgCombat;
   }
 
-  // ---- containers fill again when enough months have turned (r58_open.md 13).
+  // ---- containers fill again when enough months have turned (cs-ghidra/archive/r58_open.md 13).
   {
     const st = { toRespawn: 4 }, defs = S.actorDefs;   // the first turn's 1 is in play_spawn.test.js
     S.actorDefs = new Map([['barrel', { tag: 'CONT', respawns: true }], ['chest', { tag: 'CONT' }]]);
@@ -112,7 +112,7 @@ module.exports = async (t) => {
     S.actors.delete('r2'); S.actorDefs = defs;
   }
 
-  // ---- another's bed (r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
+  // ---- another's bed (cs-ghidra/archive/r58_open.md 11): seen, the trespass is filed here and nothing opens; unseen, it opens.
   {
     const filed = [], F = w.WgPlayFight;
     F.refData = async () => ({ owner: 'fargoth' }); F.owned = () => 'npc'; F.crime = (type, o) => filed.push([type, o.known]);

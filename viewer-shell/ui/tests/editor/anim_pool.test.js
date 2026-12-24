@@ -1,4 +1,4 @@
-/* The animation pool (18_cellpreview.js `WgAnimPool`, `previewSwapActor`, `previewWarmActor`; cs-ghidra/r37.md 5): a
+/* The animation pool (18_cellpreview.js `WgAnimPool`, `previewSwapActor`, `previewWarmActor`; cs-ghidra/archive/r37.md 5): a
    live actor takes links of its own once (its base mesh's parts copied, one set of batches), and a group is then set on
    those links in place - the group's keys from the engine's `anim_pool`, shared by every actor of the model, its window
    and its clock - with no mesh built. A four-slot spec sets each bone group's links; a node the group does not key
@@ -116,7 +116,7 @@ module.exports = async (t) => {
     ctx.Engine.call = call; ctx.loadMeshes = wasLoad;
   }
 
-  // ---- the eye blink (cs-ghidra/r44_anim.md 1g): the open eye held rand % 300 x 0.01 + 2.0 s, the blink played
+  // ---- the eye blink (cs-ghidra/archive/r44_anim.md 1g): the open eye held rand % 300 x 0.01 + 2.0 s, the blink played
   // through at the controller's own speed, then the open eye again for a new pause.
   {
     const B = ctx.WgBlink;

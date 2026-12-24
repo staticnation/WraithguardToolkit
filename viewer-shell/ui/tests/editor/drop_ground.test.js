@@ -1,4 +1,4 @@
-/* The Construction Set's F, "drop to ground" (cs-ghidra/r26.md 5): rays straight down from the
+/* The Construction Set's F, "drop to ground" (cs-ghidra/archive/r26.md 5): rays straight down from the
    object's lowest world-space vertices (within 1 unit of the lowest), the object itself left out,
    a hit counting from 0.1 below; in an exterior the land under each vertex too, from either side;
    the smallest absolute distance wins; with none an exterior takes the land under the first foot

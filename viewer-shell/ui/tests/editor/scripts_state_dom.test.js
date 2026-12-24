@@ -162,7 +162,7 @@ module.exports = async (t) => {
   st().querySelector('#wgScrHeadTrack').checked = true; st().querySelector('#wgScrHeadTrack').onchange({ target: st().querySelector('#wgScrHeadTrack') });
   st().querySelector('#wgScrFightNear').checked = false; st().querySelector('#wgScrFightNear').onchange({ target: st().querySelector('#wgScrFightNear') });
   t.ok(AI.headTrack === true && AI.fightNear === false, 'the two settings go to the AI');
-  // The player-status test switches (r27.md 6) go to the AI; Chameleon as the AI keeps it (clamped).
+  // The player-status test switches (cs-ghidra/archive/r27.md 6) go to the AI; Chameleon as the AI keeps it (clamped).
   AI.playerInvisible = false; AI.playerChameleon = 0; AI.setPlayerInvisible = (v) => { AI.playerInvisible = v; }; AI.setPlayerChameleon = (v) => { AI.playerChameleon = Math.min(100, +v); };
   S.drawStateNow();
   st().querySelector('#wgScrPInvis').checked = true; st().querySelector('#wgScrPInvis').onchange({ target: st().querySelector('#wgScrPInvis') });

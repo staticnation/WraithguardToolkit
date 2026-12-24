@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: Play's service windows (PLAY_PLAN.md P5; the game's rules in
-   cs-ghidra/r52_services.md), opened from the dialogue window's service buttons and closed
+   cs-ghidra/archive/r52_services.md), opened from the dialogue window's service buttons and closed
    back to it.
 
    - The load order's side comes from `editPlayServices` (editcore play_services.rs): the
@@ -9,7 +9,7 @@
    - A conversation's disposition change is partly temporary (`NPC::getDisposition`, r52
      dialogue 2): it shows while the window is up and only the permanent part stays after
      Goodbye (`settle`).
-   - The windows have the game's parts and sizes (cs-ghidra/r58_menus.md 4, 5) in the shared look
+   - The windows have the game's parts and sizes (cs-ghidra/archive/r58_menus.md 4, 5) in the shared look
      (95_wg_play_look.js), read from the install at run time; no art is shipped.
 
    Words on screen are the install's own GMSTs. Copyright (c) 2026 StaticNation, GPL-2.0 as
@@ -101,7 +101,7 @@ const WgPlaySvc={
   /** The dialogue window closed. */
   closed(who){ this.settle(who); this.hide(); },
 
-  /* ---- persuasion (`persuade` 0x529d10, `ui_onPersuade` 0x600230; r52_services.md 3) ------- */
+  /* ---- persuasion (`persuade` 0x529d10, `ui_onPersuade` 0x600230; cs-ghidra/archive/r52_services.md 3) ------- */
 
   /** The three ratings of one side; `npc` picks the NPC's column. */
   ratings(s, npc){
@@ -196,7 +196,7 @@ const WgPlaySvc={
     body.querySelectorAll('[data-pk]').forEach(a=>a.onclick=()=>this.persuade(a.dataset.pk));
   },
 
-  /* ---- the price of a trade or service (`determineBarterPrice` 0x52aa50; r52_services.md 1) ---- */
+  /* ---- the price of a trade or service (`determineBarterPrice` 0x52aa50; cs-ghidra/archive/r52_services.md 1) ---- */
 
   /** `base` gold as this speaker asks it (`paying`) or gives it. A creature takes the base price. Pure. */
   priceFrom(base, paying, pc, npc, disp, creature){
@@ -212,7 +212,7 @@ const WgPlaySvc={
   disposition(){ const w=this.who; return w && w.disposition!=null? w.disposition : 50; },
   price(base, paying){ return this.priceFrom(base, paying, this.pc(), this.npc(), this.disposition(), this.isCreature()); },
 
-  /* ---- barter (`ui_showBarterMenu`; r52_services.md 2, 10) ------------------------------------ */
+  /* ---- barter (`ui_showBarterMenu`; cs-ghidra/archive/r52_services.md 2, 10) ------------------------------------ */
 
   /** The record types each service flag trades (`ui_MenuBarter_serviceActorCanTradeTile` 0x5a5f00). */
   TRADES:{WEAP:'BARTERS_WEAPONS', ARMO:'BARTERS_ARMOR', CLOT:'BARTERS_CLOTHING', BOOK:'BARTERS_BOOKS', INGR:'BARTERS_INGREDIENTS',
@@ -495,7 +495,7 @@ const WgPlaySvc={
         wgEl('div', {class:'gm-end', style:'margin:4px'}, make, close)])];
   },
 
-  /* ---- time (`game_restOneHour` 0x6350b0; r52_rest_level.md 3) --------------------------------- */
+  /* ---- time (`game_restOneHour` 0x6350b0; cs-ghidra/archive/r52_rest_level.md 3) --------------------------------- */
 
   /** `n` hours of waiting: the clock an hour at a time and the player's fatigue back, by rest's own rules
    *  (95_wg_play_rest.js). Travel's hours (`asleep`) also give health and magicka, as sleep does, and to every living
@@ -508,7 +508,7 @@ const WgPlaySvc={
     }
   },
 
-  /* ---- training (`ui_showTrainingWindow` 0x617b20, `onTrain` 0x618190; r52_services.md 5) ------- */
+  /* ---- training (`ui_showTrainingWindow` 0x617b20, `onTrain` 0x618190; cs-ghidra/archive/r52_services.md 5) ------- */
 
   skillName(i){
     if(typeof WgPlayFight==='object' && WgPlayFight.skillName) return WgPlayFight.skillName(i);
@@ -561,7 +561,7 @@ const WgPlaySvc={
     body.querySelectorAll('[data-train]').forEach(a=>a.onclick=()=>this.train(+a.dataset.train));
   },
 
-  /* ---- travel (`ui_showTravelService` 0x619170, `onClickDestination` 0x6195f0; r52_services.md 6) ---- */
+  /* ---- travel (`ui_showTravelService` 0x619170, `onClickDestination` 0x6195f0; cs-ghidra/archive/r52_services.md 6) ---- */
 
   /** The followers who come along: those following the player (not escorting) within 512 + 128 units for each of the party,
    *  the player counted. */
@@ -668,7 +668,7 @@ const WgPlaySvc={
     body.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>this.travel(+a.dataset.go));
   },
 
-  /* ---- spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690; r52_services.md 7) ------------- */
+  /* ---- spells (`ui_showSpellsWindow` 0x616360, `onBuy` 0x616690; cs-ghidra/archive/r52_services.md 7) ------------- */
 
   /** What the speaker sells: every spell in its list that the player does not have, whatever its type. */
   forSale(){
@@ -698,7 +698,7 @@ const WgPlaySvc={
     body.querySelectorAll('[data-spell]').forEach(a=>a.onclick=()=>this.buySpell(a.dataset.spell));
   },
 
-  /* ---- repair (r52_services.md 8) -------------------------------------------------------------- */
+  /* ---- repair (cs-ghidra/archive/r52_services.md 8) -------------------------------------------------------------- */
 
   /** An item's condition now and at best. */
   condOf(key){

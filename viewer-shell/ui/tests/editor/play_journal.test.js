@@ -1,4 +1,4 @@
-/* Play's journal (src/95_wg_play_books.js, duet plan 07; cs-ghidra/r14.md 4, r52_dialogue.md 3): a script's Journal writes the
+/* Play's journal (src/95_wg_play_books.js, duet plan 07; cs-ghidra/archive/r14.md 4, cs-ghidra/archive/r52_dialogue.md 3): a script's Journal writes the
    index's entry once, the first of a duplicated index in the engine's order, with the day it was written; SetJournalIndex
    writes none; an index the topic lacks writes nothing; quests raised before entries were kept show undated; the Journal key
    opens and closes it; the topic list (answers heard, with who said them) and the quest list (by QSTN name, Active or All). */

@@ -1,5 +1,5 @@
 /* =====================================================================================
-   Wraithguard: Play's maps, as Morrowind.exe makes them (cs-ghidra/r64_maps.md):
+   Wraithguard: Play's maps, as Morrowind.exe makes them (cs-ghidra/archive/r64_maps.md):
    - the local map: a picture of each cell from straight above, 512 pixels to its 8192 units, drawn by the Preview's own
      renderer once the cell stands (06_gl.js `mapPicture`, spread one at a time after the player is in); an interior is cut
      into such squares over what it holds, turned so that its north marker points up;

@@ -1,4 +1,4 @@
-/* The Preview AI's rules from Morrowind.exe (viewer-shell/cs-ghidra/r8.md, 77_wg_ai.js): the
+/* The Preview AI's rules from Morrowind.exe (viewer-shell/cs-ghidra/archive/r8.md, 77_wg_ai.js): the
    GMST table, the greeting's distance and re-arm, the flee and fight scores and their
    thresholds, and the wander idle pick with a seeded random. */
 'use strict';
@@ -92,7 +92,7 @@ module.exports = async (t) => {
   t.ok(W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([25, 0, 0, 0, 0, 0, 0, 0])) === null && W.pickIdle([40, 0, 0, 0, 0, 0, 0, 0], seq([15, 0, 0, 0, 0, 0, 0, 0])) === 'Idle2', 'the threshold is int(multiplier x chance): 20');
   W.gs.ai.fIdleChanceMultiplier = 1;
 
-  // The idle group the game plays (ChooseIdleGroup 0x53ded0, r44_anim.md 1b): crossbow, sneak, swim, spell, then the
+  // The idle group the game plays (ChooseIdleGroup 0x53ded0, cs-ghidra/archive/r44_anim.md 1b): crossbow, sneak, swim, spell, then the
   // wander idle's own number or the drawn weapon's stance; a group the model lacks falls back to the plain number, then Idle.
   const CI = (i, w, st) => W.chooseIdle(i, w, st);
   t.ok(CI(2, true, {}) === 'Idle3' && CI(8, true, {}) === 'Idle9' && CI(-1, false, {}) === 'Idle' && CI(0, false, {}) === 'Idle', 'a wander idle by its number; -1 and 0 the plain Idle');
@@ -107,7 +107,7 @@ module.exports = async (t) => {
   t.ok(CI(0, false, { sfx: '2w', has: has(['Idle']) }) === 'Idle' && CI(4, true, { has: has(['Idle']) }) === 'Idle' && CI(0, false, { crossbow: true, has: has(['Idle']) }) === 'Idle' && CI(3, true, { spell: true, has: has(['Idle', 'Idle4']) }) === 'Idle4',
     'a chosen group the model lacks: the plain number\'s, else Idle');
 
-  // The wander tick (UpdateWanderTick / PickWanderIdle, r44_anim.md 2): one roll a tick while no idle plays; a winner is
+  // The wander tick (UpdateWanderTick / PickWanderIdle, cs-ghidra/archive/r44_anim.md 2): one roll a tick while no idle plays; a winner is
   // played, none walks on; no timer between them.
   {
     const plays = [], anims = new Map();

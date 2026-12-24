@@ -35,7 +35,7 @@ module.exports = async (t) => {
   for (const p of [4, 5, 6]) mid[p * 3 + 2] = 500;
   const itex = new Float32Array(16); itex[0] = itex[5] = itex[10] = 1;
   const VP = new Float32Array(16); VP[11] = 1;
-  /* r28 2 (cs-ghidra/r28.md): the game draws an off group (mode 1) at once in tree order with the
+  /* r28 2 (cs-ghidra/archive/r28.md): the game draws an off group (mode 1) at once in tree order with the
      solids, so its blended shapes are NoSorter ones (`alphaBlend`), not in the sorted list; a
      subsort group (mode 2) is drawn before the main sorted pass, its own list (`G.sub`), the group's
      shapes far to near among themselves. */

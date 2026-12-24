@@ -1,4 +1,4 @@
-/* The MWScript runner as Morrowind.exe's interpreter behaves (73_wg_scripts.js, cs-ghidra/r12.md):
+/* The MWScript runner as Morrowind.exe's interpreter behaves (73_wg_scripts.js, cs-ghidra/archive/r12.md):
    a script that errors is dead for the session, int/float values, 32-bit floats, wrapped shorts
    and longs, MenuMode, OnActivate read and cleared, StopScript/StartScript keeping locals,
    GetDistance's FLT_MAX, PlaceAt with no count, one comparator, `ref->` that is not there. */

@@ -4,7 +4,7 @@
    `wg-bink`) and hands over frames and sound a few at a time; this draws them on a canvas over the
    whole window at the file's rate and plays the sound beside them.
 
-   As the game's player does (cs-ghidra/r50_play_research.md 1):
+   As the game's player does (cs-ghidra/archive/r50_play_research.md 1):
    - the picture fills the screen, stretched, not letterboxed (1.1, M);
    - Esc closes it only when the caller allows (`esc`); no other key does anything (1.1);
    - while it plays the world stands: no scripts, no AI, no walking, the clock and the sky held,

@@ -543,8 +543,8 @@ same object, wherever B moved it (next door, far away, an interior), and C's rec
 it (the later record's fields over the earlier ones); B's move is then carried out once. The result
 is one rock, in (2, 1), with C's fields and, since a Construction Set record always has `DATA`,
 C's position. 0023 now does that: C's record replaces B's copy in (2, 1) and nothing is inserted
-at home. There is no distance or interior rule (`cs-ghidra/r5.md`, question 1, which corrects the
-earlier `r4.md`). Two copies arise in the original only when the master has no such reference, or
+at home. There is no distance or interior rule (`cs-ghidra/archive/r5.md`, question 1, which corrects the
+earlier `cs-ghidra/archive/r4.md`). Two copies arise in the original only when the master has no such reference, or
 when the Construction Set drops B's move (a mismatch, or the user answers "No"); 0023 does not
 model those. One difference from the original remains: it applies the record field by field, so a
 field C leaves out (a Construction Set record has no `XSCL` at scale 1) keeps B's value; `CellRef`
@@ -714,14 +714,14 @@ gave it (0x4bd670). Test: `tests/wraithguard_cells.rs`.
 Patch 0034 gave a shape under an off or subsort NiSortAdjustNode its place in a depth-first walk of the tree
 (`sort_order`), for the off rule's tree order. Morrowind.exe also draws a blended NoSorter shape (alpha flags bit 13)
 at once where its walk reaches it, wherever it is in the tree (its accumulator refuses it; read in Ghidra,
-Wraithguard's `cs-ghidra/r28.md` 2 and `r37.md` 4), so a renderer that draws those shapes apart from the opaque ones
+Wraithguard's `cs-ghidra/archive/r28.md` 2 and `cs-ghidra/archive/r37.md` 4), so a renderer that draws those shapes apart from the opaque ones
 needs their tree order too. `sort_order` is now filled on every shape from the same walk (`tree_order_map`); the
 sort mode and group stay as they were. Test: `every_node_has_its_tree_order`.
 
 ## 0041 world: the coverage comments say whose fade it is
 
 Comments only; no grass moves. `coverage.rs` said the game draws each land texture as a linearly filtered alpha map. Read
-in Ghidra (Wraithguard's `cs-ghidra/r56_land_blend.md`), Morrowind.exe draws each 512-unit square as its own 25-vertex mesh
+in Ghidra (Wraithguard's `cs-ghidra/archive/r56_land_blend.md`), Morrowind.exe draws each 512-unit square as its own 25-vertex mesh
 with at most one neighbor's texture over it, by vertex alpha, fading only into the square's north and west neighbors over
 its first 256 units; the Construction Set does the same and OpenMW's blend maps come to nearly that. So the even fade here
 lets grass stand up to 256 units outside its texture as drawn on one side of a border, and stops it short on the other.

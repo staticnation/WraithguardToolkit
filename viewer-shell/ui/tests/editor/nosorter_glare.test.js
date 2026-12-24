@@ -1,4 +1,4 @@
-/* r27 items 1 and 3 (cs-ghidra/r27.md): NoSorter needs blend + bit 13 only (alphaBlend), and the
+/* r27 items 1 and 3 (cs-ghidra/archive/r27.md): NoSorter needs blend + bit 13 only (alphaBlend), and the
    sun glare fader's alpha (Sky.glareFaderAlpha) at key angles and hours. */
 'use strict';
 const vm = require('vm');

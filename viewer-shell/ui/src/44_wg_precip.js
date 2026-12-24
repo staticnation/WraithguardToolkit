@@ -4,13 +4,13 @@
    drawn around the camera as OpenMW's sky draws it (weather.cpp / sky.cpp):
 
    - Rain and Thunderstorm: rain, by the game's own rule (UpdateRainWeather 0x44ab50,
-     cs-ghidra/r43_sky.md 4; 25_sky.js `rainNow`) from the weather record: drops in a box
+     cs-ghidra/archive/r43_sky.md 4; 25_sky.js `rainNow`) from the weather record: drops in a box
      around the eye `Rain Diameter` across and from `Rain Height Min` to `Max` above it,
      falling at `Precip Gravity`, as many as floor((w - Rain Threshold) x Max Raindrops /
      (1 - Threshold)) for the weather's weight w, coming in at (wanted - active) x dt / Rain
      Entrance Speed a second, and leaning with the blended wind (25_sky.js `windNow`: Wind
      Speed x 8, capped at 70, with the game's per-frame walk; a tilt of atan(wind x 0.02)),
-     which blows toward +Y (cs-ghidra/r52_sky.md 3). The game tilts the rain about X; the drops
+     which blows toward +Y (cs-ghidra/archive/r52_sky.md 3). The game tilts the rain about X; the drops
      here fall downwind. Each a thin vertical streak with the game's raindrop texture
      (`tx_raindrop_01.dds`).
    - Snow, Blizzard, Ashstorm and Blight: the game's own particle meshes for them

@@ -8,7 +8,7 @@
 //! surfaces are the game's, the settling is Rapier's (dimforge, Apache-2.0).
 //!
 //! Units are the game's: 64 to the meter, so gravity is 9.8 m/s squared as 627.2 units a
-//! second squared, the float the game's physics-settings object holds (`cs-ghidra/r26.md` 8;
+//! second squared, the float the game's physics-settings object holds (`cs-ghidra/archive/r26.md` 8;
 //! the jump reads it too). Rapier is told its lengths are that many to the meter.
 //!
 //! Rotations are Morrowind's `rot` (x, y, z radians) as the viewer turns them into a
@@ -23,14 +23,14 @@
 use rapier3d::glamx::{Mat3, Quat, Vec3};
 use rapier3d::prelude::*;
 
-/// Units to the meter: 64, the 627.2 gravity being 9.8 x 64 (`cs-ghidra/r26.md` 8).
+/// Units to the meter: 64, the 627.2 gravity being 9.8 x 64 (`cs-ghidra/archive/r26.md` 8).
 pub const UNITS_PER_METER: f32 = 64.0;
 
 /// The game's gravity, units per second squared, downward (-627.2 in the exe).
 pub const GRAVITY: f32 = 627.2;
 
 /// The game's terminal fall speed, units per second: it clamps velocity z at -4005.5 each frame
-/// (physics settings +0x18, `cs-ghidra/r28.md` 3). Reached after 6.39 s of free fall.
+/// (physics settings +0x18, `cs-ghidra/archive/r28.md` 3). Reached after 6.39 s of free fall.
 pub const TERMINAL_FALL: f32 = 4005.5;
 
 /// How the drop runs.

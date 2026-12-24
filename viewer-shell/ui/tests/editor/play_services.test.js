@@ -1,4 +1,4 @@
-/* Play's service windows (src/95_wg_play_services.js, cs-ghidra/r52_services.md): persuasion's ratings, rolls and
+/* Play's service windows (src/95_wg_play_services.js, cs-ghidra/archive/r52_services.md): persuasion's ratings, rolls and
    disposition changes (temporary against permanent), the skill uses, the bribe's gold, the reply topic and Goodbye. */
 'use strict';
 const { JSDOM } = require('jsdom');

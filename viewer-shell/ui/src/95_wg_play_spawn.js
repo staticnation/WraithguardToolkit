@@ -1,4 +1,4 @@
-/* What Play draws of a cell that the Preview draws otherwise (cs-ghidra/r65_leveled_spawns.md):
+/* What Play draws of a cell that the Preview draws otherwise (cs-ghidra/archive/r65_leveled_spawns.md):
    - a placed leveled creature list is never drawn: as its cell comes in, its list is rolled once and what it gives stands
      there, a reference of its own (`WgScripts.placed`), so everything that knows actors knows it;
    - what is disabled is not drawn, picked or walked into, and comes back when it is enabled, in the frame it happens and

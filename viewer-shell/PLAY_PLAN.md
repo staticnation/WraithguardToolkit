@@ -11,7 +11,7 @@ what Play does now, what is open and which notes answer what. The first plan is 
 The phase names (P1 to P5) stay, because the code's file headers point at them.
 
 Facts come from the Ghidra notes in `viewer-shell/cs-ghidra/` (read in `Morrowind.exe`, checked against MWSE's IDA
-names, `r47_review.md`). Never game assets or text copied, never code taken. Play reads the user's own install at run
+names, `cs-ghidra/archive/r47_review.md`). Never game assets or text copied, never code taken. Play reads the user's own install at run
 time (meshes, textures, fonts, menu art, sounds, voices, videos, text) and ships none of it.
 
 The day-to-day list of what is left is `TODO.md`, "Play mode". What Play does not do as the game does, as the player
@@ -56,7 +56,7 @@ and the fixed-function look.
 From 2026-12-21 unless dated otherwise.
 
 - **Look:** the game's menus and HUD. The exe builds its menus in code; there is no layout file to read (r50_ui 1), so
-  the parts and sizes come from `r58_menus.md` and the art, frames and font from the install (`95_wg_play_look.js`).
+  the parts and sizes come from `cs-ghidra/archive/r58_menus.md` and the art, frames and font from the install (`95_wg_play_look.js`).
 - **Start:** as the game does, the prison ship and the census office, with character creation run by the load order's
   CharGen scripts. A start form (a cell, a spot, a preset, or a save) stays as a shortcut.
 - **Character creation is in scope:** name, race with the head and hair, class (pick, quiz or custom), birthsign and the
@@ -80,25 +80,29 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 
 - **In:** the tab and its switch, the start card and form, the player as an actor (`WgScripts.actorOf({player:true})`
   with items, equipment, spells, factions and effects, so the fight, magic and scripts treat it as they treat an NPC).
-  The game's 34 actions with their default keys and the registry's rebound ones (`ACTIONS`, `keymap`); Always Run; the
-  mouse looks with no button held (the shell hides and re-centres the pointer; the browser's lock only without the
-  shell), Esc lets the pointer go. Movement as the Preview's walking body, with the 46 degree slope and the 32 unit step
-  (r50_ui 6); sliding along walls; actors block the body. The HUD: health, magicka and fatigue bars in the INI's colours,
+  The game's 34 actions with their default keys and the registry's rebound ones (`ACTIONS`, `keymap`); Always Run; Auto
+  Run (r45_magic 4.4); the mouse looks with no button held (the shell hides and re-centres the pointer; the browser's lock
+  only without the shell) at the game's radians = counts x sensitivity, 0.002 unless the registry has the player's, with
+  Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Esc lets the pointer go. Next and Previous Weapon and
+  Spell, the quick keys 1 to 10 and the Quick Menu key's quick keys window (`95_wg_play_quick.js`; their order and what a
+  key does are OpenMW's until read, `TODO.md`). Movement as the Preview's walking body, with the 46 degree slope and the
+  32 unit step (r50_ui 6); sliding along walls; actors block the body. The HUD: health, magicka and fatigue bars in the INI's colours,
   the weapon and magic slots with condition and charge, the crosshair, the compass and its map box, the sneak icon while
   unnoticed, the game's message timing. Doors: Activate within `iMaxActivateDist`, the tooltip, swinging doors with their
   sounds and their collision where they end up, teleport doors with the fade and the loading bar, locks, keys and traps
   as plugins and scripts set them.
-- **Camera and bodies:** first and third person, Toggle POV. Third person stands 180 units behind the head with no zoom,
-  pulled in by objects and the land, round a pivot at race height x 124, FOV 75 (r52_followups 6, r58_open 8). First
-  person draws the game's arms and weapon from the first-person skeleton; third person draws the player's own body
+- **Camera and bodies:** first and third person, Toggle POV tapped; held over 0.25 s, the camera swings round the player
+  (140 out, 75 to 500 by the wheel, the player keeping its heading; r58_open 8, `swingStart`); in the first person a
+  sneaking player's eye and arms drop `i1stPersonSneakDelta` x race height (r62 1, `sneakDrop`). Third person stands 180
+  units behind the head with no zoom, pulled in by objects and the land, round a pivot at race height x 124, FOV 75
+  (r52_followups 6, r58_open 8). First person draws the game's arms and weapon from the first-person skeleton; third person draws the player's own body
   (`95_wg_play_body.js`, r62_first_person).
 - **Open:**
-  - Mouse sensitivity and joystick bindings are not read (look speed is mouse counts x sensitivity, r52_misc 10).
-  - Auto Run, Next/Previous Weapon, Next/Previous Spell and the Quick Menu key do nothing yet; the quick keys 1 to 10
-    pick the nth spell, not an assigned quick key.
-  - Holding Toggle POV for the camera swing (the game's vanity view, r58_open 8), the sneak camera drop
-    (`i1stPersonSneakDelta` x race height, first person only, r62 1), and the view's sway with the first-person clip
-    (r62 1: the eye rides the skeleton's camera node; there is no separate head bob).
+  - Joystick bindings are not read.
+  - The view's sway with the first-person clip (r62 1: the eye rides the skeleton's camera node; there is no separate
+    head bob), and the idle orbit camera after `fVanityDelay` (r45_magic 4.11).
+  - To read in Ghidra: the cycling order (0x56c090 to 0x56c690), what a quick key does (0x6085c0), the registry type of the
+    mouse values (0x4293a0) and the swing's own camera code (`TODO.md`, "Guesses to confirm or correct in Ghidra (Play's controls)").
   - Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors (both read: r67_teleports 3).
   - Getting out when stuck in geometry; the swim surface transition (not checked against the exe).
 
@@ -109,7 +113,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   an actor, ForceGreeting, the greeting, the topics the player knows, links that teach topics, Choice, Goodbye, the
   disposition bar, the services the speaker offers. Result scripts through `73_wg_scripts.js` with the speaker's
   locals, run at once after their text (r52_dialogue 3). The player's factions and ranks go to the engine
-  (`SameFaction`, rank, `FactionRankDifference`). The arrest from the data (Go to jail, Pay fine, Resist arrest) and
+  (`SameFaction`, rank, `FactionRankDifference`), with expulsion and the reputation in each (PC Expelled, Reaction Low and
+  High, Rank Requirement, the disposition's faction term). Text macros as the game fills them, rank names too (r66 1). The arrest from the data (Go to jail, Pay fine, Resist arrest) and
   jail: days, skill changes and confiscation (r52_dialogue 7, r61). Voice lines picked as the game picks them, and the
   lip sync level. The journal: "Your journal has been updated", dated entries in the game's order, the topic list with
   who said it, the quest list active or all (`95_wg_play_books.js`, r66 4; `play_journal`).
@@ -117,9 +122,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **Open:**
   - The mouth does not move: the engine does not send the head's Talk Start and Talk Stop keys.
   - The speaker turning to face the player, and the camera on the face.
-  - Rank-name macros (`%Rank`, `%PCRank`, `%NextPCRank`); the player's starting topic list (r52_dialogue 6).
-  - The faction-rank term of disposition (OPEN.md, r16 1a); expelled and faction reputation are not sent to the
-    dialogue engine (only MWScript's `PCExpelled` reads them).
+  - The topics a save knows are not read; each game starts with none. Whether a new game's start adds any is unread
+    (r52_dialogue 6).
+  - Whether the disposition's "lowest reaction toward a joined faction" skips factions you were expelled from is inferred
+    (Play skips them, as Reaction Low does; `cs-ghidra/dialogue_and_journal.md`).
   - The game sets no colour for new or heard topics in the list builder (r52_dialogue 3, M); whether a later pass
     recolours them is unread.
 
@@ -132,11 +138,16 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   and the game's level-up window with its coins and the `iLevelup*` settings (r54, r52_rest_level 4-5). Crime:
   `commitCrime` with witnesses for theft, attack, killing and trespass (r48_crimes 1, 3), theft from taking, trespass from
   a lock or an owned bed, stolen marks and confiscation (r61). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
-  the sneak attack is the critical strike.
+  the sneak attack is the critical strike; a hidden player (Invisibility or Chameleon) rolled for again on every step of an
+  NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4). Items used from the pack (`95_wg_play_items.js`): a potion drunk
+  as the NPCs drink one; an ingredient eaten (its first effect; Play's guess, the routine 0x5d1ea8 unread).
+  Pickpocketing: Activate on a living NPC while sneaking opens its pockets in the Contents window; each stack taken and
+  the closing roll against being caught (Play's guess, 0x52afd0 unread); caught is the Pickpocket crime with the victim as
+  its witness (r48_crimes 4); what is taken is stolen from the victim (r61 1).
 - **Open:**
-  - Drinking a potion or eating an ingredient (only enchanted items are used from the inventory).
-  - No pickpocket action (only the Lua bridge names the crime).
-  - The sneak roll in combat's target choice (r50_stealth 6; the game asks every frame, r52_misc 4).
+  - Read in Ghidra: eating an ingredient (0x5d1ea8) and the pickpocket roll (0x52afd0), now Play's guesses (TODO.md).
+  - The other enemies' `isTargetAttackable` in the target choice (reach, path); a fighter with no target for a frame
+    stands it out (not read).
   - Timed Fortify and Drain of spells and items; "always use best attack"; Stunted Magicka in jail's recovery.
   - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
 
@@ -218,14 +229,14 @@ Answered since the first plan, so no longer asked: slope, step and the ground cl
 camera (r52_followups 6, r58_open 8, r62); the menu layouts (r50_ui 1, r58_menus); crime arithmetic and jail
 (r48_crimes 3, r52_dialogue 7, r61); the sneak roll (r50_stealth 1; it has no noise term); skill gain and level-up
 (r54, r52_rest_level); rest (r52_rest_level, confirmed R53); services (r52_services); leveled spawns (r65); teleports
-(r67).
+(r67); the faction-rank term of disposition (r52_dialogue 2).
 
 Still to read:
 
 - The inventory's sort comparator, and each item type's tooltip rows in order.
 - Whether a pass after the topic list builder colours heard topics.
+- Whether a new game starts with any topics known (Play starts with none).
 - Whether intimidate or taunt start combat.
-- The faction-rank term of disposition.
 - Which prison's chest holds confiscated goods.
 - The records a save uses for the cells it changed (q1_save first).
 - A save's `PCDT` `FNAM` against a real save (Play reads rank +0, flags +8 with 0x1 joined, id +12).

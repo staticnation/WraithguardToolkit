@@ -56,7 +56,7 @@ module.exports = async (t) => {
   t.ok(calls.length === n, 'a dead actor does not look');
   A.dead = false;
 
-  // The game's candidates (0x56f4d0, r9.md 3, r44_anim.md): one that cannot act (fatigue below 0, knocked down or out) or
+  // The game's candidates (0x56f4d0, cs-ghidra/archive/r9.md 3, cs-ghidra/archive/r44_anim.md): one that cannot act (fatigue below 0, knocked down or out) or
   // is paralysed does not look; a target hidden (the player unseen: Invisibility or Chameleon at 75) is not looked at.
   const settle = () => { for (let i = 0; i < 40; i++) S.actorsFrame(0.1); };
   settle();

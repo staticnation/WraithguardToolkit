@@ -1,4 +1,4 @@
-/* A melee fight (92_wg_combat.js; cs-ghidra/r10.md, r38.md) and the enemies behind it (73_wg_scripts.js `enemyAdd`,
+/* A melee fight (92_wg_combat.js; cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md) and the enemies behind it (73_wg_scripts.js `enemyAdd`,
    `retarget`, `combatEnd`, `hurt`): the reach, the stance, the swing's type and strength, the hit and block chances, the
    damage through armor, a fist on fatigue, the knockdown, the death group; StartCombat, a blow drawing the victim in,
    StopCombat by ally groups, a death taking the body out of every list; and two NPCs fighting until one falls. */
@@ -48,12 +48,12 @@ module.exports = async (t) => {
   const ta = { key: 'a1', id: 'duelist_a', ref: cells[0].refs[0] }, tb = { key: 'b1', id: 'duelist_b', ref: cells[0].refs[1] }, tc = { key: 'c1', id: 'mudcrab', ref: cells[0].refs[2] };
   const A = S.actorOf(ta, true), B = S.actorOf(tb, true), M = S.actorOf(tc, true);
 
-  // ---- reach (r38.md 1): weapon reach (at least 1) x fCombatDistance; bare hands 0.7 x 128.
+  // ---- reach (cs-ghidra/archive/r38.md 1): weapon reach (at least 1) x fCombatDistance; bare hands 0.7 x 128.
   t.ok(C.reach(A) === 128 && Math.abs(C.reach(B) - 230.4) < 1e-9 && Math.abs(C.reach(M) - 89.6) < 1e-9, 'reach: sword 128, spear 1.8 x 128, a crab\'s 89.6: ' + [C.reach(A), C.reach(B), C.reach(M)]);
   t.ok(C.stance(A).group === 'WeaponOneHand' && C.stance(A).sfx === '1h' && C.stance(B).group === 'WeaponTwoWide' && C.stance(B).sfx === '2w', 'stances: a one-handed sword 1h, a spear 2w');
   t.ok(C.skill(A) === 60 && C.skill(B) === 55 && C.skill(M) === 30, 'skills: Long Blade, Spear, a creature\'s combat');
 
-  // ---- the swing (r38.md 1): the best of the three 81%, the middle 10%, the worst 9%; strength 0.1 + rand%100 / 100.
+  // ---- the swing (cs-ghidra/archive/r38.md 1): the best of the three 81%, the middle 10%, the worst 9%; strength 0.1 + rand%100 / 100.
   rolls = [0.5]; const best = C.pickSwing(A);
   rolls = [0.85]; const mid = C.pickSwing(A);
   rolls = [0.95]; const worst = C.pickSwing(A);
@@ -62,14 +62,14 @@ module.exports = async (t) => {
   t.ok(crab.type === 'attack1' && crab.lo === 1 && crab.hi === 5, 'a creature\'s first attack on a low roll');
   rolls = [0.95]; t.ok(C.strength() === 1, 'strength capped at 1'); rolls = [0.3]; t.ok(Math.abs(C.strength() - 0.4) < 1e-9, '0.1 + 30 x 0.01');
 
-  // ---- the hit roll (r10.md): ft x (skill + 0.2 Agi + 0.1 Luck) - ft x (0.2 Agi + 0.1 Luck); fresh: ft 1.
+  // ---- the hit roll (cs-ghidra/archive/r10.md): ft x (skill + 0.2 Agi + 0.1 Luck) - ft x (0.2 Agi + 0.1 Luck); fresh: ft 1.
   t.ok(C.hitChance(A, B) === Math.round(60 + 10 + 4 - (12 + 4)), 'hit chance 58: ' + C.hitChance(A, B));
   A.fp = 100; t.ok(Math.abs(C.ft(A) - 0.5) < 1e-9, 'half fatigue: ft 0.5 with the exe\'s 1 and 1');
   A.fp = 200;
   // ---- block: clamped to 5..50.
   t.ok(C.blockChance(B, A, 1, true) === 5 || C.blockChance(B, A, 1, true) <= 50, 'block chance within its clamp: ' + C.blockChance(B, A, 1, true));
 
-  // ---- damage (r38.md 3): least + (most - least) x s, x (0.5 + Str / 100), through the armor total (at least 0.25 and 1).
+  // ---- damage (cs-ghidra/archive/r38.md 3): least + (most - least) x s, x (0.5 + Str / 100), through the armor total (at least 0.25 and 1).
   const sw = { lo: 2, hi: 12, type: 'chop' };
   const d1 = C.damage(A, B, sw, 1);
   t.ok(Math.abs(d1.raw - 13.2) < 1e-9 && Math.abs(d1.health - 13.2 * 13.2 / (13.2 + 8)) < 1e-9, 'a full chop: 12 x 1.1 = 13.2 raw, through AR 8: ' + JSON.stringify(d1));
@@ -103,7 +103,7 @@ module.exports = async (t) => {
   B.dead = false; B.hp = hp0; B.fp = 200; B.max[0] = hp0;
   S.combatEnd(A); S.combatEnd(B);
 
-  // ---- the enemies (r38.md 1-3): StartCombat adds, a blow draws the victim in, a death leaves every list.
+  // ---- the enemies (cs-ghidra/archive/r38.md 1-3): StartCombat adds, a blow draws the victim in, a death leaves every list.
   S.enemyAdd(A, tb);
   t.ok(A.combat && A.combat.key === 'b1' && !B.combat, 'StartCombat: A fights B; B is not told');
   S.hurt(B, 1, A, null);
@@ -112,12 +112,12 @@ module.exports = async (t) => {
   t.ok(A.combat.key === 'b1' && A.enemies.length === 2, 'a second enemy: the target stays');
   S.hurt(M, 999, A, null);
   t.ok(M.dead && A.enemies.every(e => e.key !== 'c1'), 'the crab dies: out of A\'s list');
-  // StopCombat (r39_settle.md 2): the actor's side and its target's.
+  // StopCombat (cs-ghidra/archive/r39_settle.md 2): the actor's side and its target's.
   S.call({ fn: 'stopcombat', args: [], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
   t.ok(!A.combat && !B.combat && !A.enemies.length && !B.enemies.length, 'StopCombat ends A and its target');
-  // Ally groups (r40_combat.md Q4): the crab follows B; A strikes B and the crab joins; StopCombat from A ends all three.
+  // Ally groups (cs-ghidra/archive/r40_combat.md Q4): the crab follows B; A strikes B and the crab joins; StopCombat from A ends all three.
   const crabHp = M.hp; M.dead = false; M.hp = 30; M.ai = { kind: 'follow', who: tb, done: false };
-  // A blow is hostile only on one already among the striker's enemies (r40_combat.md 4.3, the gate 0x556ed0).
+  // A blow is hostile only on one already among the striker's enemies (cs-ghidra/archive/r40_combat.md 4.3, the gate 0x556ed0).
   S.hurt(B, 1, A, null);
   t.ok(!B.combat && !M.combat && !(A.enemies || []).length, 'a blow from A with B not its enemy: no fight');
   S.enemyAdd(A, tb); S.hurt(B, 1, A, null);
@@ -125,7 +125,7 @@ module.exports = async (t) => {
   t.ok(S.allies(tb).length === 2 && S.allies(ta).length === 1, 'B\'s group is B and its follower; A is alone');
   S.call({ fn: 'stopcombat', args: [], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
   t.ok(!A.combat && !B.combat && !M.combat, 'StopCombat from A: A, its target B and B\'s follower stop');
-  // NPC against NPC (r40_combat.md 4.3): both already fighting, a blow joins no one; A striking its own follower (made
+  // NPC against NPC (cs-ghidra/archive/r40_combat.md 4.3): both already fighting, a blow joins no one; A striking its own follower (made
   // its enemy by a StartCombat) leaves the group first, so the follower fights it alone.
   const D2 = { key: 'x1', id: 'duelist_a', ref: { pos: [0, 3000, 0], rot: [0, 0, 0] } }, X = S.actorOf(D2, true);
   S.enemyAdd(A, tb); S.enemyAdd(B, D2);
@@ -133,7 +133,7 @@ module.exports = async (t) => {
   S.hurt(B, 1, A, null);
   t.ok(B.combat.key === 'x1' && !B.enemies.some(e => e.key === 'a1'), 'both in a fight: B keeps to X and does not take A on');
   S.combatEnd(A); S.combatEnd(B); S.combatEnd(M); S.combatEnd(X); X.dead = true;
-  // The player's blows (cs-ghidra/r39_settle.md, r40_combat.md 4.3): a follower lets the first three pass (+0x36e), the
+  // The player's blows (cs-ghidra/archive/r39_settle.md, cs-ghidra/archive/r40_combat.md 4.3): a follower lets the first three pass (+0x36e), the
   // fourth turns it hostile; an NPC whose script has a local short OnPCHitMe has it set instead of fighting.
   const P = S.actorOf({ player: true }, true), mAi = M.ai;
   M.ai = { kind: 'follow', who: { player: true }, done: false };
@@ -157,7 +157,7 @@ module.exports = async (t) => {
   S.combatEnd(B); S.combatEnd(M);
   S.ai(tc, 'follow', ['duelist_b', 0], { run: { script: 'x', locals: new Map() }, self: tc }, true);
   t.ok(!B._alone && S.allies(tb).length === 2, 'a new follow package joins them again');
-  // GetAttacked (r39_settle.md 7): only a blow from the player's side sets it.
+  // GetAttacked (cs-ghidra/archive/r39_settle.md 7): only a blow from the player's side sets it.
   t.ok(!B.attacked && !M.attacked, 'NPC blows set no GetAttacked');
   // A harmful spell is a hit too (0x516d90): a Paralyze from A on B, its enemy, draws B in; a harmless one does not.
   ctx.WgScripts.mgefInfo.set(45, { school: 1, flags: 0x10, base: 1, speed: 1 });
@@ -166,7 +166,7 @@ module.exports = async (t) => {
   S.enemyAdd(A, tb); C.effects(S, A, B, [[45, 0, 1, 0, 5, 1, 1]], null);
   t.ok(B.combat && B.combat.key === 'a1', 'a Paralyze from A, B its enemy: B fights A');
   S.combatEnd(A); S.combatEnd(B);
-  // ---- OnKnockout and OnMurder (r39_settle.md 7): bits the event sets and the reader clears (one shot).
+  // ---- OnKnockout and OnMurder (cs-ghidra/archive/r39_settle.md 7): bits the event sets and the reader clears (one shot).
   const ctxB = { run: { script: 'x', locals: new Map() }, self: tb }, ask = (name, c) => S.fn({ name, args: [], ref: null }, c || ctxB);
   t.ok(ask('onknockout') === 1 && ask('onknockout') === 0, 'B\'s knockout above, never read until now: 1, then 0');
   C.knockOut(S, B); B.out = false; B.down = 0;
@@ -175,7 +175,7 @@ module.exports = async (t) => {
   S.hurt(B, 999, null, null);
   t.ok(B.dead && ask('onmurder') === 1 && ask('onmurder') === 0, 'a peaceful NPC (no enemies) dying of damage: a murder, read once');
   S.call({ fn: 'resurrect', args: [], ref: null }, ctxB); B.hp = hpB;
-  // StartCombat from A (r39_settle.md 7: B the assaulted side, GetAttacked; A the aggressor's); A's first blow puts A
+  // StartCombat from A (cs-ghidra/archive/r39_settle.md 7: B the assaulted side, GetAttacked; A the aggressor's); A's first blow puts A
   // in B's list, so B's death is no murder.
   S.call({ fn: 'startcombat', args: [{ k: 'str', v: 'duelist_b' }], ref: null }, { run: { script: 'x', locals: new Map() }, self: ta });
   t.ok(A.combat && A.combat.key === 'b1' && B.attacked && B._alert === 0 && A._alert === 1, 'StartCombat: GetAttacked on B, the alert bytes 0 and 1');
@@ -191,7 +191,7 @@ module.exports = async (t) => {
   t.ok(M.dead && ask('onmurder', crabCtx) === 0, 'a creature: no murder');
   M.ai = null; M.hp = crabHp; M.dead = true;
 
-  // ---- animation on an adopted actor (r38.md 2): the legs the stance's idle, the torso and arms the swing's stretch by its
+  // ---- animation on an adopted actor (cs-ghidra/archive/r38.md 2): the legs the stance's idle, the torso and arms the swing's stretch by its
   // keys, held at Max Attack while it winds up; a hit plays through; a death is held and nothing plays over it.
   const sets = [];
   const KEYS = new Map([['chop start', 1], ['chop max attack', 1.4], ['chop min hit', 1.5], ['chop hit', 1.6], ['chop small follow stop', 1.9], ['chop large follow stop', 2.2]]);
@@ -206,7 +206,7 @@ module.exports = async (t) => {
   C.anim(S, A);
   const up = sets[sets.length - 1][0][1];
   t.ok(up.group === 'WeaponOneHand' && up.from === 1 && up.to === 1.4 && up.hold && sets[sets.length - 1][0][0].group === 'Idle1h', 'winding up a chop: torso and arms from Chop Start to Max Attack, held; the legs stand: ' + JSON.stringify(up));
-  // The weapon group plays at the weapon's Speed (r52_anim.md 3), so Max Attack's 0.4 of clip comes after 0.4 / 1.35 s.
+  // The weapon group plays at the weapon's Speed (cs-ghidra/archive/r52_anim.md 3), so Max Attack's 0.4 of clip comes after 0.4 / 1.35 s.
   t.ok(Math.abs(A._cb.swing.hold - Math.min(0.4 * 1.35, 0.4 / 1.35)) < 1e-9, 'held until s x the speed (0.54) or Max Attack (0.4 of clip at 1.35): ' + A._cb.swing.hold);
   t.ok(up.speed === 1.35 && A._cb.swing.rate === 1.35, 'the chop plays at the sword\'s Speed: ' + up.speed);
   A._cb.swing = null; A._reactUntil = 0;
@@ -217,7 +217,7 @@ module.exports = async (t) => {
   const n1 = sets.length; C.anim(S, A, true); t.ok(sets.length === n1, 'nothing plays over a body');
   delete ctx.WgAnimPool; ctx.App._liveRefs = new Map(); A._cb = null; A._reactUntil = 0;
 
-  // ---- the arrow lead (r40_combat.md 3, 0x572970): A at the origin facing +y shoots at B.
+  // ---- the arrow lead (cs-ghidra/archive/r40_combat.md 3, 0x572970): A at the origin facing +y shoots at B.
   {
     const bp = cells[0].refs[1].pos.slice(), arrow = { speed: 1 }, H = C.HEIGHT, s = [0, 0, 0.9 * H];
     const close = (u, w) => u.every((x, i) => Math.abs(x - w[i]) < 1e-9);

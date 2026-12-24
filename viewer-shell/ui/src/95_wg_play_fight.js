@@ -293,7 +293,7 @@ const WgPlayFight={
     if(M && M.slotOf && M.slotOf(M.item(id)) && !(A.equipped && A.equipped.has(id))) M.equip(id);
     return true;
   },
-  /** The nth spell of the list (the quick keys, or a click on it). */
+  /** The nth spell of the list (a click on it; the quick keys are the player's own now, 95_wg_play_quick.js). */
   pick(n){
     const S=this.S(), A=this.player(), st=A && A._cb; if(!S || !st || !st.magic || st.cast || !this.free(A, 'magic')) return false;
     const k=this.castables(S, A)[n]; if(!k) return false;
@@ -304,7 +304,7 @@ const WgPlayFight={
     const S=this.S(); if(!S || !A || !ready || this.state(A).cast) return false;
     return this.ready(S, A, (ready.kind==='item'? 'item:' : '')+ready.id);
   },
-  /** Use with an enchanted item readied (`playerGameInputHandler` 0x568910, `process` 0x514380; cs-ghidra/r60_enchanted_items.md
+  /** Use with an enchanted item readied (`playerGameInputHandler` 0x568910, `process` 0x514380; cs-ghidra/archive/r60_enchanted_items.md
    *  1): it ends Invisibility, the charge is paid and it casts at once, with no roll, magicka or fatigue; the cast
    *  animation plays on. One that casts once is used up and no longer readied. */
   useItem(S, A, st){
@@ -331,7 +331,7 @@ const WgPlayFight={
     const C=WgCombat, range=C.spellRange(k);
     let near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096, range===1) : null;
     // Touch has a second limit: the two positions no farther apart than iMaxActivateDist or the caster's width
-    // (0x5147d5; cs-ghidra/r58_open.md 24).
+    // (0x5147d5; cs-ghidra/archive/r58_open.md 24).
     if(range===1 && near){ const a=S.posOf(A.t), b=S.posOf(near.t), most=Math.max((typeof WgPlay==='object' && WgPlay.reach) || 192, 2*C.BODY);
       if(Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2])>most) near=null; }
     const R=App.R, l=R.cameraLook(), p=S.posOf(A.t), H=(S.BOLT_BODY && S.BOLT_BODY.h)||128;
@@ -485,7 +485,7 @@ const WgPlayFight={
     this.everyone(S);
     const C=WgCombat, R=App.R, l=R.cameraLook(), p=S.posOf(A.t), eye=p[2]+116;
     const yaw=Math.atan2(l[0], l[1]), pitch=Math.asin(Math.max(-1, Math.min(1, l[2])));
-    // Blows and Touch take the whole front half (the game compares the angle setting with a sine; r58_open.md 24).
+    // Blows and Touch take the whole front half (the game compares the angle setting with a sine; cs-ghidra/archive/r58_open.md 24).
     const ax=half? Math.PI/2+1e-6 : C.g('fCombatAngleXY')*Math.PI/180, az=C.g('fCombatAngleZ')*Math.PI/180;
     let best=null, bd=Infinity;
     for(const B of S.actors.values()){
@@ -616,7 +616,7 @@ const WgPlayFight={
   gmst(name, dflt){ const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g[name.toLowerCase()] : null; return v==null || v===''? dflt : v; },
   itemRec(id){ return typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('items', id) : null; },
   sound(id){ const S=this.S(); if(S && S.sound) S.sound(id, 1, null, 1); },
-  /* ---- skills and levels (cs-ghidra/r52_rest_level.md 4 and 5) ------------------------------- */
+  /* ---- skills and levels (cs-ghidra/archive/r52_rest_level.md 4 and 5) ------------------------------- */
 
   /** A skill used: the record's use value for `action`, into `WgPlay.skillUse`. */
   used(skill, action, times){
@@ -626,7 +626,7 @@ const WgPlayFight={
     WgPlay.skillUse(skill, v*(times==null? 1 : times));
   },
   /** The player's movement keys for `dt` seconds (71_wg_walk.js `exercise`): Athletics by the second while running,
-   *  and again while swimming (cs-ghidra/r54_play_skills.md 1). None while levitating. */
+   *  and again while swimming (cs-ghidra/archive/r54_play_skills.md 1). None while levitating. */
   moved(dt, o){
     if(!(dt>0) || !o || !o.moving || o.mode==='fly') return;
     // Its fatigue too (92_wg_combat.js `runCost`); the player's sneaking costs none (`simulate` 0x567cb0; an NPC's does).
@@ -730,7 +730,7 @@ const WgPlayFight={
   levelMenu(){
     const A=this.player(), M=typeof WgMenus==='object'? WgMenus : null; if(!A || !A.attr || !M || !M.dialog) return false;
     const names=M.ATTR_NAMES, open=i=>this.baseAttr(A, i)<100, want=Math.min(3, A.attr.filter((v, i)=>open(i)).length), picks=new Set(), next=(A.level|0||1)+1;
-    // The game's layout (cs-ghidra/r58_menus.md 5): the picture, the level, its text, a coin for each pick left, two
+    // The game's layout (cs-ghidra/archive/r58_menus.md 5): the picture, the level, its text, a coin for each pick left, two
     // columns of four attributes each with its multiplier before it.
     const ok=wgEl('button', {id:'plLevelOk', 'data-el':'MenuLevelUp_Okbutton'}, this.gmst('sOK', 'OK'));
     const coins=wgEl('div', {'data-el':'MenuLevelUp_IconTop', style:'display:flex;justify-content:center;gap:20px;height:32px;align-items:center'});
@@ -801,7 +801,7 @@ const WgPlayFight={
     if(key && typeof Engine==='object' && !this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
     this.goodsChest(S, A, o);
     // An activator with OnActivate in its script (a bed): the activation is only noted, no crime (`Reference::activate`
-    // 0x4e9743); another's bed is `ShowRestMenu`'s business (95_wg_play_rest.js, cs-ghidra/r58_open.md 11).
+    // 0x4e9743); another's bed is `ShowRestMenu`'s business (95_wg_play_rest.js, cs-ghidra/archive/r58_open.md 11).
     if(!door && kind!=='container') return false;
     return scripted? false : this.blocked(S, A, o, key);
   },
@@ -813,7 +813,7 @@ const WgPlayFight={
   },
   /** The activation gone on with once the fields are in. */
   activateWith(o){ if(typeof WgPlay==='object' && WgPlay.activate) WgPlay.activate(o); },
-  /** A door or a container in the game's order (cs-ghidra/r52_misc.md 9): the key unlocks; still locked, the rattle and no
+  /** A door or a container in the game's order (cs-ghidra/archive/r52_misc.md 9): the key unlocks; still locked, the rattle and no
    *  more; trapped, disarmed by the key just used, else the trap goes off and it stays shut. */
   blocked(S, A, o, key){
     const ref=this.lockRef(o), id=String((o.lock && o.lock.key)||'').toLowerCase();
@@ -975,7 +975,7 @@ const WgPlayFight={
     if(b.hidden===!text && b.textContent===text) return;
     b.hidden=!text; b.textContent=text;
   },
-  /** The spell list while magic is readied: the quick keys or a click choose. */
+  /** The spell list while magic is readied: a click chooses. */
   drawSpells(S, A){
     const h=typeof WgPlay==='object' && WgPlay._hud; if(!h) return;
     const st=A._cb, list=st && st.magic? this.castables(S, A) : [];
@@ -992,7 +992,7 @@ const WgPlayFight={
     if(sig===this._listSig) return;
     this._listSig=sig;
     wgSet(box, list.map((k, i)=>{
-      const row=wgEl('div', {'data-spell':k, style:'padding:1px 8px;cursor:pointer'+(k===on? ';background:rgba(223,201,159,.3)' : '')}, (i<10? ((i+1)%10)+'  ' : '')+this.label(k));
+      const row=wgEl('div', {'data-spell':k, style:'padding:1px 8px;cursor:pointer'+(k===on? ';background:rgba(223,201,159,.3)' : '')}, this.label(k));
       row.addEventListener('click', ()=>this.pick(i));
       return row;
     }));
@@ -1059,7 +1059,6 @@ const WgPlayFight={
       if(acts.includes('readyItem')){ e.preventDefault(); this.toggle(); }
       if(acts.includes('rest') && this.rest()) e.preventDefault();
       if(acts.includes('readyMagic')){ e.preventDefault(); this.toggleMagic(); }
-      for(const a of acts) if(/^quick\d+$/.test(a) && this.pick(+a.slice(5)-1)) e.preventDefault();
       if(acts.includes('use') && this.press()) e.preventDefault();
     };
     this._ku=e=>{ const acts=WgPlay.actionsFor(e.code); for(const a of acts) this.held.delete(a); if(acts.includes('use')) this.release(); };

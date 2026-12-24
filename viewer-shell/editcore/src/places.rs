@@ -48,7 +48,7 @@ pub const REF_KINDS: [(&str, &str); 19] = [
 ];
 
 /// The fields of a reference the patch may change (`refedit.REF_FIELDS`). A reference's `disabled` (its
-/// `ZNAM`) is not one: that is a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/r41_cs.md`
+/// `ZNAM`) is not one: that is a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/archive/r41_cs.md`
 /// 2, corrected); a plugin that has one keeps it as it is, and Verify warns of it.
 pub const REF_FIELDS: [&str; 19] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction",
@@ -64,7 +64,7 @@ const SCALE: (f64, f64) = (0.5, 2.0);
 
 /// The tags whose references are placed persistent, Wraithguard's own choice (vanilla's NPC_ and CREA
 /// references carry the flag). Nothing in the Construction Set forces it: persistence is a per-record
-/// "Persistent" checkbox, and the cell writer takes the flag from the base record (`cs-ghidra/r25.md` R25-9).
+/// "Persistent" checkbox, and the cell writer takes the flag from the base record (`cs-ghidra/archive/r25.md` R25-9).
 const PERSISTENT_TAGS: [&str; 2] = ["NPC_", "CREA"];
 
 /// The longest cell name the game reads (64 bytes with the terminator).
@@ -189,7 +189,7 @@ pub fn coerce_ref(name: &str, raw: &Value) -> Result<Value, EditError> {
                     return err(format!("{} is not a number", pyval::repr(raw)));
                 }
                 // Both programs clamp a scale to 0.5-2.0 when they set it, without a word
-                // (`cs-ghidra/r13.md` section 5); so does this.
+                // (`cs-ghidra/archive/r13.md` section 5); so does this.
                 return Ok(pyval::float_value(value.clamp(SCALE.0, SCALE.1)));
             }
             Ok(pyval::float_value(value))
@@ -286,7 +286,7 @@ pub fn flat_land(grid: (i32, i32), height: f64, texture_index: i64) -> Result<Va
         "texture_indices": {"data": pack(&[0u8; 512])},
     });
     // The Construction Set's first height stroke writes land flag 1 alone: no VTEX unless a
-    // texture was chosen (flag 4). `cs-ghidra/r23.md` section 5. (The CS also keeps an in-memory
+    // texture was chosen (flag 4). `cs-ghidra/archive/r23.md` section 5. (The CS also keeps an in-memory
     // bit 8 in DATA; the game ignores it, so it is not written here.)
     if texture_index != 0 {
         let textures: Vec<u8> = (0..256).flat_map(|_| (texture_index as u16).to_le_bytes()).collect();
@@ -586,7 +586,7 @@ impl Editor {
             return err(format!("{key} has land already"));
         }
         /* A VTEX value names a land texture of the plugin that wrote it, and only that plugin's
-           (Morrowind.exe clears every LTEX's index after each plugin it reads, `cs-ghidra/r45_ltex.md`):
+           (Morrowind.exe clears every LTEX's index after each plugin it reads, `cs-ghidra/archive/r45_ltex.md`):
            the texture is the patch's own, as `set_land_textures` makes them, not the number the
            load order's LTEX has in its plugin. */
         let mut own = self.own_land_textures();
@@ -1206,7 +1206,7 @@ mod tests {
     }
 
     /// The Construction Set's first height stroke writes land flag 1 only: no VTEX unless a
-    /// texture was chosen (`cs-ghidra/r23.md` section 5).
+    /// texture was chosen (`cs-ghidra/archive/r23.md` section 5).
     #[test]
     fn flat_land_writes_vtex_only_for_a_chosen_texture() {
         let plain = flat_land((1, 1), 0.0, 0).unwrap();

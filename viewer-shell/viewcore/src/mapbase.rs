@@ -1,5 +1,5 @@
 //! Wraithguard: Play's world map before a cell is visited, as the game colors it (Morrowind.exe
-//! `Land::drawBaseMapCell` 0x4ce800, `cs-ghidra/r64_maps.md` 4): nine by nine points a cell, each colored by its
+//! `Land::drawBaseMapCell` 0x4ce800, `cs-ghidra/archive/r64_maps.md` 4): nine by nine points a cell, each colored by its
 //! height alone. The record's own WNAM holds one byte a point, the height over 128, and the colors run over that
 //! byte over 128; `World` does not keep WNAM, so the points are read from the landscape's heights.
 //!

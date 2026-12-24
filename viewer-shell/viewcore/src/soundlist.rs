@@ -135,7 +135,7 @@ pub fn music(vfs: &Vfs, kind: &str) -> String {
 }
 
 /// The load order's regions: `[{id, name, color: [r, g, b], weather: [chance x 8 or 10]}]`, by
-/// name; the chances as the game reads them, signed bytes (cs-ghidra/r43_sky.md 1).
+/// name; the chances as the game reads them, signed bytes (cs-ghidra/archive/r43_sky.md 1).
 pub fn regions(w: &World) -> String {
     let mut list: Vec<&crate::world::RegionDef> = w.region_defs.values().collect();
     list.sort_by_key(|r| (if r.name.is_empty() { r.id.to_ascii_lowercase() } else { r.name.to_ascii_lowercase() }, r.id.to_ascii_lowercase()));

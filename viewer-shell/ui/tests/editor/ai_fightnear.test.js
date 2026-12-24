@@ -53,7 +53,7 @@ module.exports = async (t) => {
   cam.tz = 116 + 8000; S.actorsFrame(0.1);
   t.ok(!A.combat, 'not beyond 7168 units');
   cam.tz = 116;
-  A._scanT = 1;   // its once-a-second look (r42_fight.md 1)
+  A._scanT = 1;   // its once-a-second look (cs-ghidra/archive/r42_fight.md 1)
   S.actorsFrame(0.1);
   t.ok(A.combat && A.combat.player === true, 'at 100 within range it starts combat against the player');
   t.ok(S.log.some(l => /starts a fight with the player/.test(l.text)), 'and says so');
@@ -63,7 +63,7 @@ module.exports = async (t) => {
   t.ok(W.fightNear === false, 'read back from storage');
 
   // A flyer (its record's Flies flag, `A.flies`): the height between it and the player comes off
-  // the distance in the fight score (r16.md 1c). Far above the player, 3000 units away, a Fight
+  // the distance in the fight score (cs-ghidra/archive/r16.md 1c). Far above the player, 3000 units away, a Fight
   // that falls short on the plain distance reaches 100.
   W.setFightNear(true); A.combat = null; A.dead = false; A.disp = 50; A.rates = [0, 85, 0, 0];
   cam.tz = 116 + 3000;

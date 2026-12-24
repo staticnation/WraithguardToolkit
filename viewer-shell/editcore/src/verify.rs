@@ -31,8 +31,8 @@ const NOT_CONSTANT: [&str; 21] = [
     "AbsorbFatigue", "AbsorbSkill", "TurnUndead", "CommandCreature", "CommandHumanoid", "ExtraSpell",
 ];
 
-/// What the Construction Set's table holds for a magic effect (read from it, 2026-11-30, `cs-ghidra/r2_load_prefs.md`
-/// and `r3.md` 2): bit 0x8 "no magnitude", 0x4 "no duration", 0x40, 0x80 and 0x100 "can be cast on self, by touch,
+/// What the Construction Set's table holds for a magic effect (read from it, 2026-11-30, `cs-ghidra/archive/r2_load_prefs.md`
+/// and `cs-ghidra/archive/r3.md` 2): bit 0x8 "no magnitude", 0x4 "no duration", 0x40, 0x80 and 0x100 "can be cast on self, by touch,
 /// at a target", 0x2000 "magnitudes capped at 100" (a spell's). The same bits are in a plugin's MGEF flags
 /// (`NO_MAGNITUDE`, `NO_DURATION`, `CAN_CAST_SELF`, `CAN_CAST_TOUCH`, `CAN_CAST_TARGET`, `UNKNOWN_CHAMELEON`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,7 +150,7 @@ pub fn object_tags() -> Vec<&'static str> {
 }
 
 /// Globals Morrowind.exe creates at startup when no plugin defines them, with the value it gives each
-/// (`FUN_0040e920`, `cs-ghidra/r18.md` 2): name, type, default. The Construction Set checks none of them.
+/// (`FUN_0040e920`, `cs-ghidra/archive/r18.md` 2): name, type, default. The Construction Set checks none of them.
 /// `PCRace` is not one (nothing creates or requires it). The game makes four more (Year 427, TimeScale 30.0,
 /// CharGenState 0, MonthsToRespawn 1) that Verify has never named.
 pub const REQUIRED_GLOBALS: [(&str, &str, &str); 4] = [("Day", "short", "17"), ("DaysPassed", "short", "1"), ("GameHour", "float", "12.0"), ("Month", "short", "7")];
@@ -346,7 +346,7 @@ pub fn leveled(tag: &str, key: &str, record_type: &str, record: &Value) -> Vec<V
 
 /// A loaded reference whose scale is outside what both programs keep: Morrowind.exe and the
 /// Construction Set clamp a scale to 0.5-2.0 when they set it (XSCL on load too), without a
-/// word (`cs-ghidra/r13.md` section 5), so the reference is not drawn at the scale the plugin
+/// word (`cs-ghidra/archive/r13.md` section 5), so the reference is not drawn at the scale the plugin
 /// holds. `scale` is the value held; `None` for no warning.
 pub fn scale_outside(cell: &str, at: &str, scale: Option<f64>) -> Option<Value> {
     let v = scale.filter(|v| v.is_finite())?;
@@ -364,7 +364,7 @@ pub fn scale_outside(cell: &str, at: &str, scale: Option<f64>) -> Option<Value> 
 }
 
 /// A plugin's reference that carries `ZNAM`: a save's disabled flag, not something the Construction Set sets
-/// (`cs-ghidra/r41_cs.md` 2, corrected; the tes3 library reads it from plugins only so the cell is not refused).
+/// (`cs-ghidra/archive/r41_cs.md` 2, corrected; the tes3 library reads it from plugins only so the cell is not refused).
 /// Morrowind.exe starts the reference disabled; OpenMW's reader does not know the subrecord and stops reading the
 /// cell's references there. The patch writes it back as it is, so it is said here. `None` when it has none.
 pub fn save_flag(cell: &str, at: &str, reference: &Value) -> Option<Value> {
@@ -384,7 +384,7 @@ pub fn save_flag(cell: &str, at: &str, reference: &Value) -> Option<Value> {
 /// A LAND record that does not hold heights, where an earlier plugin's does: the game reads
 /// a square's heights, normals and colors from the last record alone and only where that
 /// record's own flags say it has them, so the square gets none (flat at -2048) though the
-/// load order had them (`cs-ghidra/r13.md` section 2). The Construction Set overlays per
+/// load order had them (`cs-ghidra/archive/r13.md` section 2). The Construction Set overlays per
 /// layer and keeps the earlier heights, so the two programs differ here.
 pub fn land_loses_heights(key: &str, record: &Value, earlier_has_heights: bool) -> Option<Value> {
     if !earlier_has_heights || has_flag(record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") {
@@ -415,7 +415,7 @@ fn normals_blank(record: &Value) -> bool {
 
 /// A LAND record with heights and no normals (VNML): the game logs "Land for cell (x, y) in
 /// file '...' does not contain Normal data." and lights the ground with straight-up normals,
-/// whatever the slope; nothing derives them (`cs-ghidra/r23.md` section 6). The preview shades
+/// whatever the slope; nothing derives them (`cs-ghidra/archive/r23.md` section 6). The preview shades
 /// such a cell the same way.
 pub fn land_without_normals(key: &str, record: &Value) -> Option<Value> {
     if !has_flag(record, "landscape_flags", "USES_VERTEX_HEIGHTS_AND_NORMALS") || !normals_blank(record) {
@@ -433,7 +433,7 @@ pub fn land_without_normals(key: &str, record: &Value) -> Option<Value> {
 
 /// A LAND record with a vertex above 32767 units: the Construction Set builds such land, but the unpatched game's land
 /// building squeezes heights into 16 bits, so it comes out wrong in the game (the Morrowind Code Patch's fix 189;
-/// cs-ghidra/r32.md). The highest vertex is named.
+/// cs-ghidra/archive/r32.md). The highest vertex is named.
 pub fn land_too_high(key: &str, record: &Value) -> Option<Value> {
     let heights = land_heights(record)?;
     let top = heights.iter().flatten().copied().fold(f64::MIN, f64::max);
@@ -450,7 +450,7 @@ pub fn land_too_high(key: &str, record: &Value) -> Option<Value> {
 }
 
 /// An exterior cell whose flags are 0x100 or more: the game logs "File '%s' contains corrupt
-/// data for cell" and reads the cell as an interior (`cs-ghidra/r23.md` section 5). The flags
+/// data for cell" and reads the cell as an interior (`cs-ghidra/archive/r23.md` section 5). The flags
 /// as the JSON gives them: names, a hex token for bits with no name, or a number.
 pub fn cell_flags_corrupt(key: &str, record: &Value) -> Option<Value> {
     let flags = value_at(record, "data.flags")?;
@@ -628,7 +628,7 @@ fn asset_paths(prefix: &str, path: &str) -> Vec<String> {
         out.push(format!("{stem}.dds"));
     }
     // Morrowind.exe rewrites a `.wav` under a `vo` folder (any casing) to `.mp3` and tries that first,
-    // then the `.wav` (`cs-ghidra/r19.md` 2); any other sound path is opened as named. It reads loose
+    // then the `.wav` (`cs-ghidra/archive/r19.md` 2); any other sound path is opened as named. It reads loose
     // files only; the check here also counts what an archive supplies.
     if prefix == "sound/" && is_voice_path(&full) && let Some(stem) = full.strip_suffix(".wav") {
         out.insert(0, format!("{stem}.mp3"));
@@ -719,7 +719,7 @@ pub fn record_checks(
         }
     }
     // The Construction Set's NPC dialog keeps disposition to 0..100 and its AI Data dialog keeps Fight, Flee and Alarm
-    // to 0..100 (`cs-ghidra/r21.md` 3); a plugin can hold up to 127 (a signed byte). What the game does with a larger
+    // to 0..100 (`cs-ghidra/archive/r21.md` 3); a plugin can hold up to 127 (a signed byte). What the game does with a larger
     // number was not read, so this says only what the dialogs do.
     if matches!(record_type, "Npc" | "Creature") {
         let over = |v: Option<&Value>| v.filter(|v| v.is_number()).map(num).filter(|n| *n > 100.0);
@@ -738,7 +738,7 @@ pub fn record_checks(
     // effect enchantment gets each effect's range set to Self, and an effect that cannot be cast on Self is removed
     // ("Enchanting '%s' effect %i has invalid forced Self range."); then, for every enchantment and potion, an effect
     // with no magnitude gets 1 and 1, and one with no duration gets a duration of 1 (silently). A spell's effects get
-    // the same, and more (`cs-ghidra/r3.md` 2): an ability, a blight, a disease or a curse has every range set to Self
+    // the same, and more (`cs-ghidra/archive/r3.md` 2): an ability, a blight, a disease or a curse has every range set to Self
     // and its area to 0; any other spell has a range the effect does not allow replaced; an effect with the 0x2000 flag
     // has its magnitudes capped at 100. An ingredient is not touched.
     if matches!(record_type, "Enchanting" | "Alchemy" | "Spell") {
@@ -958,7 +958,7 @@ pub fn record_checks(
     }
     if ["Spell", "Enchanting", "Alchemy"].contains(&record_type) && !record.get("effects").is_some_and(truthy) {
         // The Construction Set's spell, enchanting and alchemy dialogs accept a record with no effects (no message
-        // box; `cs-ghidra/r21.md` 2). The game's menus refuse to make one, but a loaded record is silent.
+        // box; `cs-ghidra/archive/r21.md` 2). The game's menus refuse to make one, but a loaded record is silent.
         add(
             "warning",
             "effects",
@@ -978,7 +978,7 @@ pub fn record_checks(
 /// A weapon whose raw type word (`WPDT` offset 8) is above 13. The `tes3` crate reads such a type as 0, so the
 /// record cannot show it: this takes the file's own. 14 to 127 the game and the Construction Set reset to
 /// ShortBladeOneHand with a message; a byte of 128 or more passes their signed check as a negative number and
-/// indexes tables unchecked (`cs-ghidra/r5.md` 2, `r2_load_prefs.md` 2).
+/// indexes tables unchecked (`cs-ghidra/archive/r5.md` 2, `cs-ghidra/archive/r2_load_prefs.md` 2).
 pub fn weapon_type(key: &str, raw: u16) -> Option<Value> {
     let why = match raw {
         0..=13 => return None,
@@ -2675,7 +2675,7 @@ mod land_scale_tests {
     }
 }
 
-/// `cs-ghidra/r17.md`, `r18.md`, `r19.md`: Verify says what the Construction Set and the game do.
+/// `cs-ghidra/archive/r17.md`, `cs-ghidra/archive/r18.md`, `cs-ghidra/archive/r19.md`: Verify says what the Construction Set and the game do.
 #[cfg(test)]
 mod cs_alignment_tests {
     use super::*;

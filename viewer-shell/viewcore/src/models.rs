@@ -138,7 +138,7 @@ impl Models {
     }
 
     /// The files a person plays by, lowest first: each a `.kf`, or the model it lies beside. As the game layers them
-    /// (cs-ghidra/r44_anim.md 3b): the man's, with a woman's over it (groups hers lacks come from his); a beast's own,
+    /// (cs-ghidra/archive/r44_anim.md 3b): the man's, with a woman's over it (groups hers lacks come from his); a beast's own,
     /// with the swimming one over it for an Argonian; in the first person the `.1st` ones, a beast's over the man's
     /// or woman's.
     pub fn person_files(&self, who: Person) -> Vec<String> {

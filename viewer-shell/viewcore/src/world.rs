@@ -83,14 +83,14 @@ pub struct World {
     /// An NPC's or creature's health, magicka and fatigue (NPDT), by lowercased id; an NPC
     /// whose stats the game works out (auto-calculated, the short NPDT) has none.
     pub actor_stats: HashMap<String, [i32; 10]>,
-    /// What an NPC or creature fights with beyond `actor_stats` (NPDT; cs-ghidra/r10.md, r38.md), by lowercased id.
+    /// What an NPC or creature fights with beyond `actor_stats` (NPDT; cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md), by lowercased id.
     pub actor_fight: HashMap<String, FightDef>,
     /// What an item weighs (the weight in its own data block: WPDT, AODT, CTDT, LHDT, MCDT,
     /// BKDT, ALDT, AADT, IRDT, LKDT, PBDT, RIDT), by lowercased id - an actor's burden
-    /// (`scene_scripts`' `item_weights`; cs-ghidra/r16.md 4).
+    /// (`scene_scripts`' `item_weights`; cs-ghidra/archive/r16.md 4).
     pub item_weights: HashMap<String, f32>,
     /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
-    /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/r16.md 1c).
+    /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/archive/r16.md 1c).
     pub flyers: std::collections::HashSet<String>,
     /// The containers and creatures (`FLAG` 0x2) and NPCs (0x4) with the Respawns flag, by lowercased id (`scene_scripts`' `actor_respawns`).
     pub respawning: std::collections::HashSet<String>,
@@ -731,7 +731,7 @@ fn sound_gen_of(body: &[u8]) -> Option<(String, Option<String>)> {
 impl World {
     /// The eight sounds (SOUN ids, "" for none) a creature plays for each SNDG type: its own
     /// records, else those of the creature its CREA names (CNAM), one step as the game takes it,
-    /// else the default of the type (the record with no creature; cs-ghidra/r58_open.md 27).
+    /// else the default of the type (the record with no creature; cs-ghidra/archive/r58_open.md 27).
     pub fn creature_sound_gens(&self, creature: &str) -> [String; 8] {
         let id = creature.to_ascii_lowercase();
         let from = self.sound_gen_of.get(&id).cloned().unwrap_or_else(|| id.clone());
@@ -755,7 +755,7 @@ pub struct RegionDef {
     pub color: [u8; 3],
     /// WEAT: the weather chances as written, one byte each in the game's order (Clear,
     /// Cloudy, Foggy, Overcast, Rain, Thunder, Ash, Blight, then Snow and Blizzard where the
-    /// record has ten); the game reads them as signed bytes (cs-ghidra/r43_sky.md 1).
+    /// record has ten); the game reads them as signed bytes (cs-ghidra/archive/r43_sky.md 1).
     pub weather: Vec<u8>,
 }
 
@@ -1044,7 +1044,7 @@ fn actor_stats(tag: [u8; 4], body: &[u8]) -> Option<(String, Option<[i32; 10]>)>
     st.map(|v| (id.to_ascii_lowercase(), Some(v)))
 }
 
-/// What an NPC or creature fights with (cs-ghidra/r10.md, r38.md): its eight attributes (Strength, Intelligence,
+/// What an NPC or creature fights with (cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md): its eight attributes (Strength, Intelligence,
 /// Willpower, Agility, Speed, Endurance, Personality, Luck), an NPC's 27 skills, a creature's combat skill, its three
 /// attacks (least, most) and whether it uses weapons and a shield (FLAG 0x4).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -1056,7 +1056,7 @@ pub struct FightDef {
     pub attacks: [[i32; 2]; 3],
     pub weapon_shield: bool,
     /// A creature's type from its NPDT (0 Creature, 1 Daedra, 2 Undead, 3 Humanoid); -1 for an NPC. Turn Undead takes
-    /// type 2 only (cs-ghidra/r52_magic.md).
+    /// type 2 only (cs-ghidra/archive/r52_magic.md).
     pub kind: i32,
 }
 

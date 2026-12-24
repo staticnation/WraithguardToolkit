@@ -1,4 +1,4 @@
-/* r27 (cs-ghidra/r27.md) in the Preview's AI: the guard class and the known-werewolf Global feeding the fight
+/* r27 (cs-ghidra/archive/r27.md) in the Preview's AI: the guard class and the known-werewolf Global feeding the fight
    score (4), Invisibility and Chameleon in the fight score and the greeting through the two player-status test
    switches (6), and Feather, Burden and current Strength in the burden (5). */
 'use strict';
@@ -31,7 +31,7 @@ module.exports = async (t) => {
   const S = ctx.WgScripts, W = ctx.WgAI;
   const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-  // ---- 1. The fight score: Invisibility and Chameleon (r27.md 6), before the guard rule.
+  // ---- 1. The fight score: Invisibility and Chameleon (cs-ghidra/archive/r27.md 6), before the guard rule.
   t.ok(near(W.fightScore(30, 100, null, true), 49.5), 'no status: unchanged');
   t.ok(W.fightScore(90, 100, null, true, { invisible: 1 }) === 0, 'an invisible target: 0');
   t.ok(near(W.fightScore(90, 100, null, true, { invisible: 0, chameleon: 74 }), 90 + 20 - 0.5), 'Chameleon 74 is not above 74');
@@ -86,7 +86,7 @@ module.exports = async (t) => {
   S.abilityChange(O, 'fire_bolt', true); t.ok(O.move.burdenMod === 0 && !O.abil.has('fire_bolt'), 'a spell that is not an ability (not in the table) changes nothing');
   t.ok(W.encumbrance({ strength: 40, strengthMod: 25, burden: 10, burdenMod: -30 }).burden === 0, 'burden floors at 0');
 
-  // ---- 3c. Cast and ExplodeSpell: Burden, Feather and Strength Fortify / Drain for the spell's duration (r27.md 5).
+  // ---- 3c. Cast and ExplodeSpell: Burden, Feather and Strength Fortify / Drain for the spell's duration (cs-ghidra/archive/r27.md 5).
   const got3 = S.readScene(ctx.unpackTables(sceneTables({ actors: {
     porter: { tag: 'NPC_', items: [['sack', 10]], stats: [100, 100, 100, 5, 40, 40, 30, 0, 50, 30] },
   }, itemWeights: { sack: 1 }, spellEffects: {
@@ -109,7 +109,7 @@ module.exports = async (t) => {
   cast('Cast', 'sap', 'porter', P3.t);
   t.ok(N3.move.burdenMod === 40 && N3.move.strengthMod === -15 && P3.move.burdenMod === 0, 'Cast: Burden 40 and Drain Strength 15 (low end) on the target only: ' + N3.move.burdenMod + '/' + N3.move.strengthMod);
   t.ok(logged.some(l => /Burden 40, Drain Strength 15 for 60 s; its other effects are not worked out/.test(l)), 'logged what was applied, and that the rest is not worked out: ' + logged.join(' | '));
-  t.ok((N3.enemies || []).some(e => e.player), 'the player\'s harmful spell is a hit: the porter, no ally of the player, turns on it (r40_combat.md 4.3)');
+  t.ok((N3.enemies || []).some(e => e.player), 'the player\'s harmful spell is a hit: the porter, no ally of the player, turns on it (cs-ghidra/archive/r40_combat.md 4.3)');
   // Recast restarts the duration, not added twice.
   S.spellsFrame(50); cast('Cast', 'sap', 'porter', P3.t);
   t.ok(N3.move.burdenMod === 40 && N3.fx.get('sap|player').left === 60, 'recast: the duration restarts, the sums are not doubled');
@@ -136,7 +136,7 @@ module.exports = async (t) => {
   // A global script (no reference) casts nothing, and says so.
   logged.length = 0; cast('Cast', 'sap', 'porter', null); cast('ExplodeSpell', 'sap', null, null);
   t.ok(N3.move.burdenMod === 0 && logged.length === 2 && /global script has no reference/.test(logged[0]), 'a global script: nothing cast, logged: ' + logged.join(' | '));
-  // Magnitude: the unpatched game's roll, min + trunc(rand / 32767 x (max - min)) with rand in 0..32767 (r33.md): the top
+  // Magnitude: the unpatched game's roll, min + trunc(rand / 32767 x (max - min)) with rand in 0..32767 (cs-ghidra/archive/r33.md): the top
   // value only on the top draw; a fixed RNG picks it, and it is undone as rolled.
   S.rng = () => 0.999; cast('Cast', 'sap', 'porter', P3.t);
   t.ok(N3.move.burdenMod === 49 && N3.move.strengthMod === -19, 'just under the top draw: Burden 49, Drain Strength 19, not the top');
@@ -156,7 +156,7 @@ module.exports = async (t) => {
   // Another spell (not in the table): still not worked out; no sums change.
   logged.length = 0; cast('Cast', 'fire_bolt', 'porter', P3.t);
   t.ok(logged[0].includes('its effects are not worked out') && N3.move.burdenMod === 0, 'a spell with none of these effects: not worked out');
-  // Area (r30.md 3): a Target effect with area 10 reaches every other living actor within 10 x 22.1 = 221 units of the one
+  // Area (cs-ghidra/archive/r30.md 3): a Target effect with area 10 reaches every other living actor within 10 x 22.1 = 221 units of the one
   // it hit, never the caster; a Self effect has none. Two guars a script placed, 200 and 300 units from the porter (at 0, 400, 0).
   S.actorDefs.set('guar', { tag: 'CREA', items: [], stats: [50, 0, 50, 3, 40, 40, 30, 0, 50, -1] });
   S.spellEffects.set('gust', { others: 0, list: [[7, 10, 10, 30, 2, 10], [8, 5, 5, 30, 0, 10]] });
@@ -180,7 +180,7 @@ module.exports = async (t) => {
   t.ok(G1.move.burdenMod === 0, 'a dead one: not reached');
   S.spellsFrame(31); S.spellsFrame(0.1); G1.dead = false;
   S.placed.splice(S.placed.length - 2, 2); S.actors.delete('scr:g1'); S.actors.delete('scr:g2');
-  // Resistance (r31.md): Burden and Drain Strength are resisted by the target's Resist Magicka less Weakness to Magicka;
+  // Resistance (cs-ghidra/archive/r31.md): Burden and Drain Strength are resisted by the target's Resist Magicka less Weakness to Magicka;
   // Feather and Fortify Strength never. A weakness makes them stronger; 100 or more: resisted, nothing lands.
   S.rng = () => 0;
   N3.move.resistMagicka = 50; cast('Cast', 'sap', 'porter', P3.t);
@@ -236,7 +236,7 @@ module.exports = async (t) => {
   W.setPlayerChameleon(0);
   P().get('pcknownwerewolf').v = 0;
 
-  // ---- 5. The guard rule against a creature (r42_fight.md 1.3 rule 4, which replaced r27/r16's "its enemy an NPC"): the
+  // ---- 5. The guard rule against a creature (cs-ghidra/archive/r42_fight.md 1.3 rule 4, which replaced r27/r16's "its enemy an NPC"): the
   // creature in combat, its group's alert state 1 (it struck first) and a group of one.
   const R = S.actorOf({ key: 'c1', id: 'rat' }, true);
   R.tag = 'CREA';
@@ -269,7 +269,7 @@ module.exports = async (t) => {
   t.ok(!W.greet(N, 0.1) && N._greet.left === 0, 'a greeting under way ends when the player turns unseen');
   W.setPlayerChameleon(0);
 
-  // ---- 7. Burden, Feather and current Strength in the capacity (r27.md 5).
+  // ---- 7. Burden, Feather and current Strength in the capacity (cs-ghidra/archive/r27.md 5).
   const mv = o => Object.assign({ speed: 50, athletics: 50, strength: 40, items: new Map([['a', 10]]), itemWeight: () => 10 }, o);   // burden 100, capacity 200
   let e = W.encumbrance(mv({}));
   t.ok(e.burden === 100 && e.capacity === 200 && !e.stopped, 'baseline');

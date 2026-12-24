@@ -1,5 +1,5 @@
 /* =====================================================================================
-   Wraithguard Editor (50_wg_editor.js): the Construction Set's reports (cs-ghidra/r49_cs_compare.md 4.1): Exterior Doors,
+   Wraithguard Editor (50_wg_editor.js): the Construction Set's reports (cs-ghidra/archive/r49_cs_compare.md 4.1): Exterior Doors,
    Interior Doors, no North Marker, Dialogue Conflicts and Cells with Bad Land, listed by the program
    (`editor_report`, commands/reports.rs) over the loaded load order.
 

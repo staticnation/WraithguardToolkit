@@ -1,4 +1,4 @@
-/* 25_sky.js timings against Morrowind.exe (cs-ghidra/r20.md): the star fade-out, the sunrise and sunset colour
+/* 25_sky.js timings against Morrowind.exe (cs-ghidra/archive/r20.md): the star fade-out, the sunrise and sunset colour
    windows (peak at the window midpoint), the sun's constants, land fog depth, underwater fog anchors, sun glare. */
 'use strict';
 const fs = require('fs');

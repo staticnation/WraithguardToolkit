@@ -1,4 +1,4 @@
-/* The record forms as the Construction Set's dialogs lay them out (cs-ghidra/r24.md 1): an NPC's eight attributes
+/* The record forms as the Construction Set's dialogs lay them out (cs-ghidra/archive/r24.md 1): an NPC's eight attributes
    and health, magicka and fatigue, race, class and faction as pickers, "Corpses Persist"; a creature's three attacks
    and the "None" movement; the effect rows' column order; a potion's single magnitude; the armor's weight class beside
    the weight. Values go back the way the record has them (a whole list for a list field). */

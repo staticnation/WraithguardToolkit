@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: the look of Play's windows (PLAY_PLAN.md P4; the game's numbers in
-   cs-ghidra/r58_menus.md), shared by the menus, the dialogue window, the services, rest and
+   cs-ghidra/archive/r58_menus.md), shared by the menus, the dialogue window, the services, rest and
    character creation.
 
    - Everything is read from the user's install at run time and nothing is shipped: the thick,
@@ -92,7 +92,7 @@ const WgLook={
     return cv.toDataURL();
   },
 
-  /* ---- the font (cs-ghidra/r58_menus.md 1.4) -------------------------------------------- */
+  /* ---- the font (cs-ghidra/archive/r58_menus.md 1.4) -------------------------------------------- */
 
   /** A `.fnt`: {size (the line height), page, glyphs}. The line height, the page count, the page names, then 256 glyphs of
    *  14 floats: one not used, the four corners' uvs, width, height, kerning before and after, ascent. */

@@ -3,7 +3,7 @@
 //! A LAND record paints one texture per 512-unit sub-cell, 16 across, and the ground
 //! fades from one to the next instead of changing on a line. The page does the fading, by the
 //! rule picked there (`06_wg_landblend.js`; Morrowind's or OpenMW's, Wraithguard
-//! `cs-ghidra/r56_land_blend.md`); this says which texture each sub-cell wears.
+//! `cs-ghidra/archive/r56_land_blend.md`); this says which texture each sub-cell wears.
 //!
 //! Two things follow from that, and both live here so there is one copy:
 //!

@@ -1105,7 +1105,7 @@ function decodeMesh(ab,rec){
     for(let i=0;i<ns && o+13<=dv.byteLength;i++){
       const pi=dv.getUint32(o,true), mode=dv.getUint8(o+4), node=dv.getUint32(o+5,true), order=dv.getUint32(o+9,true); o+=13;
       const p=rec.parts[pi];
-      // Gardenfell 0040: a blended NoSorter shape comes with mode 0, for its tree order alone (r37.md 4).
+      // Gardenfell 0040: a blended NoSorter shape comes with mode 0, for its tree order alone (cs-ghidra/archive/r37.md 4).
       if(p && mode===0){ p.sortOrder=order; continue; }
       if(!p || (mode!==1 && mode!==2)) continue;
       let g=groups.get(node);

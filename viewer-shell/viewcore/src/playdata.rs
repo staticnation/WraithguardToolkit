@@ -442,7 +442,7 @@ pub struct JournalInfo {
 
 /// Every definition of the entries of the journal topic `quest` (case ignored), in load order then file order. A topic
 /// that is no journal (DIAL DATA type 4) gives none. The order the game reads them in is the chain's
-/// (`editcore::dialogue::topic_order`, cs-ghidra/r14.md 1, 4).
+/// (`editcore::dialogue::topic_order`, cs-ghidra/archive/r14.md 1, 4).
 pub fn journal_infos(plugins: impl IntoIterator<Item = Vec<u8>>, quest: &str) -> Vec<JournalInfo> {
     let mut out = Vec::new();
     for (plugin, p) in plugins.into_iter().enumerate() {

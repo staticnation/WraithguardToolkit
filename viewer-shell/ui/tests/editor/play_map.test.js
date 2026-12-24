@@ -1,4 +1,4 @@
-/* Play's maps (src/95_wg_play_map.js, cs-ghidra/r64_maps.md): the squares of a cell, an interior turned by its north
+/* Play's maps (src/95_wg_play_map.js, cs-ghidra/archive/r64_maps.md): the squares of a cell, an interior turned by its north
    marker, what was explored, which pictures are drawn, doors under the pointer, the world map's marks and what is kept. */
 'use strict';
 const { page } = require('./harness');

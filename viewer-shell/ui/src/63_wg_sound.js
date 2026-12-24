@@ -346,10 +346,10 @@ const WgSound={
      - Each weather's loops in the sky's blend: its Weather_<name>_Ambient_Loop_Sound_ID,
        and when it uses precipitation (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID
        ("rain" when empty); "None" is none (OpenMW's Weather). Each plays at its record's
-       volume times the share the game gives it (25_sky.js `loopGains`, cs-ghidra/r52_sky.md 5),
+       volume times the share the game gives it (25_sky.js `loopGains`, cs-ghidra/archive/r52_sky.md 5),
        so a change from clear to rain fades one in as the other goes.
      - Thunder: the strike is the sky's, by the game's rule (25_sky.js `thunder`,
-       cs-ghidra/r43_sky.md 4), with its flash; here one of _Thunder_Sound_ID_0..3 is picked
+       cs-ghidra/archive/r43_sky.md 4), with its flash; here one of _Thunder_Sound_ID_0..3 is picked
        at random and played.
      - Music: Music/Explore's files in a shuffled order, one after another; Music/Battle's
        while an actor of the scene's scripts fights the player (73_wg_scripts.js, StartCombat
@@ -450,7 +450,7 @@ const WgSound={
   },
 
   /** One strike's sound: the weather's thunder sound number `i` of those it has (the one the sky's flash was
-   *  sized by, cs-ghidra/r52_sky.md 4), or one of the four at random when no number is given. */
+   *  sized by, cs-ghidra/archive/r52_sky.md 4), or one of the four at random when no number is given. */
   async thunder(wx, i){
     const P=this.place;
     let id=null;

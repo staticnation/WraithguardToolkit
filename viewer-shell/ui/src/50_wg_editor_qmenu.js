@@ -42,7 +42,7 @@ Object.assign(WgEditor, {
   /* ---- a folder of replacement icons (CSSE's icon overrides) ---------------------------
      Icons drawn from this folder before any data folder's: it holds what `Icons\` holds
      (`m\tx_sword.tga` for `Icons\m\tx_sword.tga`), looked for as the game looks (a .tga or
-     .bmp as .dds first: `cs-ghidra/r19.md` 1). Only what the Editor draws: the game and
+     .bmp as .dds first: `cs-ghidra/archive/r19.md` 1). Only what the Editor draws: the game and
      every check of the load order still see the data folders' own icons. */
 
   /** Asks for the folder, keeps it (a pref), and draws the icons again from it. */

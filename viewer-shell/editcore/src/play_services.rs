@@ -1,5 +1,5 @@
 //! What Play mode's service windows read from the load order (`editPlayServices`;
-//! `viewer-shell/cs-ghidra/r52_services.md`): the speaker as the price and persuasion
+//! `viewer-shell/cs-ghidra/archive/r52_services.md`): the speaker as the price and persuasion
 //! formulas need it (an auto-calculated NPC's numbers worked out), what it carries, teaches,
 //! sells and where it travels to, the items and spells asked about, the governing attributes
 //! and use values of the 27 skills, and the settings and words the windows use.
@@ -300,7 +300,7 @@ pub(crate) struct AutoTools {
 }
 
 impl AutoTools {
-    /// One NPC's numbers (`cs-ghidra/r52_services.md` 11), its race and class given.
+    /// One NPC's numbers (`cs-ghidra/archive/r52_services.md` 11), its race and class given.
     pub(crate) fn stats(&self, npc: &Value, race: Option<&Value>, class: Option<&Value>) -> AutoStats {
         let class = class.map(class_of).unwrap_or_default();
         let data = |k: &str| npc.get("data").and_then(|d| d.get(k)).and_then(Value::as_i64);

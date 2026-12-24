@@ -1,6 +1,6 @@
 //! The game settings Morrowind.exe knows: their names (MWSE's list), the unpatched exe's own defaults for the number
 //! settings, and a category for each, Wraithguard's own grouping by the words in the name (`data/gmst_names.txt`,
-//! `cs-ghidra/r36.md`). Verify notes a name the game does not know; the Object Window's Game setting tab shows the
+//! `cs-ghidra/archive/r36.md`). Verify notes a name the game does not know; the Object Window's Game setting tab shows the
 //! category and the default beside the value.
 
 use std::collections::HashMap;
@@ -29,7 +29,7 @@ pub fn known() -> &'static HashMap<String, Known> {
     })
 }
 
-/// How many settings the Construction Set numbers (its table at 0x6a8128, `cs-ghidra/r59_text_tables.md` 2).
+/// How many settings the Construction Set numbers (its table at 0x6a8128, `cs-ghidra/archive/r59_text_tables.md` 2).
 pub const COUNT: usize = 1521;
 
 /// The known settings' names by number, as the Construction Set and the game number them (three of the file's numbers

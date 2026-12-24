@@ -1,5 +1,5 @@
 /* The Preview actors' pace (77_wg_ai.js `speeds`, 73_wg_scripts.js `actorsFrame`), Morrowind.exe's
-   (cs-ghidra/r9.md section 1): NPC and creature walk, run, swim, the encumbrance factor when the
+   (cs-ghidra/archive/r9.md section 1): NPC and creature walk, run, swim, the encumbrance factor when the
    burden is known, the GMST table, and the swim pick of the frame. */
 'use strict';
 const vm = require('vm');
@@ -24,7 +24,7 @@ module.exports = async (t) => {
   t.ok(d.fMinWalkSpeed === 150 && d.fMaxWalkSpeed === 300 && d.fMinWalkSpeedCreature === 5 && d.fMaxWalkSpeedCreature === 300 && d.fEncumberedMoveEffect === 0.75 &&
     d.fBaseRunMultiplier === 1.5 && d.fAthleticsRunBonus === 1.5 && d.fSwimRunBase === 0.5 && d.fSwimRunAthleticsMult === 0.1, 'the exe\'s movement defaults');
 
-  // The worked example of r9.md: Speed 50, Athletics 50: walk 225, run 506.25, swim factor 0.55.
+  // The worked example of cs-ghidra/archive/r9.md: Speed 50, Athletics 50: walk 225, run 506.25, swim factor 0.55.
   const n = W.speeds({ move: { speed: 50, athletics: 50, creature: false } });
   t.ok(near(n.walk, 225) && near(n.run, 506.25) && near(n.swimWalk, 0.55 * 225) && near(n.swimRun, 0.55 * 506.25), 'NPC walk, run and swim ' + JSON.stringify(n));
   const a0 = W.speeds({ move: { speed: 0, athletics: 0, creature: false } });

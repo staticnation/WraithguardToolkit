@@ -1,7 +1,7 @@
 /* Files dropped on the Object Window's list (src/50_wg_editor_objects.js `dropFiles`, `fileDropAt`,
    `fileDropArm`): a record of the tab's type for each mesh under Data Files\Meshes, named after the
    file, its model the path from there, on the tabs the Construction Set takes files on
-   (cs-ghidra/r42_cs.md 1, r52_cs.md 2, WM_DROPFILES). */
+   (cs-ghidra/archive/r42_cs.md 1, cs-ghidra/archive/r52_cs.md 2, WM_DROPFILES). */
 'use strict';
 const { page, EDITOR } = require('./harness');
 

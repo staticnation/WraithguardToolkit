@@ -1330,7 +1330,7 @@ void main(){ vUV=aUV; vN=aNrm; vW=aPos; vC=aCol; vSlope=degrees(acos(clamp(aNrm.
   gl_Position=uVP*vec4(aPos,1.0); }`;
 
 /* Wraithguard: how much of a land layer a fragment shows (06_wg_landblend.js,
-   cs-ghidra/r56_land_blend.md). uLand: 0 not a land layer - uBlend is a mask over the cell,
+   cs-ghidra/archive/r56_land_blend.md). uLand: 0 not a land layer - uBlend is a mask over the cell,
    the paint's, read with linear filtering; 1 hard squares; 2 Morrowind's blend; 3 OpenMW's.
    For 1 and 3 uBlend holds each square's layer, for 2 the vertices of each square: the
    neighbor's share, the square's own layer, the neighbor's. Layers are laid one over another
@@ -1471,7 +1471,7 @@ void main(){
   }
   /* Splatting: each land texture is a layer, and landWeight says how much of it shows here,
      Morrowind's way or OpenMW's. (Until 2026-12 it was a mask per texture, faded evenly
-     across the line between two squares; neither does that: cs-ghidra/r56_land_blend.md.)
+     across the line between two squares; neither does that: cs-ghidra/archive/r56_land_blend.md.)
      Round 18ct: read *here*, before the lighting, so a fragment the layer has nothing of is
      dropped before the lamps and the haze are worked out for it. (No backticks in here:
      template literal.) */
@@ -2092,7 +2092,7 @@ uniform float uStarK;
    and slow enough that at the default speed of the clock it reads as drift.
    (No backticks in here: template literal.) */
 uniform float uStarRot;
-/* Wraithguard: the moons (25_sky.js moons, cs-ghidra/r43_sky.md 3): each its phase's texture
+/* Wraithguard: the moons (25_sky.js moons, cs-ghidra/archive/r43_sky.md 3): each its phase's texture
    on a square facing the eye at its direction; K = (alpha, shadow alpha, half-width over
    distance). The shadow disc hides the stars behind the moon's dark side. And the incoming
    weather's clouds, faded in across a transition. */
@@ -2152,7 +2152,7 @@ ${MGE_SKY_DITHER_GLSL}
        5.7 degrees above the horizon; below that the game shows its edge. The point the eye's
        ray meets the dome is looked up by elevation from the rings the mesh is built of, and
        the clouds scroll along the dome's v, which is world north, each layer by its own V
-       (25_sky.js cloudStep, Morrowind.exe updateClouds; r52_sky.md 7). So the clouds are the
+       (25_sky.js cloudStep, Morrowind.exe updateClouds; cs-ghidra/archive/r52_sky.md 7). So the clouds are the
        size the game draws them and cross the sky in the time it takes them there. In a change
        the incoming layer is drawn over the current one, each at its own opacity. */
     float el=asin(clamp(d.z,0.0,1.0));
@@ -2428,7 +2428,7 @@ function rgba4(part){
    set to off (1) is drawn at once in tree order with the solids, like a NoSorter shape (`nosort`); under
    subsort (2) it is drawn at its node's place, before the main sorted pass, far to near within its group
    (`subsort`, `Renderer._sortClear` on `G.sub`). */
-/* r37 4 (cs-ghidra/r37.md, r28 2): the game draws a NoSorter shape, and a blended one under an off
+/* r37 4 (cs-ghidra/archive/r37.md, r28 2): the game draws a NoSorter shape, and a blended one under an off
    sort-adjust node, at once where its walk of the tree reaches it. The page draws them after the
    solids (its own choice, round 18di), in tree order: by `sortOrder`, the shape's place in a
    depth-first walk of its mesh (Gardenfell 0034 and 0040). A group of several shapes takes the place
@@ -2539,7 +2539,7 @@ const SETTLE_PX=0.02;
  * pair or the depth buffer means one thing to the scene and another to whoever reads it
  * back (the water does), so they are read through `nearFar()` and never rebuilt. */
 const GL_NEAR=16, GL_FAR=400000;
-/* Wraithguard: the first-person body's own camera (`arms`; cs-ghidra/r62_first_person.md 2): 75 degrees across whatever the
+/* Wraithguard: the first-person body's own camera (`arms`; cs-ghidra/archive/r62_first_person.md 2): 75 degrees across whatever the
    view's, from 1 unit away. */
 const ARM_FOV=75*Math.PI/180, ARM_NEAR=1, ARM_FAR=7168;
 /* How far the orbit camera can be wheeled out: inside the far plane, with room for the scene. */
@@ -6754,7 +6754,11 @@ class Renderer{
    */
   /** How far above `cam`'s target the third person's pivot stands (Play sets `thirdLift`: the target is the walking
    *  body's eye, the game's pivot is race height x 124 above the feet); 0 otherwise. */
-  camLift(){ return this.walk && this.thirdDist>0? this.thirdLift||0 : 0; }
+  camLift(){
+    if(this.walk && this.thirdDist>0) return this.thirdLift||0;
+    // Play's first person while sneaking: the eye drops (95_wg_play.js `sneakDrop`, cs-ghidra/archive/r62_first_person.md 1).
+    return this.walk && this._sneaking && this.playRules && this.playRules.sneakDrop? -this.playRules.sneakDrop() : 0;
+  }
   cameraEye(){
     const c=this.cam;
     const ce=Math.cos(c.el), se=Math.sin(c.el);
@@ -7771,8 +7775,9 @@ class Renderer{
         /* Wraithguard: a look with no button held (`freeLook`, below). Its first move is only where the pointer is.
            Under the browser's own lock the pointer has no place, only how far it moved. */
         if(look.free && document.pointerLockElement===cv){
-          const k=0.0045*this.lookSensitivity();
-          this.turn(-(e.movementX||0)*k, (e.movementY||0)*k, true);
+          // Play's own rates where it holds the view (95_wg_play.js `lookRates`: the game's radians a count).
+          const k=0.0045*this.lookSensitivity(), [kx, ky]=this.playLook? this.playLook() : [k, k];
+          this.turn(-(e.movementX||0)*kx, (e.movementY||0)*ky, true);
           return;
         }
         if(look.x==null){ const q=pos(e); look.x=q.x; look.y=q.y; }
@@ -7836,8 +7841,8 @@ class Renderer{
            head turning, the other a scene being dragged past. The smoothing then acts
            on the scaled turn, so a slow rate is still smooth and a fast one is still
            direct at 100. */
-        const k=0.0045*this.lookSensitivity();
-        this.turn(-dx*k, dy*k, true);
+        const k=0.0045*this.lookSensitivity(), [kx, ky]=this.playLook? this.playLook() : [k, k];
+        this.turn(-dx*kx, dy*ky, true);
         return;
       }
       if(!drag) return;
@@ -8193,7 +8198,8 @@ class Renderer{
     c.az+=dAz; c.el=clamp(c.el+dEl,-1.45,1.553);
     if(eye){
       const ce=Math.cos(c.el), se=Math.sin(c.el), ca=Math.cos(c.az), sa=Math.sin(c.az);
-      c.tx=eye[0]-c.dist*ce*ca; c.ty=eye[1]-c.dist*ce*sa; c.tz=eye[2]-c.dist*se;
+      // The eye holds the lift above the target (`camLift`), so the target stays where it was under it.
+      c.tx=eye[0]-c.dist*ce*ca; c.ty=eye[1]-c.dist*ce*sa; c.tz=eye[2]-this.camLift()-c.dist*se;
     }
     this.dirty=true;
   }
@@ -8268,7 +8274,7 @@ class Renderer{
    *  pan scale and zoom reads (no one reads `FOV` itself). Settings' "Construction Set field of
    *  view" (`opts.csFov`, off by default) off: `FOV`, 48 degrees (60 in the first-person view).
    *  On: the Construction Set's own, a frustum fixed at half-width 0.5 at distance 1 across the
-   *  window (53.13 degrees horizontal, 2*atan 0.5; r3.md q3), so the vertical follows the
+   *  window (53.13 degrees horizontal, 2*atan 0.5; cs-ghidra/archive/r3.md q3), so the vertical follows the
    *  canvas: 2*atan(0.5*height/width). Not tied to the Editor. */
   fovY(){
     if(!(this.opts && this.opts.csFov)) return FOV;
@@ -8334,7 +8340,7 @@ class Renderer{
     if(this.walkBody && this.walkBody.actorAt && this.walkBody.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius, eye)) return true;
     const gz=this.groundZ? this.groundZ(eye[0]+dx, eye[1]+dy) : null;
     if(gz!=null && isFinite(gz) && gz>feet+WALK.step) return true;   // a cliff of land
-    // The game's slope limit (cs-ghidra/r50_ui.md 6): a rise onto a floor steeper than 46 degrees is not stood on.
+    // The game's slope limit (cs-ghidra/archive/r50_ui.md 6): a rise onto a floor steeper than 46 degrees is not stood on.
     const P=this.playRules;
     if(P && P.slopeBlocks){
       const x=eye[0]+dx, y=eye[1]+dy;
@@ -8367,10 +8373,12 @@ class Renderer{
     const f=this.fly, w=this.walkSt, B=this.walkBody;
     const dt=Math.min(0.05, Math.max(0, (now-(f.last||now))/1000)); f.last=now;
     if(!(dt>0)) return false;
-    const k=f.keys, p=f.pad;
+    const k=this.playHeld? this.playHeld(f.keys) : f.keys, p=f.pad;
     const sp=(B && B.speeds)? B.speeds() : {walk:WALK.walk, run:WALK.run, sneak:WALK.walk*0.75, swimWalk:WALK.walk*0.6,
       swimRun:WALK.run*0.6, fly:WALK.run, jump:WALK.jump, gravity:WALK.gravity, swimDepth:WALK.swim};
-    const c=this.cam, ca=Math.cos(c.az), sa=Math.sin(c.az), ce=Math.cos(c.el), se=Math.sin(c.el);
+    // The way the body goes: the look's, or (Play's camera swing, `walkAz`) the way it faced when the swing began.
+    const c=this.cam, az=this.walkAz!=null? this.walkAz : c.az, el=this.walkAz!=null? 0 : c.el;
+    const ca=Math.cos(az), sa=Math.sin(az), ce=Math.cos(el), se=Math.sin(el);
     const e=this._eye();
     let feet=e[2]-WALK.eye;
     const water=(B && B.waterZ)? B.waterZ() : (this.water? this.water.z : null);
@@ -8381,7 +8389,8 @@ class Renderer{
     const swim=!lev && !onWater && water!=null && isFinite(water) && water-feet>swimDepth;
     // In Play the game's rule: walk unless Run is held (Always Run flips it); else OpenMW's: run, and Shift walks.
     const walking=(this.playRules && this.playRules.walking)? !!this.playRules.walking() : !!this._walkShift, sneak=!!k.C;
-    this._sneaking=sneak;   // the sneak roll's player term (77_wg_ai.js `playerStealth`, r50_stealth.md 1)
+    if(this._sneaking!==sneak) this.dirty=true;   // the first person's eye drops with it (`camLift`)
+    this._sneaking=sneak;   // the sneak roll's player term (77_wg_ai.js `playerStealth`, cs-ghidra/archive/r50_stealth.md 1)
     let mode=lev? 'fly' : swim? 'swim' : 'walk';
     let dx=0, dy=0, dz=0;
     if(mode!=='walk'){
@@ -8399,21 +8408,21 @@ class Renderer{
       const a=1-Math.exp(-dt*8);
       for(let i=0;i<3;i++){ f.vel[i]+=(v[i]-f.vel[i])*a; if(Math.abs(f.vel[i])<1 && !v[i]) f.vel[i]=0; }
       dx=f.vel[0]*dt; dy=f.vel[1]*dt; dz=f.vel[2]*dt;
-      w.vz=0; w.ground=false; w.z0=null; w.mom=null;   // swimming or flying: no fall is counted (r45_magic.md 5.3)
+      w.vz=0; w.ground=false; w.z0=null; w.mom=null;   // swimming or flying: no fall is counted (cs-ghidra/archive/r45_magic.md 5.3)
     }else{
       const fwd=[-ca, -sa], right=[-sa, ca];
       // Forward and sideways each at its own speed and summed, as the game does: back and to the side 0.75, and a
-      // diagonal is not brought back to one step's length (`IntegrateActorMovement` 0x53e270, cs-ghidra/r39_backlog.md S1).
+      // diagonal is not brought back to one step's length (`IntegrateActorMovement` 0x53e270, cs-ghidra/archive/r39_backlog.md S1).
       const one=v=>Math.max(-1, Math.min(1, v));
       let go=one((k.W?1:0)-(k.S?1:0)+(p? p[0] : 0)), side=one((k.D?1:0)-(k.A?1:0)+(p? p[1] : 0));
       if(go<0) go*=sp.back||0.75;
       side*=sp.strafe||0.75;
       let top=sneak? sp.sneak : (f.boost || walking)? sp.walk : sp.run;
-      if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (r45_magic.md 5.1)
+      if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (cs-ghidra/archive/r45_magic.md 5.1)
       const wx=(fwd[0]*go+right[0]*side)*top, wy=(fwd[1]*go+right[1]*side)*top;
       // On the ground the legs answer at once. In the air the game adds the keys' move (scaled above) to the momentum
       // the body left the ground with, which the keys cannot brake or turn (`movementPhysics`, `jumpActor`,
-      // cs-ghidra/r53_review.md): a jump's forward part, or nothing after walking off an edge.
+      // cs-ghidra/archive/r53_review.md): a jump's forward part, or nothing after walking off an edge.
       if(w.ground){
         w.mom=null;
         const a=1-Math.exp(-dt*20);
@@ -8446,7 +8455,7 @@ class Renderer{
     }else{
       const was=w.ground, fallV=w.vz, feet0=feet;
       if(k.J && w.ground && sp.jump>0){
-        // While moving the launch splits 0.707 up and 0.707 forward along the move direction (r16.md 5a).
+        // While moving the launch splits 0.707 up and 0.707 forward along the move direction (cs-ghidra/archive/r16.md 5a).
         const vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump, hv=Math.hypot(f.vel[0], f.vel[1]);
         const L=(B && B.launch)? B.launch(vz, hv>1) : {up:vz, fwd:0};
         w.vz=L.up; w.ground=false;
@@ -8456,7 +8465,7 @@ class Renderer{
       if(w.ground && floor!=null){ feet=floor; w.vz=0; }
       else if(floor==null && w.ground){ w.vz=0; }   // nothing loaded under: stand where it is
       else{
-        // r28 3: the game's terminal fall speed; Slow Fall scales the fall speed itself (71_wg_walk.js `fallSpeed`, r52_magic.md).
+        // r28 3: the game's terminal fall speed; Slow Fall scales the fall speed itself (71_wg_walk.js `fallSpeed`, cs-ghidra/archive/r52_magic.md).
         w.vz=(B && B.fallSpeed)? B.fallSpeed(w, w.mom, dt, feet) : Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));
         feet+=w.vz*dt;
         let under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
@@ -8881,7 +8890,7 @@ class Renderer{
        moving in a frozen pose - sliding until the camera moved (Static, 2026-12-14). */
     const live=typeof WgScripts==='object' && WgScripts.on && !WgScripts.paused;
     /* Wraithguard: a video over the window (96_wg_video.js) holds it as the game's player does: the game draws only the
-       video, and the clock, the sky and the walking body stand (cs-ghidra/r50_play_research.md 1.3). */
+       video, and the clock, the sky and the walking body stand (cs-ghidra/archive/r50_play_research.md 1.3). */
     const video=typeof WgVideo==='object' && WgVideo.covers();
     return hidden? 'hidden' : video? 'video' : this.frozen? 'loading' : this.coveredNow()? 'covered' : (this.pauseStill && !live && !this._camMoving())? 'still' : '';
   }
@@ -8910,8 +8919,10 @@ class Renderer{
     // Round 17: the flying camera, while it is moving or asked to (Wraithguard: not while a video holds the window).
     if(this.nav==='wasd' && this.fly && typeof WgVideo==='object' && WgVideo.covers()) this.fly.last=0;
     else if(this.nav==='wasd' && this.fly){
-      const k=this.fly.keys, pd=this.fly.pad;
-      const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]));
+      // Play's Auto Run holds Forward for the player (95_wg_play.js `autoRunKeys`).
+      const k=(this.walk && this.playHeld)? this.playHeld(this.fly.keys) : this.fly.keys, pd=this.fly.pad;
+      // A sneak pressed or let go standing still is a step too: the eye drops or rises with it.
+      const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]))||(this.walk && !!k.C!==!!this._sneaking);
       const moving=this.fly.vel[0]||this.fly.vel[1]||this.fly.vel[2];
       if(this.walk){
         if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; }   // Play: no floor under the body yet
@@ -9227,7 +9238,7 @@ class Renderer{
     finally{ WgPerf.add('draw', performance.now()-t); WgPerf.frame(); }
   }
   /** Wraithguard: a square of the scene from straight above, for Play's map (95_wg_play_map.js), as Morrowind.exe's
-   *  `renderMapTile` takes it (cs-ghidra/r64_maps.md 1): an eye far over the middle, black where nothing stands, a white
+   *  `renderMapTile` takes it (cs-ghidra/archive/r64_maps.md 1): an eye far over the middle, black where nothing stands, a white
    *  ambient of 0.3 and one light of 0.7 from the west at 45 degrees, no sky, fog, lamps, grass or particles. `v`: {x, y, z}
    *  the middle in scene coordinates, `half` its half side, `up` [x, y] what is up on the picture, `size` its pixels, `dry`
    *  no water, `skip` a Set of batches left out (people). Drawn twice as large and halved on the card; the pixels are read
@@ -9334,7 +9345,7 @@ class Renderer{
        surface shader reads the same ones, and nothing else in the frame uses those units,
        so this is the only place they are touched (round 17r). */
     this._bindLights(this._lgrid);
-    /* Wraithguard: one frame of the game's weather (25_sky.js `step`, cs-ghidra/r43_sky.md 1):
+    /* Wraithguard: one frame of the game's weather (25_sky.js `step`, cs-ghidra/archive/r43_sky.md 1):
        the days passed, the region rolls and the crossfade, and the thunder. On the pausable
        clock, so a held viewport holds the weather too. */
     if(typeof Sky==='object' && Sky.step && !MV){
@@ -9417,7 +9428,7 @@ class Renderer{
     if(this.opts.flatLight && !(typeof WgPlay==='object' && WgPlay.on)){ sunCol=[0,0,0]; ambCol=[1,1,1]; }
     if(MV){ sunCol=MV.sunCol; ambCol=MV.ambCol; }
     // A lightning flash is already in `now.sun` and the fog colour (25_sky.js `at`; the game lights neither the ambient
-    // nor the sky with it, cs-ghidra/r52_sky.md 4).
+    // nor the sky with it, cs-ghidra/archive/r52_sky.md 4).
     /* The sky's own colour takes the sky blend, not the fog's: the probe reads them
        separately and under the water they differ (0.1117,0.1776,0.2161 against
        0.1639,0.2241,0.2587 in his frame). `uFogColFar` stays the fog blend, which is
@@ -9675,14 +9686,14 @@ class Renderer{
       gl.uniform1i(sk.u.uCloud,4);
       gl.uniform1i(sk.u.uHasCloud,cloud?1:0);
       /* Wraithguard: the incoming weather's clouds on a second layer, faded in by its own opacity
-         (StartWeatherTransition 0x441a10 loads them there; r43 1; the opacity r52_sky.md 7). */
+         (StartWeatherTransition 0x441a10 loads them there; r43 1; the opacity cs-ghidra/archive/r52_sky.md 7). */
       { const c2=(cloud && now.cloudNext && now.cloudBlend>0)? Sky.cloudTex(now.cloudNext) : null;
         gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D,c2||this.white);
         this._u1i(sk,'uCloud2',13);
         if(sk.u.uCloudMix) gl.uniform1f(sk.u.uCloudMix, c2? now.cloudBlend : 0);
         gl.activeTexture(gl.TEXTURE4); }
       /* The clouds' scroll: two timers, one a layer, each at its own weather's Cloud Speed by the
-         game's rule (25_sky.js cloudStep, Morrowind.exe updateClouds 0x43ec20; r52_sky.md 7), on the
+         game's rule (25_sky.js cloudStep, Morrowind.exe updateClouds 0x43ec20; cs-ghidra/archive/r52_sky.md 7), on the
          pausable clock so a paused sky does not jump. When a change ends, the incoming layer's timer
          becomes the current one's. */
       {

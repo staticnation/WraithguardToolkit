@@ -1,6 +1,6 @@
 # Reading the Construction Set and Morrowind.exe in Ghidra (for research subagents)
 
-**The unpatched game is `/Morrowind.Original.exe` (r33.md).** `/Morrowind.exe` has the Morrowind Code Patch applied
+**The unpatched game is `/Morrowind.Original.exe` (archive/r33.md).** `/Morrowind.exe` has the Morrowind Code Patch applied
 and carries the project's names; read behavior in the original (same addresses outside `mcp_changed_functions.txt`),
 and check any finding inside a changed function against it before relying on it.
 
@@ -45,10 +45,10 @@ getter, `GetFloatAt2C`, not GetSecondsPassed's). The r44 pass 67 more (animation
 loading). The r45 pass 152 more (magic effect handlers and the player), 75 of them functions
 created at the effect handler table's entries (0x7884b0), which Ghidra had not made functions. The
 r45 classes pass 319 more: the 87 NetImmerse block types' create functions and constructors, about 50 record and
-Mobile classes' constructors, destructors and first slots (`r45_classes.md`); 0x4f2490, 0x4a60b0 and 0x4a6b70 are
-Weapon_Save, Lockpick_Save and Probe_Save, not loaders. The r46 MWSE pass 665 (632 renames, 33 thunks; `r46_mwse.md`): MWSE's own names,
+Mobile classes' constructors, destructors and first slots (`archive/r45_classes.md`); 0x4f2490, 0x4a60b0 and 0x4a6b70 are
+Weapon_Save, Lockpick_Save and Probe_Save, not loaders. The r46 MWSE pass 665 (632 renames, 33 thunks; `archive/r46_mwse.md`): MWSE's own names,
 applied over FUN_ and GUESS_ names; 59 real names that differ from MWSE's are kept and listed for review. The r46
-classes pass 243 (150 functions created: record loaders, savers and vtable slots Ghidra had none for; `r46_classes.md`). The r46 tables pass 2512 (`r46_tables.md`): the game's 1228 UI element id
+classes pass 243 (150 functions created: record loaders, savers and vtable slots Ghidra had none for; `archive/r46_classes.md`). The r46 tables pass 2512 (`archive/r46_tables.md`): the game's 1228 UI element id
 stubs, created and named `UIId_<element>` in both builds, and 56 CS dialog procs and menu command handlers. Search and
 decompile by those names; the old `FUN_` name is in `names.tsv` beside each, so older notes still resolve.
 
@@ -71,7 +71,8 @@ plugins, mwscript/ = the compiler and Script Edit checks, edit.rs), the tes3 rec
 `50_wg_editor*.js`, record forms `53_wg_record_forms.js`, dialogue `50_wg_editor_dialogue.js`,
 `52_wg_dialogue_views.js`, conditions `56_wg_workflow.js`, path grid `54_wg_pathgrid_edit.js`).
 
-Output: write your findings to the file named in your task (Markdown). For each finding: what the CS (or the game)
+Output: write your findings to the file named in your task (Markdown; a round note goes in `archive/`, and its
+settled facts are then folded into the topic files and its open questions into `OPEN.md`, as `README.md` says). For each finding: what the CS (or the game)
 does, the evidence (function/string address), what Wraithguard does (file:line), and a concrete recommendation
 (which file/function to change and how, or "matches"). Keep it factual and under ~1200 words. End with a ranked
 list of recommended changes.

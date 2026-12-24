@@ -171,7 +171,7 @@ fn cs_more(code: &str, name: &str) -> Vec<String> {
 }
 
 /// The checks every line gets, before it is read as a statement: what the Construction Set's line reader does
-/// (r11.md rows 2, 3, 4, 22, 23).
+/// (cs-ghidra/archive/r11.md rows 2, 3, 4, 22, 23).
 fn line_checks(code: &str) -> Vec<String> {
     let mut out = Vec::new();
     if code.contains(';') {
@@ -201,8 +201,8 @@ fn float_exact(text: &str) -> bool {
     text.parse::<f64>().is_ok_and(|v| f64::from(v as f32) == v)
 }
 
-/// The checks on an expression line (`if`, `elseif`, `while`, `set`): the Construction Set's compiler (r11.md) and
-/// the game's evaluator (r12.md). `types` maps a local to `short`, `long` or `float`.
+/// The checks on an expression line (`if`, `elseif`, `while`, `set`): the Construction Set's compiler (cs-ghidra/archive/r11.md) and
+/// the game's evaluator (cs-ghidra/archive/r12.md). `types` maps a local to `short`, `long` or `float`.
 fn cs_expression(code: &str, first: &str, types: &HashMap<String, &'static str>, scope: Scope<'_>) -> Vec<String> {
     static GLUED: OnceLock<Regex> = OnceLock::new();
     static FLOAT_LEFT: OnceLock<Regex> = OnceLock::new();
@@ -538,7 +538,7 @@ fn cs_levlist(code: &str, name: &str, kinds: KindOf) -> Vec<String> {
 }
 
 /// The Set/Mod stat functions (opcodes 0x1024-0x10C8 less the player's crime level, and `ModCurrentHealth`): the game
-/// runs them only on an NPC or creature that is loaded; on any other reference they do nothing (r10.md 5).
+/// runs them only on an NPC or creature that is loaded; on any other reference they do nothing (cs-ghidra/archive/r10.md 5).
 const ACTOR_ONLY: [&str; 107] = [
     "setstrength", "modstrength", "setintelligence", "modintelligence", "setwillpower", "modwillpower", "setagility",
     "modagility", "setspeed", "modspeed", "setendurance", "modendurance", "setpersonality", "modpersonality",
@@ -608,7 +608,7 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
 }
 
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
-/// numbers 103, 120, 132, 141, 143, 158, 164, 174, 175; cs-ghidra/r32.md, r33.md, r34.md, r37.md). The script compiles and the CS is silent; the game then goes wrong
+/// numbers 103, 120, 132, 141, 143, 158, 164, 174, 175; cs-ghidra/archive/r32.md, cs-ghidra/archive/r33.md, cs-ghidra/archive/r34.md, cs-ghidra/archive/r37.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
 /// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
 fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
@@ -624,7 +624,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         }
     }
     // Random under 256 in a condition: its reader copies the maximum's two bytes as text, and the high one, 0, ends the
-    // expression, so what follows is lost (cs-ghidra/r58_open.md 30). Only where something but parentheses follows.
+    // expression, so what follows is lost (cs-ghidra/archive/r58_open.md 30). Only where something but parentheses follows.
     static SMALL: OnceLock<Regex> = OnceLock::new();
     if matches!(first, "if" | "elseif" | "while")
         && let Some(c) = re(&SMALL, r"(?i)\brandom\s*,?\s*(\d+)\b[\s)]*[^\s)]").captures(&u)
@@ -647,7 +647,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         }
     }
     // `script.var` read through a global script's id (no reference): the unpatched game reads the reading script's own local of
-    // the same type and number (r33.md); writing works (patch 164).
+    // the same type and number (cs-ghidra/archive/r33.md); writing works (patch 164).
     static REMOTE_READ: OnceLock<Regex> = OnceLock::new();
     // What the line reads: a `set`'s value (its target is a write), any other line whole.
     static SET_ANY: OnceLock<Regex> = OnceLock::new();
@@ -658,7 +658,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             break;
         }
     }
-    // AddItem of a levelled list: the unpatched game adds the list itself, not an item from it (patch 174; r33.md).
+    // AddItem of a levelled list: the unpatched game adds the list itself, not an item from it (patch 174; cs-ghidra/archive/r33.md).
     if name == "additem"
         && let Some(id) = statement_words(code).first().map(|w| w.text.trim_matches('"').to_string())
         && kinds(&id) == Some(*b"LEVI")
@@ -669,23 +669,23 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     if matches!(name, "playsoundvp" | "playsound3dvp") && literal(args_after(code, name).get(1)).is_none_or(|v| v != 1.0) {
         out.push(("info", format!("{name}: the game plays at full volume whatever the volume given (only the pitch is used) unless the player has the Morrowind Code Patch (fix 103)")));
     }
-    // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling (patch 175; r34.md).
+    // MoveWorld on Z: the unpatched game adds the frame time to the speed instead of scaling (patch 175; cs-ghidra/archive/r34.md).
     if name == "moveworld" && statement_words(code).first().is_some_and(|w| w.text.eq_ignore_ascii_case("z")) {
         out.push(("info", "MoveWorld Z: the unpatched game moves the speed plus the frame time every frame (so faster at a higher frame rate), not the speed per second, unless the player has the Morrowind Code Patch (fix 175)".to_string()));
     }
     // PlayGroup and LoopGroup: the unpatched game plays the group on the lower body alone (its first animation slot; the
-    // Code Patch's improved animations ask for all three; r37.md 1). Only where it can show: on an NPC's Biped skeleton.
+    // Code Patch's improved animations ask for all three; cs-ghidra/archive/r37.md 1). Only where it can show: on an NPC's Biped skeleton.
     if matches!(name, "playgroup" | "loopgroup") {
         out.push(("info", format!("{name}: on an NPC the unpatched game plays the group on the lower body only (the legs and hips; the upper body and arms keep what they were doing) unless the player has the Morrowind Code Patch (fix 132); a creature or an object plays it whole")));
     }
     // GetWeaponType with a lockpick or a probe in hand: the unpatched game reads the weapon's type byte from a lockpick's
-    // or probe's record too, where it is the 25th character of the item's name (r37.md 1, r39_settle.md 9 c; patch 158).
+    // or probe's record too, where it is the 25th character of the item's name (cs-ghidra/archive/r37.md 1, cs-ghidra/archive/r39_settle.md 9 c; patch 158).
     static WEAPON_TYPE: OnceLock<Regex> = OnceLock::new();
     if re(&WEAPON_TYPE, r"(?i)\bgetweapontype\b").is_match(&u) {
         out.push(("info", "GetWeaponType: with a lockpick or a probe in hand, the unpatched game answers a byte of the item's name, not a weapon type: 0 (short blade) for any name of 24 characters or fewer, unless the player has the Morrowind Code Patch (fix 158)".to_string()));
     }
     // GetLevel on a door or a container: the unpatched game answers an actor's level only; the lock's level is the
-    // Code Patch's (r37.md 1; patch 120). Only where the line names the reference and it is a door or a container.
+    // Code Patch's (cs-ghidra/archive/r37.md 1; patch 120). Only where the line names the reference and it is a door or a container.
     static ON_LOCK: OnceLock<Regex> = OnceLock::new();
     if let Some(c) = re(&ON_LOCK, r#"(?i)("[^"]+"|[A-Za-z_]\w*)\s*->\s*getlevel\b"#).captures(code)
         && let Some(kind) = kinds(c[1].trim_matches('"')).filter(|k| matches!(k, b"DOOR" | b"CONT"))
@@ -694,7 +694,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     }
     // RaiseRank and LowerRank: the unpatched game changes the rank in the NPC's base record and marks only the
     // reference changed, and a reference's save carries no rank, so the change is lost when a save is loaded and, until
-    // then, reaches every copy of that NPC (cs-ghidra/r52_followups.md 5). The Code Patch changes these (fix 173, r34.md).
+    // then, reaches every copy of that NPC (cs-ghidra/archive/r52_followups.md 5). The Code Patch changes these (fix 173, cs-ghidra/archive/r34.md).
     if matches!(name, "raiserank" | "lowerrank") {
         let what = if name == "raiserank" { "RaiseRank" } else { "LowerRank" };
         out.push(("info", format!("{what}: the unpatched game changes the rank on the NPC's base record, not on this reference, and does not save it: the change is lost when a save is loaded and, until then, applies to every copy of that NPC; the Morrowind Code Patch changes this function (fix 173). PCRaiseRank and PCLowerRank are the player's own and are kept")));
@@ -710,7 +710,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
 }
 
 /// A `Choice` line carries more than its buttons: the game reads everything after `Choice` as labels and numbers
-/// (r10.md 4), so a function on the same line is not run. Only a word that is a function (and not a local) is named.
+/// (cs-ghidra/archive/r10.md 4), so a function on the same line is not run. Only a word that is a function (and not a local) is named.
 fn cs_choice(code: &str, first: &str, scope: Scope<'_>) -> Vec<String> {
     if first != "choice" {
         return Vec::new();
@@ -773,7 +773,7 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
     if re(&GETDEADCOUNT, r"->\s*getdeadcount\b").is_match(&lu) {
         out.push("GetDeadCount takes the id after it ('GetDeadCount <id>'); with '<id>->' in front, the lines under it are ignored".to_string());
     }
-    // r15.md 4: the CS reads letters, digits, '.', '-' and '_' as one word, so `a-1` is one name (not found).
+    // cs-ghidra/archive/r15.md 4: the CS reads letters, digits, '.', '-' and '_' as one word, so `a-1` is one name (not found).
     if matches!(first, "set" | "if" | "elseif" | "while") {
         let spaced = u.replace("->", " ");
         let glued = spaced
@@ -783,7 +783,7 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
             out.push(format!("the Construction Set reads '{tok}' as one name and refuses it ('Could not find variable or function'): write a space around the minus, 'a - 1'"));
         }
     }
-    // r15.md 4: `->` takes the character before the id without testing it; a '(' there leaves the word empty.
+    // cs-ghidra/archive/r15.md 4: `->` takes the character before the id without testing it; a '(' there leaves the word empty.
     if let Some(m) = re(&PAREN_GLUED, r"\([A-Za-z_][\w.]*\s*->").find(&u) {
         let id = m.as_str().trim_start_matches('(').trim_end_matches("->").trim();
         out.push(format!("'(' glued to {id} before '->': the Construction Set mis-reads the reference (a stale word is used); write '( {id}->'"));
@@ -812,7 +812,7 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
 ///
 /// Not checked here, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
 /// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
-/// left to right). `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (r15.md 1a, 1b):
+/// left to right). `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (cs-ghidra/archive/r15.md 1a, 1b):
 /// the first is covered by the other-script-local warning below, the second by `cs_remote_var`. A region name given
 /// to `PositionCell` is `cs_cell_name`, which is told the cell and region lists. The actor-only
 /// functions on a reference, `ref.var` without a script and a function after `Choice` are `cs_actor_only`,
@@ -898,7 +898,7 @@ fn line_count(text: &str) -> usize {
 /// The unpatched game's script bugs (`game_bugs`) in a dialogue response's result: `locals` the speaker's script's
 /// shorts, longs and floats in declaration order (a result reads and sets them by bare name, so their numbers count),
 /// `globals` the load order's. The game compiles a result when the line is said, the same as a script, and runs it the
-/// same way (cs-ghidra/r37.md 2), so the same bugs bite; a cell's name that no cell has too (`cs_cell_name`, `cells`). Lines
+/// same way (cs-ghidra/archive/r37.md 2), so the same bugs bite; a cell's name that no cell has too (`cs_cell_name`, `cells`). Lines
 /// are the result's own.
 pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String], kinds: KindOf, cells: CellNamed<'_>) -> Vec<Finding> {
     let mut place: HashMap<String, usize> = HashMap::new();
@@ -1070,9 +1070,9 @@ pub type CellNamed<'a> = &'a dyn Fn(&str) -> Option<CellName>;
 const CELL_ARGUMENTS: [(&str, usize); 4] = [("positioncell", 4), ("placeitemcell", 1), ("aiescortcell", 1), ("aifollowcell", 1)];
 
 /// A cell's name that no cell has (`cells`). `PositionCell`: the Construction Set compiles it, and the game looks for a
-/// cell of exactly that name (any case) and does nothing when there is none (r15.md 1c, r1_compiler.md g14); a region's
+/// cell of exactly that name (any case) and does nothing when there is none (cs-ghidra/archive/r15.md 1c, cs-ghidra/archive/r1_compiler.md g14); a region's
 /// name works only when a cell has it too. `PlaceItemCell`, `AIEscortCell`, `AIFollowCell`: the Construction Set wants
-/// the cell ("Cell %s was not found", r1_compiler.md g33, g56). A warning: the compiled bytes are the compiler's.
+/// the cell ("Cell %s was not found", cs-ghidra/archive/r1_compiler.md g33, g56). A warning: the compiled bytes are the compiler's.
 fn cs_cell_name(code: &str, name: &str, cells: CellNamed<'_>) -> Vec<String> {
     let Some(&(_, at)) = CELL_ARGUMENTS.iter().find(|(f, _)| *f == name) else { return Vec::new() };
     let args = args_after(code, name);
@@ -1100,7 +1100,7 @@ pub fn check_script_refs(text: &str, script_id: &str, globals: &[String], others
 }
 
 /// The functions that need an executing reference: a start (global) script has none, and the game does nothing and
-/// returns 0 unless the call goes through `ref->` (r12.md row 22).
+/// returns 0 unless the call goes through `ref->` (cs-ghidra/archive/r12.md row 22).
 const REF_NEEDING: [&str; 26] = [
     "getdistance", "enable", "disable", "getdisabled", "onactivate", "activate", "lock", "unlock", "getlocked", "additem",
     "removeitem", "drop", "getitemcount", "equip", "setpos", "getpos", "setangle", "getangle", "move", "moveworld", "rotate",
@@ -1170,7 +1170,7 @@ pub fn check_script_cells(
     if let Some(at) = normal.find('\r') {
         found.push((normal[..at].matches('\n').count() + 1, "warning", "a lone CR (not followed by LF) in the script text: the CS ends a line at a CR, this checker at an LF; use CRLF".into()));
     }
-    // r15.md 3: the CS ends a comment at an LF, so a ';' on a CR-only line swallows the CR lines after it.
+    // cs-ghidra/archive/r15.md 3: the CS ends a comment at an LF, so a ';' on a CR-only line swallows the CR lines after it.
     if let Some(at) = normal.split('\n').position(|l| l.contains('\r') && l.split('\r').rev().skip(1).any(|part| part.contains(';'))) {
         found.push((at + 1, "warning", "a ';' comment before a CR that is not followed by LF: the CS ends a comment at an LF, so it swallows the lines after it up to the next LF; use CRLF".into()));
     }
@@ -1810,7 +1810,7 @@ mod tests {
         plain(src).into_iter().filter(|m| m.contains(needle)).collect()
     }
 
-    /// r11.md rows 2, 3, 4, 22, 23: what the Construction Set's line reader does to a line.
+    /// cs-ghidra/archive/r11.md rows 2, 3, 4, 22, 23: what the Construction Set's line reader does to a line.
     #[test]
     fn the_line_reader() {
         let n = |src: &str, needle: &str| with(src, needle).len();
@@ -1836,7 +1836,7 @@ mod tests {
         assert_eq!(n("MessageBox \"a->b\" \"OK\"", "a second '->'"), 0, "an arrow in a string is the other warning");
     }
 
-    /// r15.md 4: a glued hyphen and a `(` glued to an id before `->`; and 3: a comment before a lone CR.
+    /// cs-ghidra/archive/r15.md 4: a glued hyphen and a `(` glued to an id before `->`; and 3: a comment before a lone CR.
     #[test]
     fn r15_glued_words() {
         let n = |body: &str, part: &str| check_script(&format!("begin x\nshort a\n{body}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains(part)).count();
@@ -1854,7 +1854,7 @@ mod tests {
         assert_eq!(cr("begin x\r\n; c\r\nend\r\n"), 0);
     }
 
-    /// r11.md row 1: a lone CR is seen; the lone LF is `scripts::bare_lf_finding`'s (the checker is also given typed text, which is all LF).
+    /// cs-ghidra/archive/r11.md row 1: a lone CR is seen; the lone LF is `scripts::bare_lf_finding`'s (the checker is also given typed text, which is all LF).
     #[test]
     fn a_lone_cr() {
         let lone = |text: &str| check_script(text, "", &[]).into_iter().filter(|f| f.2.contains("lone CR")).count();
@@ -1863,7 +1863,7 @@ mod tests {
         assert_eq!(lone("begin x\nshort a\nend\n"), 0, "LF alone is not this warning");
     }
 
-    /// r11.md row 15: `else if` is `else`.
+    /// cs-ghidra/archive/r11.md row 15: `else if` is `else`.
     #[test]
     fn else_if() {
         let n = |src: &str| with(src, "'else' with more on the line").len();
@@ -1872,7 +1872,7 @@ mod tests {
         assert_eq!(n("if ( a == 1 )\nelseif ( a == 2 )\nelse ; if\nendif"), 0);
     }
 
-    /// r11.md row 40, 43 and r12.md row 34: counts and sizes on a statement.
+    /// cs-ghidra/archive/r11.md row 40, 43 and cs-ghidra/archive/r12.md row 34: counts and sizes on a statement.
     #[test]
     fn counts_and_sizes() {
         let pct = |src: &str| plain(src).into_iter().filter(|m| m.contains("'%'")).count();
@@ -1895,7 +1895,7 @@ mod tests {
         assert_eq!(place("PlaceAtPC \"gold_001\" a 128 0"), 0, "a variable is not judged");
     }
 
-    /// r11.md rows 34, 31, 33, 20, 21, 38 and r12.md rows 4, 5, 6, 8, 9.
+    /// cs-ghidra/archive/r11.md rows 34, 31, 33, 20, 21, 38 and cs-ghidra/archive/r12.md rows 4, 5, 6, 8, 9.
     #[test]
     fn expressions() {
         let n = |src: &str, needle: &str| with(src, needle).len();
@@ -1959,7 +1959,7 @@ mod tests {
         assert_eq!(long("set b to 2147483647"), 0);
     }
 
-    /// r11.md row 5: an unquoted word with an accented letter or a `#`.
+    /// cs-ghidra/archive/r11.md row 5: an unquoted word with an accented letter or a `#`.
     #[test]
     fn words_that_need_quotes() {
         let q = |src: &str| with(src, "needs quotes").len();
@@ -1969,7 +1969,7 @@ mod tests {
         assert_eq!(q("AddTopic \"\u{c9}xito\"\nAddTopic Caius_Cosades"), 0);
     }
 
-    /// r11.md rows 26 and 27: a name inside its own keyword; the 4096-byte name block.
+    /// cs-ghidra/archive/r11.md rows 26 and 27: a name inside its own keyword; the 4096-byte name block.
     #[test]
     fn local_names() {
         let part = |src: &str| check_script(&format!("begin x\n{src}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains("is part of the word")).count();
@@ -1984,7 +1984,7 @@ mod tests {
         assert_eq!(block(140), 1, "once");
     }
 
-    /// r12.md rows 22, 29, 14, 21: the info findings.
+    /// cs-ghidra/archive/r12.md rows 22, 29, 14, 21: the info findings.
     #[test]
     fn info_findings() {
         let run = |src: &str, start: bool| -> Vec<String> {
@@ -2020,8 +2020,8 @@ mod tests {
         assert_eq!(said, vec!["ta is not a function the game knows".to_string()], "{said:?}");
     }
 
-    /// Bugs of the unpatched game (the Morrowind Code Patch's fixes 103, 141, 143; r32.md) and the one no patch is
-    /// named for, Random under 256 in a condition (r58_open.md 30), whose message does not mention the Code Patch.
+    /// Bugs of the unpatched game (the Morrowind Code Patch's fixes 103, 141, 143; cs-ghidra/archive/r32.md) and the one no patch is
+    /// named for, Random under 256 in a condition (cs-ghidra/archive/r58_open.md 30), whose message does not mention the Code Patch.
     #[test]
     fn unpatched_game_bugs() {
         let said = |body: &str| -> Vec<(String, String)> {
@@ -2073,11 +2073,11 @@ mod tests {
         // SetAngle U/V/W.
         assert_eq!(said("SetAngle W 90").len(), 1);
         assert_eq!(said("SetAngle Z 90").len(), 0);
-        // RaiseRank and LowerRank: not saved in the unpatched game (r52_followups.md 5); PCRaiseRank is not.
+        // RaiseRank and LowerRank: not saved in the unpatched game (cs-ghidra/archive/r52_followups.md 5); PCRaiseRank is not.
         assert_eq!(said("\"fargoth\"->RaiseRank").len(), 1);
         assert_eq!(said("LowerRank").len(), 1);
         assert_eq!(said("PCRaiseRank \"Fighters Guild\"").len(), 0);
-        // PlayGroup and LoopGroup: the lower body alone in the unpatched game (r37.md 1).
+        // PlayGroup and LoopGroup: the lower body alone in the unpatched game (cs-ghidra/archive/r37.md 1).
         assert_eq!(said("PlayGroup idle3 1").len(), 1);
         assert_eq!(said("\"fargoth\"->LoopGroup idle4 2").len(), 1);
         // GetWeaponType: a lockpick's or probe's name read as its type (fix 158).
@@ -2091,7 +2091,7 @@ mod tests {
         assert_eq!(lock("set a to \"chest_a\"->GetLevel"), 1);
         assert_eq!(lock("set a to fargoth->GetLevel"), 0);
         assert_eq!(lock("set a to GetLevel"), 0);
-        // A dialogue result: the same notes, numbered by the speaker's locals and on the result's own lines (r37.md 2).
+        // A dialogue result: the same notes, numbered by the speaker's locals and on the result's own lines (cs-ghidra/archive/r37.md 2).
         let floats: Vec<String> = (1..=66).map(|i| format!("f{i}")).collect();
         let locals = [Vec::new(), Vec::new(), floats];
         let none = |_: &str| None;

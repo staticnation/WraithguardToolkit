@@ -8,13 +8,13 @@
      FACE, B and IMG SRC / WIDTH / HEIGHT. `parse` reads it into a tree of those tags alone and
      `build` makes elements of it with `wgEl`: any other tag is dropped and its text stays text.
      Pictures come from `BookArt\` through the menus' own texture reader.
-   - The layout is the exe's (cs-ghidra/r66_books.md 2, 3): a book of 595 x 408 with two pages of 250 x 328, a scroll
+   - The layout is the exe's (cs-ghidra/archive/r66_books.md 2, 3): a book of 595 x 408 with two pages of 250 x 328, a scroll
      of 512 x 335, on the install's own pictures and enlarged with the view. The buttons are the install's
      `Tx_menubook_*` art where it has them, the GMST words where it does not.
    - Element names are the game's (cs-ghidra/r46_tables_names.tsv): MenuBook, MenuScroll.
    - Take, in the world: Play's take path (`WgMenus.take`), a theft when the book is owned.
    - A skill book raises its skill by one point the first time it is read in the session.
-   - The journal (cs-ghidra/r14.md 4, r52_dialogue.md 3): a script's `Journal` adds the topic's FIRST entry of that index
+   - The journal (cs-ghidra/archive/r14.md 4, cs-ghidra/archive/r52_dialogue.md 3): a script's `Journal` adds the topic's FIRST entry of that index
      in the game's order (`play_journal`), once, with the day it was written (`WgScripts.state.entries`, kept with the
      Play session). Quests raised before entries were kept show their current entry without a date.
    - Its topic and quest lists (element names MenuJournal_*): the topics the player has heard answered, each with who said
@@ -226,7 +226,7 @@ const WgPlayBooks={
    *  the player, as a book's are. */
   expand(text, book){ const T=typeof WgTalk==='object' && WgTalk.fill? WgTalk : null; return T? T.fill(text, !book && T.open && !T._msg? T.who : null) : String(text); },
   /** The days passed for the entry's date: the `DaysPassed` global as it stands (`JournalHTML::update` 0x415150). The game starts
-   *  it at the last plugin's value, and at 1 where no plugin has it (cs-ghidra/r66_books.md 4). */
+   *  it at the last plugin's value, and at 1 where no plugin has it (cs-ghidra/archive/r66_books.md 4). */
   passed(S){ const g=S.state.globals && S.state.globals.get && S.state.globals.get('dayspassed'), v=g && typeof g==='object'? g.v : g; return v==null? 1 : Math.trunc(+v||0); },
   /** A script's `Journal <quest> <index>` (73_wg_scripts.js): the entry the game takes, logged once with today's date. Null
    *  when the topic has none of that index (nothing is logged; the index is still raised: r14 4) or it is logged already. */

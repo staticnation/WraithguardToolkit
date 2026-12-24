@@ -4,7 +4,7 @@
 //! `move_response`, `new_response`, `copy_topic`). Port step 4.1, slice 5c. Cases:
 //! `tests/fixtures/dialogue_cases.json`, run here and by `tests/test_dialogue_cases.py`.
 //!
-//! **The rule** (Morrowind.exe's INFO loader, read in Ghidra: `cs-ghidra/r14.md` section 1).
+//! **The rule** (Morrowind.exe's INFO loader, read in Ghidra: `cs-ghidra/archive/r14.md` section 1).
 //! Responses are read plugin by plugin in load order. Each names, in `prev_id`, the response
 //! it follows; only that PNAM places a response (NNAM is stored and never read). Seen for the
 //! first time, it goes straight after that one (an empty `prev_id` is the top; one naming a

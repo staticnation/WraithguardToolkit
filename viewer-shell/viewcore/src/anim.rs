@@ -5,7 +5,7 @@
 //! bone groups (lower body, torso, left arm, right arm: legs walking while the arms swing).
 //!
 //! Morrowind.exe has three animation slots: Lower, Upper and Special
-//! (`GUESS_RequestAnimationGroup`, `SplitSkeletonBodyParts`; cs-ghidra/r28.md 1; the bone-name
+//! (`GUESS_RequestAnimationGroup`, `SplitSkeletonBodyParts`; cs-ghidra/archive/r28.md 1; the bone-name
 //! lists are at Morrowind.exe 0x788a24, 0x788a68 and 0x788acc). Each slot owns a fixed, disjoint
 //! set of bones and has its own clock; the slots do not override one another, and root motion
 //! comes from Lower. OpenMW's bone groups correspond to them:
@@ -18,7 +18,7 @@
 //! take different groups, which the game cannot. "Shield Bone" is in our LeftArm but in none of
 //! the game's three lists (it is ours). Which groups the game plays on Special alone was not found
 //! (cs-ghidra r28, r29). A script's PlayGroup/LoopGroup asks for the group on the Lower slot alone in
-//! the unpatched game (cs-ghidra/r37.md 1; the all-three-slots request at FUN_00745b78 that r29 read is
+//! the unpatched game (cs-ghidra/archive/r37.md 1; the all-three-slots request at FUN_00745b78 that r29 read is
 //! the Morrowind Code Patch's own code), and a slot whose once-group ends is refilled from its request.
 //!
 //! The renderer plays one clip per mesh, the one [`KfSequence::idle`] picks, so a request
@@ -50,7 +50,7 @@ pub const GROUP_PREFIX: &str = "__grp/";
 
 /// OpenMW's bone groups, in the order of a four-slot spec (and of `BLEND_MASK`'s bits). The game's
 /// own slots are Lower (LowerBody), Upper (Torso and RightArm together) and Special (LeftArm);
-/// see the module's header (cs-ghidra/r28.md 1).
+/// see the module's header (cs-ghidra/archive/r28.md 1).
 pub const BONE_GROUPS: [&str; 4] = ["LowerBody", "Torso", "LeftArm", "RightArm"];
 
 /// One bone group's part of a request: the group (empty: the mesh's idle), the renderer's
@@ -283,7 +283,7 @@ pub fn layout_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 
 ///
 /// This filling is OpenMW's behavior, not Morrowind.exe's: vanilla binds each animation group to one
 /// source model and leaves a bone that source does not key undriven (it keeps whatever was last written;
-/// there is no base pose, loop or hold; `cs-ghidra/r19.md` 3). Kept because mods target OpenMW.
+/// there is no base pose, loop or hold; `cs-ghidra/archive/r19.md` 3). Kept because mods target OpenMW.
 pub fn fills_over(kfs: &[&KfSequence], windows: &[Option<(usize, (f32, f32))>; 4], slots: &[Slot; 4]) -> [Vec<(usize, (f32, f32))>; 4] {
     let mut out: [Vec<(usize, (f32, f32))>; 4] = Default::default();
     for (k, (w, s)) in windows.iter().zip(slots.iter()).enumerate() {
@@ -433,7 +433,7 @@ pub fn retime(parts: &mut [DrawPart], bands: &[Option<Band>; 4]) {
 }
 
 /// The game's group kinds (Morrowind.exe's kind table at 0x78b0a8, by the 150 group names at 0x78a970;
-/// `cs-ghidra/r44_anim.md` 1d): which text keys a group has and where it gives its slot back.
+/// `cs-ghidra/archive/r44_anim.md` 1d): which text keys a group has and where it gives its slot back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GroupKind {
     /// 0: played once (the hits, deaths and knockdowns): Start, Stop.
@@ -495,7 +495,7 @@ impl GroupKind {
         }
     }
 
-    /// The key numbers at which the group gives its slot back (UpdateActorAnimation 0x46c860, r44_anim.md 1d): a
+    /// The key numbers at which the group gives its slot back (UpdateActorAnimation 0x46c860, cs-ghidra/archive/r44_anim.md 1d): a
     /// once or looping group at its Stop (a loop's after its count of passes); a ranged weapon at Equip Stop,
     /// Unequip Stop and Shoot Follow Stop (2, 5, 14); the shield after Block Stop; the pick at 2, 5, 7; the spell at
     /// 2, 5 and each range's Stop (8, 11, 14); a melee weapon at 2, 5 and each follow-through's Stop (12, 14, 16, 23,
@@ -514,7 +514,7 @@ impl GroupKind {
     }
 }
 
-/// A group's kind by its name (case-insensitive), as the game's kind table has it (r44_anim.md 1d); `None` for a
+/// A group's kind by its name (case-insensitive), as the game's kind table has it (cs-ghidra/archive/r44_anim.md 1d); `None` for a
 /// name that is none of the kinds listed there.
 pub fn group_kind(group: &str) -> Option<GroupKind> {
     let g = group.trim().to_ascii_lowercase();
@@ -573,7 +573,7 @@ pub fn window(kf: &KfSequence, group: &str) -> Option<(f32, f32)> {
 
 /// What a request plays of a weapon, shield, pick or spell group (kinds 3-7) started from its first key: from that
 /// key (`Equip Start`, `Block Start`) to the first key after it where the game gives the slot back (`Equip Stop`,
-/// `Block Stop`; r44_anim.md 1d). `None` for any other kind, or a file without those keys.
+/// `Block Stop`; cs-ghidra/archive/r44_anim.md 1d). `None` for any other kind, or a file without those keys.
 pub fn play_window(kf: &KfSequence, group: &str) -> Option<(f32, f32)> {
     let k = group_kind(group).filter(|k| !matches!(k, GroupKind::Once | GroupKind::Loop | GroupKind::CreatureAttack))?;
     let a = key_time(kf, group, k.keys()[0])?;
@@ -581,7 +581,7 @@ pub fn play_window(kf: &KfSequence, group: &str) -> Option<(f32, f32)> {
     (b < f32::MAX).then_some((a, b))
 }
 
-/// The text-key lines the game would log as "Bad note string" (ParseAnimationTextKeys 0x4c30f0, r44_anim.md 1d): a
+/// The text-key lines the game would log as "Bad note string" (ParseAnimationTextKeys 0x4c30f0, cs-ghidra/archive/r44_anim.md 1d): a
 /// line `"<group>: <key>"` naming a group of a known kind with a key that kind does not have. `Sound:` and
 /// `SoundGen:` lines belong to the group before them and are not checked here; a group name outside the kinds
 /// listed is not judged (the game's whole 150-name table is not here). Each as written, in file order.
@@ -620,7 +620,7 @@ pub fn groups(kf: &KfSequence) -> Vec<(String, f32, f32)> {
             let line = line.trim();
             let Some((name, tail)) = line.split_once(':') else { continue };
             let name = name.trim();
-            // A group's first key: `Start`, or its kind's first (`Equip Start`, `Block Start`: r44_anim.md 1d).
+            // A group's first key: `Start`, or its kind's first (`Equip Start`, `Block Start`: cs-ghidra/archive/r44_anim.md 1d).
             let first = group_kind(name).map(|k| k.keys()[0]).unwrap_or("start");
             if !tail.trim().eq_ignore_ascii_case("start") && !tail.trim().eq_ignore_ascii_case(first) {
                 continue;
@@ -666,7 +666,7 @@ pub fn groups_over(kfs: &[&KfSequence]) -> Vec<(String, f32, f32, f32)> {
 pub const SOUND_GEN_NAMES: [&str; 8] = ["Left", "Right", "SwimLeft", "SwimRight", "Moan", "Roar", "Scream", "Land"];
 
 /// What a text key asks to be played (`Sound:` and `SoundGen:`, as Morrowind.exe reads them:
-/// `cs-ghidra/r24.md` 3c).
+/// `cs-ghidra/archive/r24.md` 3c).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SoundKey {
     /// `Sound: <id>[, volume[, pitch]]`: that SOUN record; the numbers multiply (1 when absent).
@@ -1118,7 +1118,7 @@ mod tests {
     }
 
     /* The game has three slots, Lower, Upper and Special; OpenMW's four bone groups map onto them
-       as the header says (cs-ghidra/r28.md 1): LowerBody is Lower, Torso and RightArm together
+       as the header says (cs-ghidra/archive/r28.md 1): LowerBody is Lower, Torso and RightArm together
        are Upper, LeftArm is Special. The spec's four slots keep that order. */
     #[test]
     fn the_four_bone_groups_map_onto_the_game_s_three_slots() {
@@ -1136,7 +1136,7 @@ mod tests {
         assert_eq!(bone_group("Weapon Bone"), 3);
     }
 
-    /* The game's group kinds and where each gives its slot back (cs-ghidra/r44_anim.md 1d). */
+    /* The game's group kinds and where each gives its slot back (cs-ghidra/archive/r44_anim.md 1d). */
     #[test]
     fn group_kinds_and_their_keys_are_the_game_s() {
         assert_eq!(group_kind("Hit3"), Some(GroupKind::Once));

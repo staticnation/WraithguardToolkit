@@ -1,5 +1,5 @@
 /* Head tracking's choice (77_wg_ai.js `headTarget`, `headEase`, `headFrame`; Morrowind.exe
-   FUN_0046f910, cs-ghidra/r9.md section 3): the nearest other actor or the player within 400 units
+   FUN_0046f910, cs-ghidra/archive/r9.md section 3): the nearest other actor or the player within 400 units
    (halved in a room not flagged to behave like an exterior; times the target's scale over the
    actor's), in front only, taken when |sin yaw| <= 0.7 or |sin pitch| <= 0.9, the sines clamped
    to 0.6 and 0.8 and used as radians (r52_followups 7); eased 3 a second of the way (r52_anim 5); the setting is
@@ -81,7 +81,7 @@ module.exports = async (t) => {
   for (let i = 0; i < 30; i++) W.headEase(c, null, 0.1);
   t.ok(c.yaw === 0 && c.pitch === 0, 'and to rest');
 
-  // The range and the indoor factor are the load order's GMSTs (r36.md); the exe's 400 and 0.5 when none sets them.
+  // The range and the indoor factor are the load order's GMSTs (cs-ghidra/archive/r36.md); the exe's 400 and 0.5 when none sets them.
   const ahead = d => at(0, d);
   const me = self();
   t.ok(W.gs.ai.fMaxHeadTrackDistance === 400 && W.gs.ai.fInteriorHeadTrackMult === 0.5, 'the exe defaults');

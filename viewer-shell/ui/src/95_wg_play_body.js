@@ -1,4 +1,4 @@
-/* The player's own two bodies in Play, as the game has them (cs-ghidra/r62_first_person.md): the one others see, drawn in the
+/* The player's own two bodies in Play, as the game has them (cs-ghidra/archive/r62_first_person.md): the one others see, drawn in the
    third person, and the first person's (`&first`: the `.1st` skeleton, its own chest and hands), drawn by a pass of its own
    over the world (06_gl.js `setArms`). The engine puts both together from race, looks and what is worn
    (`WgMenus.figurePath`); both stay loaded and a switch only shows one and hides the other. They play the groups of the
@@ -115,7 +115,7 @@ const WgPlayBody={
 
   /** The third person's stands under the eye and turns with the look. The first person's has its skeleton's camera at the
    *  eye and turns about it with the look's heading and three quarters of its pitch, all of it in a swing, back over two
-   *  seconds after one (r62 1). */
+   *  seconds after one (r62 1); sneaking takes the eye's drop off it with the camera (06_gl.js `camLift`). */
   matrix(b){
     const S=WgScripts, p=S.posOf({player:true}), o=(App._scene && App._scene.origin)||[0, 0], rot=S.rotOf({player:true});
     const m=refMatrix([p[0]-o[0], p[1]-o[1], p[2]], rot, 1);
@@ -123,7 +123,7 @@ const WgPlayBody={
     if(!b.first || !App.R.cameraLook) return m;
     const l=App.R.cameraLook(), t=Math.asin(Math.max(-1, Math.min(1, l[2])))*this.follow(this.player());
     const x=Math.cos(rot[2]), y=-Math.sin(rot[2]), c=Math.cos(t), s=Math.sin(t), k=1-c;
-    const q=[[c+x*x*k, x*y*k, y*s], [x*y*k, c+y*y*k, -x*s], [-y*s, x*s, c]], e=[p[0]-o[0], p[1]-o[1], p[2]+116], cam=this.cameraOf(b), out=new Array(12);
+    const q=[[c+x*x*k, x*y*k, y*s], [x*y*k, c+y*y*k, -x*s], [-y*s, x*s, c]], e=[p[0]-o[0], p[1]-o[1], p[2]+116+(App.R.camLift? App.R.camLift() : 0)], cam=this.cameraOf(b), out=new Array(12);
     for(let i=0; i<3; i++){
       for(let j=0; j<3; j++) out[i*4+j]=q[i][0]*m[j]+q[i][1]*m[4+j]+q[i][2]*m[8+j];
       out[i*4+3]=e[i]-(out[i*4]*cam[0]+out[i*4+1]*cam[1]+out[i*4+2]*cam[2]);
@@ -176,7 +176,7 @@ const WgPlayBody={
 
   /* ---- what it plays ---------------------------------------------------------------------------- */
 
-  /** The group of the legs (r44_anim.md 1b): `w` is {v:[forward, right], run, sneak, swim, air, sfx}, `has(group)` what the
+  /** The group of the legs (cs-ghidra/archive/r44_anim.md 1b): `w` is {v:[forward, right], run, sneak, swim, air, sfx}, `has(group)` what the
    *  files have; '' standing still. The stance's own group first, then the plain one. Pure. */
   legs(w, has){
     const one=g=>has(g+(w.sfx||''))? g+(w.sfx||'') : has(g)? g : '';

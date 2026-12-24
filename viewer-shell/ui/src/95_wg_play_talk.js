@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: Play's dialogue window, result scripts, the arrest and voice lines
-   (PLAY_PLAN.md P2; the game's rules in cs-ghidra/r52_dialogue.md).
+   (PLAY_PLAN.md P2; the game's rules in cs-ghidra/archive/r52_dialogue.md).
 
    - Talking: Activate on an NPC or creature (or ForceGreeting, or a guard's arrest) opens the game's
      dialogue window (`MACT::greeting` 0x529260): refused for a dead, knocked down or out speaker, or
@@ -73,6 +73,12 @@ const WgTalk={
     if(S && S.topics) for(const k of S.topics) this._known.add(String(k).toLowerCase());
     return this._known;
   },
+  /** A game started (new, from a save or the start card): the list begins empty. The game's topics are learned only from links in
+   *  text shown, AddTopic and a save (r52 3), so a new game knows none until its first greeting; a save's own list is not read yet. */
+  forget(){
+    this._known=new Set();
+    try{ localStorage.removeItem('wgPlayTopics'); }catch(_){}
+  },
   learn(name){
     const k=String(name||'').toLowerCase(); if(!k) return false;
     const K=this.known(); if(K.has(k)) return false;
@@ -129,7 +135,9 @@ const WgTalk={
     const dead={}; if(S && S.deadCount) for(const [k, n] of S.deadCount) dead[k]=n;
     const items={}; if(P && P.items) for(const [k, n] of P.items) items[k]=n;
     const locals={}; if(who && who.inst && who.inst.locals) for(const [n, l] of who.inst.locals) locals[n]=l.v;
-    const game={values, dead, personality:P && P.attr? +P.attr[6]||0 : 50, bounty, gold:this.gold(P), diseased:false, weaponDrawn:false};
+    const game={values, dead, personality:P && P.attr? +P.attr[6]||0 : 50, bounty, gold:this.gold(P), diseased:false, weaponDrawn:false,
+      // Rank Requirement compares the sheet's attributes and skills (r52 1.2).
+      baseAttributes:P && P.attr? P.attr.slice(0, 8).map(v=>+v||0) : [], baseSkills:P? this.pcSkills(P).slice() : []};
     const base=A && W && W.dispOf? W.dispOf(A) : null;
     if(base!=null) game.baseDisposition=base;
     const st=S? S.state : null;
@@ -139,8 +147,11 @@ const WgTalk={
     // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
     const sc=(typeof App==='object' && App._scene)||{}, sky=typeof $==='function'? $('#p_weather') : null;
     if(!(sc.centre && sc.centre.kind==='int')) values.weather=sky? Math.max(0, sky.selectedIndex) : 0;
-    // A `pcFaction` of '-' says that the player is known to be in no faction.
-    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:P && P.factions && P.factions.size? '' : '-', pcRank:null, factions:Object.fromEntries((P && P.factions) || []), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
+    // The player's factions (`WgScripts.playerFactions`): joined with the rank, expelled, the reputation in each. A `pcFaction`
+    // of '-' says that the player is known to be in no faction.
+    const F=S && S.playerFactions && P? S.playerFactions() : P, joined=(F && F.factions instanceof Map)? F.factions : new Map();
+    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:joined.size? '' : '-', pcRank:null, factions:Object.fromEntries(joined), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
+      expelled:F && F.facOut? [...F.facOut] : [], factionReputation:F && F.facRep? Object.fromEntries(F.facRep) : {},
       globals, journal:st? Object.fromEntries(st.journal) : {}, items, locals, game};
   },
   /** The cell the player is in, by name (the conditions' Cell and NotCell). */
@@ -292,7 +303,7 @@ const WgTalk={
     this.draw();
   },
   /** The words after % (or ^) the game fills in, in its own order: the first that the text begins with counts, any case
-   *  (`substituteTextMacros` 0x40be50, its table at 0x775b3c; cs-ghidra/r66_books.md 1). */
+   *  (`substituteTextMacros` 0x40be50, its table at 0x775b3c; cs-ghidra/archive/r66_books.md 1). */
   MACROS:['name', 'race', 'class', 'faction', 'rank', 'cell', 'pcname', 'pcrace', 'pcclass', 'pcrank', 'nextpcrank', 'pccrimelevel', 'actionforward',
     'actionback', 'actionslideleft', 'actionslideright', 'actionuse', 'actionactivate', 'actionreadyitem', 'actionreadymagic', 'actioncrouch', 'actionrun',
     'actiontogglerun', 'actionautorun', 'actionjump', 'actionnextweapon', 'actionprevweapon', 'actionnextspell', 'actionprevspell', 'actiontogglepov',
@@ -421,7 +432,7 @@ const WgTalk={
     const sc=S.parse(String(src));
     const run={script:name, locals:(who.inst && who.inst.locals) || new Map()};
     const ctx={run, self:who.inst || who.t, sc, steps:0, line:0, dialogue:true};
-    // PlayBink (r50_play_research.md 1.2) returns when its video ends: the result then goes on from the next statement,
+    // PlayBink (cs-ghidra/archive/r50_play_research.md 1.2) returns when its video ends: the result then goes on from the next statement,
     // as a running script does (73_wg_scripts.js `binkWait`), and the topic list is made again.
     const go=resumed=>{
       const J=(S.state && S.state.journal) || new Map(), before=new Map(J);
@@ -521,7 +532,7 @@ const WgTalk={
     const w=typeof WgWalk==='object' && WgWalk.st? WgWalk.st : null;
     if(w){ w.athletics=plan.skills[8]; w.sneak=plan.skills[19]; w.acrobatics=plan.skills[20]; }
     if(S){
-      // Days x 24 passes of the hourly clock (r52_dialogue.md 7.3), on rest's calendar.
+      // Days x 24 passes of the hourly clock (cs-ghidra/archive/r52_dialogue.md 7.3), on rest's calendar.
       if(typeof WgPlayRest==='object'){
         const g=S.global('gamehour'); let h=(g && +g.v)||0;
         for(let i=0; i<plan.days*24; i++) h=WgPlayRest.passHour(S.state, h);
@@ -548,7 +559,7 @@ const WgTalk={
     this.message(lines);
     return plan;
   },
-  /** The prison marker's door as the game finds it (`WgPlay.marker`: any cell; cs-ghidra/r67_teleports.md 2), else the nearest of the loaded
+  /** The prison marker's door as the game finds it (`WgPlay.marker`: any cell; cs-ghidra/archive/r67_teleports.md 2), else the nearest of the loaded
    *  cells, or null. */
   async prisonDoor(){
     const m=typeof WgPlay==='object' && WgPlay.marker? await WgPlay.marker('PrisonMarker') : null;
@@ -681,7 +692,7 @@ const WgTalk={
     if(typeof $==='function' && $('#wgTalkCss')) return;
     const st=document.createElement('style'); st.id='wgTalkCss';
     // The frame, panes, buttons and font are the shared look's (95_wg_play_look.js); the parts and sizes the game's
-    // (cs-ghidra/r58_menus.md 4).
+    // (cs-ghidra/archive/r58_menus.md 4).
     st.textContent=`
 #wgTalk{position:absolute;inset:0;z-index:60;pointer-events:none}
 #wgTalk[hidden],#wgTalkMsg[hidden]{display:none}

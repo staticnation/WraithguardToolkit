@@ -320,7 +320,7 @@ mod tests {
         assert_eq!(bad.first().map(|m| m.line), Some(2));
     }
 
-    /// r7.md: the Construction Set writes GetFactionReaction's amount (an i16) in the statement form and the game's reader
+    /// cs-ghidra/archive/r7.md: the Construction Set writes GetFactionReaction's amount (an i16) in the statement form and the game's reader
     /// consumes it; in the expression form (`if`, `set`) there is none. MWEdit's grammar refused the amount.
     #[test]
     fn get_faction_reaction_writes_the_amount_in_statement_form_only() {

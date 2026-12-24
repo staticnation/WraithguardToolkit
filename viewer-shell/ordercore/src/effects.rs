@@ -1,6 +1,6 @@
 //! What a magic effect is by its id, which the game holds in the program and not in the MGEF record: a record's own
 //! flags are only whether spellmaking (0x200) and enchanting (0x400) offer it and a dark light (0x800). Read from
-//! the unpatched game's table at 0x747d88 (`cs-ghidra/r39_spells.md`).
+//! the unpatched game's table at 0x747d88 (`cs-ghidra/archive/r39_spells.md`).
 
 /// Its target is a skill, or an attribute.
 pub const SKILL: u32 = 0x1;

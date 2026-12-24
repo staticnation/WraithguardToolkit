@@ -1,4 +1,4 @@
-/* The MWScript runner against r43 section 5 and r10 sections 2 and 3 (cs-ghidra/r43_script.md, r10.md, r40_combat.md):
+/* The MWScript runner against r43 section 5 and r10 sections 2 and 3 (cs-ghidra/archive/r43_script.md, cs-ghidra/archive/r10.md, cs-ghidra/archive/r40_combat.md):
    GetStartingPos / Angle after Position and SetPos; PlaySound3D in a global script; the 2048-unit start of a loop sound;
    the VP forms' pitch; GetLevel and SetLevel; the attribute, skill and effect-slot families (177 functions); GetEffect
    and GetSpellEffects on effects in force; the hit roll's effect slots, the Shield slot in the armor rating and the
@@ -65,7 +65,7 @@ module.exports = async (t) => {
   const tk = k => ({ key: k, id: cells[0].refs.find(r => r.key === k).id, ref: cells[0].refs.find(r => r.key === k) });
   const guard = tk('g1'), guard2 = tk('g2'), rat = tk('r1'), auto = tk('n1'), box = tk('b1'), lamp = tk('l1');
 
-  // ---- GetStartingPos / GetStartingAngle follow Position and SetPos (r43_script.md 2: the stored placement).
+  // ---- GetStartingPos / GetStartingAngle follow Position and SetPos (cs-ghidra/archive/r43_script.md 2: the stored placement).
   learn('sp', 'float x\nfloat y\nfloat z\nfloat az\nfloat ax\nSetPos x 100\nset x to GetStartingPos x\nset y to GetStartingPos y\n' +
     'Position 10 20 30 -90\nset z to GetStartingPos z\nset az to GetStartingAngle z\nset ax to GetStartingAngle x');
   const gsp = run('sp', box);
@@ -74,7 +74,7 @@ module.exports = async (t) => {
   learn('sp2', 'float x\nset x to GetStartingPos x');
   t.ok(L(run('sp2', guard), 'x') === 0, 'another reference keeps its own');
 
-  // ---- PlaySound3D in a global script: nothing (r43_script.md 2); at a reference it plays.
+  // ---- PlaySound3D in a global script: nothing (cs-ghidra/archive/r43_script.md 2); at a reference it plays.
   S.log = [];
   learn('p3', 'PlaySound3D "Fire"\nPlaySound3DVP "Fire" 0.5 1.0\nPlayLoopSound3D "Fire"');
   run('p3');
@@ -107,7 +107,7 @@ module.exports = async (t) => {
   run('slv', guard);
   t.ok(L(run('lv', guard2), 'n') === 20, 'SetLevel 20 on one guard: every guard (the base record)');
 
-  // ---- attributes (r43_script.md 3): Get the current; Set base and current; Mod both, the base at least 0.
+  // ---- attributes (cs-ghidra/archive/r43_script.md 3): Get the current; Set base and current; Mod both, the base at least 0.
   const G = S.actorOf(guard, true);
   learn('at', 'float s\nfloat a\nfloat i\nset s to GetStrength\nset a to GetAgility\nset i to GetIntelligence');
   let g = run('at', guard);
@@ -147,7 +147,7 @@ module.exports = async (t) => {
   t.ok(L(run('ef3', box), 'n') === 0, 'a container: Set does nothing, Get answers 0');
   t.ok(S.FAMILY && Object.keys(S.FAMILY).length === 177 && S.EXPR.getinvisible === 0 && S.STMT.modhandtohand === 1 && S.STMT.setlevel === 1, '177 functions in the tables');
 
-  // ---- GetEffect / GetSpellEffects: effects in force, any source (r10.md 2, r37.md 1).
+  // ---- GetEffect / GetSpellEffects: effects in force, any source (cs-ghidra/archive/r10.md 2, cs-ghidra/archive/r37.md 1).
   learn('ge', 'short f\nshort c\nshort sh\nshort sf\nshort sp\nset f to GetEffect sEffectResistFire\nset c to GetEffect sEffectChameleon\n' +
     'set sh to GetEffect sEffectShield\nset sf to GetSpellEffects "swamp_fever"\nset sp to GetSpellEffects "shield_s"');
   const R = () => { const x = run('ge', guard); return ['f', 'c', 'sh', 'sf', 'sp'].map(n => L(x, n)).join(''); };
@@ -174,7 +174,7 @@ module.exports = async (t) => {
   learn('ge3', 'short p\nset p to GetEffect sEffectPoison');
   t.ok(L(run('ge3', rat), 'p') === 1, 'a fight\'s Poison running: GetEffect 1');
 
-  // ---- the hit roll's effect slots (r10.md 3) and the Shield slot in the armor rating.
+  // ---- the hit roll's effect slots (cs-ghidra/archive/r10.md 3) and the Shield slot in the armor rating.
   const A = S.actorOf(guard2, true), D = S.actorOf(auto, true);
   const base = C.hitChance(A, D);
   const was = (sl, who, v) => { (who._ss = who._ss || new Array(24).fill(0))[sl] = v; };
@@ -190,7 +190,7 @@ module.exports = async (t) => {
   t.ok(C.hitChance(A, D) === Math.round(atk0 + 20 - 15 - (10 + 100)), 'Paralysis 1: no evasion, Sanctuary\'s included; Chameleon and Invisibility still count: ' + [C.hitChance(A, D), atk0]);
   const ar0 = C.armorRating(D); was(18, D, 12);
   t.ok(C.armorRating(D) === ar0 + 12, 'Shield (ArmorBonus) 12 adds to the armor rating: ' + [ar0, C.armorRating(D)]);
-  // The blow on a paralyzed target: no x fCombatKODamageMult, which is the knocked down's and out's alone (r52_misc.md 1b).
+  // The blow on a paralyzed target: no x fCombatKODamageMult, which is the knocked down's and out's alone (cs-ghidra/archive/r52_misc.md 1b).
   const Rt = S.actorOf(rat, true), sw = { lo: 10, hi: 10 };
   const h0 = C.damage(A, Rt, sw, 1).health; was(22, Rt, 1);
   t.ok(h0 > 0 && C.damage(A, Rt, sw, 1).health === h0, 'Paralysis on the target: the damage unchanged: ' + [h0, C.damage(A, Rt, sw, 1).health]);

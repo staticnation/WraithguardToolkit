@@ -85,7 +85,7 @@ pub fn places_of(w: &World, ids: &HashSet<String>) -> Vec<Place> {
 }
 
 /// The reference to `id` the game's teleports go to: the first Divine or Temple marker for an Intervention, the prison
-/// marker for jail (`findClosestReferenceOfObject` 0x4b96f0, `...2` 0x4b93f0; cs-ghidra/r67_teleports.md 2). Outside, the
+/// marker for jail (`findClosestReferenceOfObject` 0x4b96f0, `...2` 0x4b93f0; cs-ghidra/archive/r67_teleports.md 2). Outside, the
 /// marker is looked for square by square: the player's own cell, then ring after ring round it, each from its south-west
 /// corner east, north, west and south again; it ends at a ring with no cell in it. From a room, that room and the rooms its doors
 /// lead to, door by door, are searched first; with none there, the squares round where the first door outside comes out.

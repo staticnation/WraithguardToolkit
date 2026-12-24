@@ -1,4 +1,4 @@
-/* The sneak roll and canReachPosition (cs-ghidra/r50_stealth.md). (The setup is crime_r48.test.js's.) */
+/* The sneak roll and canReachPosition (cs-ghidra/archive/r50_stealth.md). (The setup is crime_r48.test.js's.) */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -100,4 +100,26 @@ module.exports = async (t) => {
   t.ok(kill(true).length === 0, 'a Killing while sneaking past everyone: no witness, no crime');
   t.ok(kill(false).includes('guard_g'), 'the same in the open: the guard is a witness');
   W.setPlayerStealth({ sneaking: false, sneak: 50 });
+
+  // ---- a pickpocket's victim is its first witness (95_wg_play_items.js; r48_crimes.md 4.3: its Fight change x 4)
+  reset(); S.state.crimeStamp = 0; for (const X of [Po, G, A, Q, B, Rt]) { X._crimeStamp = 0; X._arrestBit = false; }
+  const picked = S.commitCrime('Pickpocket', { victim: tp, known: true });
+  t.ok(picked[0] === 'porter', 'the victim reacts first: ' + JSON.stringify(picked));
+
+  // ---- the combat's target choice with the player hidden (r52_misc.md 4): a sneak roll each step
+  reset(); cells[0].refs[3].pos = [0, 0, 0]; R.cam.ty = 500; S.moved.clear();
+  const sn = W.sneakNoticed; let asked = 0, notice = false;
+  W.sneakNoticed = () => { asked++; return notice; };
+  W.playerStatus = () => ({ invisible: false, chameleon: 0 });
+  G.enemies = [P0];
+  t.ok(S.hiddenPick(G) === undefined && asked === 0, 'not hidden: the plain choice, no roll');
+  W.playerStatus = () => ({ invisible: true, chameleon: 0 });
+  t.ok(S.hiddenPick(G) === null && asked === 1, 'invisible and unnoticed, no one else: no target this step');
+  notice = true;
+  t.ok(S.hiddenPick(G) === P0 && asked === 2, 'noticed: the player, with a fresh roll');
+  W.playerStatus = () => ({ invisible: false, chameleon: 10 });
+  G.enemies = [ta, P0]; asked = 0; notice = false;
+  t.ok(S.hiddenPick(G) === ta && asked === 0, 'Chameleon: a nearer foe is the pick, and the farther player is not rolled for');
+  G.enemies = [ta]; t.ok(S.hiddenPick(G) === undefined, 'the player not its enemy: the plain choice');
+  W.sneakNoticed = sn; W.playerStatus = status;
 };

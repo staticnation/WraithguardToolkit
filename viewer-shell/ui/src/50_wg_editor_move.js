@@ -1,7 +1,7 @@
 /* =====================================================================================
    Wraithguard Editor (50_wg_editor.js): moving the selected object in the render window, box selection, undo and redo (the pool's), copy and paste, dropping onto what is under it.
 
-   2026-11-30 (checked against the Construction Set, cs-ghidra/r3.md q4): Ctrl+C copies, Ctrl+X
+   2026-11-30 (checked against the Construction Set, cs-ghidra/archive/r3.md q4): Ctrl+C copies, Ctrl+X
    cuts (refusing markers and blocked references), Ctrl+V pastes all in front of the camera,
    Ctrl+Shift+V the first only, Ctrl+D copies then pastes the first. Paste in place and under the
    pointer moved to the Quick Menu.
@@ -773,7 +773,7 @@ Object.assign(WgEditor, {
    *  the object itself: a hit counts when it is 0.1 or more below; in an exterior the land
    *  under the vertex counts too, from either side (a sunk object is lifted). The smallest
    *  absolute distance over all vertices and both sources wins. With none, an exterior takes
-   *  the land under the first foot vertex and an interior stays. (`cs-ghidra/r26.md` 5) */
+   *  the land under the first foot vertex and an interior stays. (`cs-ghidra/archive/r26.md` 5) */
   dropDelta(hit, exterior){
     const R=App.R; if(!R) return null;
     const feet=this.feet(hit, 512);

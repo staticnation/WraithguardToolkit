@@ -210,7 +210,7 @@ pub fn build_in_place(
     let mut tail: Vec<Vec<u8>> = Vec::new();
     /* A land texture the file has not: before its landscapes, where the Construction Set writes
        the land textures (`cs_order`). Morrowind.exe matches a landscape's VTEX only against the
-       LTEX of its own file read before it (`cs-ghidra/r45_ltex.md`), so one after the LAND that
+       LTEX of its own file read before it (`cs-ghidra/archive/r45_ltex.md`), so one after the LAND that
        wears it would leave that ground the default texture. After the file's last LTEX, or before
        its first CELL or LAND when it has none. */
     let mut new_ltex: Vec<Vec<u8>> = Vec::new();

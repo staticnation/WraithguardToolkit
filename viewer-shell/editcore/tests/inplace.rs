@@ -484,7 +484,7 @@ fn first_of(records: &[Value], t: &str) -> usize {
 /// New land with a texture, in a new patch: the land texture goes with it, numbered from 0
 /// as the Construction Set numbers a file's land textures and written before the land, since
 /// Morrowind.exe matches a VTEX only against its own plugin's LTEX read before it
-/// (cs-ghidra/r45_ltex.md). Before, the land wore the master's number and the patch had no LTEX.
+/// (cs-ghidra/archive/r45_ltex.md). Before, the land wore the master's number and the patch had no LTEX.
 #[test]
 fn new_land_brings_its_land_texture_numbered_from_zero_before_it() {
     let dir = std::env::temp_dir().join(format!("wg-newland-ltex-{}", std::process::id()));

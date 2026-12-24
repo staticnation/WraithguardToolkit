@@ -1,4 +1,4 @@
-//! References with `ZNAM` (`cs-ghidra/r41_cs.md` 2, corrected): a save's disabled flag, one byte,
+//! References with `ZNAM` (`cs-ghidra/archive/r41_cs.md` 2, corrected): a save's disabled flag, one byte,
 //! 0, after the reference's `TNAM` and before its `DATA` or `DELE`. The Construction Set has no
 //! control that sets it, but a plugin can carry one, and both the CS and the game read the
 //! subrecord's presence as "starts disabled". Our tes3 fork reads it into the reference's

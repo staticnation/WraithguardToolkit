@@ -1,4 +1,4 @@
-/* Play's load screens (src/95_wg_play_splash.js, cs-ghidra/r50_play_research.md 2): a random Splash picture, never the
+/* Play's load screens (src/95_wg_play_splash.js, cs-ghidra/archive/r50_play_research.md 2): a random Splash picture, never the
    same one twice running, the next after 5 seconds of loading, none from an empty folder; up for a new game and a start
    from a save until the cell is drawn, the intro after it, none for a door, gone after a failed load and on leaving Play. */
 'use strict';

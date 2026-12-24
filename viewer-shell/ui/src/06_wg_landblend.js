@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: how land textures meet, in Morrowind's way or OpenMW's (the Preview's Land
-   blending; cs-ghidra/r56_land_blend.md has where each rule was read).
+   blending; cs-ghidra/archive/r56_land_blend.md has where each rule was read).
 
    A cell is 16 x 16 texture squares of 512 units. Both ways fade a square into its
    neighbors to the west and north only, over the 256 units inside it along that edge:

@@ -1,4 +1,4 @@
-/* The Editor's Preferences (the Construction Set's, r2_load_prefs.md question 5): object move
+/* The Editor's Preferences (the Construction Set's, cs-ghidra/archive/r2_load_prefs.md question 5): object move
    and rotate speed, camera rotate, zoom and pan speed, the landscape edit multiplier - each a
    multiplier, 0.1 - 10, 1 as the viewer was. Each scales its motion; 1 changes nothing; they are
    kept with the snap settings; they clamp. */

@@ -29,7 +29,7 @@ pub const TAG: &str = "~WGNR1";
 const VERSION: u64 = 2;
 
 /// The label of the note a mesh with several roots gets: the game stores them all and attaches
-/// only the first (Morrowind.exe, `cs-ghidra/r6.md` 2). Not a fault: it does not change a mesh's status.
+/// only the first (Morrowind.exe, `cs-ghidra/archive/r6.md` 2). Not a fault: it does not change a mesh's status.
 pub const EXTRA_ROOT: &str = "extra root, ignored by the game";
 
 /// Where a mesh stands.
@@ -115,7 +115,7 @@ impl Found {
 }
 
 /// What the footer's roots mean to the game. Morrowind.exe reads every root link and keeps
-/// them all, but the loaders take the first and attach only it (`cs-ghidra/r6.md` 2), so a
+/// them all, but the loaders take the first and attach only it (`cs-ghidra/archive/r6.md` 2), so a
 /// second root is dead weight there, whether it is sound or garbage. Each root after the first
 /// gets a note ([`EXTRA_ROOT`]); a guess at an unreadable node that is such a root says so too:
 /// the game never attaches that node, so for the game the guess changes nothing. The repair
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn a_4_0_0_0_mesh_is_checked_and_mended_as_4_0_0_0() {
-        // The game loads 4.0.0.0 (r6.md 1); the check used to call it unreadable.
+        // The game loads 4.0.0.0 (cs-ghidra/archive/r6.md 1); the check used to call it unreadable.
         let mut one = std::fs::read(format!("{FIX}uvsets.nif")).unwrap();
         let at = uv_word(&one).expect("a shape with UV sets");
         let to4000 = |b: &mut Vec<u8>| {

@@ -1,7 +1,7 @@
 /* =====================================================================================
    Wraithguard: Play's new game and character creation (PLAY_PLAN.md P4).
 
-   A new game is the game's own (cs-ghidra/r50_play_research.md 3 and 4): the player on the
+   A new game is the game's own (cs-ghidra/archive/r50_play_research.md 3 and 4): the player on the
    prison ship, `CharGenState` 1, and `Main` started, which starts the load order's `CharGen`
    script. From there the load order's scripts drive it: each calls its menu
    (EnableNameMenu, EnableRaceMenu, ...) through 73_wg_scripts.js, which hands it here.
@@ -11,8 +11,8 @@
      menu closed back to the review runs the birthsign's OK again, `ui_MenuBirthSign_onOKWithStatReview` 0x5a9300).
    - The class quiz's questions are the user's own Morrowind.ini `[Question 1..10]`, read at
      run time; its scoring is the game's (r50 3.4).
-   - Lists: playable races and classes by name, every birthsign by name (r52_misc.md 12).
-   Element names are the game's (r46_tables.md), as `data-el`. No game text is kept here:
+   - Lists: playable races and classes by name, every birthsign by name (cs-ghidra/archive/r52_misc.md 12).
+   Element names are the game's (cs-ghidra/archive/r46_tables.md), as `data-el`. No game text is kept here:
    the words come from the load order's game settings.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
@@ -148,6 +148,7 @@ const WgChargen={
       try{ localStorage.removeItem('wgPlaySession'); }catch(_){}
       M.end(); this.reset();
       if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
+      if(typeof WgTalk==='object' && WgTalk.forget) WgTalk.forget();   // a new game has heard of no topic
       const form=Object.assign({}, P.FORM, {cell:'int:Imperial Prison Ship', name:'', race:'', cls:'', attr:new Array(8).fill(30), athletics:5, acrobatics:5, sneak:5});
       const plan=Object.assign(P.startPlan(form), {pos:[61, -135, 24], rot:340*Math.PI/180, newGame:true});
       P.session={form, started:true, plan};
@@ -217,7 +218,7 @@ const WgChargen={
     M.undialog('chargen');
     if(name!=='race') this.dropHead();
     this.menu=name;
-    // The parts and sizes are the game's (cs-ghidra/r58_menus.md 5).
+    // The parts and sizes are the game's (cs-ghidra/archive/r58_menus.md 5).
     const [el, title, nodes]=this['ui_'+name](), at=[...document.querySelectorAll('[data-dlg="chargen"] .gm-pane')].map(p=>[p.dataset.el, p.scrollTop]);
     const d=M.dialog('chargen', title, wgEl('div', {'data-el':el, style:'display:flex;flex-direction:column;gap:4px'}, nodes), 'max-width:96vw;max-height:94vh');
     for(const x of d.body.querySelectorAll('.gm-pane .on')) if(x.scrollIntoView) x.scrollIntoView({block:'nearest'});
@@ -553,7 +554,7 @@ const WgChargen={
   ui_review(){
     const M=this.M(), c=this.c, A=this.apply(true)||M.player();
     const race=M.rec('races', c.race), sign=M.rec('signs', c.sign);
-    // Four buttons with what each chose at the right, the bars, the attributes; the skills and spells in a pane (r58_menus.md 5).
+    // Four buttons with what each chose at the right, the bars, the attributes; the skills and spells in a pane (cs-ghidra/archive/r58_menus.md 5).
     const pick=(el, label, value, menu)=>wgEl('div', {class:'gm-row'}, this.button(el, label, ()=>{ this._review=true; this.show(menu); }), wgEl('span', null, value||'-'));
     const skills=(A && A.pcSkills)||[], cls=c.cls||{}, taken=new Set([...(cls.major||[]), ...(cls.minor||[])]), max=(A && A.max)||[0, 0, 0];
     const box=(...kids)=>wgEl('div', {class:'gm-box', style:'flex:none'}, kids), list=[];

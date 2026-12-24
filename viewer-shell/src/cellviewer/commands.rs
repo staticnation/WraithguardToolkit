@@ -368,7 +368,7 @@ fn open_install(
     for f in &world.plugin_failures {
         warnings.push(format!("plugin {f}"));
     }
-    /* Wraithguard (Gardenfell patch 0037; cs-ghidra/r45_ltex.md): a plugin whose land uses a texture index it has
+    /* Wraithguard (Gardenfell patch 0037; cs-ghidra/archive/r45_ltex.md): a plugin whose land uses a texture index it has
        no LTEX for. The game draws those tiles with its default land texture (and logs "unable to load texture
        idx"), so the Preview does too; one line per plugin. */
     {
@@ -1029,7 +1029,7 @@ fn cell_data(
    VCLR. */
 /// The ground normal at vertex (`vx`, `vy`) as the game lights it. Heights without a VNML are
 /// lit with straight-up normals (LoadLandCellLayers fills (0, 0, 1) and nothing recomputes
-/// them: `cs-ghidra/r23.md` section 6), not normals derived from the triangles.
+/// them: `cs-ghidra/archive/r23.md` section 6), not normals derived from the triangles.
 fn ground_normal(l: &viewcore::land::Land, vx: usize, vy: usize) -> [f32; 3] {
     if l.normals.is_some() { l.normal_at(vx as f32 * VERT_STEP, vy as f32 * VERT_STEP) } else { [0.0, 0.0, 1.0] }
 }
@@ -1217,7 +1217,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
                 d.cell.clone(),
             )
         });
-        /* The reference's lock (cs-ghidra/r52_misc.md 9): FLTV above 0 locks it, and so does a key that names a
+        /* The reference's lock (cs-ghidra/archive/r52_misc.md 9): FLTV above 0 locks it, and so does a key that names a
            record, whatever the level (flag 16). */
         let lock = r.lock.as_deref().cloned();
         if let Some(l) = &lock {
@@ -1985,7 +1985,7 @@ fn embedded_payload(v: &Vfs, path: &str) -> Option<Result<(viewcore::img::Textur
 /// Wraithguard (CSSE's icon overrides, TODO): an icon found in a folder of replacements, which stands above every
 /// data folder for the files under `Icons\` (`key` as `vfs::norm` gives it: `icons/a/b.tga`). The folder holds what
 /// `Icons\` holds (`b.tga` for `Icons\b.tga`, subfolders the same), found without case. Looked for as the game looks
-/// in its own folders (`cs-ghidra/r19.md` 1): a `.tga` or `.bmp` as `.dds` first, then as named.
+/// in its own folders (`cs-ghidra/archive/r19.md` 1): a `.tga` or `.bmp` as `.dds` first, then as named.
 fn icon_override(dir: &std::path::Path, key: &str) -> Option<std::path::PathBuf> {
     let rest = key.strip_prefix("icons/").filter(|r| !r.is_empty())?;
     let mut cands: Vec<String> = Vec::new();
@@ -2202,7 +2202,7 @@ fn mesh_payload(v: &Vfs, w: Option<&World>, path: &str, still: bool) -> Result<(
        (`viewcore::npc`). The page asks for it by `__npc/<id>`. */
     if let Some((id, mut opts)) = viewcore::npc::npc_request(path) {
         let w = w.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
-        // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/r37.md 3); an NPC with no skills (auto-calculated,
+        // Drawn in what the game's auto-equip pass leaves on it (cs-ghidra/archive/r37.md 3); an NPC with no skills (auto-calculated,
         // without its race or class): the mesh's own pick.
         // Play's character (`look`) says what it wears itself.
         if let Some(npc) = viewcore::npc::def_of(&w.npc, id, &opts).filter(|_| opts.look.is_none()) {
@@ -2968,7 +2968,7 @@ fn ori(key: String, model: Option<String>, state: State) -> Result<String, Strin
             opt(&mut j, "count", d.count.map(f64::from));
             opt(&mut j, "lock", d.lock.map(f64::from));
             // A key that names a record locks the lock in the game whatever its level, when it is
-            // read from a plugin (this is): cs-ghidra/r44_cells.md, KNAM.
+            // read from a plugin (this is): cs-ghidra/archive/r44_cells.md, KNAM.
             j.bool("keyFound", !d.key.is_empty() && w.record_where.contains_key(&d.key.to_ascii_lowercase()));
             j.bool("blocked", d.blocked);
             o.raw("refData", &j.done());
@@ -3650,7 +3650,7 @@ fn play_book_text(id: String, state: State) -> Result<String, String> {
 }
 
 /// Wraithguard: a journal topic's entries for Play's journal, in the order the game reads them (the chain of
-/// `editcore::dialogue::topic_order`; cs-ghidra/r14.md 1, 4): `{"quest", "name", "entries": [{info, index, text, name,
+/// `editcore::dialogue::topic_order`; cs-ghidra/archive/r14.md 1, 4): `{"quest", "name", "entries": [{info, index, text, name,
 /// finished, restart}]}`, the deleted ones left out. `name` is the quest's name: the text of the first entry with QSTN.
 #[tauri::command(async)]
 fn play_journal(quest: String, state: State) -> Result<String, String> {
@@ -3682,12 +3682,26 @@ fn play_journal_json(quest: &str, defs: &[viewcore::playdata::JournalInfo]) -> s
     serde_json::json!({ "quest": quest, "name": name, "entries": entries })
 }
 
-/// Wraithguard: the player's rebound keys as Morrowind saved them in the Windows registry, `{action name: DWORD}`, or
-/// null where there is none (`viewcore::winkeys`; read only).
+/// Wraithguard: the player's rebound keys as Morrowind saved them in the Windows registry, `{action name: DWORD}`, with
+/// the mouse settings beside them under the game's own value names (`Mouse Sensitivity`, `Horizontal Sensitivity`: radians
+/// a mouse count; `Mouse Flip Y`: true or false), or null where there is none of either (`viewcore::winkeys`; read only).
 #[tauri::command(async)]
 fn game_keys() -> Result<String, String> {
-    let map = viewcore::winkeys::read().map(|v| v.into_iter().map(|(n, d)| (n.to_string(), serde_json::json!(d))).collect::<serde_json::Map<_, _>>());
-    Ok(serde_json::json!(map).to_string())
+    Ok(game_keys_json(viewcore::winkeys::read(), viewcore::winkeys::mouse()).to_string())
+}
+
+/// `game_keys`' answer from what the registry held.
+fn game_keys_json(keys: Option<Vec<(&str, u32)>>, mouse: Option<viewcore::winkeys::Mouse>) -> serde_json::Value {
+    if keys.is_none() && mouse.is_none() {
+        return serde_json::Value::Null;
+    }
+    let mut map: serde_json::Map<String, serde_json::Value> = keys.unwrap_or_default().into_iter().map(|(n, d)| (n.to_string(), serde_json::json!(d))).collect();
+    if let Some(m) = mouse {
+        map.insert("Mouse Sensitivity".into(), serde_json::json!(m.vertical));
+        map.insert("Horizontal Sensitivity".into(), serde_json::json!(m.horizontal));
+        map.insert("Mouse Flip Y".into(), serde_json::json!(m.flip_y));
+    }
+    serde_json::Value::Object(map)
 }
 
 /// Wraithguard: the game settings the overlays use, from the load order's GMSTs (the
@@ -3702,15 +3716,15 @@ fn game_settings(state: State) -> Result<String, String> {
     let ai: serde_json::Map<String, serde_json::Value> = AI_GMSTS.iter().map(|k| (k.to_string(), serde_json::json!(w.gmst.get(&k.to_ascii_lowercase()).copied()))).collect();
     Ok(serde_json::json!({
         "activate": g("imaxactivatedist", 192.0),
-        "greetMult": g("igreetdistancemultiplier", 10.0), // the exe's own value (cs-ghidra/r8.md), when no plugin sets it
+        "greetMult": g("igreetdistancemultiplier", 10.0), // the exe's own value (cs-ghidra/archive/r8.md), when no plugin sets it
         // The greeting's length and how far the player goes before another (77_wg_ai.js `greet`).
-        "greetDuration": g("igreetduration", 3.0), // the exe's own value (r8.md)
+        "greetDuration": g("igreetduration", 3.0), // the exe's own value (cs-ghidra/archive/r8.md)
         "greetReset": g("fgreetdistancereset", 512.0),
         "move": movement,
         // The AI's game settings (77_wg_ai.js `AI_GMSTS`): a number where the load order sets
         // one, null where it does not (the page then uses the exe's own default).
         "ai": ai,
-        // Play's messages and door tooltips (cs-ghidra/r52_misc.md 9, 11): the exe's defaults and the load order's words.
+        // Play's messages and door tooltips (cs-ghidra/archive/r52_misc.md 9, 11): the exe's defaults and the load order's words.
         "play": {
             "fMessageTimePerChar": g("fmessagetimeperchar", 0.1),
             "words": PLAY_WORDS.iter().filter_map(|k| w.gmst_text.get(&k.to_ascii_lowercase()).map(|v| (k.to_string(), serde_json::json!(v)))).collect::<serde_json::Map<_, _>>(),
@@ -3722,7 +3736,7 @@ fn game_settings(state: State) -> Result<String, String> {
 /// The words Play shows on doors and locks.
 const PLAY_WORDS: [&str; 6] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sKeyUsed", "sTeleportDisabled"];
 
-/// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/r8.md, r9.md): greeting, fleeing,
+/// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/archive/r8.md, cs-ghidra/archive/r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
 const AI_GMSTS: [&str; 107] = [
@@ -3745,24 +3759,24 @@ const AI_GMSTS: [&str; 107] = [
     "fAthleticsRunBonus",
     "fSwimRunBase",
     "fSwimRunAthleticsMult",
-    // An NPC's sneak and the fly pace (r9.md 1).
+    // An NPC's sneak and the fly pace (cs-ghidra/archive/r9.md 1).
     "fSneakSpeedMultiplier",
     "fMinFlySpeed",
     "fMaxFlySpeed",
     "fEncumbranceStrMult",
     "iWereWolfFightMod",
-    // A low-level NPC's flee from a werewolf and the guards' bounty confront (cs-ghidra/r42_fight.md 1.2, 2.1).
+    // A low-level NPC's flee from a werewolf and the guards' bounty confront (cs-ghidra/archive/r42_fight.md 1.2, 2.1).
     "iWereWolfFleeMod",
     "iWereWolfLevelToAttack",
     "iCrimeThreshold",
     "iCrimeThresholdMultiplier",
-    // A werewolf's run's animation rate (r9.md 1, r44_anim.md 1e).
+    // A werewolf's run's animation rate (cs-ghidra/archive/r9.md 1, cs-ghidra/archive/r44_anim.md 1e).
     "fWereWolfRunMult",
-    // Head tracking and the AI's swim depth (r9.md; the unpatched exe's defaults 400, 0.5, 0.9, r36.md).
+    // Head tracking and the AI's swim depth (cs-ghidra/archive/r9.md; the unpatched exe's defaults 400, 0.5, 0.9, cs-ghidra/archive/r36.md).
     "fMaxHeadTrackDistance",
     "fInteriorHeadTrackMult",
     "fSwimHeightScale",
-    // A fight (92_wg_combat.js; cs-ghidra/r10.md, r38.md): the unpatched exe's defaults are the page's.
+    // A fight (92_wg_combat.js; cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md): the unpatched exe's defaults are the page's.
     "fFatigueBase",
     "fFatigueMult",
     "fCombatKODamageMult",
@@ -3788,7 +3802,7 @@ const AI_GMSTS: [&str; 107] = [
     "fFatigueReturnBase",
     "fFatigueReturnMult",
     "fEndFatigueMult",
-    // The sneak roll (cs-ghidra/r50_stealth.md) and the fall distance a position is reached within.
+    // The sneak roll (cs-ghidra/archive/r50_stealth.md) and the fall distance a position is reached within.
     "fSneakDistanceBase",
     "fSneakDistanceMultiplier",
     "fSneakViewMult",
@@ -3796,7 +3810,7 @@ const AI_GMSTS: [&str; 107] = [
     "fSneakSkillMult",
     "fSneakBootMult",
     "fFallDamageDistanceMin",
-    // Crimes, their witnesses and the bounty (cs-ghidra/r48_crimes.md 6; the page's `CRIME_GMSTS`).
+    // Crimes, their witnesses and the bounty (cs-ghidra/archive/r48_crimes.md 6; the page's `CRIME_GMSTS`).
     "fAlarmRadius",
     "iCrimeKilling",
     "iCrimeAttack",
@@ -3845,7 +3859,7 @@ const AI_GMSTS: [&str; 107] = [
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.
-// The fallbacks are the exe's own values (cs-ghidra/r9.md section 1, r16.md 5a), what the game uses when no plugin sets
+// The fallbacks are the exe's own values (cs-ghidra/archive/r9.md section 1, cs-ghidra/archive/r16.md 5a), what the game uses when no plugin sets
 // one; Morrowind.esm sets its own, which the load order then supplies (these were 100 / 200, 1.75, 1.0, 0.3 before).
 const MOVEMENT_GMSTS: [(&str, f32); 29] = [
     ("fMinWalkSpeed", 150.0),
@@ -3864,12 +3878,12 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
     ("fMaxFlySpeed", 300.0),
     ("fJumpAcrobaticsBase", 128.0),
     ("fJumpAcroMultiplier", 4.0),
-    ("fJumpRunMultiplier", 1.2), // the exe's own default (cs-ghidra/r16.md 5a); OpenMW's is 1
+    ("fJumpRunMultiplier", 1.2), // the exe's own default (cs-ghidra/archive/r16.md 5a); OpenMW's is 1
     ("fJumpEncumbranceBase", 0.5),
     ("fJumpEncumbranceMultiplier", 1.0),
     ("fFatigueBase", 1.0),
     ("fFatigueMult", 1.0),
-    // The air, the fall and the jump's fatigue (cs-ghidra/r45_magic.md 5.1-5.3), the exe's own defaults.
+    // The air, the fall and the jump's fatigue (cs-ghidra/archive/r45_magic.md 5.1-5.3), the exe's own defaults.
     ("fJumpMoveBase", 0.5),
     ("fJumpMoveMult", 0.5),
     ("fFallDamageDistanceMin", 300.0),
@@ -3891,16 +3905,16 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
    scripts of those objects and the start scripts), `start` `s`, `globals` `ssd` (name, kind,
    value), `actors` `ssu` (id, NPC_ / CREA / CONT, has stats 0/1), with
    `actor_items` `usi` (its row, item, count) and `actor_stats` `ui` (its row, a stat, in
-   order), and for the Preview's walk (77_wg_ai.js `speeds`, cs-ghidra/r16.md 2 and 4): `races`
+   order), and for the Preview's walk (77_wg_ai.js `speeds`, cs-ghidra/archive/r16.md 2 and 4): `races`
    `sdd` (the race, its RADT weight male and female - only the races these NPCs are, once each),
    `actor_race` `uuu` (an NPC's row, its row in `races`, 1 for a woman) and `item_weights` `sd`
    (an item the NPCs and creatures carry, its weight; a weightless one is left out),
    `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
-   game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; r27.md 2),
-   `actor_flies` `u` (the rows of the creatures with the Flies flag; r16.md), `actor_respawns` `u`
+   game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; cs-ghidra/archive/r27.md 2),
+   `actor_flies` `u` (the rows of the creatures with the Flies flag; cs-ghidra/archive/r16.md), `actor_respawns` `u`
    (the containers, NPCs and creatures with the Respawns flag), `actor_guard` `u`
    (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
-   Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, r27.md 5, r31.md). An actor's
+   Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, cs-ghidra/archive/r27.md 5, cs-ghidra/archive/r31.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
 #[tauri::command(async)]
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
@@ -4009,11 +4023,11 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
     Ok(tauri::ipc::Response::new(tb.done()))
 }
 
-/// The armor slots' shares of an actor's armor rating (cs-ghidra/r10.md, r38.md 3): by `Worn::armor`'s index, helmet,
+/// The armor slots' shares of an actor's armor rating (cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md 3): by `Worn::armor`'s index, helmet,
 /// cuirass, the pauldrons, greaves, boots, the gauntlets (a bracer in its gauntlet's), shield.
 const ARMOR_SHARE: [f32; 9] = [0.1, 0.3, 0.1, 0.1, 0.1, 0.1, 0.05, 0.05, 0.1];
 
-/// An NPC's armor rating as the game works it out (r10.md, r38.md 3: the total, not the slot hit): each slot's share of
+/// An NPC's armor rating as the game works it out (cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md 3: the total, not the slot hit): each slot's share of
 /// what is worn there (its rating against the NPC's skill for its weight class, as the auto-equip pass rates it, at full
 /// condition) or, bare, of Unarmored squared x fUnarmoredBase1 x fUnarmoredBase2.
 fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
@@ -4022,7 +4036,7 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
     worn.armor.iter().zip(ARMOR_SHARE).map(|(a, w)| w * a.map_or(bare, |a| a.0)).sum()
 }
 
-/// `scene_scripts`' tables for the Preview's fights (cs-ghidra/r10.md, r38.md; `80_wg_combat.js`):
+/// `scene_scripts`' tables for the Preview's fights (cs-ghidra/archive/r10.md, cs-ghidra/archive/r38.md; `80_wg_combat.js`):
 /// - `actor_fight` `uuui` + 8 `i` + 6 `i` + `i`: row, a creature (1), uses weapons and a shield (a creature's FLAG 0x4), its
 ///   combat skill (a creature's), the eight attributes, a creature's three attacks (least, most), and its type (2 Undead;
 ///   -1 for an NPC);
@@ -4030,13 +4044,13 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
 /// - `weapons` `suuuuuuudddiu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
-///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: r40_combat.md 1.5);
+///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: cs-ghidra/archive/r40_combat.md 1.5);
 /// - `actor_armor` `uudiis`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
 ///   condition, its condition at its best (wear, r39.md 4), and the skill its weight class is rated by (21 Light,
 ///   2 Medium, 3 Heavy, -1 for none: the sound it makes when struck, r55), and its id (Lua's `getEquipment`);
 /// - `actor_spells` `us`: an actor's row and a spell it can cast (an NPC's and a creature's own; spells and powers);
 /// - `spells` `siii` and `spell_all` `siiiiiiii`: each of those spells' type, cost and flags, and every effect of it (id,
-///   attribute, range, area, duration, least, most, skill: Absorb Skill's, r40_combat.md 5);
+///   attribute, range, area, duration, least, most, skill: Absorb Skill's, cs-ghidra/archive/r40_combat.md 5);
 /// - `item_ench` `ss`, `ench_defs` `siii`, `ench_all` `siiiiiiii`, `ench_bolts` `siiiiis`: the enchantments that cast of
 ///   those weapons and of the items among the ids asked about (`enchant_tables`);
 /// - `mgef_info` `iiidd`: each effect those spells and enchantments have: id, school, flags, base cost, bolt speed (r39.md 3).
@@ -4173,7 +4187,7 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
     }
 }
 
-/// The GMSTs that name what a Summon or a Bound effect brings (cs-ghidra/r45_magic.md 2: GMST 1457-1490), by effect id.
+/// The GMSTs that name what a Summon or a Bound effect brings (cs-ghidra/archive/r45_magic.md 2: GMST 1457-1490), by effect id.
 /// Bound Gloves (131) gives both gauntlets.
 const MAGIC_GMSTS: [(u32, &str); 34] = [
     (102, "sMagicScampID"),
@@ -4222,7 +4236,7 @@ fn magic_ids(w: &World) -> Vec<(u32, String)> {
         .collect()
 }
 
-/// `scene_scripts`' tables for the Preview's magic effects (`93_wg_magic.js`, cs-ghidra/r45_magic.md 2, 3):
+/// `scene_scripts`' tables for the Preview's magic effects (`93_wg_magic.js`, cs-ghidra/archive/r45_magic.md 2, 3):
 /// - `magic_ids` `us`: an effect id and the record its GMST names (`MAGIC_GMSTS`): the creature a Summon brings, the
 ///   item a Bound effect gives;
 /// - `actor_beast` `u`: the NPC rows whose race is a beast race (Bound Helm and Bound Boots are refused them);
@@ -4230,7 +4244,7 @@ fn magic_ids(w: &World) -> Vec<(u32, String)> {
 ///   (an NPC's or a creature's), that type, and 1 when it has a Corprus effect (132; Cure Blight Disease spares it);
 /// - `potions` `si` and `potion_all` `siiiiiiii`: each potion (ALCH) an actor carries, its value, and every effect of it
 ///   (id, attribute, range, area, duration, least, most, skill), as `spells` and `spell_all` (what the AI drinks in a fight:
-///   cs-ghidra/r40_combat.md 2.6).
+///   cs-ghidra/archive/r40_combat.md 2.6).
 fn actor_magic_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let ids = magic_ids(w);
     tb.table("magic_ids", "us", ids.len());
@@ -4325,7 +4339,7 @@ fn enchant_tables(w: &World, items: &[(&String, String)], tb: &mut Tables) -> Ve
 }
 
 /// A bolt's row (`spell_bolts`, `ench_bolts`): the id, its first Target effect, the speed in thousandths, the color and the
-/// model. The speed is the average over all the effects (cs-ghidra/r37.md 1); the look is the first Target effect's.
+/// model. The speed is the average over all the effects (cs-ghidra/archive/r37.md 1); the look is the first Target effect's.
 fn bolt_row(w: &World, k: &str, e: i32, all: &[i32], tb: &mut Tables) {
     let b = w.npc.mgef.get(&e).cloned().unwrap_or(viewcore::npc::Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
     let milli = (viewcore::npc::bolt_speed(all, &w.npc.mgef) * 1000.0).round() as i64;
@@ -4373,7 +4387,7 @@ fn item_tables(w: &World, asked: &[String], tb: &mut Tables) {
 /// The actor rows as `scene_scripts` collects them: id, record type, stats, what it carries.
 type SceneActor<'a> = (String, String, Option<&'a [i32; 10]>, &'a [(String, i32)]);
 
-/// The game's numbers for the auto-equip pass (cs-ghidra/r27.md 2), from the load order's GMSTs
+/// The game's numbers for the auto-equip pass (cs-ghidra/archive/r27.md 2), from the load order's GMSTs
 /// with the game's defaults: the slots' weight limits, `iBaseArmorSkill` (30), `fUnarmoredBase1`
 /// (0.1) and `fUnarmoredBase2` (0.065).
 struct EquipRules {
@@ -4439,7 +4453,7 @@ impl EquipRules {
 
 /// The weight class of an armor worn in the Boots slot (1 Light, 2 Medium, 3 Heavy, by
 /// editcore's `weight_class` with the load order's iBootsWeight, fLightMaxMod and fMedMaxMod),
-/// or 0 for anything else. cs-ghidra/r16.md: the game picks the foot sounds by the boots' class.
+/// or 0 for anything else. cs-ghidra/archive/r16.md: the game picks the foot sounds by the boots' class.
 fn boots_class(w: &World, rules: &EquipRules, item: &str) -> u8 {
     const BOOTS: u32 = 5;
     match w.npc.wear.get(item) {
@@ -4454,16 +4468,16 @@ fn boots_class(w: &World, rules: &EquipRules, item: &str) -> u8 {
 struct Worn<'a> {
     armor: [Option<(f32, &'a str)>; 9],
     cloth: [Option<(i32, &'a str)>; 10],
-    /// The second ring (the first is `cloth[8]`): the game wears two (r37.md 3).
+    /// The second ring (the first is `cloth[8]`): the game wears two (cs-ghidra/archive/r37.md 3).
     ring2: Option<(i32, &'a str)>,
-    /// The weapon the pass equips (r37.md 3), if any.
+    /// The weapon the pass equips (cs-ghidra/archive/r37.md 3), if any.
     weapon: Option<&'a str>,
     /// Its ammunition (r39.md 2): for a bow the arrows, for a crossbow the bolts, of the highest chop maximum; a thrown
     /// weapon is its own.
     ammo: Option<&'a str>,
 }
 
-/// The six weapon skills the auto-equip tries in turn, in the exe's order (r37.md 3): Long Blade, Axe, Spear, Short Blade,
+/// The six weapon skills the auto-equip tries in turn, in the exe's order (cs-ghidra/archive/r37.md 3): Long Blade, Axe, Spear, Short Blade,
 /// Marksman, Blunt Weapon (skill numbers).
 const WEAPON_SKILLS: [usize; 6] = [5, 6, 7, 22, 23, 4];
 
@@ -4481,7 +4495,7 @@ fn weapon_skill(kind: u32) -> Option<usize> {
     })
 }
 
-/// The game's auto-equip pass (FUN_004d9a20, cs-ghidra/r27.md 2): the NPC's inventory in order,
+/// The game's auto-equip pass (FUN_004d9a20, cs-ghidra/archive/r27.md 2): the NPC's inventory in order,
 /// equipping as it goes.
 /// - Armor: rating (see `EquipRules::rating`) strictly greater than the same-slot armor worn
 ///   (0 for none) and greater than Unarmored squared x fUnarmoredBase1 x fUnarmoredBase2.
@@ -4489,9 +4503,9 @@ fn weapon_skill(kind: u32) -> Option<usize> {
 /// - Clothing competes only within its slot, by value, strictly greater.
 /// - Boots and shoes unequip each other, as do a gauntlet and the glove on its hand.
 /// - A beast race skips armor with a Head part (0) or a foot part (15, 16) and clothing with a foot part; a piece that
-///   lists no parts passes, and hair does not count (r37.md 3).
-/// - Two rings: a third replaces the first when it is worth more (r37.md 3: medium).
-/// - Then a weapon (r37.md 3): of the six weapon skills, the NPC's highest unused one above 0 (a tie to the earlier in
+///   lists no parts passes, and hair does not count (cs-ghidra/archive/r37.md 3).
+/// - Two rings: a third replaces the first when it is worth more (cs-ghidra/archive/r37.md 3: medium).
+/// - Then a weapon (cs-ghidra/archive/r37.md 3): of the six weapon skills, the NPC's highest unused one above 0 (a tie to the earlier in
 ///   `WEAPON_SKILLS`), and of its weapons of that skill the one with the highest attack maximum (a tie to the later in
 ///   the inventory); none of that skill, the next skill. A weapon in both hands, a bow or a crossbow takes the shield
 ///   off. Lights are not this pass's.
@@ -4636,10 +4650,10 @@ fn effect_sums(effects: &[[i32; 4]]) -> (i32, i32, i32, i32) {
     (burden, feather, strength, magicka)
 }
 
-/// The resistance slots (cs-ghidra/r40_combat.md 1.1) a Resist or Weakness effect adds to: 2 Magicka, 3 Fire, 4 Frost,
+/// The resistance slots (cs-ghidra/archive/r40_combat.md 1.1) a Resist or Weakness effect adds to: 2 Magicka, 3 Fire, 4 Frost,
 /// 5 Shock, 6 Common Disease, 7 Blight, 8 Corprus, 9 Poison, 10 Paralysis, 12 Normal Weapons; `+` for Resist, `-` for
-/// Weakness. And the other effect slots of the same array whose effect the notes name (r40_combat.md 1.1, r10.md 3,
-/// r43_script.md 3: the scripts' Get/Set/Mod families): 0 Fortify Attack, 1 Sanctuary, 11 Chameleon, 17 Levitate (the
+/// Weakness. And the other effect slots of the same array whose effect the notes name (cs-ghidra/archive/r40_combat.md 1.1, cs-ghidra/archive/r10.md 3,
+/// cs-ghidra/archive/r43_script.md 3: the scripts' Get/Set/Mod families): 0 Fortify Attack, 1 Sanctuary, 11 Chameleon, 17 Levitate (the
 /// Flying slot), 18 Shield (ArmorBonus), 21 Blind, 22 Paralyze, 23 Invisibility. `None` for any other effect.
 fn resist_slot(effect: i32) -> Option<(usize, i32)> {
     Some(match effect {
@@ -4654,7 +4668,7 @@ fn resist_slot(effect: i32) -> Option<(usize, i32)> {
         93 => (2, 1),
         90 => (3, 1),
         91 => (4, 1),
-        // The elemental shields resist their own element too (cs-ghidra/r60_enchanted_items.md 5).
+        // The elemental shields resist their own element too (cs-ghidra/archive/r60_enchanted_items.md 5).
         4 => (3, 1),
         5 => (5, 1),
         6 => (4, 1),
@@ -4680,7 +4694,7 @@ fn resist_slot(effect: i32) -> Option<(usize, i32)> {
 
 /// An actor's resistances from its constant effects, by slot (`resist_slot`, all 24): `.0` its abilities', blights',
 /// diseases' and curses' (SPEL types 1-4: an NPC's own and its race's, a creature's own: always in force, never resisted;
-/// r40_combat.md 1.2), `.1` the constant-effect enchantments of what it wears (in force while it fights). Magnitudes are
+/// cs-ghidra/archive/r40_combat.md 1.2), `.1` the constant-effect enchantments of what it wears (in force while it fights). Magnitudes are
 /// the effects' low ends, as `constant_effects`. A spell with no whole record falls back to `abilities`' effects.
 fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ([i32; 24], [i32; 24]) {
     let (mut ab, mut en) = ([0; 24], [0; 24]);
@@ -4738,7 +4752,7 @@ fn worn_enchant_fx(w: &World, worn: &[&str]) -> Vec<Vec<[i32; 8]>> {
         .collect()
 }
 
-/// The effects of an NPC's worn constant enchantments the Preview puts on while it fights (r40_combat.md 1.2) beyond
+/// The effects of an NPC's worn constant enchantments the Preview puts on while it fights (cs-ghidra/archive/r40_combat.md 1.2) beyond
 /// `actor_consts` (Burden, Feather, Strength: always on) and its effect slots (`actor_resists`): Fortify and Drain
 /// Attribute on any attribute but Strength (79, 17), Fortify and Drain Skill (83, 21), Fortify and Drain Health, Magicka,
 /// Fatigue (80-82, 18-20), and the magnitudes 93_wg_magic.js keeps (Swift Swim 1, Water Walking 2, Jump 9, Levitate 10,
@@ -4764,7 +4778,7 @@ fn fight_enchant_fx(w: &World, worn: &[&str]) -> Vec<[i32; 4]> {
 ///   leaves worn (`worn`: item ids), one per item, as the game applies it while equipped.
 ///
 /// The magnitude is the effect's low end (an ability's and an enchantment's effects are fixed in
-/// the base game). Not here: the effects of spells in force. The weapon the pass equips counts (r37.md 3).
+/// the base game). Not here: the effects of spells in force. The weapon the pass equips counts (cs-ghidra/archive/r37.md 3).
 fn constant_effects<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> ((i32, i32, i32, i32), Vec<String>) {
     let mut seen = std::collections::HashSet::new();
     let mut abils = Vec::new();
@@ -4803,7 +4817,7 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// and for what it sounds and fights like: `actor_boots` and `actor_flies` (see there). A race
 /// or item the load order has no weight for is left out, so the page divides by nothing and
 /// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
-/// (`equip_boots_class`, cs-ghidra/r27.md 2); an NPC with no skills (see `auto_equip`) takes the
+/// (`equip_boots_class`, cs-ghidra/archive/r27.md 2); an NPC with no skills (see `auto_equip`) takes the
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
 /// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
 /// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
@@ -4934,7 +4948,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (row, (b, f, st, rm)) in &consts {
         tb.u(*row as u64).i(*b as i64).i(*f as i64).i(*st as i64).i(*rm as i64);
     }
-    // Resistances by slot: the abilities' part and the worn enchantments' part (cs-ghidra/r40_combat.md 1).
+    // Resistances by slot: the abilities' part and the worn enchantments' part (cs-ghidra/archive/r40_combat.md 1).
     tb.table("actor_resists", "uuii", resists.len());
     for (row, slot, ab, en) in &resists {
         tb.u(*row as u64).u(*slot as u64).i(*ab as i64).i(*en as i64);
@@ -4989,10 +5003,10 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     }
 }
 
-/// `scene_scripts`' tables for the scripts' GetLevel, GetEffect and GetSpellEffects (cs-ghidra/r43_script.md 3, r10.md 2):
+/// `scene_scripts`' tables for the scripts' GetLevel, GetEffect and GetSpellEffects (cs-ghidra/archive/r43_script.md 3, cs-ghidra/archive/r10.md 2):
 /// - `actor_level` `ui`: an NPC's or creature's row and its level (NPDT; an auto-calculated NPC's too);
 /// - `actor_cspells` `us`: an actor's row and each spell in force on it from the start: the abilities, blights, diseases
-///   and curses (SPEL types 1-4; r40_combat.md 1.2) of an NPC and its race, or of a creature;
+///   and curses (SPEL types 1-4; cs-ghidra/archive/r40_combat.md 1.2) of an NPC and its race, or of a creature;
 /// - `spell_fx` `siiii`: every spell, each effect: id, type, effect, range (0 Self, 1 Touch, 2 Target), duration in seconds.
 fn actor_effect_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let mut levels: Vec<(usize, i32)> = Vec::new();
@@ -5154,7 +5168,7 @@ fn anim_pool_keys(models: Vec<String>, state: State) -> Result<String, String> {
 /// Wraithguard: the groups an actor switches between in place (`ui/src/18_cellpreview.js` `WgAnimPool`), for each model
 /// asked about: `{model: {group: [length, {node (lower case): {rot, xyz, xyzOrder, trans, scale}}, [[time, key]...]]}}`,
 /// the third its own text keys (`"chop start"`, `"equip attach"`... lower case, the group's name taken off) from 0, as
-/// the attacks inside a weapon group are played by them (cs-ghidra/r38.md 2); each group's keys
+/// the attacks inside a weapon group are played by them (cs-ghidra/archive/r38.md 2); each group's keys
 /// from 0, laid out as a whole-body play of it is (`viewcore::anim::group_tracks`: the windows, the fills, the root's
 /// travel taken off). A group no source has is left out. One copy per model in the page, however many actors use it:
 /// a mesh carries every bone's keys once per body part, so a mesh with every group would be many times the size.
@@ -6511,6 +6525,21 @@ mod play_journal_tests {
 
 #[cfg(test)]
 #[allow(clippy::items_after_test_module)]
+mod game_keys_tests {
+    #[test]
+    fn the_mouse_settings_come_beside_the_keys() {
+        assert_eq!(super::game_keys_json(None, None), serde_json::Value::Null);
+        let m = viewcore::winkeys::Mouse { vertical: 0.004, horizontal: 0.002, flip_y: true };
+        let v = super::game_keys_json(None, Some(m));
+        assert!((v["Mouse Sensitivity"].as_f64().unwrap() - 0.004).abs() < 1e-6 && v["Mouse Flip Y"] == true && v.get("Forward").is_none());
+        let v = super::game_keys_json(Some(vec![("Forward", 0x0112_0000)]), None);
+        assert_eq!(v["Forward"], 0x0112_0000);
+        assert!(v.get("Mouse Sensitivity").is_none());
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod actor_body_tests {
     use super::*;
     use viewcore::npc::{NpcDef, RaceDef};
@@ -6520,7 +6549,7 @@ mod actor_body_tests {
         t.iter().find(|x| x.name == name).unwrap_or_else(|| panic!("no table {name}"))
     }
 
-    /* What the Preview's walk is fed (cs-ghidra/r16.md 2 and 4): one race table (each race once,
+    /* What the Preview's walk is fed (cs-ghidra/archive/r16.md 2 and 4): one race table (each race once,
        its RADT weight male and female), each NPC's race row and sex, and the weights of what
        the actors carry - nothing per actor that the page can look up. */
     #[test]
@@ -6645,7 +6674,7 @@ mod actor_body_tests {
         assert_eq!((rows[0][0].str(), rows[0][2].num()), ("mend", 10.0));
     }
 
-    /* The boots an NPC wears sound its steps (r16.md): the class by the Boots slot's limits
+    /* The boots an NPC wears sound its steps (cs-ghidra/archive/r16.md): the class by the Boots slot's limits
        (iBootsWeight 20: Light to 12, Medium to 18), nothing for other armor or an NPC with none;
        a creature's Flies flag rides along by row. An NPC with no skills (see
        `auto_equip`) has no pass, so the stand-in is the first Boots armor they carry. */
@@ -6696,7 +6725,7 @@ mod actor_body_tests {
         }
     }
 
-    /* The magic effects' data (93_wg_magic.js, cs-ghidra/r45_magic.md 2, 3): the records the Summon and Bound GMSTs
+    /* The magic effects' data (93_wg_magic.js, cs-ghidra/archive/r45_magic.md 2, 3): the records the Summon and Bound GMSTs
        name (an empty or missing GMST left out, Bound Gloves both gauntlets), the beast-race NPCs, and the blights,
        diseases and curses in an actor's own spell list (a Corprus blight marked; spells and abilities left out). */
     #[test]
@@ -6732,7 +6761,7 @@ mod actor_body_tests {
         assert_eq!(ill, vec![(0.0, "rust rot", 3.0, 0.0), (0.0, "corprus", 2.0, 1.0), (1.0, "hex", 4.0, 0.0), (2.0, "ash woe", 2.0, 0.0)]);
     }
 
-    /* The potions the scene's actors carry (cs-ghidra/r40_combat.md 2.6): each once, its value and every effect; an item
+    /* The potions the scene's actors carry (cs-ghidra/archive/r40_combat.md 2.6): each once, its value and every effect; an item
        that is no potion, and a container's potion, left out. */
     #[test]
     fn potions_the_actors_carry_are_sent() {
@@ -6799,7 +6828,7 @@ mod actor_body_tests {
         equip_boots_class(w, &EquipRules::new(w), &w.npc.npcs["ulf"], &items)
     }
 
-    /* The game's sequential pass (r27.md 2): each piece's rating is its armor rating times the NPC's
+    /* The game's sequential pass (cs-ghidra/archive/r27.md 2): each piece's rating is its armor rating times the NPC's
        skill for its weight class over iBaseArmorSkill (30), and replaces the worn one only when
        strictly greater and above the Unarmored floor; a tie keeps the first. */
     #[test]
@@ -6866,7 +6895,7 @@ mod actor_body_tests {
     fn a_beast_race_skips_head_and_foot_pieces() {
         let w = equip_world(skills(30, 30, 30, 10), true);
         assert_eq!(boots_of(&w, &[("heavy_boots", 1)]), Some(0), "boots with foot parts");
-        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3), "boots that list no parts pass: the game has no fallback by type (r37.md 3)");
+        assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3), "boots that list no parts pass: the game has no fallback by type (cs-ghidra/archive/r37.md 3)");
         let w = equip_world(skills(30, 30, 30, 10), false);
         assert_eq!(boots_of(&w, &[("plain_boots", 1)]), Some(3));
         // A beast keeps the gauntlet (no head or foot parts).
@@ -6881,7 +6910,7 @@ mod actor_body_tests {
         assert!(worn.cloth[1].is_none());
     }
 
-    /// The weapon (r37.md 3): the highest weapon skill's weapons, by their best attack (a tie to the later); a weapon in
+    /// The weapon (cs-ghidra/archive/r37.md 3): the highest weapon skill's weapons, by their best attack (a tie to the later); a weapon in
     /// both hands takes the shield off; two rings.
     #[test]
     fn the_auto_equip_pass_picks_a_weapon_by_skill_and_attack() {
@@ -6964,7 +6993,7 @@ mod actor_body_tests {
         assert_eq!(table(&t, "actor_boots").rows[0][1].num(), 3.0);
     }
 
-    /* The guard rule's class (r27.md 4) and the constant effects (r27.md 5) are sent by row. */
+    /* The guard rule's class (cs-ghidra/archive/r27.md 4) and the constant effects (cs-ghidra/archive/r27.md 5) are sent by row. */
     #[test]
     fn guards_and_constant_effects_are_sent() {
         let mut w = World::default();
@@ -6991,17 +7020,17 @@ mod actor_body_tests {
         // g1: the race's Feather 10; g2: Feather 30 once (listed twice) and the race's 10, Burden 12, Fortify Strength 20;
         // bard: +25 - 5 on Strength (not the other attribute) and the race's Feather; "plain" has only the race's.
         assert_eq!(c, vec![(0.0, 0.0, 10.0, 0.0), (1.0, 12.0, 40.0, 20.0), (2.0, 0.0, 10.0, 20.0), (3.0, 0.0, 10.0, 0.0)]);
-        // Resist Magicka less Weakness to Magicka, last: the race's 50 - 20 for every NPC (r31.md).
+        // Resist Magicka less Weakness to Magicka, last: the race's 50 - 20 for every NPC (cs-ghidra/archive/r31.md).
         let rm: Vec<f64> = table(&t, "actor_consts").rows.iter().map(|r| r[4].num()).collect();
         assert_eq!(rm, vec![30.0; 4]);
         let k: Vec<(&str, f64)> = table(&t, "ability_consts").rows.iter().filter(|r| r[0].str() == "race_light").map(|r| (r[0].str(), r[4].num())).collect();
         assert_eq!(k, vec![("race_light", 30.0)], "and an ability's own row carries it");
-        // Resistances by slot (r40_combat.md 1): the race's Resist Magicka 50 less Weakness 20 in slot 2, the abilities' part.
+        // Resistances by slot (cs-ghidra/archive/r40_combat.md 1): the race's Resist Magicka 50 less Weakness 20 in slot 2, the abilities' part.
         let r: Vec<(f64, f64, f64, f64)> = table(&t, "actor_resists").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
         assert_eq!(r, (0..4).map(|row| (row as f64, 2.0, 30.0, 0.0)).collect::<Vec<_>>());
     }
 
-    /* The scripts' GetLevel, GetEffect and GetSpellEffects (r43_script.md 3, r10.md 2) and the effect slots beyond the
+    /* The scripts' GetLevel, GetEffect and GetSpellEffects (cs-ghidra/archive/r43_script.md 3, cs-ghidra/archive/r10.md 2) and the effect slots beyond the
        resistances: every actor's level, the spells in force on it from the start (types 1-4, its race's too), every
        spell's effects; a disease's Chameleon and a race's Resist Fire in their slots from the whole spell record. */
     #[test]
@@ -7037,7 +7066,7 @@ mod actor_body_tests {
 
     /* A constant-effect enchantment on a worn item counts; one on an item the pass leaves in the
        pack, or of another type, does not. A creature's own abilities count, and every ability's
-       sums are sent for AddSpell / RemoveSpell (r27.md 5). */
+       sums are sent for AddSpell / RemoveSpell (cs-ghidra/archive/r27.md 5). */
     #[test]
     fn worn_enchantments_and_creature_abilities_are_summed() {
         let mut w = equip_world(skills(30, 30, 60, 10), false);
@@ -7295,7 +7324,7 @@ mod icon_override_tests {
     use super::icon_override;
 
     /// The Editor's folder of replacement icons (CSSE's icon overrides): what `Icons\` holds, without case, a
-    /// `.tga` or `.bmp` looked for as `.dds` first (`cs-ghidra/r19.md` 1), nothing outside the folder.
+    /// `.tga` or `.bmp` looked for as `.dds` first (`cs-ghidra/archive/r19.md` 1), nothing outside the folder.
     #[test]
     fn an_icon_is_found_in_the_replacement_folder_as_the_game_looks() {
         let dir = std::env::temp_dir().join(format!("wg-icons-{}", std::process::id()));

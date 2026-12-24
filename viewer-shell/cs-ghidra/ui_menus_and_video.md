@@ -1,0 +1,649 @@
+# Menus, HUD, load screens and videos
+
+This file covers the game's user interface as read in Ghidra: how menus are built and laid out (sizes, frames, parts,
+colors, fonts), the saved window places in `[MenuStates]`, the HUD, message boxes and tooltips, the Menu Mode windows and
+the inventory's paper doll window, dialogue, barter and service windows, the fixed-frame menus (character creation,
+rest, level-up), the book, scroll and journal windows, the local and world maps with the fog of war, load screens and the
+loading bar, the Bink video player and every place a movie starts, and the key map and the UI settings kept in the
+registry and in Morrowind.ini. Each fact ends with [status; sources]. Status: settled (read in the program, high
+confidence), corrected (a later round overturned an earlier claim; the fact given is the current one), open (not
+settled: medium or low confidence, inferred, or unread). A source like r58_open §7 is section 7 of archive/r58_open.md.
+Programs: the game means /Morrowind.Original.exe (unpatched) unless /Morrowind.exe (the Code Patch build) is named; the
+CS is /TES Construction Set.exe. Open questions are gathered in OPEN.md.
+
+All addresses below are in the game (`/Morrowind.Original.exe`; r50 and r58 read it as `/CS-Ghidra/Morrowind.Original.exe`,
+same addresses). No game text, art or code is copied: the app reads the install's files at run time.
+
+## 1. Where menus come from
+
+### 1.1 Layouts are built in code, not read from data
+
+- No menu layout file exists. Every menu is built by a C++ builder that creates elements one call at a time
+  (`UiElement_createBlock`, `createRect`, `createLabel`, `createImage`, `createNIF`, `createWidget`; sizes by `setWidth`,
+  `setHeight`, `setAutoWidth`, `setAutoHeight`; properties by `setProperty_00581f30`). Examples: `ui_buildMultiMenu2`
+  0x5f3180 (the HUD), `ui_buildDialogMenu2` (0x5be...), `ui_buildMagicMenu2` (0x5e0...), `ui_buildStatReviewMenu3`
+  (0x62d...). A menu's structure and proportions are facts read from its builder. [settled; r50_ui §1]
+- The `ui_init_*` stubs (0x593a40-0x64c150, r46_tables Table A) only register element names: each passes a name string to
+  `ui_registerID` 0x58df10 and stores the returned 16-bit id in a global (e.g. `ui_init_MenuMulti_fillbars_layout`
+  0x5f2ab0 stores into 0x7d4b3e). Names are ids, not layouts. [settled; r50_ui §1]
+- What is data, read from the install: textures (`Textures\menu_*.tga`, `Textures\Tx_menubook_*`, `Textures\compass.tga`),
+  NIF borders (`menu_thin_border.NIF` 0x7b4680, `menu_thick_border.NIF` 0x7b4274, `menu_rightbuttondown/up.NIF`,
+  `Menu_Book.NIF`), icons (`Icons\...`, with `Icons\Default Icon.tga` as the fallback when a path does not resolve: format
+  strings 0x775a78, 0x775a64), fonts (`%s\%s.fnt` 0x7766dc under `Data Files\Fonts` 0x775dd0, a `.tex` per font page:
+  `%s\%s.tex` 0x775dc4), colors and font names from Morrowind.ini (section 3), a few strings from GMSTs.
+  [settled; r50_ui §1]
+
+### 1.2 What the install holds for the menus
+
+- `Textures\menu_thick_border_*`, `menu_thin_border_*`, `menu_button_frame_*`, `menu_head_block_*` (eight pieces each,
+  the head block also `_middle`; 4, 2, 4 and 2 px thick), `menu_scroll_up / down / left / right / elevator` (32 x 32),
+  `menu_bar_gray`, `menu_divider`, `menu_icon_*` (64 x 64), `compass`, `Textures\levelup\*`, `Textures\Birthsigns\*`.
+  [settled; r58_menus §6]
+- Which pictures the frame and scroll NIFs name was taken from the texture names, not read in the NIFs. [open (M); r58_menus §7]
+
+Sources: [r50_ui](archive/r50_ui.md), [r58_menus](archive/r58_menus.md)
+
+## 2. Layout rules every menu shares
+
+### 2.1 Units, box model, text, place
+
+- Units are screen pixels. Nothing scales sizes with the resolution; only limits are taken from the screen (0.85 of the
+  view's width or height, or all of it). A higher resolution makes menus smaller. [settled; r58_menus §1]
+- Box model: *border* is space outside an element's edge, *padding* inside it (counted from the outer edge, so a frame's
+  own thickness counts in it). A side's own value wins when above 0, else the all-sides value. `width / height
+  proportional` 1 shares what is left of the parent ("fill"); *auto* fits the content. Children run left to right unless
+  *top to bottom* is set. `align` 0, 0.5, 1 puts them at the start, middle or end; -1 spreads them (first at the start,
+  last at the end), which is how every "label ... value" row is made. [settled; r58_menus §1]
+- Text is font 0 unless a font is set; no menu in r58 sets another. Labels take `color_normal`. [settled; r58_menus §1]
+- A menu's place is counted from the screen's center, x to the right, y up. [settled; r58_menus §1]
+
+### 2.2 The two frames
+
+- Drag menu (`ui_createDragMenu` 0x63b5e0: inventory, stats, magic, map, dialogue, barter, container): background
+  `color_background` at the Menu Alpha setting; a thick frame (`menu_thick_border.nif`); inside it the title row, then a
+  second thick frame around the content. Title row: `menu_head_block.nif` left and right, each filling half of what the
+  caption leaves; the caption between them with 10 left and right and 3 below, in `color_normal` (not the header color).
+  Content: padding 4, 8 on top. Grab strips for sizing: 4 thick on all sides, corners 16 x 4 and 4 x 12. Least size
+  50 x 50, most the screen. A click brings it to the front. [settled; r58_menus §1.1]
+- Fixed frame (`ui_createFixedFrame` 0x642550: message box, persuasion, all services, rest, character creation,
+  level-up): one thick frame, padding 10, no title row, centered, fits its content unless a size is set. Its heading is a
+  centered label in `color_header`. [settled; r58_menus §1.1]
+
+### 2.3 Parts
+
+| Part | Built at | Numbers |
+|---|---|---|
+| Button | 0x639420 | `menu_button_frame.nif`; border 4, padding 3 left, 0 top, 8 right, 8 below: text + 11 wide, one line + 8 high; text `color_normal`, `_over`, `_pressed`; chosen (state 4) `color_active*`; off `color_disabled*` |
+| Text to click | 0x64c180 | a label with the same nine colors, no frame |
+| Vertical scroll bar | 0x646670 | 14 wide; 14 x 14 arrows (`menu_scroll_button_up / down.nif`), a thin-framed track, a 14 x 14 handle (`menu_scroll_scroller.nif`); all tinted 0.9, 1, 0.9 |
+| Slider | 0x645eb0 | the same lying down, 14 high |
+| Scroll pane | 0x648fd0 | thin frame, padding 4, fills; the bar hides when all fits (the inventory's stays) |
+| Fill bar | 0x63e640 | thin frame, 200 x 20 unless set; `menu_bar_gray.tga` 2 px in, multiplied by its color; the text in the middle |
+| Divider | many | `menu_divider.tga`, full width, border 8 |
+| Item tile | 0x5cbcc0, 0x5cc910 | 44 x 44 background, the 32 x 32 icon at 6, 6, a half-transparent black copy of it 4 px down and right, the count at the bottom right in `color_count`, 10000 and up as thousands with a K |
+| Tooltip | 0x63f620 | thin frame, padding 6, least 50 x 10, centered lines, name in `color_header` |
+
+[settled; r58_menus §1.2]
+
+- Tile backgrounds (`Textures\menu_icon_*.tga`, drawn unscaled from the top left): `none`, `equip`, `barter`, `magic`,
+  `magic_equip`, `magic_barter`. Which goes with which state was read from the names only. [open (M); r58_menus §1.2, §7]
+- Item panes fill by column: each column is as many 44 px tiles as fit, the next column to its right, and the pane
+  scrolls sideways (step 44). [settled; r58_menus §1.2]
+
+Sources: [r58_menus](archive/r58_menus.md)
+
+## 3. Colors and fonts (Morrowind.ini)
+
+### 3.1 `[FontColor]`
+
+- `[FontColor]` (section name 0x7b4258) carries each color as `r,g,b`: `color_normal`, `_over`, `_pressed`, `color_active`,
+  `color_disabled`, `color_link`, `color_journal_link`, `color_journal_topic`, `color_answer`, `color_header`,
+  `color_notify`, the `color_big_*` set, `color_background`, `color_focus`, `color_health`, `color_magic`, `color_fatigue`,
+  `color_misc`, `color_weapon_fill`, `color_magic_fill`, `color_positive`, `color_negative`, `color_count` (plus the
+  finished-quest and `npc_health` entries below). [settled; r50_ui §4, r58_menus §1.3]
+- Ids: `init` 0x5941xx reads them in order; id = 0x80d1 + place in the list. Three each (plain, over, pressed): normal
+  0x80d1, active, disabled, link, journal_link, journal_topic, journal_finished_quest, answer 0x80e6; then header 0x80e9,
+  notify 0x80ea; big_normal, big_link, big_answer (three each), big_header, big_notify, background 0x80f6, focus,
+  npc_health 0x80f8, health 0x80f9, magic 0x80fa, fatigue 0x80fb, misc, weapon_fill, magic_fill, positive, negative
+  0x8100, count 0x8101. [corrected; r58_menus §1.3 over r50_ui §2, §4 (which had health at 0x80f8, magic 0x80f9,
+  fatigue 0x80fa, misc 0x80fb, and lacked the finished quest's three and `npc_health`)]
+- The red, green and blue are read through `ui_selectFontColour{Red,Green,Blue}`. Stock values: health 200,60,30;
+  magicka 53,69,159; fatigue 0,150,60; misc 0,205,205. [settled; r50_ui §2]
+- Uses that surprise: the encumbrance, disposition and time-passing bars are `color_magic` (blue); a repair row's bar is
+  `color_health`. [settled; r58_menus §1.3]
+
+### 3.2 Fonts (`loadFonts` 0x40f190, `Font::load` 0x40c7b0, `appendGlyph` 0x40c3b0)
+
+- `[Fonts]` `Font 0` to `Font 2` name files under `Data Files\Fonts`; a missing name is an error. Stock: Font 0
+  `magic_cards_regular` (the HUD's and menus' default), Font 1 `century_gothic_font_regular`, Font 2 `daedric_font`.
+  [settled; r50_ui §2, r58_menus §1.4]
+- `.fnt` (14632 bytes): float line height, int page count (8 at most), eight 36-byte page names, then 256 glyphs of 14
+  floats: one not used, the corners' u, v (top left, top right, bottom left, bottom right), width, height, left kerning,
+  right kerning, ascent. `.tex`: int width, int height, RGBA. [settled; r58_menus §1.4, r50_ui §2]
+- A glyph's top is `ascent` above the baseline; the first baseline is one line height below the text's top. The pen moves
+  by left kerning, width, right kerning. A block of `n` lines is `n` line heights plus the font's overhang (the largest
+  `line height - ascent + height`, less the line height). Glyph color is the label's, multiplied in. Wrapping breaks at
+  the last space that fits. [settled; r58_menus §1.4]
+- Bytes above 127 go through a table first (0x775a3c + byte) that turns Windows-1252 into DOS code page 437, which is how
+  the glyphs are numbered (é is 130); a letter with no glyph falls back to its plain form (À to A). The stock fonts carry
+  the 437 page's western accented letters and little else above 127. r58_menus §7 still lists this table as not read in
+  full. [open (M); r58_menus §1.4, §7]
+
+### 3.3 Other UI sections of Morrowind.ini
+
+- `[Question 1]` to `[Question 10]` hold the class quiz (not in GMSTs). `[Cursors]` (`Cursor n=` names into
+  `Meshes\Cursors` NIFs: formats 0x775a0c, 0x775a20, 0x775a28). `[Movies]` (`Company Logo`, `Morrowind Logo`, `New Game`,
+  `Loading`, `Options Menu`: `.bik` names under `Data Files\Video`; see 12.5). `[Level Up]` / `sLevelUp` texts (8.3).
+  `[Inventory]` `UniformScaling` (6.2). [settled; r50_ui §4, r58_menus §5, r63_paper_doll §4]
+
+Sources: [r50_ui](archive/r50_ui.md), [r58_menus](archive/r58_menus.md), [r63_paper_doll](archive/r63_paper_doll.md)
+
+## 4. `[MenuStates]`: saved window places
+
+- Read and written by `ui_loadMenuPosition` 0x5972c0 and `ui_saveMenuPosition` 0x596fa0 (section name 0x7b4314);
+  arithmetic read in assembly. One line per menu: `MenuName=1.7  hw hh hx hy  mw mh mx my  home docked hidden`. A menu
+  opened over another has the key `Menu-Owner` (e.g. `MenuInventory-MenuBarter`): the same window keeps a place for each
+  company. Stock files carry MenuStat, MenuMagic, MenuMap, MenuInventory, MenuConsole, MenuDialog, MenuBarter and such
+  pairs. [corrected; r58_menus §2 over r50_ui §1 (guessed x, y, w, h twice, docked / floating) and r52_misc §10 (L, no
+  source)]
+- Two places: *home* (h, where a double click sends the window) and *moved* (m). `home` 1 uses the first.
+  [settled; r58_menus §2]
+- `w`, `h`: the size over the screen's. [settled; r58_menus §2]
+- `x`, `y` are not a position but where the window sits in the room it leaves: `left = x * (screenW - width)`,
+  `top = y * (screenH - height)`; 0 is against the left / top, 1 against the right / bottom. [settled; r58_menus §2]
+- `docked`: shown with Menu Mode only; 0 = pinned (stays up in play). Pinned windows ignore `hidden`. `hidden`: closed by
+  hand. [settled; r58_menus §2]
+- Any version but 1.7, or no line: 0.8 of the screen (the float at 0x749938), held to the menu's limits, centered, and
+  saved. With the HUD menu up it is the HUD's middle area instead of the 0.8. [settled; r58_menus §2]
+
+Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md)
+
+## 5. The HUD (MenuMulti, `ui_buildMultiMenu2` 0x5f3180)
+
+- A full-screen fixed frame: width and height are the screen's (`DAT_007c67dc + 0x78 / 0x7c`). [settled; r50_ui §2]
+- Bars (`ui_createFillBar`, `PartFillbar_*` names): health, magicka and fatigue are each 65 x 12 (0x41 x 0xc); a fourth
+  65 x 12 bar (the swim / breath bar, `MenuSwimFillBar`) and `MenuMulti_npc_health_bar` for the target. Colors are the
+  `[FontColor]` entries by id (3.1). [settled; r50_ui §2, with ids corrected by r58_menus §1.3]
+- The three bars sit in one block (`MenuMulti_fillbars_layout`), stacked top to bottom as health, magicka, fatigue in the
+  build order (nesting M). Their place comes from their rows' layout; players know them as the bottom-left cluster.
+  [settled; r50_ui §2, r58_open §21]
+- 0x5f57b0 is not a corner anchor: it is the fill bars' click handler, which opens the stats menu (it sat beside a layout
+  property in `ui_buildMultiMenu2`). [corrected; r58_open §21 over r50_ui §2 (a corner anchor, value not decoded)]
+- Weapon and magic quick slots (`MenuMulti_weapon_layout`, `MenuMulti_magic_layout`): each a 36 x 36 thin-border NIF
+  frame holding a 32 x 32 icon (the item's icon, `Icons\...`, or `Textures\menu_icon_magic_mini.tga` for a spell), with a
+  36 x 6 fill bar under it: weapon condition (`color_weapon_fill`), magic charge (`color_magic_fill`). The selected
+  enchantment's icon sits on the item (`MenuMulti_enchantment_icon`). [settled; r50_ui §2]
+- Sneak indicator (`MenuMulti_sneak_icon`): a 32 x 32 image `Icons\k\Stealth_Sneak.tga` (path 0x7b8ec4) in a thin border,
+  hidden until sneaking. [settled; r50_ui §2]
+- Local map box (`MenuMulti_map_layout`): a 65 x 65 thin-border frame containing the map pane and `Textures\compass.tga`
+  as a rotating image centered in it (pivot at -99 / -99 pixels, so drawn larger than the frame and clipped). The map
+  pane is the cell map the game renders to a texture (section 9); the box is north-up and the compass turns with the
+  heading (M, from r52_misc). A click on the box (`ui_MenuMulti_onClickMap` 0x5f5870) shows or hides the map window.
+  [settled; r50_ui §2, r64_maps §3; compass turning open (M); r52_misc "Tooltip and compass"]
+- Name notices (`MenuMulti_weapon_magic_notify`, `MenuMulti_map_notify`, timers `MenuMulti_weapon_magic_timer`,
+  `MenuMulti_map_timer`): the selected weapon's or spell's name shows for 4 seconds (0x5f4cde, 0x5f51eb; tick 0x5f5602);
+  the cell name for 4 seconds when it changes (0x5f536b). [settled; r52_misc §11 (r50_ui §2 had the durations untraced)]
+- The target's health bar shows for fNPCHealthBarTime, fading over fNPCHealthBarFade (from OpenMW's HUD). [open (M);
+  r52_misc §11]
+- Help box: `MenuMulti_help_box` with a left, center and right help line (`MenuMulti_left_help` ...); the tooltip delay is
+  the registry `Help Delay` (0x785454; GMST `sMenu_Help_Delay`). [settled; r50_ui §2]
+- Crosshair: a NIF, `<Meshes>\menu_target.nif` (format 0x777080, scene node "Center Target" 0x777040, load failure text
+  0x777050), loaded in `TES3Game_initialize` (0x4188c1) and drawn at the screen center in the "Menu" camera scene
+  (`Menu Camera Root` 0x777210). [open (M); r50_ui §3]
+
+Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
+
+## 6. Messages and tooltips
+
+### 6.1 Message boxes and notices
+
+- `ui_messagePlayer` 0x5f90c0: a box lasts its text length x fMessageTimePerChar seconds (exe default 0.1), counting down
+  by frame time (`MenuNotify_onTick` 0x5f9750), with no minimum. Three slots; a fourth message drops the oldest. A
+  message asked for while the dialogue menu is on top (and the caller allows it) goes into the dialogue text instead.
+  [settled; r52_misc §11]
+  App (as of r52): `95_wg_play.js` `say` used a fixed 2500 ms and one box.
+- Notice frame (0x5f8eb0): 320 text width, padding 6 (8 below), centered text at the bottom middle of the screen. Message
+  box (0x5f18c0): fits, at most 400 wide; text (border 5), buttons in a centered row. [settled; r58_menus §5]
+
+### 6.2 Tooltips
+
+- The tooltip part (0x63f620; system `PartHelpMenu_*` at 0x7bcd88...) is a thin frame, padding 6, least 50 x 10, centered
+  lines, the name in `color_header`; it appears after `Help Delay`. [settled; r58_menus §1.2, r50_ui §3]
+- Rows by item type (from OpenMW following the game's GMST labels, not read in the exe): name with count; weapon: sType,
+  the three attacks (sChop, sSlash, sThrust; sAttack for ranged), condition; armor: sArmorRating, sCondition, weight
+  class; light: sDuration; lockpick, probe, repair: sQuality, sUses; apparatus: sQuality; potion and ingredient: effects;
+  then sWeight and sValue; enchanted items their charge. [open (M); r52_misc §11 (r50_ui §3 had them untraced, L)]
+- Door tooltip: the name; a load door sTo and the destination; sLockLevel: N when locked, sUnlocked when a level remains;
+  sTrapped. Containers the same without the destination. [open (M, not read in the exe); r52_misc "Tooltip and compass"]
+- Activate reach: GMST `iMaxActivateDist` (name 0x79ed1c). [settled; r50_ui §3]
+
+Sources: [r52_misc](archive/r52_misc.md), [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md)
+
+## 7. The windows of Menu Mode
+
+Sizes "W x H" are what the builder sets before the saved place (section 4) replaces them. [settled; r58_menus §3]
+
+### 7.1 Inventory, stats, magic, map
+
+- Inventory (0x5c9f90, 0x5c9ca0): 550 x 250; least 92 x 72 (grown so that one tile and the figure fit, 0x5cab40), most
+  0.85 of the screen. Title: the readied weapon's name, or `sSkillHandtohand`. Row 1: the weight bar 100 x 24 (border 4,
+  0 below) and the filters (All, Weapon, Apparel, Magic, Misc; 2 apart), the chosen one in the active color. Below, left:
+  a thin frame (border 4, 3 on top, padding 4) with the figure (7.2), as wide as its height gives, and the armor rating
+  centered under it; right: the item pane, sideways scroll. [settled; r58_menus §3]
+- Stats (0x624dc0, skills 0x6266d0): 168 x 120, at most 500 wide; its least and greatest height come from the left column.
+  Title: the player's name. Left, at least 220 wide, three thin frames (border 4, padding 4): health, magicka, fatigue
+  (label in header color, bar 130 x 18 with numbers); level, race, class (labels in header color); the eight attributes.
+  Right: a scroll pane: Major, Minor, Misc, each a header-colored heading with rows indented 10 and a divider after each;
+  then factions (name only), birthsign, a divider, reputation, bounty. A value above its base is `color_positive`, below
+  it `color_negative`. [settled; r58_menus §3]
+- Magic (0x5e0aa0): 166 x 100, width 186 to 386, height 100 to 0.85 of the screen. Title: the readied spell or item, or
+  `sNone`. Top: a thin frame with the icons of the effects in force, 16 x 16, 21 to a row, up to three rows. Below, one
+  scroll pane: `sTypePower`; divider; `sTypeSpell` with `sCostChance` at the right; divider; `sMagicItem` with
+  `sCostCharge`. Each list is a names column and right-aligned numbers, headings in header color. [settled; r58_menus §3]
+- Map (0x5e8de0): 128 x 160, both also its least; most 0.85. Title: the cell's name (its ID), else its region (or `x, y`);
+  the world map keeps it. The map fills the window with no padding (4 on top); the world's background is 25, 36, 33, the
+  local one black. The player is `Textures\compass.tga`, 32 x 32, turned about its middle. One button 10 from the bottom
+  right corner: `sWorld` on the local map, `sLocal` on the world. Map content: section 9. [settled; r58_menus §3,
+  r64_maps §3]
+- Each of the four has a small dock button (`menu_rightbuttonup / down.nif`, 18 wide) at the title row's right end.
+  [settled; r58_menus §3]
+
+### 7.2 The inventory's character picture (paper doll)
+
+- `ui_updateCharacterImage` 0x5cd2a0: the picture is drawn again only when something asks for it and the inventory is up;
+  not while the player is dead or dying. [settled; r63_paper_doll §1]
+- Its camera: level, straight in front, at height H x h x 0.5 (H the player's bounding-box height, h the race's height for
+  the sex); distance H x (3.4 + 2 x (h - 1)), or H x h x 3.2 with `[Inventory]` `UniformScaling`; the 512 x 512 target is
+  stretched to the window's element (element shape M). The pose, light and skeleton details are in the animation topic.
+  This settles r58_menus §7's "figure's camera not read". [settled; r63_paper_doll §4 over r58_menus §7]
+- Clicking it: each worn part is drawn with its slot's number as alpha and the picture's alpha is kept; the pixel under
+  the cursor gives the slot (`setupCharacterImageRT` 0x430130, `findItemUnderCursor` 0x5cdd70): 0x19 is the readied
+  weapon, else the item that put the armor part, or the clothing part, there. Blending is off for them.
+  [settled; r63_paper_doll §7]
+- `ui_MenuInventory_clickCharacterImage` 0x5cb740: with something on the cursor, it is equipped (a weapon while an attack
+  plays is refused with `sCantEquipWeapWarning`). With nothing on the cursor and a worn item under it: its Down sound, and
+  one of it comes off onto the cursor; the armor rating, the weight and the window's title follow. Hovering shows the
+  item's tooltip. [settled; r63_paper_doll §7]
+
+Sources: [r58_menus](archive/r58_menus.md), [r63_paper_doll](archive/r63_paper_doll.md), [r64_maps](archive/r64_maps.md)
+
+## 8. Dialogue, barter, container and the fixed-frame menus
+
+### 8.1 Dialogue, barter, container
+
+- Dialogue (0x5bdd90, text 0x5c00d0): 275 x 350. Title: the speaker. Left: a scroll pane (border 4, padding 4) that
+  fills. Right column: the disposition bar, full width, 19 high, `color_magic`; the topics pane, 166 wide (210 in one
+  language build): Persuasion and the services, a divider, the topics; the Goodbye button, full width. In the text: a
+  topic's name in header color with half a line above; the answers to a question in the answer colors; notices in the
+  notify color. At most 20 pieces are kept, the oldest dropped. [settled; r58_menus §4]
+- Barter (0x5a3000): 350 x 270, least 350 x 220, most 0.85. The five filters; the item pane; a row with two 30-wide up and
+  down buttons on top of each other, the total (label over number, centered) and `sYourGold`, `sSellerGold`, spread; a
+  last row with `sMaxSale` left and Offer (`sBarterDialog8`), Cancel right. The player's own goods are in the inventory
+  window beside it, not in this one. [settled; r58_menus §4]
+- Container (0x5b3d10): 300 x 250, least 80 x 120, most the screen. The item pane, then buttons at the right (`sTakeAll`,
+  `sClose`), with `sDisposeofCorpse` at the left for a body. The inventory window stands beside it. A companion's has a
+  weight bar 100 x 24 at the left and the profit value. [settled; r58_menus §4]
+
+### 8.2 Fixed frames
+
+| Menu | Built at | Size | Content, top to bottom |
+|---|---|---|---|
+| Message box | 0x5f18c0 | fits, most 400 | text (border 5), buttons in a centered row |
+| Notice | 0x5f8eb0 | 320 text, padding 6 (8 below) | centered text at the bottom of the screen, middle |
+| Persuasion | 0x5ffaa0, 0x5ffcf0 | 220 wide | heading; thin frame (border 4, padding 4) with the six choices, a bribe one cannot pay off; gold left, Cancel right |
+| Training | 0x6178e0 | 320 x 200 | heading, a line under it, scroll pane, gold left, OK right |
+| Travel | 0x618f00 | 500 x 250 | the same with Cancel |
+| Spells | 0x616120 | 450 x 290 | the same with OK |
+| Repair by an NPC | 0x614f20 | 420 x 250 | the same with OK |
+| Repair with a tool | 0x60d330, 0x60d580 | 330 x 250 | the tool's icon, uses and quality, spread; a list of icon (32, 20 apart) and condition bar 200 x 20; Cancel right |
+| Rest and wait | 0x60fc40 | fits, slider at least 250 | the date line; the question; hours; slider 0 to 23 (it adds 1), step 1, jump 2; buttons at the right, 3 apart |
+| Time passing | 0x634980 | 200 | the fill bar, `color_magic`, hours done of all |
+| Name | 0x5f7e00 | 300 | `sName`, a thin frame 300 x 30 with the text, OK right; 31 characters |
+| Race | 0x609890 | fits | left: `sRaceMenu1`, the head 240 x 230 in a thin frame, a turning slider, then three rows of arrow, label, arrow (sex, face, hair). Right: `sRaceMenu5`, the races 130 x 160 with the skill bonuses (160 x 170) beside it, the specials 200 x 175 under them. Back, OK right |
+| Class choice | 0x5b04c0 | fits | three wide buttons (padding 11, 3 on top, 6 below), Back at the right |
+| Pick a class | 0x5ae740 | 470 | the classes 190 x 135 beside the picture (256 x 128, thin frame, padding 4); three columns of 155: specialization and attributes, majors, minors |
+| Create a class | 0x5b8d40 | 455 | name in a thin frame 250 x 30; columns 150, 150, 155; buttons at the right |
+| Class quiz | 0x604570 | 500 | the question centered in a thin frame; three buttons 400 wide with wrapped text |
+| Class result | 0x5b1190 | 310 | picture 256 x 128, the words, the class; Back, OK |
+| Birthsign | 0x5a8b10, 0x5a9330 | 460 | the signs 195 x 135 beside the picture (256 x 128); abilities, powers and spells under it (460 x 180): name in header color, then a 16 x 16 icon and the effect |
+| Stat review | 0x62ba10 | least 520, 360 high | left 250: four buttons (name, race, class, birthsign) each with its value at the right; the bars (130 x 18); attributes. Right: the scroll pane of skills and spells. Back, OK right |
+| Level-up | 0x5d90a0 | 400 | picture 384 x 192 (`Textures\levelup\<class>`), `sLevelUpMenu1` and the level, the `[Level Up]` text (width 400, border 10), three coins 30 x 20 (`Icons\Tx_goldicon`), attributes in two columns of four 150 wide, 20 high rows each with the multiplier before it, OK at the right |
+
+[settled; r58_menus §5]
+
+- The race menu's head: the body parts of one head share an origin, upright, face toward -Y (measured on a stock head and
+  hair), so the two meshes draw together. [settled; r58_menus §7] The race menu's camera
+  (`ui_MenuRaceSex_setupScenegraph` 0x60aeb0, `_renderHead` 0x60c730) was not read. [open (unread); r58_menus §7]
+- A row in a service list is `name - price sgp`; one that costs too much is in the disabled color and does nothing.
+  [settled; r58_menus §5]
+
+### 8.3 The date line and the level-up picture
+
+- The date line (0x60fc40): day, month name (`sMonth...`), then `(` `sDay` days passed `)`, the hour and `sSaveMenuHelp04`
+  or `05` (a.m. or p.m.): hours above 12 lose 12, 12 takes p.m., 0 is written 12 with a.m. The pieces stand as
+  `16 Month (Day 12) 2 p.m.`. [settled; r58_menus §5]
+- The level-up picture (0x5dbb00, table 0x7b7b34): combat, magic and stealth increases as tenths of their total (C, M, S,
+  truncated); start Acrobat; 8 or more: Warrior, Mage, Thief (the first that holds). Then, each replacing what came
+  before: C 4 Rogue; 5 Scout if S 3, else Archer; 6 Barbarian if S 1, Crusader if S 3, else Knight; 7 Warrior. M 4
+  Spellsword; 5 Witchhunter; 6 Sorcerer if C 2, Healer if the combat *count* is 3, else Battlemage; 7 Mage. S 3 with M 3
+  Bard; 5 Monk if the magic *count* is 3, else Pilgrim; 6 Agent if M 1, Assassin if the magic count is 3, else Acrobat;
+  7 Thief. Nightblade's picture is in the table but no mix reaches it. [settled; r58_menus §5]
+- The level-up text is the INI's section `sLevelUp`, key `sLevel` + the level, else `Default`. [settled; r58_menus §5]
+
+Sources: [r58_menus](archive/r58_menus.md)
+
+## 9. Maps and the fog of war
+
+### 9.1 The picture of a cell (`MapController::renderMapTile` 0x41fea0)
+
+- One picture per outdoor cell, 3 x 3 of them kept. Taken when the cell is loaded (callers in `updateCellThreadLoader`
+  0x486b7b and on, `createInteriorCellMappingVisuals` 0x41fd87), not while the player is dead or dying. [settled; r64_maps §1]
+- The camera stands 1,000,000 units over the middle (z 0 outdoors), looks straight down and sees 4096 units each way
+  (slope 0.004096, `setupOffscreenCamera` 0x42eb50): 8192 units a side, as good as without perspective. [settled; r64_maps §1]
+- Up on the picture is north; in an interior the NorthMarker's z turn `n` gives up = (sin n, cos n),
+  right = (cos n, -sin n). [settled; r64_maps §1]
+- Light (`setupTarget` 0x42db00): ambient 0.3, one directional light of 0.7 turned -45 degrees about Y [settled], so from
+  the west, 45 degrees up [open (M, the sign)]. Fog off, cleared to black. The water is hidden for a cell with the
+  has-water flag (0x2). [settled; r64_maps §1]
+- Interiors: the box of every reference's bounding sphere, along the turned axes, is cut into 8192-unit squares from its
+  corner; one square and no turn: centered on the box. [settled; r64_maps §1]
+- People are not known to be left out of the picture in the game (not read in the exe). [open (unread); r64_maps §5]
+
+### 9.2 What was explored (fog of war)
+
+- A cell holds 16 x 16 bits (512 units each); an interior a set for each square (`setFogOfWarVisibilityAt` 0x4e2de0,
+  `updateSubCellInFogOfWarInterior` 0x4e2e80). A new bit is set when the player has moved over 256 units since the last
+  one (`MACP::updateScenegraph` 0x567b00). [settled; r64_maps §2]
+- It shows through a 64 x 64 target (`createSmallRenderedTexture` 0x42f9d0). Each bit lays a square of
+  `Textures\MapFOWTexture.tga` (the ini's "Map FOW Texture") on it, side 5 squares outdoors, 4 indoors; drawn afresh with
+  a cell, 5 and 3 (`renderFogOfWar` 0x42fc60). Within 3 squares of an edge it is laid on the neighbors too
+  (`updateFogOfWarNeighbors` 0x420710). [settled; r64_maps §2]
+- A blob is placed at its square's corner in the game; which way up was not settled. [open; r64_maps §5]
+- A place counts as uncovered over 2 of 255 (`ui_MenuMap_isPositionUncoveredByFogOfWar` 0x5edec0). [settled; r64_maps §2]
+
+### 9.3 The map window and the HUD's box
+
+- 512 pixels a cell in the window, 256 in the HUD box (`ui_MenuMap_worldToLocalMapPosition` 0x5ed190 with 0x200 and
+  0x100); centered on the player when the menus open and always in the box (`ui_MenuMap_centerOnPlayer` 0x5ebca0);
+  dragged with the mouse. [settled; r64_maps §3]
+- Doors: every reference with a load door that is not disabled or deleted (`setTileTextureAndFogOfWar` 0x41f310), drawn as
+  `textures\door_icon.tga` in color_normal, shown once its place is uncovered. The nearest within 15 pixels of the
+  pointer turns color_normal_over and its tooltip is the destination cell's ID, with that cell's notes (0x5eefe0,
+  0x5ef600). [settled; r64_maps §3]
+- Notes: a double click opens the editor; kept on a grid of 16 window pixels, `icons\map_marker_red.tga` (0x5ee340).
+  [settled; r64_maps §3]
+- Detect (`game_applyClassDetection` 0x4652c0, `ui_MenuMap_detectionScanRefrList` 0x5ecd50): within the magnitudes' sum x
+  22.1 units, again every fMagicDetectRefreshRate seconds. Detect Animal marks creatures and NPCs, not the dead;
+  Enchantment and Key mark the thing itself, its carrier or its container. `textures\detect_animal_icon.tga`,
+  `detect_enchantment_icon.tga`, `detect_key_icon.tga` in the effect's color, alpha 0.8. [settled; r64_maps §3]
+- Mark: `Textures\menu_map_smark.tga`, else a 4 x 4 square, in the Mark effect's color (0x5eb8c0). [settled; r64_maps §3]
+
+### 9.4 The world map
+
+- 512 x 512 pixels, 9 a cell, cell (0, 0) at 256, shown twice as large: 18 pixels a cell. [settled; r64_maps §4]
+- Before a cell is visited (`Land::drawBaseMapCell` 0x4ce800) the color is by WNAM alone. c = WNAM / 128 in -1 to 1.
+  Below 0: (38, 56, 51) + c x (14, 20, 18). To 0.1: (66, 48, 33) - 8c x (32, 23, 16). To 0.3: the same with c + 0.7 for
+  8c. Above: (34, 25, 17) - 1.428 (c - 0.3) x (29, 20, 12). The red byte's lowest bit is odd at sea, even on land.
+  [settled; r64_maps §4]
+- When a cell is loaded (`mapDrawCell` 0x4c81c0, from `applyMappingVisuals`) its picture is laid over its 9 x 9 pixels,
+  but not on pixels in the sea's colors (red 24-38, green 36-56, blue 33-51); a named cell gets a hollow 5 x 5 square in
+  (202, 165, 96) and the flag 0x20, which is what the pointer's tooltip asks for. [settled; r64_maps §4]
+- ShowMap marks every exterior cell whose name begins with its argument (0x4c8480). [settled; r64_maps §4]
+- In an interior the player stands where a door to the outside leads, else in the last exterior cell (0x5ec250).
+  [settled; r64_maps §4]
+  App (as of r64): the world map reaches as far as the load order's land with its base worked out from the heights, not
+  WNAM; the wheel zooms; an interior's blob is 4 squares in both cases; a blob's middle is its square's middle; the
+  game's Mark is not kept in Play.
+
+Sources: [r64_maps](archive/r64_maps.md), [r52_misc](archive/r52_misc.md)
+
+## 10. Book, scroll and journal windows
+
+- Book (`ui_buildBookMenu` 0x5ab6c0): 595 x 408, no frame, behind it `Menu_Book.NIF`: one quad with `Tx_menubook.tga` from
+  u 0.099 to 0.901. Each page is 250 x 328, 15 from the top, centered in its half (left padding 20; right 10 and 20).
+  Under the left page Take, the number (100 wide), Prev; under the right Next, the number, Close. The buttons are 57 wide;
+  their pictures are 24 high and 40, 41, 42, 45 wide (English; German and French widths differ). Prev shows from the
+  second spread, Take only for a book in the world. The mouse wheel turns the page. [settled; r66_books §3]
+- Drawn larger: a book by 0.9 x view width / 640 (0x5ac2a0); a scroll by view width / 640 (0x6138a0). [settled; r66_books §3]
+- Scroll (`ui_buildScrollMenu` 0x613060): 512 x 335 on `scroll.tga`; Take top left and Close top right (46 x 20); the
+  text 384 wide in a pane 32 from the sides, 43 from the top, 38 from the foot, which scrolls. [settled; r66_books §3]
+- Journal (`ui_buildJournalMenu` 0x5d59d0): the book, with Options (`Tx_menubook_options_*`, 62 x 24) in Take's place. It
+  opens on the last spread. Options puts a bookmark (`Tx_menubook_bookmark.tga` stretched 1.5244 x 1.4086, at 0.908 of
+  the free width) over the right page and hides both button rows: the topics by letter, or the quests with one button
+  that says Active or All (it switches), then Topics, Quests and Cancel. From a topic's or quest's pages Close goes back to
+  the journal. [settled; r66_books §3]
+- Sounds: `book open`, `book page`, `scroll`. [settled; r66_books §3] App (as of r66): not played yet.
+
+Sources: [r66_books](archive/r66_books.md)
+
+## 11. Load screens
+
+### 11.1 Which splash image
+
+- `LoadScreenManager::initLoadScreens` 0x459a10 (from the manager's ctor) lists `Data Files\Splash\*.tga` with
+  FindFirstFile: loose files only (the archives are not searched). It builds two copies of the list, tagged pass 0 and
+  pass 1 (the same files twice). [settled; r50_play_research §2.1] That the second search pattern is the same string is
+  M: all four FindFirstFile calls use the one pattern at 0x787938. [open (M); r50_play_research §2.1]
+- `getRandomSplashScreen` 0x459830 (flags 1 and 2; callers pass 3): alternates between the two pass tags on successive
+  calls; picks a random index (game RNG times the time value, modulo the total), tries up to twice the list size for an
+  entry with the wanted pass tag that is not the last one shown for that tag, else takes the one after the last. Result
+  `Data Files/Splash/<file>`, or an empty string when the folder is empty. So: a random `.tga` from `Data Files\Splash`,
+  not repeating the previous pick, no list in Morrowind.ini, no weighting by place or region. [settled; r50_play_research §2.1]
+- `skipLoadingScreens` 0x459c70 always returns 0 (a stub): no option skips loading screens. [settled; r50_play_research §2.1]
+
+### 11.2 Showing it and for how long
+
+- `displaySplashScreen` 0x458dd0 stops any movie, then builds a full-screen 4-vertex polygon textured with the image;
+  manager state 2. A missing file gives the "Splash screen image not found" error and state 0. [settled;
+  r50_play_research §2.2] The image is stretched to the whole screen, not letterboxed (from the 0..1 vertex data); how
+  it looks on non-4:3 screens was not read (a widescreen patch could change it). [open (M); r50_play_research §2.2, §"Unread (topic 2)"]
+- `loadSplashTexture` 0x459420 swaps the texture on the existing polygon (if state is 2) or calls `displaySplashScreen`.
+  [settled; r50_play_research §2.2]
+- It stays until `switchToInteractiveState` 0x4599e0 (state 3); there is no minimum time. [settled; r50_play_research §2.2]
+- During a long load `ui_loadingScreenUpdate(percent)` 0x4c7d90 updates the bar and, if the splash is up, adds the frame
+  delta to a timer; above 5.0 seconds it picks a new random splash, swaps it in and resets the timer. So a splash changes
+  every 5 seconds of loading and a short load shows one image. [settled; r50_play_research §2.2]
+
+### 11.3 The progress bar
+
+- `ui_showLoadingMenu(text, progress)` 0x5ded20 builds `MenuLoading` (a label and a fill bar, element `MenuLoading_fill`
+  with the fill bar's "current" property); `ui_updateLoadingBar(percent)` 0x5def50 sets the fill from 0 to 100 and
+  relayouts. The cursor is hidden while it shows. [settled; r50_play_research §2.3]
+- Position: bottom-right (x 0.87, y 0.91 of the screen) normally, centered (0.5, 0.5) when the `MenuNotify3` help-layer
+  menu is up. [settled for bottom-right; the centered case open (M, read once); r50_play_research §2.3]
+- Label: GMST `sLoadingMessage2` for an interior change, `sLoadingMessage3` for an exterior grid load; the new game uses
+  a literal "Loading..." string. [settled; r50_play_research §2.3] `sLoadingMessage1`'s caller and the precise texts per
+  step of a save load were not traced. [open (M); r50_play_research §2.3, §"Unread (topic 2)"]
+
+### 11.4 What triggers which
+
+| Trigger | Full-screen splash | Bar | Other |
+|---|---|---|---|
+| Interior door / teleport into an interior (`cellChangeToInterior` 0x489050) | no | yes (`sLoadingMessage2`) | a 1.0 second fade out before and fade in after (the Fader); the bar is destroyed when done |
+| Exterior grid load (`loadCellsInGridRadius` 0x48eb70, `processBackgroundCellLoad` 0x48f5f0) | no | yes (`sLoadingMessage3`), at 0% then 100% | the background loader thread does the work |
+| Interior to exterior and exterior to exterior steps | no | the same grid-load bar when cells must load | |
+| New game (`game_startNewGame` 0x5faea0) | yes, random | yes | splash first, then the preload loop (12.6) |
+| Load a save (`loadGameIngame` 0x4c4800, `loadGameMainMenu` 0x4c4eb0, `loadSaveGameCommonCode` 0x4c54c0) | yes, random | yes (`ui_loadingScreenUpdate` steps in the loader: dialogue sort, ref resolve) | |
+| Starting up the game (`TES3Game_initialize` 0x417880), quick-start | yes | yes | |
+| Saving (`saveGame2` 0x4bbc30) | no splash of its own; only when one is already up (state 2) does it change the picture every 5 seconds, as loading does | | |
+| Plain cell-to-cell exterior walking | no | only when the loader must stop and load (`loadCellsInGridRadius`) | |
+
+[settled; r50_play_research §2.4; the saving row r58_open §21 (r50 had it M, not traced)]
+
+- So the Splash art is for a new game, loading a game and starting up; door and teleport changes show only the bar with
+  the fade, never a Splash image (this corrects the Play plan's line "Splash art shows at cell changes"). The 5-second
+  cycle matters only for long loads. [settled; r50_play_research §2.4]
+
+Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r50_ui](archive/r50_ui.md)
+
+## 12. Bink videos
+
+### 12.1 The classes and the call chain
+
+- `LoadScreenManager` (game object at `TES3Game+0x108`; ctor 0x4586c0) owns a `CutscenePlayer` (ctor 0x424c00, vtable
+  0x7467a0). Manager state word: 0 = nothing shown (black), 1 = a movie is playing, 2 = a splash image is up, 3 = normal
+  play (no cover). [settled; r50_play_research §1.1]
+- Entry: `LoadScreenManager::startMovie` 0x4587e0 (7 args: file name, close-on-Esc flag, repeat flag, run-on-own-thread
+  flag, "state after" flag, and two unused-looking flags including pause-music). It clears the splash, clears the camera,
+  calls the player's vtable `openBink` (slot 3, 0x424cd0) and, if the player reports state 2 or 3, sets the manager state
+  to 1. [settled; r50_play_research §1.1] The meaning of "state after" (byte at +0x28: 0 after the movie for the new-game
+  intro, 3 for the others) was not read. [open (unread); r50_play_research §"Unread (topic 1)"]
+- Per frame: `LoadScreenManager::render` 0x458910. In state 1 it pumps the Windows message queue (PeekMessage /
+  Translate / Dispatch until empty), then calls the player's `decodeFrame` (vtable slot 1, 0x4252e0). If the player is
+  no longer in state 2 or 3 it calls `stopMovie` 0x458cc0. [settled; r50_play_research §1.1]
+- `openBink` 0x424cd0 builds `Data Files\Video\<name>` and calls `BinkOpen`; if that fails and a CD drive letter is known
+  (`global_cdDriveLetter` 0x7c6d8c, read at 0x424d39, 0x424ee0), it tries `<drive>:\Video\<name>`, so a movie can come
+  from the disc; if both fail it shows the "could not find the movie" error box and the player stays in state 1 (closed).
+  The drive letter is set by the disc check inside `_WinMain@16` 0x416e10 (0x416e59-0x41703b). [settled;
+  r50_play_research §1.1, r57_names "The disc check"]
+- `openBink` then scales the video to the screen (screen width and height divided by the video's, so it fills the screen,
+  not letterboxed) [open (M, from the two divisions); r50_play_research §1.1], allocates two textures and a D3D state,
+  unpauses Bink and sets player state 2. A second `openBink` while one plays (state 2 or 3) does not replace it: it opens
+  the new file and queues it behind the current one (an 8-byte list entry: Bink handle + flags), so back-to-back movies
+  chain. [settled; r50_play_research §1.1]
+- `decodeFrame` 0x4252e0, one call per `render`: (a) if close-on-Esc is on, read the key state and test the fixed Esc key
+  for "pressed this frame": if so, close and stop; (b) `BinkWait`: if the next frame is not due, return and do nothing
+  (the caller just spins; no Sleep in the loop); (c) `BinkDoFrame`, copy the frame into the textures (`BinkCopyToBuffer`
+  path), begin scene, draw one full-screen quad, end scene; (d) if repeat is off and the frame number equals the frame
+  count: close, else `BinkNextFrame`; (e) the music rule (12.4). [settled; r50_play_research §1.1]
+- `close` (vtable slot 5, 0x424ff0): `BinkClose`, then either starts the next queued movie (restoring its close-on-Esc /
+  repeat / pause-music flags) or releases the D3D textures and state and goes to player state 1; it unpauses the music
+  (`AudioController::MediaUnpause`) when the movie had paused it. [settled; r50_play_research §1.1]
+- Player states (word at +0x4c): 1 closed, 2 playing, 3 paused (`CutscenePlayer_pause` 0x424fb0 toggles with `BinkPause`),
+  5 dead/disabled (every method returns at once). [settled; r50_play_research §1.1]
+- An optional thread: with `startMovie`'s thread flag set, `PlayerThreadFunction` 0x4244a0 calls `decodeFrame(1,1)` in a
+  loop with `Sleep(1)` while the player is in state 2 or 3. All five callers pass the flag as 0 (checked in their argument
+  pushes), so no shipped path uses it. [settled; r50_play_research §1.1]
+
+### 12.2 `PlayBink` (script)
+
+- Function table entry 0x7aa53c, opcode 0x1155; handler reached through the jump table 0x50d648 (index 0x155) at
+  0x50cb2c; the call into `startMovie` is at 0x50cc2a. [settled; r50_play_research §1.2]
+- Syntax: `PlayBink "<file>" <0 or 1>`. The CS compiler requires both: a missing file gives the error at 0x6c5434, a
+  missing flag the one at 0x6c53c8; the file name is not looked up. The only vanilla caller found with its text is the
+  ending: the script on Azura's disabled copy plays `mw_end.bik` with the second argument 1, after disabling player
+  controls, then gives the ring and sets the journal. [settled; r50_play_research §1.2, r1_compiler]
+- The second argument becomes the byte global 0x7ceba8 (written by the script parameter parser, read by the handler right
+  before the call): nonzero = close-on-Esc on. So 1 means the player may skip with Esc; 0 means unskippable. Only Esc skips
+  (no other key or the mouse). [corrected (meaning M: the global is written by the shared parameter reader); r50_play_research
+  §1.2, §1.1 over r43_script §3 (which said the video ends on a key or the mouse unless the flag blocks it)]
+- What the handler does, in order: (1) reads the game's volume settings (three byte values for the effects, footsteps
+  and voice-class channels, by the getters at 0x50e410, 0x50e450, 0x50e490, and the music volume as a float) and sets all
+  four to 0; (2) `switchToInteractiveState(1)` on the manager (stops any movie, drops the splash, state 3), then a
+  state-reset call (0x50fc70); (3) `startMovie(file, closeOnEsc, repeat 0, thread 0, stateAfter 0, 0, pauseMusic 1)`,
+  so the background music is paused (`MediaPause`) and resumed when it closes; (4) a blocking loop: while the manager's
+  movie player is still playing (0x50fc90 true), call `render(renderSplash 1, readEscKeyState 1, renderMenu 1)`;
+  (5) restores the four volumes. The script call does not return until the video ends or Esc is pressed (if allowed).
+  [settled; r50_play_research §1.2]
+- The video's own sound is Bink's, not those channels, so it is still heard. [settled; r50_play_research §1.2, r58_open §31]
+  App (as of r53): `95_wg_play_talk.js` `runResult`: PlayBink in a dialogue result plays and the result goes on after it
+  (r53_review).
+
+### 12.3 Does the world stop?
+
+- `PlayBink` runs inside the script interpreter on the main thread and spins in `render`, which draws only the video and
+  pumps messages. The main loop is not entered, so while a video plays the game clock (GameHour and the day counters
+  advance in the per-frame update), AI, physics, other scripts (global and local), animations, the weather and the sound
+  system update all stop; player input is not read except the Esc test; the window stays responsive to the OS.
+  [settled (by structure); r50_play_research §1.3]
+- The script that called `PlayBink` resumes on the next statement, so anything after it runs in the same frame the video
+  ends. [open (M); r50_play_research §1.3]
+
+### 12.4 Music and sound
+
+- `PlayBink`, the new-game intro and the startup logo pass pause-music = 1: the music is paused at open (`MediaPause`)
+  and unpaused at close. The main-menu logo and the credits pass 0. [settled; r50_play_research §1.4]
+- In `decodeFrame`, when pause-music is 0 the music system gets a turn each frame (`MusicEvent`); if the music is not
+  playing, the music volume is above 0.001 and `CharGenState` is 0, it starts the title track
+  (`Data Files/Music/Special/morrowind title.mp3`). That is how the menu logo gets its music. [settled; r50_play_research §1.4]
+- Volumes are muted only by the `PlayBink` handler; the other callers do not touch them. [settled; r50_play_research §1.4]
+- Movies ignore the volume settings: Bink is only handed DirectSound (0x424cb0) and the game imports no volume call from
+  Bink. [settled; r58_open §31, §21 (r50_play_research had Bink's sound path unread)]
+  App (as of r58): `96_wg_video.js` uses the Preview's master volume; keeping that is Static's choice.
+
+### 12.5 Where each video starts
+
+| Video (default file) | Ini key | Caller | When | Esc | Music |
+|---|---|---|---|---|---|
+| `mwind_logo.bik` | `[Movies] Company Logo` | `TES3Game_initialize` 0x417880 (call at 0x418f03) | at startup, before the menu | yes | paused |
+| `mw_logo.bik` | `[Movies] Morrowind Logo` | `ui_mainMenu` 0x5fc540 (call 0x5fc90a) | the first time the main menu opens in a run, when `CharGenState` is 0 and the intro-done flag (`tes3_isIntroDone`) is not set | yes | not paused; title music plays |
+| `mw_intro.bik` | `[Movies] New Game` | `game_startNewGame` 0x5faea0 (call 0x5fb4b8) | new game, inside the `[PreLoad]` loop (12.6) | yes | paused |
+| `mw_credits.bik` | `[Movies] Credits` | `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 (call 0x5fd7c4) | the Credits button on the main menu | yes | not paused |
+| `mw_end.bik` and any script's file | n/a | `PlayBink` | scripts | script's 2nd argument | paused |
+
+[settled; r50_play_research §1.5, r50_ui §4]
+
+- The credits call has one extra push; whether its Esc and repeat flags are what the table shows was not checked.
+  [open (M); r50_play_research §1.5, §"Unread (topic 1)"]
+- No `mw_menu` file name exists in the program: the main-menu video is `mw_logo.bik`. The defaults are the
+  `GetPrivateProfileString` default values, so the ini can rename them. [settled; r50_play_research §1.5]
+- Main menu (`ui_mainMenu`): after the logo finishes (or Esc) it sets the intro-done flag, stops the movie and shows the
+  static splash `Textures\menu_morrowind.tga` (pattern `%s\menu_morrowind.tga` with the texture folder). The menu buttons
+  are laid out with the movie behind them. [settled; r50_play_research §1.5]
+- The game never plays a video looped: `repeat` is 0 at all five callers. [settled; r50_play_research §1.5]
+- `[Movies]` `Loading` and `Options Menu` keys exist in the ini but are never read by the exe. [settled; r58_open §31]
+- Retail Morrowind.ini `[Movies]` names another file for the company logo than the exe's default, keeps the default
+  Morrowind logo and intro, and has no Credits entry (so the exe's default plays). [settled; r58_open §31]
+
+### 12.6 New game and the intro video
+
+- `game_startNewGame` reads `[PreLoad]` `Cell 0`, `Cell 1`, ... (the exe formats `Cell %d`, with a space) from
+  Morrowind.ini; for each non-empty value it loads that cell (an exterior through the starting-cell loader, an interior at
+  0,0,0), and after the first one it plays the `New Game` movie (blocking loop, Esc allowed). With no `Cell 0`, no cell is
+  preloaded and no intro movie plays. After the loop: `switchToInteractiveState`, `CharGenState` = 1, and
+  `ProcessGlobalScripts` (the `Main` script then starts chargen, topic 4). [settled; r50_play_research §1.6]
+- Retail `[PreLoad]` lists two cells, the Imperial Prison Ship and then Seyda Neen; the intro plays after the first.
+  [settled; r58_open §31 (r50_play_research §1.6 had only Cell 0 read)] App (as of r58): matches.
+
+Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r57_names](archive/r57_names.md), [r1_compiler](archive/r1_compiler.md), [r43_script](archive/r43_script.md), [r53_review](archive/r53_review.md), [r50_ui](archive/r50_ui.md)
+
+## 13. Keys, mouse and settings outside Morrowind.ini
+
+### 13.1 The key map lives in the registry
+
+- The exe has no `[Input]` section in Morrowind.ini. `saveKeybinds` 0x406430 and `loadKeybinds` 0x406510 use
+  `HKEY_LOCAL_MACHINE\Software\Bethesda Softworks\<name>` (format 0x7855ac, the key string at [0x7c6cdc]+4), the value
+  `Controls Version` (DWORD 100; a different number makes the loader skip the keys), and one DWORD per action.
+  [settled; r50_ui §5, r52_misc §10]
+- The 34 actions in index order (registry value names, table 0x775768): 0 Forward, 1 Back, 2 SlideLeft, 3 SlideRight,
+  4 Use, 5 Activate, 6 Ready Item, 7 Ready Magic, 8 Crouch/Sneak, 9 Run, 10 Always Run, 11 Auto Run, 12 Jump, 13 Next
+  Weapon, 14 Prev Weapon, 15 Next Spell, 16 Prev Spell, 17 Toggle POV, 18 Menu Mode, 19 Journal, 20 Rest, 21 Quick Menu,
+  22-31 Quick1..Quick10, 32 QuickSave, 33 QuickLoad. Three fixed ones follow (`keybindTest` 0x406f40, 0x22-0x24), tested on
+  the keyboard: scan code 0x01 (Esc), 0x29 (the key left of 1: the console), 0xb7 (Print Screen). [settled; r50_ui §5]
+- Each action has two slots of (code, device): slot 1 at struct+0x1b3c + 16 x index (code) and +0x1b40 (device); slot 2
+  at +0x1b44 / +0x1b48. Device 0 = keyboard (DirectInput scan code), 1 = mouse (button 0-7; wheel 8 = up and 9 = down per
+  `getKeybindDisplayString` 0x4072bd), 2 = joystick (button). Slot 2 is tested only when the joystick is enabled
+  (this+0x18f0; `keybindTest`). The registry DWORD packs bytes high to low: slot 1 device+1, slot 1 code+1, slot 2
+  device+1, slot 2 code+1 (0 = unset); `loadKeybind` 0x407650 undoes it. [settled; r50_ui §5]
+- Defaults (`resetControls` 0x4073b0), DirectInput scan codes in hex: Forward 11 (W), Back 1F (S), SlideLeft 1E (A),
+  SlideRight 20 (D), Use mouse button 0, Activate 39 (Space), Ready Item 21 (F), Ready Magic 13 (R), Crouch/Sneak 1D (left
+  Ctrl), Run 2A (left Shift), Always Run 3A (Caps Lock), Auto Run 10 (Q), Jump 12 (E), Next Weapon 1B (]), Prev Weapon 1A
+  ([), Next Spell 0D (=), Prev Spell 0C (-), Toggle POV 0F (Tab), Menu Mode mouse button 1, Journal 24 (J), Rest 14 (T),
+  Quick Menu 3B (F1), Quick1..Quick9 02..0A (1..9), Quick10 0B (0), QuickSave 3F (F5), QuickLoad 43 (F9). Joystick slot 2
+  defaults: button 1 Use, 0 Activate, 2 Ready Item, 3 Ready Magic, 4 Crouch, 5 Run, 6 Jump, 9 Toggle POV, 7 Journal,
+  8 Rest. [settled; r50_ui §5]
+  App (as of r52): the registry reader (Windows only, or a .reg export) is not written; Play uses these defaults.
+
+### 13.2 Other registry settings
+
+- `writeRegistrySettings` 0x4293a0 saves the other settings in the same key: Screen X / Y, Render Distance, Master /
+  Voice / Effect / Footsteps / Media Volume, 3D Sound Quality, Shadows, Use Best Attack, Quick Save Rest, Help Delay, HUD
+  Style, Menu Alpha, Mouse Flip Y, Cursor Off, AIDistance, Difficulty, Subtitles, Mouse Sensitivity, Horizontal
+  Sensitivity. OpenMW and a clean Morrowind.ini carry none of it. [settled; r50_ui §5]
+
+### 13.3 Mouse look
+
+- Sensitivity: the world controller's +0xec (horizontal, registry "Horizontal Sensitivity") and +0xe8 (vertical, registry
+  "Mouse Sensitivity"). Both start at 0.002 (constructor 0x40dcbc; a horizontal 0 from the registry becomes 0.002,
+  0x428e68). The player controller (0x568910) takes the DirectInput counts as they are (0x406a50) and turns by
+  radians = counts x sensitivity, with no frame time and no other factor on the mouse path; flip Y (`Mouse Flip Y` byte)
+  negates the vertical counts. The turn keys add counts of frame time x vertical sensitivity x 50000.
+  [corrected; r52_misc §10 over r50_ui §5 (units and defaults untraced, L; a 1.0 scale assumed)]
+- The INI `[General]` also has `Flip Control Y`. [settled; r50_ui §5]
+
+### 13.4 Retail Morrowind.ini values that bear on this topic
+
+- The retail INI keeps 32 exterior and 10 interior cells cached (the exe's defaults are 25 and 5: 0x48377c, 0x48378f) and
+  sets PC Footstep Volume to 0.7. [settled; r58_open §31] Its `[Movies]` and `[PreLoad]`: 12.5, 12.6.
+
+Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)

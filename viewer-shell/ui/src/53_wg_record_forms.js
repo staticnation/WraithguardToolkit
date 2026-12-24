@@ -32,7 +32,7 @@ const WgForms={
      The art file (mesh) and inventory image (icon) are drawn by the form itself, with
      their pictures, when the record has them. */
   PERSIST:{flag:'flags', name:'PERSISTENT', label:'References persist'},
-  /* An NPC's or creature's form calls the same PERSISTENT flag "Corpses Persist" (`cs-ghidra/r24.md` 1: the CS's
+  /* An NPC's or creature's form calls the same PERSISTENT flag "Corpses Persist" (`cs-ghidra/archive/r24.md` 1: the CS's
      checkbox 0x693 has the one id and one flag, and a different caption on those two forms). */
   PERSIST_ACTOR:{flag:'flags', name:'PERSISTENT', label:'Corpses persist',
     tip:'The record\'s Persistent flag (flags: PERSISTENT), which the Construction Set calls Corpses Persist on an NPC or creature: the body it leaves is kept in the world, not cleaned up'},
@@ -43,7 +43,7 @@ const WgForms={
   EFFECT_ATTRIBUTES:['None','Strength','Intelligence','Willpower','Agility','Speed','Endurance','Personality','Luck'],
   EFFECT_SKILLS:['None','Acrobatics','Alchemy','Alteration','Armorer','Athletics','Axe','Block','BluntWeapon','Conjuration','Destruction','Enchant','HandToHand',
     'HeavyArmor','Illusion','LightArmor','LongBlade','Marksman','MediumArmor','Mercantile','Mysticism','Restoration','Security','ShortBlade','Sneak','Spear','Speechcraft','Unarmored'],
-  /* An effect row's columns in the CS's order (`r24.md` 1): a spell's and an enchantment's are Range, Attribute/Skill,
+  /* An effect row's columns in the CS's order (`cs-ghidra/archive/r24.md` 1): a spell's and an enchantment's are Range, Attribute/Skill,
      Effect, Area, Duration, Min, Max; a potion's are Effect, Attribute/Skill, Duration and one Magnitude. */
   EFFECT_COLS:{
     SPEL:[['range','Range','range'],['attribute','Attribute','attribute'],['skill','Skill','skill'],['magic_effect','Effect','text'],['area','Area','num'],['duration','Duration','num'],['min_magnitude','Min','num'],['max_magnitude','Max','num']],
@@ -60,7 +60,7 @@ const WgForms={
     'data.enchant_type':'Cast type', 'data.max_charge':'Charge amount', head:'Head', hair:'Hair', 'data.soul':'Soul',
     'ai_data.fight':'Fight', 'ai_data.flee':'Flee', 'ai_data.alarm':'Alarm', 'ai_data.hello':'Hello'},
 
-  /** The AI section of an NPC's and a creature's form (`cs-ghidra/r24.md` 1b): the numbers of the CS's AI Data dialog
+  /** The AI section of an NPC's and a creature's form (`cs-ghidra/archive/r24.md` 1b): the numbers of the CS's AI Data dialog
    *  (gold is its Barter gold), its services and barter boxes, then the AI packages and the travel destinations as rows
    *  here, where the CS opens a dialog for each. */
   AI:{ai:true, data:['ai_data.fight','ai_data.flee','ai_data.alarm','ai_data.hello','data.gold'], services:'ai_data.services',
@@ -104,7 +104,7 @@ const WgForms={
     ['LeftForearm','Left forearm'],['RightUpperArm','Right upper arm'],['LeftUpperArm','Left upper arm'],['RightFoot','Right foot'],['LeftFoot','Left foot'],
     ['RightAnkle','Right ankle'],['LeftAnkle','Left ankle'],['RightKnee','Right knee'],['LeftKnee','Left knee'],['RightUpperLeg','Right upper leg'],
     ['LeftUpperLeg','Left upper leg'],['RightPauldron','Right pauldron'],['LeftPauldron','Left pauldron'],['Weapon','Weapon'],['Tail','Tail']],
-  /** How many biped rows the Construction Set's armor dialog holds (7 combos a column, `r24.md` 1; assumed for clothing). A
+  /** How many biped rows the Construction Set's armor dialog holds (7 combos a column, `cs-ghidra/archive/r24.md` 1; assumed for clothing). A
    *  record with more is shown whole, the Add box just stops. */
   BIPED_MAX:7,
 
@@ -660,7 +660,7 @@ const WgForms={
 
   /** The Construction Set's damage pair: a minimum is 0 or more, a maximum 1 or more; a minimum typed above
    *  the maximum raises the maximum to it, a maximum typed below the minimum lowers the minimum to it
-   *  (`cs-ghidra/r18.md` 3). `edited` is 'min' or 'max', the box just typed in. */
+   *  (`cs-ghidra/archive/r18.md` 3). `edited` is 'min' or 'max', the box just typed in. */
   coupleDamage(min, max, edited){
     if(!Number.isFinite(min) || !Number.isFinite(max)) return {min, max};
     let lo=Math.max(min, 0), hi=Math.max(max, 1);
@@ -672,7 +672,7 @@ const WgForms={
   /** The default picture the game draws for an icon it cannot find (or an empty one). */
   DEFAULT_ICON:'Default Icon.tga',
   /** Draws an icon into `img`: the file under `Icons\`, or `Icons\Default Icon.tga` when it is empty or
-   *  not found, as the game's icon loader does (`cs-ghidra/r19.md` 1). */
+   *  not found, as the game's icon loader does (`cs-ghidra/archive/r19.md` 1). */
   async showIcon(img, name){
     img.dataset.icon=name||'';   // drawn again from it when the folder of replacement icons changes (`setIconDir`)
     const thumb=async n=>{ try{ const t=n? await loadTexture('icons\\'+n) : null; return t && t.thumb? t.thumb : null; }catch(_){ return null; } };

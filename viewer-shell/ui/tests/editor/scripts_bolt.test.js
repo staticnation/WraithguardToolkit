@@ -1,4 +1,4 @@
-/* A Cast's bolt (cs-ghidra/r30.md 1; 73_wg_scripts.js `launchBolt`, `boltsFrame`, `endBolt`): a Cast with a Target-range
+/* A Cast's bolt (cs-ghidra/archive/r30.md 1; 73_wg_scripts.js `launchBolt`, `boltsFrame`, `endBolt`): a Cast with a Target-range
    effect launches a bolt that flies on the Preview's clock and lands the effect on whoever it meets - the target it was
    aimed at, an actor in the way, nobody when the target moved or the ground is in the way - while the Self and Touch
    effects land at the release, and the bolt is drawn as lines in the viewport. */
@@ -108,7 +108,7 @@ module.exports = async (t) => {
   t.ok(/the bolt hit the ground without hitting the player or anyone/.test(logged[logged.length - 1]), 'logged: ' + logged[logged.length - 1]);
   cam.tz = 116;
 
-  // ---- 4b. The water's surface stops it, and the spell goes off there (r58_open.md 16).
+  // ---- 4b. The water's surface stops it, and the spell goes off there (cs-ghidra/archive/r58_open.md 16).
   {
     const G0 = ctx.App.R.groundZ;
     ctx.App.R.groundZ = () => -1000; ctx.App.R.water = { z: 10 }; cam.tz = 116 - 300;
@@ -232,7 +232,7 @@ module.exports = async (t) => {
   t.ok(asked.length === 1 && asked[0].objects.length === 0, 'a bolt object is not sent as something to hit');
   S.clearBolts();
 
-  // ---- Where it starts (r37.md 1): an actor's chest (0.7 of its height) half a body ahead along its facing; a caster that
+  // ---- Where it starts (cs-ghidra/archive/r37.md 1): an actor's chest (0.7 of its height) half a body ahead along its facing; a caster that
   // is no actor (an activator) its own origin, no offset.
   S.placed.push({ id: 'Altar', key: 'a1', pos: [1000, 0, 300], rot: [0, 0, 0] });
   S.placed.push({ id: 'porter', key: 'n9', pos: [0, 2000, 0], rot: [0, 0, Math.PI / 2] });

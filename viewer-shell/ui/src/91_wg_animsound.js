@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: the sounds an actor's animation plays - its footsteps and the rest - from
-   the text keys of the group it is playing, as Morrowind.exe has them (cs-ghidra/r24.md
+   the text keys of the group it is playing, as Morrowind.exe has them (cs-ghidra/archive/r24.md
    section 3c: `ParseAnimationTextKeys`, `PlayAnimationSoundEvent`):
 
    - `Sound: <id>[, volume[, pitch]]` plays that sound record; `SoundGen: <name>`, the names
@@ -14,7 +14,7 @@
      `[time from the group's start, "sound", id, volume, pitch]` or `[time, "gen", type]`.
      73_wg_scripts.js keeps them on each play (`keys`) and calls `frame` every frame.
 
-   An NPC's steps are chosen as the game does (r16.md): the Water pair when its feet are in the
+   An NPC's steps are chosen as the game does (cs-ghidra/archive/r16.md): the Water pair when its feet are in the
    water the Preview draws (the water level above its z), else by the class of its boots (the
    engine sends the first Boots armor the NPC carries: the game's own pick is not known): Light,
    Medium or Heavy, and the Bare pair with none. Not as the game: the pitch is not applied. The first-person
@@ -75,7 +75,7 @@ const WgAnimSound={
     const type=key[2]|0;
     if(npc){
       // An NPC or the player: Left and Right its boots', SwimLeft and SwimRight the default generator's; Moan, Roar,
-      // Scream and Land are silent (cs-ghidra/r58_open.md 27).
+      // Scream and Land are silent (cs-ghidra/archive/r58_open.md 27).
       if(type===2 || type===3){ const s=gens && gens[type]; return s? {id:s, vol:1, foot:true} : null; }
       if(type>1) return null;
       return {id:this.feet(o && o.boots, o && o.wading)[type], vol:1, foot:true};

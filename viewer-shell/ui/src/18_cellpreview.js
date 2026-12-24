@@ -20,7 +20,7 @@ const CORPSE_SLAB='__corpse_slab';
  *  followed by the NPC's id. */
 const NPC_MESH_PREFIX='__npc/';
 /** Wraithguard: whether the game's NPCs have a torch out at this hour in the weather on screen, out of doors or in a
- *  room flagged to behave like an exterior (cs-ghidra/r30.md 5): the hour is before 6:00 or after 20:00 and the
+ *  room flagged to behave like an exterior (cs-ghidra/archive/r30.md 5): the hour is before 6:00 or after 20:00 and the
  *  weather's ambient colour sums to under 0.6 (1.2 after 20:00). The game thins 20:00-20:15 with a per-call chance (10%
  *  rising to 90%); an NPC here is either dressed or not, so the ramp is a threshold at 20:00. With no weather data the
  *  hours alone decide. */
@@ -41,7 +41,7 @@ function roomAmbientSum(cells){
   const a=room.ambi && room.ambi.ambient;
   return Array.isArray(a)? ((+a[0]||0)+(+a[1]||0)+(+a[2]||0))/255 : 1.05;
 }
-/** The game's NPCs hold the first light in their inventory (carriable or not in the unpatched game, r33.md) when it is dark (r30.md 5): in a room, at any hour,
+/** The game's NPCs hold the first light in their inventory (carriable or not in the unpatched game, cs-ghidra/archive/r33.md) when it is dark (cs-ghidra/archive/r30.md 5): in a room, at any hour,
  *  once its ambient colour sums to under 0.8 (`roomAmbientSum`); out of doors by `npcNightHour`. */
 function npcTorchOut(roomSum){ return roomSum==null? npcNightHour() : npcDarkSum(roomSum, 0.8); }
 /** Night falls or breaks, or the weather changes the light: the NPCs take out or put away their torches, which is a
@@ -2730,7 +2730,7 @@ function adjacentSetting(v){
   return v===true? 1 : (v===false? 0 : Math.max(0, Math.min(3, (+v)||0)));
 }
 
-/** Wraithguard: the game's exterior streaming (cs-ghidra/r44_cells.md 1 and 5; 0x486620, run every frame).
+/** Wraithguard: the game's exterior streaming (cs-ghidra/archive/r44_cells.md 1 and 5; 0x486620, run every frame).
  *  The game keeps a fixed 3x3 about a centre cell, loaded and drawn. The centre moves only once the player is 1024 units
  *  into a neighbour (|pos - centre*8192 - 4096| >= 5120 on either axis), to floor(pos/8192). Within 2048 units of the
  *  centre cell's border (|local| > 2048) the ring mask asks for the 5x5's outer cells on that side: south, north, west,
@@ -3092,9 +3092,9 @@ function previewDrawWeapon(key, on){
 }
 
 /** Wraithguard: an NPC's eye blink (Morrowind.exe FUN_00470780, run at the end of every actor's animation update;
- *  cs-ghidra/r44_anim.md 1g). The game drives the face's blink morph by a clock of its own: the open eye is held for
+ *  cs-ghidra/archive/r44_anim.md 1g). The game drives the face's blink morph by a clock of its own: the open eye is held for
  *  a random pause, rand % 300 x 0.01 + 2.0 seconds (2.0 to 4.99), then the blink plays through, and the clock goes
- *  back to the open eye for the next pause (r48_harmful.md 3: the function is MWSE's animateLipsync; +0x2e8 is the head
+ *  back to the open eye for the next pause (cs-ghidra/archive/r48_harmful.md 3: the function is MWSE's animateLipsync; +0x2e8 is the head
  *  geometry, +0x2ec the lipsync level, +0x2f0 the countdown to the next blink, +0x2f4 the head morph's clock, +0x2f8 and
  *  +0x2fc the talk morph's start and end, +0x300 and +0x304 the blink's start and end; the open eye is +0x2f8). The game's
  *  blink runs the clock from +0x300 to +0x304, those two times were not tied to the controller's keys: here the open eye
@@ -3123,7 +3123,7 @@ const WgBlink={
   },
 };
 
-/** Wraithguard: an actor's animation groups switched in place (cs-ghidra/r37.md 5). Every group used
+/** Wraithguard: an actor's animation groups switched in place (cs-ghidra/archive/r37.md 5). Every group used
  *  to be a mesh of its own built by the engine - a walk, a run, a script's group, each rate of each -
  *  seconds each, so a town's actors waited for theirs, or glided in their idle. The renderer needs
  *  none of that: it poses every bone here from each animated link's keys and clock (`animNodeAt`,
@@ -3137,7 +3137,7 @@ const WgAnimPool={
   /** The groups kept: what the AI plays, the idles a wanderer picks, the moves around them, and a fight's: the stance
    *  idles and moves of a drawn weapon (suffix hh, 1h, 2c, 2w), the weapon groups (each with its equip, attacks and
    *  follow-throughs, played by their text keys), the shield and the torch, the hits, knockdowns and deaths (the exe's
-   *  group table, cs-ghidra/r38.md 2). */
+   *  group table, cs-ghidra/archive/r38.md 2). */
   GROUPS:(()=>{
     const moves=['WalkForward','WalkBack','WalkLeft','WalkRight','RunForward','RunBack','RunLeft','RunRight','TurnLeft','TurnRight','SneakForward'];
     const out=['Idle','Idle2','Idle3','Idle4','Idle5','Idle6','Idle7','Idle8','Idle9','Idlehh','Idle1h','Idle2c','Idle2w','IdleSneak','IdleSwim','IdleSpell','IdleCrossbow',

@@ -1,4 +1,4 @@
-/* Play's dialogue window (src/95_wg_play_talk.js, cs-ghidra/r52_dialogue.md): the greeting with its result run at once
+/* Play's dialogue window (src/95_wg_play_talk.js, cs-ghidra/archive/r52_dialogue.md): the greeting with its result run at once
    (a journal notice, a topic added, links teaching their topics), the topic list the player knows, Choice and Goodbye,
    ModDisposition held to 0..100, menu mode holding the world still, the guard's arrest ending in jail (the days, a skill a
    day, the prison marker's door), PayFine keeping the bounty, voice lines picked with `voice`, and lip sync's level. */
@@ -143,6 +143,30 @@ module.exports = async (t) => {
     t.ok(T.fill('^PCName presses %ActionActivate, %mycount at %myrate; 50% of %nothing') === 'Ilen presses Space, 4 at 2.5; 50% of %nothing', 'a message box, a key, globals: ' + T.fill('^PCName presses %ActionActivate, %mycount at %myrate; 50% of %nothing'));
     t.ok(T.fill('%Name %Rank', null) === 'Ilen %', 'in a book the player is the one named, with no rank: ' + T.fill('%Name %Rank', null));
     T.who = keep; w.WgMenus = menus; P.factions = was;
+  }
+
+  // ---- the player's factions reach the engine: joined with the rank, expelled, the reputation in each, and the sheet that
+  // Rank Requirement compares.
+  {
+    const was = [P.factions, P.facOut, P.facRep];
+    P.factions = new w.Map([['fighters guild', 2], ['mages guild', 0]]); P.facOut = new w.Set(['mages guild']); P.facRep = new w.Map([['fighters guild', 15], ['thieves guild', 3]]);
+    const st = T.stateFor(null);
+    t.ok(J(st.factions) === J({ 'fighters guild': 2, 'mages guild': 0 }) && st.pcFaction === '' && J(st.expelled) === J(['mages guild']), 'joined and expelled: ' + J([st.factions, st.expelled]));
+    t.ok(J(st.factionReputation) === J({ 'fighters guild': 15, 'thieves guild': 3 }), 'the reputation in each faction: ' + J(st.factionReputation));
+    t.ok(st.game.baseAttributes.length === 8 && st.game.baseSkills.length === 27, 'the sheet for Rank Requirement');
+    P.factions = new w.Map(); P.facOut = new w.Set(); P.facRep = new w.Map();
+    t.ok(T.stateFor(null).pcFaction === '-' && J(T.stateFor(null).expelled) === '[]', 'in no faction');
+    [P.factions, P.facOut, P.facRep] = was;
+  }
+
+  // ---- a game started: the topics another game learned go (a new game knows none until a link or AddTopic teaches one).
+  {
+    S.topics.clear();
+    T.learn('Old Topic');
+    T.forget();
+    t.ok(!T.known().has('old topic') && w.localStorage.getItem('wgPlayTopics') === null, 'the list starts empty');
+    T.learn('latest rumors');
+    t.ok(T.known().has('latest rumors') && J(JSON.parse(w.localStorage.getItem('wgPlayTopics'))) === J(['latest rumors']), 'and learns again');
   }
 
   // ---- voice lines: one pick with `voice`, the result run, refused when it cannot speak.

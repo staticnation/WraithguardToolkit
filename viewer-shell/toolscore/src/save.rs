@@ -1241,7 +1241,7 @@ pub struct GameState {
     /// The player's bounty (the game's crime level: GetPCCrimeLevel): the NPC stats' `BOUN` in `PLAY`, 0 when absent.
     pub bounty: i32,
     /// The player's flag word of a Morrowind save (`PCDT`'s `PNAM`); `None` from an OpenMW save, which has none.
-    /// Bit 0x400 is the guards' bounty-suspended byte (`cs-ghidra/r48_crimes.md` 8.3).
+    /// Bit 0x400 is the guards' bounty-suspended byte (`cs-ghidra/archive/r48_crimes.md` 8.3).
     pub pc_flags: Option<u32>,
     /// What the player has equipped, by item id, in the inventory's order (a Morrowind save's
     /// `WIDX` list); empty from an OpenMW save, whose equipped slots are not read yet.

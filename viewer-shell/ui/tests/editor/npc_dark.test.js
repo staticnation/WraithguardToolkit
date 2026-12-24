@@ -1,4 +1,4 @@
-/* When the game's NPCs have a torch out (cs-ghidra/r30.md 5; src/18_cellpreview.js `npcNightHour`, `roomAmbientSum`,
+/* When the game's NPCs have a torch out (cs-ghidra/archive/r30.md 5; src/18_cellpreview.js `npcNightHour`, `roomAmbientSum`,
    `npcTorchOut`, `npcFlags`): in a room whenever its ambient colour sums to under 0.8, at any hour; out of doors before
    6:00 or after 20:00 with the weather's ambient under 0.6 (1.2 after 20:00); the 20:00-20:15 ramp is a threshold. */
 'use strict';

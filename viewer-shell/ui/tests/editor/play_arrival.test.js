@@ -81,7 +81,7 @@ module.exports = async (t) => {
   wall = 1e9; P.camStep();
   t.ok(ctx.WgPlayBody.matrix({first:false})[0] === 1, 'and there again once the camera is out');
 
-  // Mark, Recall and the Interventions (cs-ghidra/r67_teleports.md).
+  // Mark, Recall and the Interventions (cs-ghidra/archive/r67_teleports.md).
   vm.runInContext('var WgChargen={off:new Set()};WgScripts.say=()=>{};WgScripts.rotOf=()=>[0,0,2];WgScripts.posOf=()=>[11,12,13];', ctx);
   const went = [], said = [], asked = [], call = ctx.Engine.call;
   P.goDoor = async (d, def, party) => { went.push([d, party]); return true; }; P.say = m => said.push(m);

@@ -1,4 +1,4 @@
-//! The animation file beside a mesh, by the game's rule (`cs-ghidra/r26.md` 7): the path
+//! The animation file beside a mesh, by the game's rule (`cs-ghidra/archive/r26.md` 7): the path
 //! builder puts an X before the file name, so `Meshes\<dir>\X<name>.NIF` walks by
 //! `Meshes\<dir>\X<name>.KF`. `kf_beside` is handed the X mesh's path (`x_twin` makes it)
 //! and reads the `.kf` with the same stem, whatever the case.

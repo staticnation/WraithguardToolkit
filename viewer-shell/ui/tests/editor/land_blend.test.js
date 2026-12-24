@@ -1,4 +1,4 @@
-/* How land textures meet (06_wg_landblend.js; cs-ghidra/r56_land_blend.md): the neighbor a square
+/* How land textures meet (06_wg_landblend.js; cs-ghidra/archive/r56_land_blend.md): the neighbor a square
    takes and its 25 vertex alphas as Morrowind.exe and the Construction Set work them out, cell
    borders, OpenMW's mix, and the Preview's switch between them. */
 'use strict';
