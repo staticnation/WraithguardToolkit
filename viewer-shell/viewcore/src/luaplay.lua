@@ -366,7 +366,7 @@ do
       __index = function(_, f)
         local row = d.at ~= nil and copyRow(d.owner, d.id, d.at)
         if row then
-          if f == 'condition' then if row[3] ~= nil then return tonumber(row[3]) end return nil end
+          if f == 'condition' then return tonumber(row[3]) end
           if f == 'enchantmentCharge' then return tonumber(row[4]) end
         end
         if f == 'condition' then local c = d.owner == 'player' and (S.play.cond or {})[d.id] return c or d.lua.condition or tonumber(r.health) end
@@ -403,7 +403,7 @@ local function getEquipment(_, o, slot)
     if carried(k, e[2]) > 0 or k ~= 'player' then
       -- Of a kind whose copies differ, the row worn.
       local h
-      for _, r in ipairs(rowsOf(k, e[2]) or {}) do if #r >= 5 and r[5] == 1 then h = itemOf(k, e[2], r[1]) break end end
+      for _, r in ipairs(rowsOf(k, e[2]) or {}) do if r[5] == 1 then h = itemOf(k, e[2], r[1]) break end end
       out[e[1]] = h or itemOf(k, e[2])
     end
   end
@@ -416,7 +416,7 @@ over(ACTORS, 'hasEquipped', function(_, o, item)
   local id = idOf(item)
   -- A row of copies not worn is not equipped, though its kind is.
   local d = type(item) == 'table' and S.inv[keyOf(item)]
-  if d and d.at ~= nil then local r = copyRow(d.owner, d.id, d.at) if r and r[5] ~= nil then return r[5] == 1 end end
+  if d and d.at ~= nil then local r = copyRow(d.owner, d.id, d.at) if r then return r[5] == 1 end end
   for _, e in ipairs(wornOf(o)) do if e[2] == id then return true end end
   return false
 end)
