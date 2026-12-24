@@ -315,7 +315,7 @@ const WgPlay={
     // Put back by a reset of the Scripts since: it is where it was placed again.
     if(d && Math.abs(S.rotOf(d.t)[2]-(d.base+d.a))>1e-3) d=null;
     if(!d){
-      const t={key:o.refKey, id:o.id};
+      const t={key:o.refKey, id:o.id, _ref:{lock:o.lock}};
       d={t, def:o.doorDef||{}, base:S.rotOf(t)[2], a:0, dir:0};
       this._doors.set(o.refKey, d);
     }
@@ -369,7 +369,7 @@ const WgPlay={
     if(!this.opensDoors(A)) return false;
     for(const o of picks){
       if(!o || !o.doorDef || o.door || !o.refKey || S.disabled.has(o.refKey)) continue;
-      const t={key:o.refKey, id:o.id}, q=S.posOf(t); if(Math.hypot(q[0]-p[0], q[1]-p[1])>this.DOOR_NEAR) continue;
+      const t={key:o.refKey, id:o.id, _ref:{lock:o.lock}}, q=S.posOf(t); if(Math.hypot(q[0]-p[0], q[1]-p[1])>this.DOOR_NEAR) continue;
       const d=this._doors.get(o.refKey) || {t, base:S.rotOf(t)[2], a:0, dir:0}, box=this.doorBox(d);
       if(!box || d.dir>0) continue;
       if(!this.DOOR_AHEAD.some(k=>this.doorGap(d, [p[0]+fx*k, p[1]+fy*k, p[2]], d.a, box)<this.DOOR_BODY)) continue;

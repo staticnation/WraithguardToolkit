@@ -149,7 +149,7 @@ const WgPlayCraft={
   LOOKS:[[5, 'Bargain'], [15, 'Cheap'], [35, 'Fresh'], [80, 'Standard'], [175, 'Quality'], [Infinity, 'Exclusive']],
   look(value){
     const g=(this.LOOKS.find(([top])=>value<=top)||this.LOOKS[0])[1];
-    return {icon:'m\\Tx_potion_'+g.toLowerCase()+'_01.tga', model:'m\\Misc_Potion_'+g+'_01.nif'};
+    return {icon:'m\\tx_potion_'+g.toLowerCase()+'_01.tga', model:'m\\Misc_Potion_'+g+'_01.nif'};
   },
   /** The potion's record: one made before with the same name, numbers and effects is used again, so the two stack. */
   potionRecord(name, p){

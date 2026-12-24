@@ -604,7 +604,7 @@ const WgScripts={
     if(t && this.locks.has(t.key)){ const v=this.locks.get(t.key); return {locked:v>0, level:Math.abs(v), data:true}; }
     return l? {locked:!!l.locked, level:Math.abs(l.level|0), data:true} : {locked:false, level:0, data:false};
   },
-  unlockRef(t){ this.locks.set(t.key, -this.lockState(t).level); },
+  unlockRef(t){ const lv=this.lockState(t).level; const prev=this.locks.get(t.key); const mag=lv || (typeof prev==='number'? Math.abs(prev) : 0); this.locks.set(t.key, -mag); },
   /** Whether a menu is up, as MenuMode sees one (r12 row 27): a MessageBox with buttons, or the game's Dialogue window (the Dialogue window's In game tab). */
   menuOpen(){
     if(this.msg) return true;
