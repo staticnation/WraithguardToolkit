@@ -121,6 +121,8 @@ module.exports = async (t) => {
 
   // ---- the quick keys: a slot set, kept with the session; a spell chosen and magic readied, a weapon worn and drawn
   const st = { magic: false, drawn: false }, did = [];
+  // Quick keys read busy state from the player's combat state (A._cb).
+  A._cb = st;
   w.WgPlayFight = { state: () => st, refusal: () => '', toggleMagic() { st.magic = true; did.push('magic'); return true; }, toggle() { st.drawn = !st.drawn; did.push('draw'); return true; } };
   t.ok(Q.set(0, { type: 'magic', kind: 'spell', id: 'Frost' }) && P.session.quick[0].id === 'frost', 'a slot set, kept with the session');
   t.ok(!Q.set(10, { type: 'item', id: 'sword' }) && !Q.set(1, { type: 'thing', id: 'x' }), 'no eleventh slot, nothing that is neither');

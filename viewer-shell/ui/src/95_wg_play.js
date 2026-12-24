@@ -1108,16 +1108,16 @@ const WgPlay={
    *  it is let go, and then stands where it was. The swing starts 140 behind, the wheel takes it from 75 to 500, the mouse
    *  goes round and from half the look height under the look point to the look height over it, and the camera looks at the
    *  player at race height x 100. The player does not turn meanwhile (cs-ghidra/archive/r45_magic.md 4.8); it walks the way it faced. */
-  SWING:{hold:0.25, dist:140, min:75, max:500, look:100, low:-0.5, high:1, wheel:25},
-  _pov:null, _swing:null,
+  // Not `SWING`: that is the door's setting above, and one object cannot hold two keys of a name.
+  POV_SWING:{hold:0.25, dist:140, min:75, max:500, look:100, low:-0.5, high:1, wheel:25},  _pov:null, _swing:null,
   /** For a swing `dist` across: the camera's pitch bounds `lo`..`hi` and the look point's lift over the walking eye `up`. */
   swingBounds(dist){
-    const S=this.SWING, H=this.raceHeight()*S.look, D=dist>0? dist : S.dist;
+    const S=this.POV_SWING, H=this.raceHeight()*S.look, D=dist>0? dist : S.dist;
     return {lo:Math.atan2(S.low*H, D), hi:Math.atan2(S.high*H, D), up:H-this.CAM.eye};
   },
   povDown(){
     if(this._pov) return;
-    this._pov={timer:setTimeout(()=>{ if(this._pov && !this._swing) this.swingStart(); }, this.SWING.hold*1000)};
+    this._pov={timer:setTimeout(()=>{ if(this._pov && !this._swing) this.swingStart(); }, this.POV_SWING.hold*1000)};
   },
   povUp(){
     const p=this._pov; this._pov=null; if(!p) return;
@@ -1127,14 +1127,14 @@ const WgPlay={
   swingStart(){
     const R=typeof App==='object' && App.R; if(!R || !R.cam || !this.on) return false;
     const c=R.cam, first=!(R.thirdDist>0);
-    this._swing={first, az:c.az, el:c.el, dist:this.SWING.dist};
+    this._swing={first, az:c.az, el:c.el, dist:this.POV_SWING.dist};
     R.walkAz=c.az;                       // the player keeps its heading (06_gl.js `_walkStep`, 73_wg_scripts.js `rotOf`)
-    if(first) this.third(true, this.SWING.dist);
+    if(first) this.third(true, this.POV_SWING.dist);
     c.el=0;
     this._wheel=e=>{
       if(!this._swing || !e.deltaY) return;
       e.preventDefault();
-      const S=this.SWING; this._swing.dist=Math.max(S.min, Math.min(S.max, this._swing.dist+Math.sign(e.deltaY)*S.wheel));
+      const S=this.POV_SWING; this._swing.dist=Math.max(S.min, Math.min(S.max, this._swing.dist+Math.sign(e.deltaY)*S.wheel));
     };
     window.addEventListener('wheel', this._wheel, {passive:false, capture:true});
     this.camStep();
