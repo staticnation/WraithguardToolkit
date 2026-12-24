@@ -276,7 +276,7 @@ mod video_tests {
     impl Bits {
         fn put(&mut self, value: u32, n: u32) {
             for i in 0..n {
-                if self.used % 8 == 0 {
+                if self.used.is_multiple_of(8) {
                     self.bytes.push(0);
                 }
                 let at = self.used / 8;
@@ -302,7 +302,7 @@ mod video_tests {
             for _ in 0..6 {
                 self.put(0, 10);
             }
-            while self.used % 32 != 0 {
+            while !self.used.is_multiple_of(32) {
                 self.put(0, 1);
             }
         }

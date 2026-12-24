@@ -317,7 +317,7 @@ fn cs_axis(code: &str, first: &str, name: &str) -> Vec<String> {
             let at = u[..m.end()].chars().count();
             let skip = chars[at..].iter().take(2).take_while(|c| c.is_whitespace() || matches!(c, ',' | '"')).count();
             let word: String = chars[at + skip..].iter().take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '.')).collect();
-            if !chars.get(at + skip).is_some_and(|c| matches!(c.to_ascii_lowercase(), 'x' | 'y' | 'z')) {
+            if !chars.get(at + skip).is_some_and(|c| matches!(c.to_ascii_lowercase(), 'x'..='z')) {
                 out.push(format!("{} {}: the Construction Set wants an axis, X, Y or Z", m.as_str(), if word.is_empty() { "with no axis" } else { &word }));
             }
         }
@@ -702,7 +702,7 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
         && let Some(axis) = statement_words(code).first().map(|w| w.text.to_lowercase())
-        && matches!(axis.chars().next(), Some('u' | 'v' | 'w'))
+        && matches!(axis.chars().next(), Some('u'..='w'))
     {
         out.push(("info", format!("SetAngle {}: the U, V and W axes come from the Morrowind Code Patch (fix 143); the unpatched game does not turn the object", axis.to_uppercase())));
     }
