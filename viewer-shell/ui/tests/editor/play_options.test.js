@@ -1,0 +1,127 @@
+/* Play's Options window, console and the HUD's new parts (src/95_wg_play_options.js, src/95_wg_play_menus.js `blocked`,
+   src/95_wg_play.js `effects`, `foeBar`; PLAY_PLAN.md P4): Esc opens Options as in the game and Shift+Esc is Play's own,
+   the settings reach the Preview's sliders, the fight and the talk, the console runs a line with the picked reference,
+   Menu Mode does not open under a video, the death panel, a message box or the console, the active-effects row lists
+   what is in force and the target's bar lasts fNPCHealthBarTime then fades over fNPCHealthBarFade. */
+'use strict';
+const { page } = require('./harness');
+
+const DATA = () => ({
+  items: {}, ench: {}, spells: { shield: { id: 'shield', n: 'Shield', type: 1, fx: [[3, -1, -1, 0, 0, 0, 10, 10]] } },
+  effects: { 3: { icon: 's\\tx_s_shield.dds' }, 14: { icon: 's\\tx_s_fire_dmg.dds' } }, races: {}, classes: {}, signs: {}, factions: {},
+  skills: {}, heads: {}, player: {}, gmst: { fnpchealthbartime: 4, fnpchealthbarfade: 2, seffectshield: 'Shield', seffectfiredamage: 'Fire Damage' },
+  effectNames: Object.assign([], { 3: 'sEffectShield', 14: 'sEffectFireDamage' }),
+});
+
+module.exports = async (t) => {
+  const J = JSON.stringify;
+  const { w, d } = page({ modules: ['src/04_dom.js', 'src/95_wg_play_look.js', 'src/95_wg_play_menus.js', 'src/95_wg_play.js', 'src/95_wg_play_options.js'],
+    html: '<div id="vpwrap"></div><input type="range" id="p_sndvol" min="0" max="100" value="80"><input type="range" id="p_sndfx" min="0" max="100" value="70"><input type="range" id="p_musvol" min="0" max="100" value="60">',
+    engine: (c) => (c === 'play_data' ? JSON.stringify(DATA()) : {}) });
+  w.eval(`var VFS={read:async()=>null}; var WgWalk={st:{encumbrance:0}};
+    var WgScripts={actors:new Map(), placed:[], weapons:new Map(), log:[], _logged:new Set(), RETURN:{}, inst:new Map(),
+      actorOf(){ let A=this.actors.get('player'); if(!A){ A={key:'player', attr:[50,50,50,50,50,50,50,50], items:new Map(), equipped:new Set(), spells:new Set(), pcSkills:new Array(27).fill(30), hp:50, max:[50, 20, 100]}; this.actors.set('player', A); } return A; },
+      posOf(){ return [0,0,0]; }, cellOf(){ return ''; }, refByKey(k){ return {key:k}; },
+      parse(src){ const line=src.split('\\n')[1].trim(), m=/^(?:(\\w+)->)?(\\w+)/.exec(line); return {body:[{k:'call', line:2, ref:m[1]? m[1].toLowerCase() : null, fn:m[2].toLowerCase(), args:[], raw:line}]}; },
+      fn(e, ctx){ this._asked={name:e.name, ref:e.ref, self:ctx.self}; return 12.5; },
+      block(list, ctx){ this._ran={fn:list[0].fn, self:ctx.self}; this.log.push({script:ctx.run.script, kind:'do', text:'Enable ('+((ctx.self&&ctx.self.id)||'?')+')'}); return false; }};
+    var WgPlayFight={_d:0, _panel:null, difficulty(){ return this._d; }, setDifficulty(v){ this._d=Math.round(v); }, stuck(){ return false; }, begin(){}};
+    var WgTalk={_subs:false, open:false, subtitles(){ return !!this._subs; }, allTopics(){ return localStorage.getItem('wgTalkAllTopics')==='1'; }};`);
+  w.HTMLCanvasElement.prototype.getContext = () => null;
+  const P = w.WgPlay, M = w.WgMenus, O = w.WgPlayOptions;
+  await M.load();
+  const A = M.player();
+  const sliders = {}; for (const id of ['p_sndvol', 'p_sndfx', 'p_musvol']) { const e = d.getElementById(id); e.oninput = () => { sliders[id] = +e.value; }; }
+
+  // In the assembled page: after the quick keys, before 11_events.js.
+  const order = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'ORDER'), 'utf8').split(/\r?\n/).map(l => l.trim());
+  t.ok(order.indexOf('95_wg_play_options.js') > order.indexOf('95_wg_play_quick.js') && order.indexOf('95_wg_play_options.js') < order.indexOf('11_events.js'), 'assembled after the quick keys, before 11_events.js');
+
+  // ---- what may open: nothing outside a started Play
+  P.on = true; P.session = { started: true }; P._alwaysRun = false; P._held = { alwaysRun: false };
+  t.ok(O.free(), 'Play running with nothing up: free');
+  P.session.started = false; t.ok(!O.free() && !O.show(), 'before the start: no Options'); P.session.started = true;
+
+  // ---- Menu Mode under something else (duet_plans/REVIEW.md 17)
+  t.ok(M.blocked() === '', 'nothing in the way');
+  w.WgVideo = { _cur: {} };
+  t.ok(M.blocked() === 'video' && (await M.show()) === false && !M.open, 'no Menu Mode under a video');
+  w.WgVideo._cur = null;
+  w.WgPlayFight._panel = {};
+  t.ok(M.blocked() === 'death' && (await M.toggle()) === false && !M.open, 'none beside the death panel');
+  w.WgPlayFight._panel = null;
+  M._msg = { text: 'Hi', buttons: ['Ok'] };
+  t.ok(M.blocked() === 'message' && (await M.show()) === false, 'none under a script\'s message box');
+  M.open = true; t.ok((await M.toggle()) === true && M.open, 'and its key does not shut Menu Mode under one either');
+  M.open = false; M._msg = null;
+  const tm = d.createElement('div'); tm.id = 'wgTalkMsg'; d.body.appendChild(tm);
+  t.ok(M.blocked() === 'message', 'nor under the dialogue\'s message'); tm.remove();
+
+  // ---- Options: the settings
+  const v = O.values();
+  t.ok(v.master === 80 && v.effects === 70 && v.music === 60, 'the volumes are the Preview\'s sliders: ' + J(v));
+  t.ok(O.set('effects', 35) && sliders.p_sndfx === 35 && O.values().effects === 35, 'a volume moved here moves the Preview\'s slider');
+  t.ok(O.set('master', 140) && O.values().master === 100, 'kept to 0..100');
+  t.ok(O.set('difficulty', -250) && w.WgPlayFight.difficulty() === -100, 'the fight\'s difficulty, kept to -100..100');
+  t.ok(O.set('alwaysRun', true) && P._alwaysRun && P._held.alwaysRun, 'Always Run, as its key turns it');
+  t.ok(O.set('subtitles', true) && w.WgTalk.subtitles(), 'Subtitles for the session');
+  t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
+  t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
+
+  // ---- Esc: Options as in the game, Shift+Esc Play's own
+  O.begin();
+  const key = (code, more) => { const e = new w.KeyboardEvent('keydown', Object.assign({ code, bubbles: true, cancelable: true }, more || {})); w.dispatchEvent(e); return e; };
+  key('Escape', { shiftKey: true });
+  t.ok(!O.shown(), 'Shift+Esc opens nothing here (it lets the mouse go)');
+  key('Escape');
+  t.ok(O.shown() && M.holds(), 'Esc opens Options, and the world holds');
+  const box = d.querySelector('[data-dlg=MenuPrefs]');
+  t.ok(box && box.querySelector('[data-opt=difficulty]') && box.querySelector('[data-opt=alwaysRun]').checked, 'its rows show what is set');
+  t.ok(M.blocked() === 'options' && !(await M.show()), 'Menu Mode does not open over it');
+  key('Escape');
+  t.ok(!O.shown(), 'Esc again closes it');
+  M.open = true; const e1 = key('Escape'); M.open = false;
+  t.ok(!O.shown() || e1.defaultPrevented, 'an Esc a window took opens no Options');
+  O.close();
+  w.WgVideo._cur = {}; key('Escape'); t.ok(!O.shown(), 'no Options over a video'); w.WgVideo._cur = null;
+
+  // ---- the console
+  key('Backquote');
+  t.ok(O._con && M.holds() && M.blocked() === 'console', 'the key left of 1 opens the console; the world holds and Menu Mode waits');
+  t.ok(!O.show(), 'no Options over the console');
+  let out = O.run('player->GetHealth');
+  t.ok(w.WgScripts._asked.name === 'gethealth' && w.WgScripts._asked.ref === 'player' && out.some(l => l.text === 'player->GetHealth >> 12.5'), 'a function that answers prints its value: ' + J(out));
+  O.pick({ obj: { id: 'Fargoth', refKey: 'r1' } });
+  t.ok(d.querySelector('[data-el=MenuConsole_selected]').textContent === 'Fargoth', 'the picked object is named at the top');
+  out = O.run('Enable');
+  t.ok(w.WgScripts._ran.fn === 'enable' && w.WgScripts._ran.self.key === 'r1' && out.some(l => l.text === 'Enable (Fargoth)'), 'a line runs with the picked object as its reference, and its log line is shown');
+  out = O.run('coc "Balmora"');
+  t.ok(out.length === 1 && /console command Play does not run yet/.test(out[0].text) && out[0].kind === 'error', 'a console-only command says it is not run');
+  t.ok(O.run('   ').length === 0, 'an empty line runs nothing');
+  O.pick(null); t.ok(O._sel === null, 'a click on nothing drops the pick');
+  key('Backquote');
+  t.ok(!O._con && !M.holds(), 'the same key closes it');
+
+  // ---- the HUD: the active-effects row
+  A._mg = [{ e: 14 }];
+  A.spells = new Set(['shield']);
+  const fx = P.effects(A);
+  t.ok(J(fx.map(x => x.id).sort()) === '[14,3]' && fx.find(x => x.id === 3).icon === 'icons/s\\tx_s_shield.dds' && fx.find(x => x.id === 14).name === 'Fire Damage',
+    'what is cast on the player and its abilities\' effects, with their icons and names: ' + J(fx));
+  t.ok(J(P.effects(null)) === '[]', 'no player, no row');
+
+  // ---- the HUD: the target's health bar
+  const B = { key: 'r1', hp: 25, max: [100, 0, 0] };
+  P.noteFoe(B);
+  const at = P._foe.at;
+  let b = P.foeBar(at + 1000);
+  t.ok(b && b.frac === 0.25 && b.alpha === 1, 'struck: its health shows in full for fNPCHealthBarTime: ' + J(b));
+  b = P.foeBar(at + 5000);
+  t.ok(b && Math.abs(b.alpha - 0.5) < 1e-9, 'then fades over fNPCHealthBarFade');
+  t.ok(P.foeBar(at + 6000) === null && P._foe === null, 'and is gone');
+  P.noteFoe(A); t.ok(P._foe === null, 'the player is no target of its own');
+  P.noteFoe(B); B.hp = -3; t.ok(P.foeBar(P._foe.at).frac === 0, 'a dead target\'s bar is empty');
+
+  O.end(); P.on = false;
+  t.ok(!O._con && !O.shown() && !O._kd, 'leaving Play closes both and stops listening');
+};

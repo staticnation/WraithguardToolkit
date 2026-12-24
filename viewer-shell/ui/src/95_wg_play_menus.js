@@ -1038,7 +1038,19 @@ const WgMenus={
   /* ---- Menu Mode --------------------------------------------------------------------------- */
 
   /** Whether a window of Play's is up, so that the world holds still and the body stands. */
-  holds(){ return this.open || this._dlg.length>0 || !!(typeof WgChargen==='object' && WgChargen.menu && !(typeof WgPlay==='object' && WgPlay._left)); },
+  holds(){ return this.open || this._dlg.length>0 || !!(typeof WgPlayOptions==='object' && WgPlayOptions.holds()) || !!(typeof WgChargen==='object' && WgChargen.menu && !(typeof WgPlay==='object' && WgPlay._left)); },
+  /** What keeps Menu Mode from opening or shutting now: a video playing, the death panel, a message box with buttons (a
+   *  script's or the dialogue's), the console, Options. The game takes one menu's input at a time (duet_plans/REVIEW.md 17); a
+   *  string says which, '' for none. */
+  blocked(){
+    if(typeof WgVideo==='object' && WgVideo._cur) return 'video';
+    const seen=id=>{ const el=document.getElementById(id); return !!el && !el.hidden && el.style.display!=='none'; };
+    if((typeof WgPlayFight==='object' && WgPlayFight._panel) || seen('wgPlayDead')) return 'death';
+    if(this._msg || this._dlg.some(x=>x.name==='MenuMessage') || seen('wgTalkMsg')) return 'message';
+    if(typeof WgPlayOptions==='object' && WgPlayOptions._con) return 'console';
+    if(typeof WgPlayOptions==='object' && WgPlayOptions.shown()) return 'options';
+    return '';
+  },
   /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the view
    *  [left, top, width, height]: the Preview's own arrangement, unless Morrowind.ini's [MenuStates] has the player's
    *  (cs-ghidra/archive/r58_menus.md 2). Moved by the title and sized by any edge, as the game's; a double click on the title puts it back.
@@ -1143,6 +1155,7 @@ const WgMenus={
   },
   async show(){
     if(this.open) return true;
+    if(this.blocked()) return false;
     if(typeof WgTalk==='object' && WgTalk.open) return false;
     if(typeof WgChargen==='object' && WgChargen.menu) return false;
     // Not over a load screen: the game keeps Menu Mode shut until the world is drawn.
@@ -1153,7 +1166,7 @@ const WgMenus={
     this.prepare();
     await this.readStates();
     if(this.open) return true;       // asked for twice while the records were read
-    if(loading()) return false;      // a load began while they were read
+    if(loading() || this.blocked()) return false;      // a load, a video or a message began while they were read
     this.open=true; this._seenAt=Infinity;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     this.draw();
@@ -1172,7 +1185,7 @@ const WgMenus={
   /** Whether a press (its event) came before the windows it would shut could be seen, with a moment to see them: a second click
    *  made because nothing had happened yet. It opened them already, and shuts nothing. */
   tooSoon(e){ return this.open && !!e && e.timeStamp<this._seenAt+250; },
-  toggle(){ if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
+  toggle(){ if(this.blocked()) return Promise.resolve(this.open); if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
   draw(){
     if(!this.open) return;
     let root=this._el;

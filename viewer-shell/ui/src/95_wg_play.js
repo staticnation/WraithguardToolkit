@@ -1284,7 +1284,7 @@ const WgPlay={
   walking(){ return !this.running(this._held||{}); },
   /* ---- the mouse -------------------------------------------------------------------------- */
 
-  _lookOff:false,       // the pointer was let go (Esc, another window): a click in the view takes it back
+  _lookOff:false,       // the pointer was let go (Shift+Esc, another window): a click in the view takes it back
   /** A load screen is up: a door's, travel's or a teleport's fade and bar until the player stands, or a new game's or a save's
    *  Splash picture. The game opens no menu over one (Menu Mode, the journal and rest wait for the world). */
   loadingScreen(){
@@ -1329,7 +1329,9 @@ const WgPlay={
       this._lookOff=false; this.syncLook();
       e.preventDefault(); e.stopImmediatePropagation();       // the click that takes the view back is no swing
     };
-    this._lookEsc=e=>{ if(e.code==='Escape' && !e.repeat && this.wantsLook()){ e.preventDefault(); this.letGo(); } };
+    // Shift+Esc lets the mouse go (Static 2026-12-24: "maybe shift esc is better to free mouse, so esc works like the game"):
+    // a plain Esc is the game's, which opens Options (95_wg_play_options.js).
+    this._lookEsc=e=>{ if(e.code==='Escape' && e.shiftKey && !e.repeat && this.wantsLook()){ e.preventDefault(); this.letGo(); } };
     // What the service windows read, asked for ahead once the cell's own load is done with the engine (95_wg_play_services.js).
     setTimeout(()=>{ if(this.on && typeof WgPlaySvc==='object' && WgPlaySvc.ahead) WgPlaySvc.ahead(); }, 8000);
     this._lookBlur=()=>this.letGo();
@@ -1352,6 +1354,7 @@ const WgPlay={
     if(typeof WgPlayFight==='object') WgPlayFight.begin();
     if(typeof WgMenus==='object') WgMenus.begin();
     if(typeof WgQuick==='object') WgQuick.begin();
+    if(typeof WgPlayOptions==='object') WgPlayOptions.begin();
     if(typeof WgChargen==='object') WgChargen.resume();
     // A script's MessageBox still waiting from before Play was left is drawn again.
     if(typeof WgScripts==='object' && WgScripts.msg && WgScripts.drawMsg) WgScripts.drawMsg();
@@ -1368,6 +1371,7 @@ const WgPlay={
     this._kd=this._ku=null;
     if(typeof WgMenus==='object') WgMenus.end();
     if(typeof WgQuick==='object') WgQuick.end();
+    if(typeof WgPlayOptions==='object') WgPlayOptions.end();
     if(typeof WgPlayMap==='object') WgPlayMap.leave();
     if(this._timer){ clearInterval(this._timer); this._timer=0; }
   },
@@ -1483,6 +1487,12 @@ const WgPlay={
 #wgPlayHud .wslot img,#wgPlayHud .mslot img{position:absolute;left:2px;top:2px;width:32px;height:32px}
 #wgPlayHud .sb{position:absolute;bottom:8px;width:36px;height:6px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .sb[hidden],#wgPlayHud .slotname[hidden]{display:none}
+#wgPlayHud .fx{position:absolute;right:79px;bottom:8px;display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px;max-width:40%}
+#wgPlayHud .fx[hidden],#wgPlayHud .fx img[hidden],#wgPlayHud .npc[hidden]{display:none}
+#wgPlayHud .fx img{width:16px;height:16px}
+#wgPlayHud .npc{position:absolute;left:8px;bottom:52px;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .npc i{position:absolute;left:0;top:0;bottom:0}
+#wgPlayHud.foe .sneak{bottom:68px}
 #wgPlayHud .sb i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud .wslot-bar{left:77px}
 #wgPlayHud .mslot-bar{left:117px}
@@ -1516,7 +1526,7 @@ const WgPlay={
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
       f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped'+((f.carry.spells||[]).length? ', '+f.carry.spells.length+' spells, powers and abilities' : '')+'.') : null,
       wgEl('div', {class:'bar'}, typeof WgPlayLua==='object'? wgEl('button', {class:'btn dim', id:'plMods', title:'Which of the load order\'s Lua mods run in Play'}, 'Lua mods') : null, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
-      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. The mouse looks around; Esc lets it go and a click in the view takes it back.'),
+      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. The mouse looks around; Shift+Esc lets it go and a click in the view takes it back. Esc opens Options, and the key left of 1 the console.'),
       wgEl('div', {class:'hint'}, 'Keys: ', wgEl('span', {id:'plKeys'}, this.keyHint())),
       wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
@@ -1574,7 +1584,8 @@ const WgPlay={
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
+    'Options and console: Esc opens Options, as in the game, and Shift+Esc lets the mouse go (Wraithguard\'s own). Its window has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read), and the main menu\'s New, Save, Load, Credits and Exit are not there. The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
@@ -1623,6 +1634,60 @@ const WgPlay={
     this.drawPlace();
     const sn=h.querySelector('.sneak'); if(sn) sn.hidden=!this.sneakHidden();
     this.drawSlots(A);
+    this.drawEffects(A);
+    this.drawFoe();
+  },
+
+  /* ---- the HUD's active-effects row and the target's health bar (cs-ghidra/ui_menus_and_video.md 5) --------------- */
+
+  /** The effects in force on the player, as the magic window's top row has them (95_wg_play_menus.js `inForce`): [{id,
+   *  icon, name}]. */
+  effects(A){
+    const M=typeof WgMenus==='object'? WgMenus : null; if(!A || !M || !M.inForce || !M.D) return [];
+    return M.inForce(A).map(e=>{ const r=M.rec('effects', e)||{}, key=((M.D.effectNames)||[])[e]||'';
+      return {id:e, icon:r.icon? 'icons/'+r.icon : '', name:M.word(key, 'Effect '+e)}; });
+  },
+  /** The row of icons left of the local map box. Its place, the icon size (16) and one icon an effect are a guess after
+   *  OpenMW's HUD (TODO.md: read `ui_buildMultiMenu2` 0x5f3180 for its part). */
+  drawEffects(A){
+    const h=this._hud; if(!h) return;
+    let row=h.querySelector('.fx');
+    if(!row){ row=document.createElement('div'); row.className='fx'; row.dataset.el='MenuMulti_magic_icons'; h.appendChild(row); }
+    const list=this.effects(A), sig=list.map(x=>x.id).join(',');
+    if(row.dataset.sig===sig) return;
+    row.dataset.sig=sig; row.textContent='';
+    for(const x of list){
+      const img=document.createElement('img'); img.alt=''; img.title=x.name; img.dataset.effect=String(x.id); img.hidden=true;
+      row.appendChild(img);
+      if(x.icon && typeof Engine==='object' && Engine.bytes) this.art(x.icon).then(u=>{ if(u){ img.src=u; img.hidden=false; } });
+    }
+    row.hidden=!list.length;
+  },
+  /** The actor the player last struck (73_wg_scripts.js `hurt`, `struck`): its bar shows for fNPCHealthBarTime seconds,
+   *  then fades over fNPCHealthBarFade (OpenMW's rule, cs-ghidra/ui_menus_and_video.md 5, open M). */
+  noteFoe(B){
+    if(!B || B.key==='player' || !B.max) return;
+    this._foe={A:B, at:performance.now()};
+    this.drawFoe();
+  },
+  /** The target's bar now: {frac, alpha} or null when none shows. `now` in ms. */
+  foeBar(now){
+    const f=this._foe; if(!f || !f.A) return null;
+    const M=typeof WgMenus==='object'? WgMenus : null, g=(k, d)=>M && M.gm? M.gm(k, d) : d;
+    const show=Math.max(0, +g('fNPCHealthBarTime', 5))*1000, fade=Math.max(0, +g('fNPCHealthBarFade', 1))*1000, t=(now==null? performance.now() : now)-f.at;
+    if(t>=show+fade){ this._foe=null; return null; }
+    const max=+(f.A.max||[])[0]||0, hp=Math.max(0, +f.A.hp||0);
+    return {frac:max>0? Math.min(1, hp/max) : 0, alpha:t<=show? 1 : fade>0? Math.max(0, 1-(t-show)/fade) : 0};
+  },
+  drawFoe(){
+    const h=this._hud; if(!h) return;
+    let bar=h.querySelector('.npc');
+    if(!bar){ bar=document.createElement('div'); bar.className='npc'; bar.dataset.el='MenuMulti_npc_health_bar'; bar.appendChild(document.createElement('i')); h.appendChild(bar); }
+    const b=this.foeBar();
+    bar.hidden=!b; h.classList.toggle('foe', !!b);
+    if(!b) return;
+    bar.style.opacity=String(b.alpha);
+    bar.firstChild.style.width=(b.frac*100)+'%'; bar.firstChild.style.background=this.css(this.colors().health);
   },
 
   /* ---- the weapon and magic slots (cs-ghidra/archive/r50_ui.md 2; the name's 4 seconds: cs-ghidra/archive/r52_misc.md 11) ------------- */

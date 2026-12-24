@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play mode: Options, a console, the HUD's active effects and your target's health** (`95_wg_play_options.js`,
+  `95_wg_play.js`, `95_wg_play_menus.js`). Esc opens Options as in the game, and Shift+Esc now lets the mouse go. Options
+  has the volumes, the difficulty, Always Run, Subtitles, and Wraithguard's all topics and videos switches. The key left
+  of 1 opens a console: type a script line, click an object to make it the line's reference, and a Get function prints
+  its value. The HUD shows a row of icons for the effects on you and, after you strike someone, their health bar for a
+  few seconds. Menu Mode no longer opens under a video, the death panel, a message box, the console or Options. Where
+  the effects row and the bar stand, and the Options window's words, follow OpenMW until read in the game (`TODO.md`).
+  Tests: `play_options`, `play_mouse`.
 - **Play mode: the Alchemy window** (`95_wg_play_craft.js`). Click a mortar, alembic, calcinator or retort in your pack and
   the game's Alchemy window opens with the best of each kind you carry. Put in two to four ingredients, see the effects
   they share (a '?' for one you don't know yet), name the potion and press Create: you can fail, and one of each

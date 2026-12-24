@@ -1533,6 +1533,8 @@ const WgScripts={
    *  the striker is the player or of its group (cs-ghidra/archive/r39_settle.md 7). */
   struck(A, by){
     if(!A || !by || !by.t || A===by || A.dead) return;
+    // The HUD's bar for the one the player struck (95_wg_play.js `noteFoe`; which blows show it is OpenMW's rule, TODO.md).
+    if(by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);
     const mine=this.allies({player:true}), none=this.alertOf(A.t)==null;
     if(none && (by.key==='player' || mine.includes(by)) && A.tag!=='CREA' && A.key!=='player') A.attacked=true;
     // The gate (0x556ed0): the player striking a member of its own group is hostile only from the fourth blow (the
@@ -2312,6 +2314,7 @@ const WgScripts={
     if(A.dead) return;
     if(n){ A.hp-=n; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
     if(n>0 && typeof WgTalk==='object') WgTalk.onHurt(A, A.hp<=1);   // the Hit voice (r52 4)
+    if(n>0 && by && by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);   // a killing blow shows the bar too
     // Struck: the two sides made hostile when the blow is (`struck`, cs-ghidra/archive/r40_combat.md 4.3: group to group).
     if(by && !A.dead) this.struck(A, by);
     // Dead at health 1 or below (cs-ghidra/r39.md 1: the hit path's compare is <= 1.0, the actor tick's < 1.0).

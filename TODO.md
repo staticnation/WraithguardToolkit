@@ -41,8 +41,10 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   the enchantment mark on a magic item's HUD slot is not drawn.
 - The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
   prompt on drop.
-- Two menus at once (`duet_plans/REVIEW.md` 17): Menu Mode opens under a video, beside the death panel and under a
-  MessageBox, and one Esc can close two things.
+- Two menus at once (`duet_plans/REVIEW.md` 17): one Esc can still close two things (Menu Mode no longer opens under a
+  video, the death panel, a MessageBox, the console or Options).
+- Options (`95_wg_play_options.js`): the main menu behind it (New, Save, Load, Credits, Exit); separate voice and
+  footsteps volumes; the console-only commands (coc, coe, tgm, tcl, ra and the rest) and the console's own window place.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
 
@@ -158,6 +160,21 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     table.
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.
+- **Guesses to confirm or correct in Ghidra (Play's menus).** Each is in the code until its read:
+  - The HUD's active-effects row (`95_wg_play.js` `drawEffects`, CSS `.fx`): left of the local map box, one 16 x 16 icon an
+    effect in force, as OpenMW places it. Read `ui_buildMultiMenu2` 0x5f3180 for the effects part: its place, the icon size,
+    whether it is one icon a spell or an effect, and its order.
+  - The target's health bar (`95_wg_play.js` `noteFoe`, `foeBar`, CSS `.npc`): above the player's three bars, shown on a blow
+    or a harmful spell of the player's for fNPCHealthBarTime (5) and fading over fNPCHealthBarFade (1), defaults as OpenMW
+    has them. Read where `MenuMulti_npc_health_bar` is placed in 0x5f3180, what sets its actor (search the callers that
+    write it, from the player's hit path `applyHealthDamage` 0x557cf0), and those two GMSTs' defaults in the exe's table.
+  - The Options window (`95_wg_play_options.js` `show`): its rows and the GMST names of its words (`sOptions`, `sAudio`,
+    `sMaster`, `sEffects`, `sMusic`, `sPrefs`, `sDifficulty`, `sAlwaysRun`, `sSubtitles`, `sReturn`) are OpenMW's settings
+    window's. Find the MenuPrefs builder through `ui_registerID` 0x58df10's caller for "MenuPrefs", and the main menu's
+    through `ui_MenuOptions_CreditsButton_onClick` 0x5fd740's parent.
+  - The console (`95_wg_play_options.js` `run`): a value printed as "Name >> value", and the functions taken as answering
+    one (`answers`: every Get..., the On... and Is... tests). Read the console's run path (MenuConsole's Enter handler,
+    found through `ui_registerID` 0x58df10's caller for "MenuConsole") for how it prints a result and picks a reference.
 - **Guesses to confirm or correct in Ghidra (doors).** Each is in the code until its read (`95_wg_play.js`):
   - How near a leaf touches a body (`DOOR_BODY`, 24 units round the box, a body 128 tall). Read the collision of a moving
     door with an actor in `VsMovingActivators` 0x551af0: the actor's box or radius it uses.
