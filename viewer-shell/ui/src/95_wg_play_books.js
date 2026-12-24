@@ -540,5 +540,6 @@ const WgPlayBooks={
   FIDELITY:['Books and scrolls: the game\'s own layout, pictures and text rules, on a flat picture in place of its flat model. FONT SIZE is not drawn (the game ignores it too), and the Daedric and Century Gothic faces are drawn in the book\'s font. A book too tall for a wide view is made to fit it, where the game lets it go over. A skill book counts its point as an ordinary skill increase.',
     'Journal: the entries a script\'s Journal adds, as the game picks them (r14), with the day they were written. Quests raised before Play kept entries (a save\'s) show their current entry without a date. The entries\' words do not lead to their topics yet, and the topic list holds only what was heard in Play\'s dialogue window.'],
 };
-if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...WgPlayBooks.FIDELITY);
-if(typeof window==='object' && window.addEventListener) { window.addEventListener('keydown', e=>WgPlayBooks.key(e), true); window.addEventListener('wheel', e=>WgPlayBooks.wheel(e), {capture:true, passive:false}); }
+globalThis.WgPlayBooks = WgPlayBooks;
+if(typeof WgPlay==='object' && WgPlay.FIDELITY) WgPlay.FIDELITY.push(...globalThis.WgPlayBooks.FIDELITY);
+if(typeof window==='object' && window.addEventListener) { window.addEventListener('keydown', e=>globalThis.WgPlayBooks.key(e), true); window.addEventListener('wheel', e=>globalThis.WgPlayBooks.wheel(e), {capture:true, passive:false}); }

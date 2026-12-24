@@ -428,7 +428,7 @@ const WgPlayLua={
     if(m==='Interface') WgMenus.close();
     else if(m==='Dialogue') WgTalk.close();
     else if(Object.values(this.SERVICE).includes(m) || m==='Repair') WgPlaySvc.hide();
-    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && typeof WgPlayBooks==='object') WgPlayBooks.close(); else WgMenus.undialog(d); }
+    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.close(); else WgMenus.undialog(d); }
   },
   /** One of Play's own windows opened for a mode: false when Play has none, or a mod has replaced it. */
   open(m, key){
@@ -439,8 +439,8 @@ const WgPlayLua={
     if(m==='Dialogue' && o){ WgTalk.talkTo(o, {}); return true; }
     if(m==='Rest' && typeof WgPlayRest==='object') return !!WgPlayRest.open(true);
     if(m==='LevelUp') return !!WgPlayFight.levelMenu();
-    if((m==='Book' || m==='Scroll') && o && typeof WgPlayBooks==='object') return WgPlayBooks.activate(o);
-    if(m==='Journal' && typeof WgPlayBooks==='object'){ WgPlayBooks.journal(); return true; }
+    if((m==='Book' || m==='Scroll') && o && Boolean(globalThis.WgPlayBooks)) return globalThis.WgPlayBooks.activate(o);
+    if(m==='Journal' && Boolean(globalThis.WgPlayBooks)){ globalThis.WgPlayBooks.journal(); return true; }
     if(m==='Alchemy' && typeof WgPlayCraft==='object'){ WgPlayCraft.alchemy(); return true; }
     const svc=Object.keys(WgPlaySvc.KINDS).find(k=>this.SERVICE[WgPlaySvc.KINDS[k]]===m);
     if(svc && WgTalk.open){ WgPlaySvc.show(svc); return true; }
@@ -747,7 +747,7 @@ const WgPlayLua={
       this.hook(WgPlaySvc, 'useSkill', (go, skill, amount, use, scale)=>use==null? go() : T.used(go, skill, use, scale));
       this.hook(WgPlaySvc, 'trainPoint', (go, P, i)=>T.raised(go, i, 'trainer'));
     }
-    if(typeof WgPlayBooks==='object') this.hook(WgPlayBooks, 'point', (go, A, i)=>T.raised(go, i, 'book'));
+    if(Boolean(globalThis.WgPlayBooks)) this.hook(globalThis.WgPlayBooks, 'point', (go, A, i)=>T.raised(go, i, 'book'));
     if(typeof WgTalk==='object'){
       this.hook(WgTalk, 'jailSkills', (go, P, plan)=>{ if(!T.raises()) return go(); for(const i of plan.drawn||[]) T.event({e:'raise', i, source:'jail'}); return null; });
       this.hook(WgTalk, 'serve', go=>{ T._jail=(T._jail|0)+1; let r; try{ r=go(); }catch(e){ T._jail--; throw e; } const out=()=>{ T._jail--; }; Promise.resolve(r).then(out, out); return r; });

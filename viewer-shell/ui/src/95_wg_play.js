@@ -497,7 +497,7 @@ const WgPlay={
   /** A load begins: Menu Mode's windows and an open book or the journal go (a script's or a spell's move can come with one up). */
   shutMenus(){
     if(typeof WgMenus==='object' && WgMenus.open) WgMenus.close();
-    if(typeof WgPlayBooks==='object' && WgPlayBooks.cur) WgPlayBooks.close();
+    if(Boolean(globalThis.WgPlayBooks) && globalThis.WgPlayBooks.cur) globalThis.WgPlayBooks.close();
   },
   arriving:false,       // a cell change is under way and the player not yet put down: the body stands still (06_gl.js `_loop`)
   /** Waits for the collision round where the player will stand (71_wg_walk.js `near`; world units, null: where the camera is), 20
@@ -896,7 +896,7 @@ const WgPlay={
   saveSession(){
     const S=(typeof WgScripts==='object')? WgScripts : null; if(!S || !S.state) return null;
     const st=S.state, snap={globals:[...(st.globals||new Map())], journal:[...(st.journal||new Map())], entries:(st.entries||[]).slice(), heard:(st.heard||[]).slice(), day:st.day, month:st.month, year:st.year, toRespawn:st.toRespawn,
-      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, quick:(this.session && this.session.quick)||null, booksRead:typeof WgPlayBooks==='object'? [...WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : [],
+      form:this.session? this.session.form : null, mark:(this.session && this.session.mark)||null, quick:(this.session && this.session.quick)||null, booksRead:Boolean(globalThis.WgPlayBooks)? [...globalThis.WgPlayBooks.read] : [], spawns:typeof WgPlaySpawn==='object'? WgPlaySpawn.save() : [],
       made:typeof WgPlayCraft==='object'? WgPlayCraft.save() : null};
     try{ localStorage.setItem('wgPlaySession', JSON.stringify(snap)); }catch(_){}
     return snap;
@@ -911,7 +911,7 @@ const WgPlay={
     if(Array.isArray(snap.entries)) st.entries=snap.entries.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
     if(Array.isArray(snap.heard)) st.heard=snap.heard.filter(e=>e && typeof e.topic==='string' && typeof e.text==='string');
     for(const k of ['day','month','year','toRespawn']) if(snap[k]!=null) st[k]=snap[k];
-    if(Array.isArray(snap.booksRead) && typeof WgPlayBooks==='object') for(const k of snap.booksRead) WgPlayBooks.read.add(String(k).toLowerCase());
+    if(Array.isArray(snap.booksRead) && Boolean(globalThis.WgPlayBooks)) for(const k of snap.booksRead) globalThis.WgPlayBooks.read.add(String(k).toLowerCase());
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.load(snap.spawns);
     if(snap.made && typeof WgPlayCraft==='object') WgPlayCraft.load(snap.made);   // the potions, spells and enchantments made
     if(snap.form && !this.session) this.session={form:snap.form, started:false};
@@ -1017,7 +1017,7 @@ const WgPlay={
     this.place(plan);
     this.carry(plan.carry);
     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
-    if(typeof WgPlayBooks==='object') WgPlayBooks.forget();   // a new game has read no books
+    if(Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.forget();   // a new game has read no books
     if(typeof WgTalk==='object' && WgTalk.forget) WgTalk.forget();   // nor heard of any topic (another game's list goes)
     if(form && form.carry && typeof WgPlayMap==='object') WgPlayMap.forget();   // another character's map
     if(this._card) this._card.hidden=true;

@@ -1077,7 +1077,7 @@ const WgScripts={
         const k=String(a[0]).toLowerCase(), v=this.num(a[1])|0;
         if(fn==='setjournalindex' || v>(this.state.journal.get(k)||0)) this.state.journal.set(k, v);
         // `Journal` also writes the index's entry in Play's journal (95_wg_play_books.js; SetJournalIndex writes none).
-        if(fn==='journal' && typeof WgPlayBooks==='object' && WgPlayBooks.entry) WgPlayBooks.entry(k, v);
+        if(fn==='journal' && Boolean(globalThis.WgPlayBooks) && globalThis.WgPlayBooks.entry) globalThis.WgPlayBooks.entry(k, v);
         did((fn==='journal'? 'Journal ' : 'SetJournalIndex ')+a[0]+' '+v); this.drawState(); return;
       }
       case 'messagebox': {

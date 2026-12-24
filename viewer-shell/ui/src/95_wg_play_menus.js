@@ -626,7 +626,7 @@ const WgMenus={
         else if(it.equipped) this.unequip(it.id);
         else if(it.slot) this.equip(it.key);
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.key);
-        else if(it.r.t==='BOOK' && typeof WgPlayBooks==='object') WgPlayBooks.use(it.id);
+        else if(it.r.t==='BOOK' && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.use(it.id);
         else if((it.r.t==='ALCH' || it.r.t==='INGR') && typeof WgPlayItems==='object') WgPlayItems.use(it.key);   // drunk or eaten (95_wg_play_items.js)
         else if(it.r.t==='APPA' && typeof WgPlayCraft==='object') WgPlayCraft.alchemy();   // the Alchemy window (95_wg_play_craft.js)
         this.draw();
@@ -878,7 +878,7 @@ const WgMenus={
     if(!k) return false;
     if(typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)){ this.say('Locked'); return true; }
     // A book opens to be read, with Take (95_wg_play_books.js).
-    if(k==='item'){ if(!(typeof WgPlayBooks==='object' && WgPlayBooks.activate(o))) this.take(o); }
+    if(k==='item'){ if(!(Boolean(globalThis.WgPlayBooks) && globalThis.WgPlayBooks.activate(o))) this.take(o); }
     else this.container(o);
     return true;
   },
@@ -1249,5 +1249,5 @@ const WgMenus={
     while(this._notes.length) this._notes.shift().remove();
   },
   /** Another install or load order: the records are read again. */
-  forget(){ this.D=null; this._states=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); if(typeof WgPlayBooks==='object') WgPlayBooks.reread(); },
+  forget(){ this.D=null; this._states=null; this._refs=null; this._art.clear(); if(typeof WgLook==='object') WgLook.forget(); if(Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.reread(); },
 };
