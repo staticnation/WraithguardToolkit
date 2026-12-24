@@ -1,0 +1,518 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index dea0215..bd2eb10 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -422,6 +422,15 @@
+ 
+ ### Fixed
+ 
++- **Play mode: dialogue reads your standing in each faction** (`95_wg_play_talk.js` `stateFor`; `editcore` `dialogue_game.rs`
++  `faction_values`, `disposition`; `cs-ghidra/dialogue_and_journal.md`). Expulsion and faction reputation only reached
++  MWScript's `PCExpelled` and `GetPCFacRep`; the engine answered 0 to their conditions. Now PC Expelled is your expulsion from
++  the speaker's faction, Reaction Low and High the speaker's faction's lowest and highest reaction toward one you joined and
++  were not expelled from, and Rank Requirement what you meet of its next rank (the favored attributes, one favored skill at
++  the first value and three at the second, your reputation there). An expelled member counts as an outsider in disposition.
++  Each game you start, new or from a save, begins with no topics known; another game's list stayed before. Tests:
++  `dialogue_game` `the_faction_conditions_read_reputation_and_expulsion`,
++  `an_expelled_member_counts_as_an_outsider_in_disposition`; `play_talk` (the factions sent, the list emptied).
+ - **Play mode: a save's factions reach your character** (`95_wg_play.js` `fromSave`; `toolscore/src/save_ess.rs` `factions`).
+   "From a save…" left the factions out of what the start carries, so a member started in none. A Morrowind save now gives
+   the factions joined and their ranks from the player record (`PCDT` `FNAM`: rank, the joined bit; not yet checked on a real
+diff --git a/TODO.md b/TODO.md
+index dc86a23..202f877 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -62,13 +62,14 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
+ - The Spellmaking, Enchanting and Companion Share windows.
+ - Whether intimidate or taunt start combat on the spot.
+ - Whether a quest index has an entry before the journal notice shows (`cs-ghidra/archive/r14.md` 4).
+-- Macros that need rank names (`%Rank`, `%PCRank`, `%NextPCRank`); rank requirements in the stats window.
++- Rank requirements in the stats window.
+ - Guild commands: check in the game how one without an ID picks the faction (ours: the speaker's), the expulsion
+   message, and RaiseRank and LowerRank on NPCs.
+ - The player's skills beyond the start form's three start at 30.
+ - Voice: the Intruder and Thief triggers, a head under water, voice x master volume; the head does not move its mouth
+   (the engine does not send its Talk Start and Talk Stop keys).
+-- The player's starting topic list (`cs-ghidra/archive/r52_dialogue.md` 6).
++- The topics a save knows are not read (each game starts with none); whether a new game's start adds any is unread
++  (`cs-ghidra/archive/r52_dialogue.md` 6).
+ 
+ **Character creation**
+ - The birthsign's Fortify Attribute is folded into the attribute, not shown as an effect; start spells are tried in id
+diff --git a/viewer-shell/PLAY_LUA.md b/viewer-shell/PLAY_LUA.md
+index b40654d..94152c0 100644
+--- a/viewer-shell/PLAY_LUA.md
++++ b/viewer-shell/PLAY_LUA.md
+@@ -26,7 +26,7 @@ State: **in** works in Play; **part** works with the difference named; **left**
+ | `getEncumbrance`, `getCapacity`, `getWalkSpeed`, `getRunSpeed`, `getCurrentSpeed`, `isSwimming`, `isOnGround`, `canMove`, `getKnockedDown` | fixed | `WgMenus.burden`, `capacity`, the walking body | in |
+ | `getBirthSign`, `getCrimeLevel`, `isCharGenFinished`, and `setBirthSign`, `setCrimeLevel`, `setKnockedDown` | kept in the Lua, or true | `A.sign`, the bounty, `CharGenState` | in |
+ | `isWerewolf`, `types.Player.addTopic`, `quests` (stage, `finished`) | kept in the Lua | the werewolf state, the topics the player knows, the journal; `finished` is kept with the session | in |
+-| Factions (`getFactions`, rank, reputation, expelled; join, leave, set and modify rank and reputation, expel, clear) | the record's, kept in the Lua | `A.factions`, which the stats window, ownership and dialogue read | part: dialogue reads the factions and ranks, not reputation or expelled |
++| Factions (`getFactions`, rank, reputation, expelled; join, leave, set and modify rank and reputation, expel, clear) | the record's, kept in the Lua | `A.factions`, `facRep`, `facOut`, which the stats window, ownership and dialogue read | in |
+ | `getBarterGold`, `setBarterGold` | 0 | what the merchant has left to trade with, else its record's | in |
+ | `NPC.getDisposition`, `setBaseDisposition`, `modifyBaseDisposition` | the record's | the disposition Play works out | in |
+ 
+@@ -91,7 +91,6 @@ State: **in** works in Play; **part** works with the difference named; **left**
+ 4. A static camera (cutscene and photo mods), and `openmw.postprocessing`.
+ 5. MENU scripts drawn while Play runs (they run once, for their settings), and OpenMW's settings menu itself.
+ 6. Each copy of an item as its own object to the Lua (Play already keeps each copy's condition).
+-7. Faction reputation and expelled in Play's dialogue.
+ 
+ ## Tried with
+ 
+diff --git a/viewer-shell/PLAY_PLAN.md b/viewer-shell/PLAY_PLAN.md
+index 8ee4262..e56264b 100644
+--- a/viewer-shell/PLAY_PLAN.md
++++ b/viewer-shell/PLAY_PLAN.md
+@@ -109,7 +109,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
+   an actor, ForceGreeting, the greeting, the topics the player knows, links that teach topics, Choice, Goodbye, the
+   disposition bar, the services the speaker offers. Result scripts through `73_wg_scripts.js` with the speaker's
+   locals, run at once after their text (r52_dialogue 3). The player's factions and ranks go to the engine
+-  (`SameFaction`, rank, `FactionRankDifference`). The arrest from the data (Go to jail, Pay fine, Resist arrest) and
++  (`SameFaction`, rank, `FactionRankDifference`), with expulsion and the reputation in each (PC Expelled, Reaction Low and
++  High, Rank Requirement, the disposition's faction term). Text macros as the game fills them, rank names too (r66 1). The arrest from the data (Go to jail, Pay fine, Resist arrest) and
+   jail: days, skill changes and confiscation (r52_dialogue 7, r61). Voice lines picked as the game picks them, and the
+   lip sync level. The journal: "Your journal has been updated", dated entries in the game's order, the topic list with
+   who said it, the quest list active or all (`95_wg_play_books.js`, r66 4; `play_journal`).
+@@ -117,9 +118,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
+ - **Open:**
+   - The mouth does not move: the engine does not send the head's Talk Start and Talk Stop keys.
+   - The speaker turning to face the player, and the camera on the face.
+-  - Rank-name macros (`%Rank`, `%PCRank`, `%NextPCRank`); the player's starting topic list (r52_dialogue 6).
+-  - The faction-rank term of disposition (OPEN.md, r16 1a); expelled and faction reputation are not sent to the
+-    dialogue engine (only MWScript's `PCExpelled` reads them).
++  - The topics a save knows are not read; each game starts with none. Whether a new game's start adds any is unread
++    (r52_dialogue 6).
++  - Whether the disposition's "lowest reaction toward a joined faction" skips factions you were expelled from is inferred
++    (Play skips them, as Reaction Low does; `cs-ghidra/dialogue_and_journal.md`).
+   - The game sets no colour for new or heard topics in the list builder (r52_dialogue 3, M); whether a later pass
+     recolours them is unread.
+ 
+@@ -218,14 +220,14 @@ Answered since the first plan, so no longer asked: slope, step and the ground cl
+ camera (r52_followups 6, r58_open 8, r62); the menu layouts (r50_ui 1, r58_menus); crime arithmetic and jail
+ (r48_crimes 3, r52_dialogue 7, r61); the sneak roll (r50_stealth 1; it has no noise term); skill gain and level-up
+ (r54, r52_rest_level); rest (r52_rest_level, confirmed R53); services (r52_services); leveled spawns (r65); teleports
+-(r67).
++(r67); the faction-rank term of disposition (r52_dialogue 2).
+ 
+ Still to read:
+ 
+ - The inventory's sort comparator, and each item type's tooltip rows in order.
+ - Whether a pass after the topic list builder colours heard topics.
++- Whether a new game starts with any topics known (Play starts with none).
+ - Whether intimidate or taunt start combat.
+-- The faction-rank term of disposition.
+ - Which prison's chest holds confiscated goods.
+ - The records a save uses for the cells it changed (q1_save first).
+ - A save's `PCDT` `FNAM` against a real save (Play reads rank +0, flags +8 with 0x1 joined, id +12).
+diff --git a/viewer-shell/editcore/src/dialogue_game.rs b/viewer-shell/editcore/src/dialogue_game.rs
+index a73f975..d564f5c 100644
+--- a/viewer-shell/editcore/src/dialogue_game.rs
++++ b/viewer-shell/editcore/src/dialogue_game.rs
+@@ -73,6 +73,10 @@ pub struct GameFacts {
+     pub weapon_drawn: bool,
+     /// The reference's own disposition byte, when something has changed it.
+     pub base_disposition: Option<i64>,
++    /// The player's eight attributes and 27 skills as their sheet has them, in the game's order:
++    /// what Rank Requirement compares (r52 1.2: base values).
++    pub base_attributes: Vec<f64>,
++    pub base_skills: Vec<f64>,
+ }
+ 
+ impl GameFacts {
+@@ -82,6 +86,7 @@ impl GameFacts {
+             g.get(k).and_then(Value::as_object).map(|m| m.iter().filter_map(|(k, v)| v.as_f64().map(|x| (k.to_lowercase(), x))).collect()).unwrap_or_default()
+         };
+         let num = |k: &str| g.get(k).and_then(Value::as_f64);
++        let list = |k: &str| -> Vec<f64> { g.get(k).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default() };
+         GameFacts {
+             values: map("values"),
+             dead: map("dead"),
+@@ -91,6 +96,8 @@ impl GameFacts {
+             diseased: g.get("diseased").and_then(Value::as_bool).unwrap_or(false),
+             weapon_drawn: g.get("weaponDrawn").and_then(Value::as_bool).unwrap_or(false),
+             base_disposition: num("baseDisposition").map(|x| x.trunc() as i64),
++            base_attributes: list("baseAttributes"),
++            base_skills: list("baseSkills"),
+         }
+     }
+ 
+@@ -135,22 +142,11 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
+     d += gmst("fDispPersonalityMult", 0.5) * (g.personality - gmst("fDispPersonalityBase", 50.0));
+     let mine = low(npc.get("faction"));
+     if !mine.is_empty() {
+-        let toward = |other: &str| -> f64 {
+-            faction
+-                .and_then(|f| f.get("reactions"))
+-                .and_then(Value::as_array)
+-                .and_then(|a| a.iter().find(|r| low(r.get("faction")) == other))
+-                .and_then(|r| r.get("reaction").and_then(Value::as_f64))
+-                .unwrap_or(0.0)
+-        };
+-        let joined: Vec<(String, i64)> = if st.factions.is_empty() {
+-            st.pc_faction.iter().map(|f| (f.to_lowercase(), st.pc_rank.unwrap_or(0))).collect()
+-        } else {
+-            st.factions.iter().map(|(f, r)| (f.clone(), *r)).collect()
+-        };
+-        // The player's own rank in this faction, else the lowest reaction toward one joined.
+-        let with = joined.iter().find(|(f, _)| *f == mine).map(|(f, r)| (toward(f), *r)).or_else(|| {
+-            joined.iter().map(|(f, r)| (toward(f), *r)).min_by(|a, b| a.0.total_cmp(&b.0))
++        // The player's own rank in this faction when a member not expelled, else the lowest reaction toward
++        // a faction joined and not expelled, with the rank there (r52 2).
++        let standing = sorted_standing(st);
++        let with = standing.iter().find(|(f, _)| *f == mine).map(|(f, r)| (reaction(faction, f), *r)).or_else(|| {
++            standing.iter().map(|(f, r)| (reaction(faction, f), *r)).min_by(|a, b| a.0.total_cmp(&b.0))
+         });
+         if let Some((reaction, rank)) = with {
+             d += gmst("fDispFactionMod", 3.0) * reaction * (gmst("fDispFactionRankMult", 0.5) * rank.max(0) as f64 + gmst("fDispFactionRankBase", 1.0));
+@@ -166,6 +162,108 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
+     (d.trunc() as i64).clamp(0, 100)
+ }
+ 
++/// The player's factions joined and not expelled from, by id, so that a tie between reactions
++/// always picks the same one.
++fn sorted_standing(st: &PlayState) -> Vec<(String, i64)> {
++    let mut s = st.standing();
++    s.sort();
++    s
++}
++
++/// The reaction of a faction (its record) toward another (lower id): 0 where its list has none.
++fn reaction(faction: Option<&Value>, other: &str) -> f64 {
++    faction
++        .and_then(|f| f.get("reactions"))
++        .and_then(Value::as_array)
++        .and_then(|a| a.iter().find(|r| r.get("faction").and_then(Value::as_str).is_some_and(|f| f.trim().eq_ignore_ascii_case(other))))
++        .and_then(|r| r.get("reaction").and_then(Value::as_f64))
++        .unwrap_or(0.0)
++}
++
++/// An attribute or a skill named in a faction record (its name, or its number), as an index in
++/// the game's order; `None` for none (-1) or a name not known.
++fn stat_index(v: &Value, names: &[&str]) -> Option<usize> {
++    match v {
++        Value::Number(n) => n.as_i64().filter(|i| *i >= 0 && (*i as usize) < names.len()).map(|i| i as usize),
++        Value::String(s) => names.iter().position(|n| n.eq_ignore_ascii_case(s.trim())),
++        _ => None,
++    }
++}
++
++const ATTRIBUTES: [&str; 8] = ["Strength", "Intelligence", "Willpower", "Agility", "Speed", "Endurance", "Personality", "Luck"];
++const SKILLS: [&str; 27] = [
++    "Block", "Armorer", "MediumArmor", "HeavyArmor", "BluntWeapon", "LongBlade", "Axe", "Spear", "Athletics", "Enchant", "Destruction",
++    "Alteration", "Illusion", "Conjuration", "Mysticism", "Restoration", "Alchemy", "Unarmored", "Security", "Sneak", "Acrobatics",
++    "LightArmor", "ShortBlade", "Marksman", "Mercantile", "Speechcraft", "HandToHand",
++];
++
++/// The function conditions that read the player's standing in the speaker's faction
++/// (`faction`, its record; r52 1.2): Reaction Low and High (the lowest and highest reaction of the
++/// speaker's faction toward one the player has joined and is not expelled from, 0 with none),
++/// PC Expelled (from the speaker's faction) and Rank Requirement (what the player meets of the
++/// speaker's faction's next rank: 0 neither, 1 the skills and attributes, 2 the reputation, 3 both).
++pub fn faction_values(npc_faction: &str, faction: Option<&Value>, st: &PlayState, g: &GameFacts) -> Vec<(&'static str, f64)> {
++    let mine = npc_faction.trim().to_lowercase();
++    let toward: Vec<f64> = if mine.is_empty() { Vec::new() } else { sorted_standing(st).iter().map(|(f, _)| reaction(faction, f)).collect() };
++    let low = toward.iter().copied().reduce(f64::min).unwrap_or(0.0);
++    let high = toward.iter().copied().reduce(f64::max).unwrap_or(0.0);
++    let expelled = !mine.is_empty() && st.expelled.contains(&mine);
++    vec![
++        ("reactionlow", low),
++        ("reactionhigh", high),
++        ("pcexpelled", f64::from(expelled)),
++        ("rankrequirement", if mine.is_empty() || expelled { 0.0 } else { rank_requirement(&mine, faction, st, g) }),
++    ]
++}
++
++/// Rank Requirement for a faction the player is not expelled from (r52 1.2): the rank after the
++/// player's (rank 0 when not joined); 0 at rank 10 or a rank with no name. The skills and attributes
++/// are met with both favored attributes at the rank's two values, one favored skill at its first
++/// value, and three favored skills (or every one listed, when fewer) at its second; the reputation
++/// with the player's reputation in the faction at the rank's.
++fn rank_requirement(mine: &str, faction: Option<&Value>, st: &PlayState, g: &GameFacts) -> f64 {
++    let Some(rec) = faction else { return 0.0 };
++    let next = st.factions.get(mine).copied().or_else(|| st.pc_faction.as_ref().filter(|f| f.eq_ignore_ascii_case(mine)).map(|_| st.pc_rank.unwrap_or(0))).map_or(0, |r| r.max(0) + 1);
++    if next >= 10 {
++        return 0.0;
++    }
++    let named = rec.get("rank_names").and_then(Value::as_array).and_then(|a| a.get(next as usize)).and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty());
++    let data = rec.get("data");
++    let Some(need) = data.and_then(|d| d.get("requirements")).and_then(Value::as_array).and_then(|a| a.get(next as usize)) else { return 0.0 };
++    if !named {
++        return 0.0;
++    }
++    let num = |v: Option<&Value>| v.and_then(Value::as_f64).unwrap_or(0.0);
++    let attr = |i: usize| g.base_attributes.get(i).copied().unwrap_or(0.0);
++    let skill = |i: usize| g.base_skills.get(i).copied().unwrap_or(0.0);
++    let wants = need.get("attributes").and_then(Value::as_array);
++    let favored_attrs = data.and_then(|d| d.get("favored_attributes")).and_then(Value::as_array);
++    let attrs_ok = (0..2).all(|k| {
++        let min = num(wants.and_then(|w| w.get(k)));
++        match favored_attrs.and_then(|a| a.get(k)).and_then(|v| stat_index(v, &ATTRIBUTES)) {
++            Some(i) => attr(i) >= min,
++            None => true,
++        }
++    });
++    let listed: Vec<f64> = data
++        .and_then(|d| d.get("favored_skills"))
++        .and_then(Value::as_array)
++        .into_iter()
++        .flatten()
++        .filter_map(|v| stat_index(v, &SKILLS))
++        .map(skill)
++        .collect();
++    let (first, second) = (num(need.get("primary_skill")), num(need.get("favored_skill")));
++    let skills_ok = listed.iter().any(|v| *v >= first) && listed.iter().filter(|v| **v >= second).count() >= listed.len().min(3);
++    let rep_ok = st.faction_rep.get(mine).copied().unwrap_or(0.0) >= num(need.get("reputation"));
++    match (attrs_ok && skills_ok, rep_ok) {
++        (true, true) => 3.0,
++        (true, false) => 1.0,
++        (false, true) => 2.0,
++        (false, false) => 0.0,
++    }
++}
++
+ /// The globals a greeting, PayFine and jail set for the fine (`crimeCalcFineGlobals`, r52 7.1).
+ pub fn fine_globals(bounty: f64, gold: f64, gmst: impl Fn(&str, f64) -> f64) -> Vec<(&'static str, f64)> {
+     let part = |mult: f64| {
+@@ -216,6 +314,60 @@ mod tests {
+         assert_eq!(disposition(40, &npc, Some(&fact), &member, |_, d| d), 40 + 5 - 12 - 5);
+     }
+ 
++    #[test]
++    fn an_expelled_member_counts_as_an_outsider_in_disposition() {
++        let npc = json!({"race": "dark elf", "faction": "Temple"});
++        let fact = json!({"reactions": [{"faction": "Temple", "reaction": 3}, {"faction": "Thieves Guild", "reaction": -2}]});
++        let mut st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcRace": "Nord", "factions": {"temple": 2, "thieves guild": 1}, "expelled": ["Temple"], "game": {}})));
++        // Expelled from the Temple: the Thieves Guild's reaction and rank, 3 x -2 x (0.5 x 1 + 1).
++        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 - 9);
++        st.expelled.clear();
++        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 + 18);
++    }
++
++    #[test]
++    fn the_faction_conditions_read_reputation_and_expulsion() {
++        let rank = |a: i32, b: i32, first: i32, second: i32, rep: i32| json!({"attributes": [a, b], "primary_skill": first, "favored_skill": second, "reputation": rep});
++        let fact = json!({
++            "rank_names": ["Associate", "Apprentice", "Journeyman", ""],
++            "reactions": [{"faction": "Fighters Guild", "reaction": 3}, {"faction": "Thieves Guild", "reaction": -4}],
++            "data": {
++                "favored_attributes": ["Intelligence", "Willpower"],
++                "requirements": [rank(30, 30, 10, 0, 0), rank(30, 30, 20, 10, 5), rank(35, 35, 30, 20, 10), rank(40, 40, 40, 30, 20)],
++                "favored_skills": ["Alteration", "Destruction", "Mysticism", "None", "None", "None", "None"],
++            },
++        });
++        let mut attrs = vec![50.0; 8];
++        let mut skills = vec![5.0; 27];
++        skills[11] = 32.0; // Alteration
++        skills[10] = 22.0; // Destruction
++        skills[14] = 21.0; // Mysticism
++        let req = json!({"factions": {"mages guild": 1, "fighters guild": 0, "thieves guild": 0}, "factionReputation": {"Mages Guild": 10}, "game": {"baseAttributes": attrs, "baseSkills": skills}});
++        let mut st = PlayState::from_request("Balmora", 50, false, Some(&req));
++        let at = |st: &PlayState| faction_values("Mages Guild", Some(&fact), st, st.game.as_deref().unwrap());
++        // Rank 1 to rank 2: 30, then three favored skills at 20, and reputation 10.
++        assert_eq!(at(&st), [("reactionlow", -4.0), ("reactionhigh", 3.0), ("pcexpelled", 0.0), ("rankrequirement", 3.0)]);
++        st.faction_rep.insert("mages guild".into(), 9.0);
++        assert_eq!(at(&st)[3], ("rankrequirement", 1.0), "the skills and attributes only");
++        attrs[1] = 34.0;
++        st.game.as_mut().unwrap().base_attributes = attrs.clone();
++        st.faction_rep.insert("mages guild".into(), 10.0);
++        assert_eq!(at(&st)[3], ("rankrequirement", 2.0), "the reputation only");
++        // The next rank has no name: 0.
++        st.factions.insert("mages guild".into(), 2);
++        assert_eq!(at(&st)[3], ("rankrequirement", 0.0));
++        // Expelled: 0, and its own faction no longer counts among the reactions.
++        st.factions.insert("mages guild".into(), 1);
++        st.expelled.insert("thieves guild".into());
++        st.expelled.insert("mages guild".into());
++        assert_eq!(at(&st), [("reactionlow", 3.0), ("reactionhigh", 3.0), ("pcexpelled", 1.0), ("rankrequirement", 0.0)]);
++        // Not joined: the first rank's requirements.
++        let st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcFaction": "-", "game": {"baseAttributes": vec![50; 8], "baseSkills": vec![12; 27]}})));
++        assert_eq!(at(&st), [("reactionlow", 0.0), ("reactionhigh", 0.0), ("pcexpelled", 0.0), ("rankrequirement", 3.0)]);
++        // A speaker in no faction.
++        assert_eq!(faction_values("", None, &st, st.game.as_deref().unwrap())[3], ("rankrequirement", 0.0));
++    }
++
+     #[test]
+     fn the_services_follow_the_ai_flags() {
+         assert_eq!(services(&json!({"ai_data": {"services": "BARTERS_WEAPONS | OFFERS_TRAINING"}})), ["Barter", "Training"]);
+diff --git a/viewer-shell/editcore/src/dialogue_graph.rs b/viewer-shell/editcore/src/dialogue_graph.rs
+index 4f478a4..5473afe 100644
+--- a/viewer-shell/editcore/src/dialogue_graph.rs
++++ b/viewer-shell/editcore/src/dialogue_graph.rs
+@@ -430,6 +430,10 @@ pub struct PlayState {
+     /// Every faction the player is in, with the rank (lower id): from a save with several,
+     /// in place of `pc_faction` and `pc_rank`.
+     pub factions: HashMap<String, i64>,
++    /// The factions the player is expelled from (lower id), and the player's reputation in
++    /// each (Play: `expelled`, `factionReputation`; r52 1.2, 2).
++    pub expelled: HashSet<String>,
++    pub faction_rep: HashMap<String, f64>,
+     /// The speaker's MWScript locals as the scene has them (lower name), over the values
+     /// their script starts with.
+     pub locals: HashMap<String, f64>,
+@@ -452,7 +456,7 @@ impl PlayState {
+     }
+ 
+     /// From the window's request (`state`: {pcSex, pcRace, pcFaction, pcRank, pcLevel,
+-    /// npcRank, globals, journal, items, newGame}).
++    /// npcRank, globals, journal, items, newGame, factions, expelled, factionReputation}).
+     pub fn from_request(cell: &str, disposition: i64, strict: bool, st: Option<&Value>) -> PlayState {
+         let mut p = PlayState::basic(cell, disposition, strict);
+         let Some(st) = st.filter(|v| v.is_object()) else { return p };
+@@ -472,6 +476,8 @@ impl PlayState {
+         p.items = map("items");
+         p.locals = map("locals");
+         p.factions = map("factions").into_iter().map(|(k, v)| (k, v.trunc() as i64)).collect();
++        p.expelled = st.get("expelled").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|f| f.trim().to_lowercase()).filter(|f| !f.is_empty()).collect();
++        p.faction_rep = map("factionReputation");
+         p.new_game = st.get("newGame").is_some_and(truthy);
+         p.given = true;
+         p.game = st.get("game").filter(|g| g.is_object()).map(|g| Box::new(crate::dialogue_game::GameFacts::from_request(g)));
+@@ -492,6 +498,17 @@ impl PlayState {
+     fn knows_factions(&self) -> bool {
+         !self.factions.is_empty() || self.pc_faction.is_some()
+     }
++
++    /// The factions the player has joined and is not expelled from (lower id, rank from 0): the ones
++    /// whose reactions the disposition and Reaction Low and High read (r52 1.2, 2).
++    pub fn standing(&self) -> Vec<(String, i64)> {
++        let joined: Vec<(String, i64)> = if self.factions.is_empty() {
++            self.pc_faction.iter().filter(|f| f.as_str() != "-").map(|f| (f.to_lowercase(), self.pc_rank.unwrap_or(0))).collect()
++        } else {
++            self.factions.iter().map(|(f, r)| (f.clone(), *r)).collect()
++        };
++        joined.into_iter().filter(|(f, _)| !self.expelled.contains(f)).collect()
++    }
+ }
+ 
+ /// The local variables an MWScript declares (`short`, `long`, `float`), lower case.
+@@ -1475,6 +1492,7 @@ impl Editor {
+         let mut st = st.clone();
+         // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
+         let mut facts = None;
++        let mut standing = Vec::new();
+         if let Some(g) = st.game.as_deref() {
+             let gmst = |id: &str| self.play_find("GMST", id).and_then(|f| crate::dialogue_game::gmst_value(f.record()));
+             let num = |id: &str, d: f64| gmst(id).and_then(|v| v.as_f64()).unwrap_or(d);
+@@ -1483,6 +1501,8 @@ impl Editor {
+             let base = g.base_disposition.unwrap_or_else(|| found.record().get("data").and_then(|d| d.get("disposition")).and_then(Value::as_i64).unwrap_or(50));
+             let disposition = crate::dialogue_game::disposition(base, &npc, fact.as_ref().map(|f| f.record()), &st, num);
+             let globals = crate::dialogue_game::fine_globals(g.bounty, g.gold, num);
++            // The conditions on the player's standing in the speaker's faction: reactions, expelled, the next rank.
++            standing = crate::dialogue_game::faction_values(&faction, fact.as_ref().map(|f| f.record()), &st, g);
+             let mut said = serde_json::Map::new();
+             for id in crate::dialogue_game::PLAY_GMSTS {
+                 if let Some(v) = gmst(id) {
+@@ -1491,6 +1511,11 @@ impl Editor {
+             }
+             facts = Some((disposition, globals, said));
+         }
++        if let Some(g) = st.game.as_deref_mut() {
++            for (name, v) in standing {
++                g.values.insert(name.to_string(), v);
++            }
++        }
+         if let Some((disposition, globals, _)) = &facts {
+             st.disposition = *disposition;
+             for (name, v) in globals {
+diff --git a/viewer-shell/ui/src/95_wg_play.js b/viewer-shell/ui/src/95_wg_play.js
+index 2f9c672..29c8a31 100644
+--- a/viewer-shell/ui/src/95_wg_play.js
++++ b/viewer-shell/ui/src/95_wg_play.js
+@@ -864,6 +864,7 @@ const WgPlay={
+     this.carry(plan.carry);
+     if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
+     if(typeof WgPlayBooks==='object') WgPlayBooks.forget();   // a new game has read no books
++    if(typeof WgTalk==='object' && WgTalk.forget) WgTalk.forget();   // nor heard of any topic (another game's list goes)
+     if(form && form.carry && typeof WgPlayMap==='object') WgPlayMap.forget();   // another character's map
+     if(this._card) this._card.hidden=true;
+     this.hud();
+diff --git a/viewer-shell/ui/src/95_wg_play_chargen.js b/viewer-shell/ui/src/95_wg_play_chargen.js
+index a8dd6a6..3d42354 100644
+--- a/viewer-shell/ui/src/95_wg_play_chargen.js
++++ b/viewer-shell/ui/src/95_wg_play_chargen.js
+@@ -148,6 +148,7 @@ const WgChargen={
+       try{ localStorage.removeItem('wgPlaySession'); }catch(_){}
+       M.end(); this.reset();
+       if(typeof WgPlaySvc==='object') WgPlaySvc.merchants.clear();
++      if(typeof WgTalk==='object' && WgTalk.forget) WgTalk.forget();   // a new game has heard of no topic
+       const form=Object.assign({}, P.FORM, {cell:'int:Imperial Prison Ship', name:'', race:'', cls:'', attr:new Array(8).fill(30), athletics:5, acrobatics:5, sneak:5});
+       const plan=Object.assign(P.startPlan(form), {pos:[61, -135, 24], rot:340*Math.PI/180, newGame:true});
+       P.session={form, started:true, plan};
+diff --git a/viewer-shell/ui/src/95_wg_play_talk.js b/viewer-shell/ui/src/95_wg_play_talk.js
+index 209742d..7a7d9ac 100644
+--- a/viewer-shell/ui/src/95_wg_play_talk.js
++++ b/viewer-shell/ui/src/95_wg_play_talk.js
+@@ -73,6 +73,12 @@ const WgTalk={
+     if(S && S.topics) for(const k of S.topics) this._known.add(String(k).toLowerCase());
+     return this._known;
+   },
++  /** A game started (new, from a save or the start card): the list begins empty. The game's topics are learned only from links in
++   *  text shown, AddTopic and a save (r52 3), so a new game knows none until its first greeting; a save's own list is not read yet. */
++  forget(){
++    this._known=new Set();
++    try{ localStorage.removeItem('wgPlayTopics'); }catch(_){}
++  },
+   learn(name){
+     const k=String(name||'').toLowerCase(); if(!k) return false;
+     const K=this.known(); if(K.has(k)) return false;
+@@ -129,7 +135,9 @@ const WgTalk={
+     const dead={}; if(S && S.deadCount) for(const [k, n] of S.deadCount) dead[k]=n;
+     const items={}; if(P && P.items) for(const [k, n] of P.items) items[k]=n;
+     const locals={}; if(who && who.inst && who.inst.locals) for(const [n, l] of who.inst.locals) locals[n]=l.v;
+-    const game={values, dead, personality:P && P.attr? +P.attr[6]||0 : 50, bounty, gold:this.gold(P), diseased:false, weaponDrawn:false};
++    const game={values, dead, personality:P && P.attr? +P.attr[6]||0 : 50, bounty, gold:this.gold(P), diseased:false, weaponDrawn:false,
++      // Rank Requirement compares the sheet's attributes and skills (r52 1.2).
++      baseAttributes:P && P.attr? P.attr.slice(0, 8).map(v=>+v||0) : [], baseSkills:P? this.pcSkills(P).slice() : []};
+     const base=A && W && W.dispOf? W.dispOf(A) : null;
+     if(base!=null) game.baseDisposition=base;
+     const st=S? S.state : null;
+@@ -139,8 +147,11 @@ const WgTalk={
+     // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
+     const sc=(typeof App==='object' && App._scene)||{}, sky=typeof $==='function'? $('#p_weather') : null;
+     if(!(sc.centre && sc.centre.kind==='int')) values.weather=sky? Math.max(0, sky.selectedIndex) : 0;
+-    // A `pcFaction` of '-' says that the player is known to be in no faction.
+-    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:P && P.factions && P.factions.size? '' : '-', pcRank:null, factions:Object.fromEntries((P && P.factions) || []), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
++    // The player's factions (`WgScripts.playerFactions`): joined with the rank, expelled, the reputation in each. A `pcFaction`
++    // of '-' says that the player is known to be in no faction.
++    const F=S && S.playerFactions && P? S.playerFactions() : P, joined=(F && F.factions instanceof Map)? F.factions : new Map();
++    return {pcSex:P && P.sex==='m'? 'Male' : 'Female', pcRace:(P && P.race)||'', pcFaction:joined.size? '' : '-', pcRank:null, factions:Object.fromEntries(joined), pcLevel:(P && +P.level)||1, npcRank:null, newGame:true,
++      expelled:F && F.facOut? [...F.facOut] : [], factionReputation:F && F.facRep? Object.fromEntries(F.facRep) : {},
+       globals, journal:st? Object.fromEntries(st.journal) : {}, items, locals, game};
+   },
+   /** The cell the player is in, by name (the conditions' Cell and NotCell). */
+diff --git a/viewer-shell/ui/tests/editor/play_talk.test.js b/viewer-shell/ui/tests/editor/play_talk.test.js
+index 5f86b59..181a45e 100644
+--- a/viewer-shell/ui/tests/editor/play_talk.test.js
++++ b/viewer-shell/ui/tests/editor/play_talk.test.js
+@@ -145,6 +145,30 @@ module.exports = async (t) => {
+     T.who = keep; w.WgMenus = menus; P.factions = was;
+   }
+ 
++  // ---- the player's factions reach the engine: joined with the rank, expelled, the reputation in each, and the sheet that
++  // Rank Requirement compares.
++  {
++    const was = [P.factions, P.facOut, P.facRep];
++    P.factions = new w.Map([['fighters guild', 2], ['mages guild', 0]]); P.facOut = new w.Set(['mages guild']); P.facRep = new w.Map([['fighters guild', 15], ['thieves guild', 3]]);
++    const st = T.stateFor(null);
++    t.ok(J(st.factions) === J({ 'fighters guild': 2, 'mages guild': 0 }) && st.pcFaction === '' && J(st.expelled) === J(['mages guild']), 'joined and expelled: ' + J([st.factions, st.expelled]));
++    t.ok(J(st.factionReputation) === J({ 'fighters guild': 15, 'thieves guild': 3 }), 'the reputation in each faction: ' + J(st.factionReputation));
++    t.ok(st.game.baseAttributes.length === 8 && st.game.baseSkills.length === 27, 'the sheet for Rank Requirement');
++    P.factions = new w.Map(); P.facOut = new w.Set(); P.facRep = new w.Map();
++    t.ok(T.stateFor(null).pcFaction === '-' && J(T.stateFor(null).expelled) === '[]', 'in no faction');
++    [P.factions, P.facOut, P.facRep] = was;
++  }
++
++  // ---- a game started: the topics another game learned go (a new game knows none until a link or AddTopic teaches one).
++  {
++    S.topics.clear();
++    T.learn('Old Topic');
++    T.forget();
++    t.ok(!T.known().has('old topic') && w.localStorage.getItem('wgPlayTopics') === null, 'the list starts empty');
++    T.learn('latest rumors');
++    t.ok(T.known().has('latest rumors') && J(JSON.parse(w.localStorage.getItem('wgPlayTopics'))) === J(['latest rumors']), 'and learns again');
++  }
++
+   // ---- voice lines: one pick with `voice`, the result run, refused when it cannot speak.
+   answers.push(ans({ topic: 'Hello', id: 'h1', text: 'Hm.', script: 'set talked to 1', sound: 'Vo\\w\\m\\Hlo_WM001.mp3' }));
+   const r = await T.voiceLine(F, 'hello');
