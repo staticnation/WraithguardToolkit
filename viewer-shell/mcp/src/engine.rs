@@ -2307,42 +2307,7 @@ pub fn read_document(config: &Config, cache: &Cache, uri: &str) -> Result<String
     Err(format!("no document {uri:?} (resources/list names them)"))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    /// The fixture install (`tests/fixture`) copied to a fresh temp folder.
-    fn fixture(name: &str) -> PathBuf {
-        fn copy(from: &std::path::Path, to: &std::path::Path) {
-            std::fs::create_dir_all(to).unwrap();
-            for e in std::fs::read_dir(from).unwrap().flatten() {
-                let p = e.path();
-                if p.is_dir() { copy(&p, &to.join(e.file_name())) } else { std::fs::copy(&p, to.join(e.file_name())).map(drop).unwrap() }
-            }
-        }
-        let d = std::env::temp_dir().join(format!("wg-mcp-engine-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        copy(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixture"), &d);
-        d
-    }
-
-    #[test]
-    fn the_load_order_snapshot_is_shared_until_its_files_change() {
-        let d = fixture("snapshot");
-        let cfg = d.join("openmw.cfg");
-        let config = Config { setup: cfg.to_string_lossy().into_owned(), ..Config::default() };
-        let first = load(&config).unwrap();
-        assert!(Arc::ptr_eq(&first, &load(&config).unwrap()), "an unchanged setup is read once");
-        let mut text = std::fs::read_to_string(&cfg).unwrap();
-        text.push_str("# a line more\n");
-        std::fs::write(&cfg, text).unwrap();
-        let after_cfg = load(&config).unwrap();
-        assert!(!Arc::ptr_eq(&first, &after_cfg), "a changed cfg is read again");
-        std::fs::write(d.join("mods/20 Tweaks/WG_Tweaks.esp"), b"").unwrap();
-        assert!(!Arc::ptr_eq(&after_cfg, &load(&config).unwrap()), "a changed plugin is read again");
-        let _ = std::fs::remove_dir_all(d);
-    }
-}
 
 // ------------------------------------------------------------------ land settings (G-16)
 
@@ -2467,4 +2432,41 @@ pub fn land_merge_settings(config: &Config) -> Result<LandMergeSettings, String>
         fork_looked: looked.iter().map(|d| d.to_string_lossy().into_owned()).collect(),
         fork_error,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fixture install (`tests/fixture`) copied to a fresh temp folder.
+    fn fixture(name: &str) -> PathBuf {
+        fn copy(from: &std::path::Path, to: &std::path::Path) {
+            std::fs::create_dir_all(to).unwrap();
+            for e in std::fs::read_dir(from).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() { copy(&p, &to.join(e.file_name())) } else { std::fs::copy(&p, to.join(e.file_name())).map(drop).unwrap() }
+            }
+        }
+        let d = std::env::temp_dir().join(format!("wg-mcp-engine-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        copy(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixture"), &d);
+        d
+    }
+
+    #[test]
+    fn the_load_order_snapshot_is_shared_until_its_files_change() {
+        let d = fixture("snapshot");
+        let cfg = d.join("openmw.cfg");
+        let config = Config { setup: cfg.to_string_lossy().into_owned(), ..Config::default() };
+        let first = load(&config).unwrap();
+        assert!(Arc::ptr_eq(&first, &load(&config).unwrap()), "an unchanged setup is read once");
+        let mut text = std::fs::read_to_string(&cfg).unwrap();
+        text.push_str("# a line more\n");
+        std::fs::write(&cfg, text).unwrap();
+        let after_cfg = load(&config).unwrap();
+        assert!(!Arc::ptr_eq(&first, &after_cfg), "a changed cfg is read again");
+        std::fs::write(d.join("mods/20 Tweaks/WG_Tweaks.esp"), b"").unwrap();
+        assert!(!Arc::ptr_eq(&after_cfg, &load(&config).unwrap()), "a changed plugin is read again");
+        let _ = std::fs::remove_dir_all(d);
+    }
 }
