@@ -28,7 +28,9 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 **Movement and doors**
 - To watch in Play: fatigue, which did not come back on 2026-12-22 (a Lua mod setting it every frame no longer undoes it);
   whether enemies come at the game's distance; whether bodies stay down after a door is opened.
-- Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors.
+- Swinging doors and the bodies round them (`95_wg_play.js` `inDoorWay`, `npcDoor`, `stepAside`; test `play_doors`): not yet
+  seen on the real install. Watch an NPC with a travel package or an escort walk through a door that opens toward it, and
+  one walking into a door that stands open. Play's guesses are under "Guesses to confirm or correct in Ghidra (doors)" below.
 - Mark and Recall: a Morrowind save's own mark is not read; the flash on arriving by an Intervention (`VFX_Summon_end`).
 - Joystick bindings are not read; the view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1);
   the idle orbit camera after `fVanityDelay` (`cs-ghidra/archive/r45_magic.md` 4.11). The controls' guesses are under
@@ -48,8 +50,15 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - Which copy the game's RemoveItem and a sale of part of a stack take (not read); a light's time left and a filled soul
   gem's soul (barter values lights and gems as new); a save's own conditions; Lua mods see only the copy in use.
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
+- Constant effect warnings (`editcore/src/verify.rs` `effect_bits_of_order`): with MGEF records in the load order, the cast
+  bits (Self, Touch, Target, no magnitude, no duration) are read from the record's own flags, where the game does not keep
+  them (`ordercore/src/effects.rs`: only spellmaking, enchanting and the dark light are the record's). Probably false
+  "cannot be a constant effect" warnings. Take the bits from `ordercore::effects::flags` by the effect's index instead.
 
 **Fight, magic and crime**
+- The fatigue term's fallbacks disagree (`duet_plans/REVIEW.md` 10 and 28): `92_wg_combat.js` `GS` and `77_wg_ai.js`
+  `AI_GMSTS` use fFatigueBase 1 and fFatigueMult 1, the services 1.25 and 0.5 (the stock GMSTs). Only without the
+  game's GMSTs; give the combat and AI tables the stock values.
 - Stolen goods offered to an enchanting service; which prison's chest holds the confiscated ones
   (`cs-ghidra/archive/r61_stolen_goods.md`).
 - Eating an ingredient and pickpocketing are Play's guesses after OpenMW (`95_wg_play_items.js`); each guess and the
@@ -96,6 +105,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 **World and speed**
 - Scripts of cells the player has left still run every frame; Seyda Neen sends 283 MB of textures.
 - The first-person frame rate's graphics side was never profiled.
+- The first exterior load took 22 s in the recording of 2026-12-22 (NOTES_2026-12-23): nothing measured yet. Read the Log's load
+  timings from a new game to the first exterior.
 
 ## The Editor beside the Construction Set
 
@@ -145,6 +156,20 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     table.
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.
+- **Guesses to confirm or correct in Ghidra (doors).** Each is in the code until its read (`95_wg_play.js`):
+  - How near a leaf touches a body (`DOOR_BODY`, 24 units round the box, a body 128 tall). Read the collision of a moving
+    door with an actor in `VsMovingActivators` 0x551af0: the actor's box or radius it uses.
+  - The step aside (`stepAside`, `ASIDE`): away from the middle of the leaf, 100 units a second for half a second, the walk
+    held meanwhile. Read the call at 0x551af0 for the direction, the speed, the time and the animation it plays.
+  - How far ahead a walker feels a door (`DOOR_AHEAD`: 0, 25 and 50 units), how far one is looked for (`DOOR_NEAR`, 400) and
+    how long the walker waits once it opened one (`DOOR_WAIT`, 1.25 s). Read `WalkingVsActivator` 0x550df0: what it is
+    called with, and what the walker does next.
+  - The door's script asked first (`npcDoor`: OnActivate set, then the script's own `Activate` swings it). Read whether
+    0x550df0 activates through `Reference::activate` 0x4e9610, so that a door's OnActivate is set for an NPC as for the player.
+  - An NPC with the key unlocks the door for good (`npcDoor`: `unlockRef`). Read in 0x550df0 or 0x4e9610 whether the lock is
+    taken off or only passed, and whether a trap on such a door goes off on the NPC (Play leaves the trap set).
+  - Which actors open doors (`opensDoors`): an NPC, or a creature with the Biped flag (CREA FLAG 0x1), in a fight, arresting,
+    or with a package that is no wander and not done. Read the actor and package tests at the top of 0x550df0.
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`, `cs-ghidra/archive/r40_mcp_d.md`), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (check against `cs-ghidra/archive/r40_mcp_d.md`); the meaning of the changes `cs-ghidra/archive/r40_mcp_d.md` marks M.

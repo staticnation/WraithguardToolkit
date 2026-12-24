@@ -1222,6 +1222,8 @@ const WgScripts={
       // The game runs the object's own activation here (a door opens, an item is taken, an NPC talks) and leaves
       // OnActivate at 0 (cs-ghidra/archive/r43_script.md 2: so "if OnActivate ... Activate" does not loop).
       case 'activate': if(t && typeof WgMenus==='object' && WgMenus.scriptActivate(t)){ did('Activate: '+(t.id||'it')); return; }
+        // A door whose script an NPC asked by walking into it (95_wg_play.js `npcDoor`): it swings.
+        if(t && typeof WgPlay==='object' && WgPlay.npcActivated && WgPlay.npcActivated(t)){ did('Activate: '+(t.id||'it')+' (asked by an NPC)'); return; }
         if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
       case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : this.lockState(t).level; this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
       case 'enablelevelupmenu': if(typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) WgPlayFight.levelMenu(); did('EnableLevelupMenu'); return;
@@ -1359,6 +1361,8 @@ const WgScripts={
       // The class of the boots it wears (0 none, 1 Light, 2 Medium, 3 Heavy: its footsteps,
       // 91_wg_animsound.js) and whether it flies (the fight score's vertical term, 77_wg_ai.js).
       boots:(def && def.boots)|0, flies:!!(def && def.flies),
+      // A creature with the Biped flag opens swinging doors it walks into, as an NPC does (95_wg_play.js `opensDoors`).
+      biped:!!(def && def.biped),
       // Whether its class id is "guard": the fight score's rule against a werewolf or a creature fighting an NPC (cs-ghidra/archive/r27.md 4).
       guard:!!(def && def.guard)};
     this.actors.set(key, A);
@@ -2213,6 +2217,8 @@ const WgScripts={
         return false;
       }
       A._blockedT=0;
+      // Waiting for a door it opened, or out of a moving one's way: it stands, the leg kept.
+      if(st==='door'){ A._moved=false; A._moving=false; return false; }
       if(!st){ A._moved=true; A._moving=true; return false; }
       if(last){ A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
       R.pts.shift();
@@ -2236,6 +2242,8 @@ const WgScripts={
   },
   stepTo(t, goal, step, near){
     if(!goal) return true;
+    // Stepping out of a moving door's way (95_wg_play.js `stepAside`): its walk waits.
+    if(t.key && typeof WgPlay==='object' && WgPlay.on && WgPlay.asideNow && WgPlay.asideNow(this.actors.get(t.key))) return 'door';
     const p=this.posOf(t), dx=goal[0]-p[0], dy=goal[1]-p[1], d=Math.hypot(dx, dy);
     if(d<=near) return true;
     const dt=this._dt>0? this._dt : 1/60;
@@ -2251,6 +2259,8 @@ const WgScripts={
        it meant to go, and `go` gives the leg up after a moment. */
     if(typeof WgWalk==='object' && WgWalk.aiBlocked && t.key && WgWalk.aiBlocked([p[0]-o[0], p[1]-o[1], p[2]], fx*s, fy*s)){
       this.place(t, {rot:r});
+      // A swinging door it walks into it opens, as the game's NPCs do (95_wg_play.js `npcDoor`): it stands while it swings.
+      if(typeof WgPlay==='object' && WgPlay.on && WgPlay.npcDoor){ const A=this.actors.get(t.key); if(A && WgPlay.npcDoor(A, p, fx, fy)) return 'door'; }
       return 'blocked';
     }
     p[0]+=fx*s; p[1]+=fy*s;
@@ -3306,6 +3316,7 @@ const WgScripts={
     // The class of an NPC's boots (1 Light, 2 Medium, 3 Heavy; none: bare) and the creatures that fly (cs-ghidra/archive/r16.md).
     for(const [row,c] of tb.actor_boots||[]) if(rows[row]) rows[row].boots=c;
     for(const [row] of tb.actor_flies||[]) if(rows[row]) rows[row].flies=true;
+    for(const [row] of tb.actor_bipeds||[]) if(rows[row]) rows[row].biped=true;
     for(const [row] of tb.actor_respawns||[]) if(rows[row]) rows[row].respawns=true;
     // An NPC whose class id is "guard" (the fight score's guard rule, cs-ghidra/archive/r27.md 4) and its abilities' constant effects:
     // Burden, Feather and the change to Strength (Fortify less Drain; cs-ghidra/archive/r27.md 5).

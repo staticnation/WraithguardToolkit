@@ -103,7 +103,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     head bob), and the idle orbit camera after `fVanityDelay` (r45_magic 4.11).
   - To read in Ghidra: the cycling order (0x56c090 to 0x56c690), what a quick key does (0x6085c0), the registry type of the
     mouse values (0x4293a0) and the swing's own camera code (`TODO.md`, "Guesses to confirm or correct in Ghidra (Play's controls)").
-  - Swinging doors do not stop for whoever stands in the way, and NPCs do not open doors (both read: r67_teleports 3).
+  - Swinging doors wait for whoever is in the way and NPCs open doors (r67_teleports 3); the reach, the step aside and the waits are guesses (`TODO.md`).
   - Getting out when stuck in geometry; the swim surface transition (not checked against the exe).
 
 ### P2: Activation and the dialogue window

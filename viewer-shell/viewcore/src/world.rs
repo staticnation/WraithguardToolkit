@@ -92,6 +92,9 @@ pub struct World {
     /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
     /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/archive/r16.md 1c).
     pub flyers: std::collections::HashSet<String>,
+    /// The creatures whose record has the Biped flag (CREA FLAG 0x1), lowercased (`scene_scripts`' `actor_bipeds`): they open
+    /// swinging doors they walk into, as NPCs do (`WalkingVsActivator` 0x550df0, cs-ghidra/archive/r67_teleports.md 3).
+    pub bipeds: std::collections::HashSet<String>,
     /// The containers and creatures (`FLAG` 0x2) and NPCs (0x4) with the Respawns flag, by lowercased id (`scene_scripts`' `actor_respawns`).
     pub respawning: std::collections::HashSet<String>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
@@ -263,6 +266,13 @@ impl World {
                     self.flyers.remove(&k);
                 }
             }
+            for (k, v) in e.bipeds {
+                if v {
+                    self.bipeds.insert(k);
+                } else {
+                    self.bipeds.remove(&k);
+                }
+            }
             for (k, v) in e.object_scripts {
                 match v {
                     Some(d) => self.object_scripts.insert(k, d),
@@ -398,6 +408,7 @@ struct Extras {
     actor_fight: Vec<(String, Option<FightDef>)>,
     item_weights: Vec<(String, Option<f32>)>,
     flyers: Vec<(String, bool)>,
+    bipeds: Vec<(String, bool)>,
     respawning: Vec<(String, bool)>,
     pathgrids: Vec<Pathgrid>,
     land_at: Vec<((i32, i32), u64, u32)>,
@@ -456,6 +467,9 @@ fn extras_of(buf: &[u8]) -> Extras {
                     }
                     if let Some(x) = creature_flies(rec.body) {
                         e.flyers.push(x);
+                    }
+                    if let Some(x) = flagged(rec.body, 0x1) {
+                        e.bipeds.push(x);
                     }
                 }
                 // The Respawns flag: bit 0x2 of a creature's FLAG, 0x4 of an NPC's (0x2 is Essential there).

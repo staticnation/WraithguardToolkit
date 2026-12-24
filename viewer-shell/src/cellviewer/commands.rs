@@ -3911,7 +3911,8 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
    (an item the NPCs and creatures carry, its weight; a weightless one is left out),
    `actor_boots` `uu` (an NPC's row, the weight class of the boots it ends up wearing by the
    game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; cs-ghidra/archive/r27.md 2),
-   `actor_flies` `u` (the rows of the creatures with the Flies flag; cs-ghidra/archive/r16.md), `actor_respawns` `u`
+   `actor_flies` `u` (the rows of the creatures with the Flies flag; cs-ghidra/archive/r16.md), `actor_bipeds` `u` (the
+   rows of the creatures with the Biped flag, who open swinging doors; cs-ghidra/archive/r67_teleports.md 3), `actor_respawns` `u`
    (the containers, NPCs and creatures with the Respawns flag), `actor_guard` `u`
    (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
    Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, cs-ghidra/archive/r27.md 5, cs-ghidra/archive/r31.md). An actor's
@@ -4994,6 +4995,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let flies: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.flyers.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_flies", "u", flies.len());
     for row in &flies {
+        tb.u(*row as u64);
+    }
+    let bipeds: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CREA" && w.bipeds.contains(&a.0)).map(|(row, _)| row).collect();
+    tb.table("actor_bipeds", "u", bipeds.len());
+    for row in &bipeds {
         tb.u(*row as u64);
     }
     let respawns: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| w.respawning.contains(&a.0)).map(|(row, _)| row).collect();
@@ -6687,6 +6693,8 @@ mod actor_body_tests {
         }
         w.flyers.insert("bat".into());
         w.flyers.insert("fish".into());
+        w.bipeds.insert("rat".into());
+        w.bipeds.insert("fish".into());
         let it = |v: &[(&str, i32)]| -> &'static [(String, i32)] { Box::leak(v.iter().map(|(a, n)| (a.to_string(), *n)).collect::<Vec<_>>().into_boxed_slice()) };
         let row = |id: &str, tag: &str, items: &'static [(String, i32)]| (id.to_string(), tag.to_string(), None, items);
         let actors = vec![
@@ -6706,6 +6714,9 @@ mod actor_body_tests {
         assert_eq!(boots, vec![(0.0, 1.0), (1.0, 3.0), (2.0, 2.0)]);
         let flies: Vec<f64> = table(&t, "actor_flies").rows.iter().map(|r| r[0].num()).collect();
         assert_eq!(flies, vec![4.0, 7.0]);
+        // The Biped flag: only a creature's row (the NPC named "fish" is none).
+        let bipeds: Vec<f64> = table(&t, "actor_bipeds").rows.iter().map(|r| r[0].num()).collect();
+        assert_eq!(bipeds, vec![5.0]);
         // The load order's own GMSTs move the limits: a Boots base of 40 makes the iron boots Medium.
         w.gmst.insert("ibootsweight".into(), 40.0);
         let mut tb = Tables::new();

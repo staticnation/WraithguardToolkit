@@ -589,7 +589,7 @@ const WgPlaySvc={
         const r=(B.t && S.refOf(B.t)) || {};
         p={id:(r.id || B.id), pos:[0, 0, 0], rot:[0, 0, 0], scale:r.scale||1, key:'scr:'+(++S._placeN), cell:'', from:-1, door:null, gc:false,
           mark:'', hist:null, moved:0};
-        S.placed.push(p); S.disabled.add(old);
+        S.placed.push(p); S.disabled.add(old); S.deleted.add(old);   // nor does its script run there
         S.actors.delete(old); B.key=p.key; S.actors.set(p.key, B);
         if(S._packed) S._packed.add(p.key);
         if(it){ S.inst.delete(old); it.key=p.key; S.inst.set(p.key, it); }

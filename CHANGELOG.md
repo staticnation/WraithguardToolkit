@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play mode: swinging doors wait for whoever is in the way, and NPCs open doors** (`95_wg_play.js`, `73_wg_scripts.js`,
+  `viewcore` `world.rs`; `cs-ghidra/archive/r67_teleports.md` 3). A door turning on to someone on the side its leaf moves to
+  goes no further and falls silent until they are out of the way; anyone but you whom a leaf touches turns and steps
+  aside. An NPC, or a creature with the Biped flag, that is fighting, arresting or on a package other than wandering
+  opens the door it walks into, and stands while it swings: a locked one only with its key (then unlocked), a scripted
+  one by asking its script, which opens it with its own `Activate`; one standing open it shuts, as in the game. A
+  follower's old copy left behind a load door no longer runs its script. The reach, the step aside and the waits are
+  Play's own until read in the game (`TODO.md`). Tests: `play_doors`, `commands` `an_npc_s_boots_class_and_a_creature_s_flies_flag_are_sent`.
 - **Play mode: the rest of the game's controls** (`95_wg_play.js`, `95_wg_play_quick.js`, `06_gl.js`, `viewcore` `winkeys.rs`;
   `cs-ghidra/archive/r52_misc.md` 10, `r45_magic.md` 4, `r58_open.md` 8, `r62_first_person.md` 1). The mouse turns at the game's
   rate, 0.002 radians a count, or at the sensitivity and Flip Y you set in the game (read from the registry on Windows).

@@ -327,11 +327,109 @@ const WgPlay={
     this.swingLoop();
     return true;
   },
-  /** `dt` seconds of every moving door; false when none moves. */
+  /** The door's drawn box in its own space and its scale, or null while it is not drawn. */
+  doorBox(d){
+    const picks=(App.R && App.R.pickables)||null;
+    if(d._of!==picks){ d._of=picks; const o=(picks||[]).find(x=>x.refKey===d.t.key); d._box=o && o.visAabb? {b:o.visAabb, s:+o.scale||1} : null; }
+    return d._box;
+  },
+  /** How far `p` (world units, the feet) stands from the door `d` turned by `a`, level with the ground; Infinity above or below it. */
+  doorGap(d, p, a, box){
+    const S=WgScripts, q=S.posOf(d.t), r=S.rotOf(d.t), m=refMatrix([0,0,0], [r[0], r[1], d.base+a], 1), v=[p[0]-q[0], p[1]-q[1], p[2]-q[2]];
+    const l=i=>(m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2])/box.s, x=l(0), y=l(1), z=l(2), b=box.b;
+    if(z>b.z1 || z+128/box.s<b.z0) return Infinity;
+    return Math.hypot(Math.max(b.x0-x, 0, x-b.x1), Math.max(b.y0-y, 0, y-b.y1))*box.s;
+  },
+  /* Play's own sizes for the doors' bodies (TODO.md "Guesses to confirm or correct in Ghidra (doors)"): how near a leaf touches a
+     body, how far ahead of a walker a door is felt, how far a door is looked for, how long a walker waits once it opened one,
+     and how long and how fast one a leaf touches steps out of its way. */
+  DOOR_BODY:24, DOOR_AHEAD:[0, 25, 50], DOOR_NEAR:400, DOOR_WAIT:1250, ASIDE:{ms:500, speed:100},
+  /** Who is in the way of the door `d` turning on to `a`: touched, and on the side the leaf moves to (cs-ghidra/archive/r67_teleports.md 3). */
+  inDoorWay(d, a){
+    const S=WgScripts, box=this.doorBox(d); if(!box) return [];
+    const hit=t=>{ const p=S.posOf(t), g=this.doorGap(d, p, a, box); return g<this.DOOR_BODY && g<this.doorGap(d, p, d.a, box)-1e-6; };
+    const out=[]; if(hit({player:true})) out.push({key:'player'});
+    for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.t && !S.disabled.has(A.key) && S.here(A) && hit(A.t)) out.push(A);
+    return out;
+  },
+  /** Whether the actor opens swinging doors it walks into (`WalkingVsActivator` 0x550df0): an NPC, or a creature with the Biped
+   *  flag, in a fight or with a package that is no wander and not done. */
+  opensDoors(A){
+    if(!A || A.dead || !(A.tag==='NPC_' || (A.tag==='CREA' && A.biped))) return false;
+    return !!(A.combat || A._arrest || (A.ai && !A.ai.done && A.ai.kind!=='wander'));
+  },
+  _npcAsked:new Map(),   // door ref key -> the door's pick: its script was asked OnActivate by an NPC, so its `Activate` swings it
+  /** The swinging door an actor walks into, activated as the game does it (cs-ghidra/archive/r67_teleports.md 3): one with a lock
+   *  record only when it is locked and the actor carries its key (then unlocked); the door's script asked first when it has
+   *  OnActivate (then its own `Activate` swings it, `npcActivated`); else it opens, or shuts when it stands open. One already
+   *  opening is left. True while the actor waits for it. */
+  npcDoor(A, p, fx, fy){
+    const S=WgScripts, picks=(App.R && App.R.pickables)||[], now=performance.now();
+    if(A._doorWait>now) return true;
+    if(!this.opensDoors(A)) return false;
+    for(const o of picks){
+      if(!o || !o.doorDef || o.door || !o.refKey || S.disabled.has(o.refKey)) continue;
+      const t={key:o.refKey, id:o.id}, q=S.posOf(t); if(Math.hypot(q[0]-p[0], q[1]-p[1])>this.DOOR_NEAR) continue;
+      const d=this._doors.get(o.refKey) || {t, base:S.rotOf(t)[2], a:0, dir:0}, box=this.doorBox(d);
+      if(!box || d.dir>0) continue;
+      if(!this.DOOR_AHEAD.some(k=>this.doorGap(d, [p[0]+fx*k, p[1]+fy*k, p[2]], d.a, box)<this.DOOR_BODY)) continue;
+      const st=S.lockState({key:o.refKey, _ref:{lock:o.lock}}), key=String((o.lock && o.lock.key)||'').toLowerCase();
+      if(o.lock || st.data){ if(!st.locked || !key || !(A.items && A.items.get(key)>0)) return false; S.unlockRef(t); }
+      const inst=S.inst && S.inst.get(o.refKey);
+      if(inst && typeof WgMenus==='object' && WgMenus.scripted && WgMenus.scripted(inst)){
+        inst._activate=true; this._npcAsked.set(o.refKey, o);
+        if(S.say) S.say(A.id, 'do', A.id+' activates '+(o.id||'a door')+': its script is asked');
+      }else if(!this.useDoor(o)) return false;
+      A._doorWait=now+this.DOOR_WAIT; return true;
+    }
+    return false;
+  },
+  /** A door's script's `Activate` on itself after an NPC walked into it: the door swings. False when no NPC asked it. */
+  npcActivated(t){
+    const o=t && this._npcAsked.get(t.key); if(!o) return false;
+    this._npcAsked.delete(t.key);
+    return this.useDoor(o);
+  },
+  _asides:new Map(),   // actor key -> {A, until, dir}: stepping out of a moving leaf's way
+  /** Someone other than the player whom a moving leaf touches turns and steps out of its way for a moment (`VsMovingActivators`
+   *  0x551af0; the call read, the direction ours): away from the middle of the leaf, its walk held meanwhile (`asideNow`). */
+  stepAside(A, d, box){
+    const S=WgScripts, q=S.posOf(d.t), r=S.rotOf(d.t), m=refMatrix(q, [r[0], r[1], d.base+d.a], 1), b=box.b;
+    const c=[(b.x0+b.x1)/2*box.s, (b.y0+b.y1)/2*box.s, (b.z0+b.z1)/2*box.s];
+    const lx=m[0]*c[0]+m[1]*c[1]+m[2]*c[2]+m[3], ly=m[4]*c[0]+m[5]*c[1]+m[6]*c[2]+m[7], p=S.posOf(A.t);
+    let dx=p[0]-lx, dy=p[1]-ly, l=Math.hypot(dx, dy);
+    if(!(l>1e-6)){ dx=-Math.cos(d.base+d.a)*d.dir; dy=-Math.sin(d.base+d.a)*d.dir; l=Math.hypot(dx, dy)||1; }
+    const was=this._asides.get(A.key), now=performance.now();
+    this._asides.set(A.key, {A, until:Math.max(now+this.ASIDE.ms, (was && was.until)||0), dir:[dx/l, dy/l]});
+    const rot=S.rotOf(A.t); rot[2]=Math.atan2(dx, dy); S.place(A.t, {rot});
+  },
+  /** Whether the actor is stepping out of a door's way now: then its own walk waits (73_wg_scripts.js `stepTo`). */
+  asideNow(A){ const s=A && this._asides.get(A.key); return !!s && s.until>performance.now(); },
+  /** `dt` seconds of the steps aside; false when none is left. A wall or an object stops one, as it stops a walk. */
+  asideStep(dt){
+    const S=WgScripts, W=typeof WgWalk==='object'? WgWalk : null, o=(App._scene && App._scene.origin)||[0,0], now=performance.now();
+    for(const [k, s] of this._asides){
+      if(s.until<=now || s.A.dead || !S.actors.has(k)){ this._asides.delete(k); continue; }
+      const p=S.posOf(s.A.t), dx=s.dir[0]*this.ASIDE.speed*dt, dy=s.dir[1]*this.ASIDE.speed*dt;
+      if(W && W.aiBlocked && W.aiBlocked([p[0]-o[0], p[1]-o[1], p[2]], dx, dy)) continue;
+      S.place(s.A.t, {pos:[p[0]+dx, p[1]+dy, p[2]]});
+    }
+    return this._asides.size>0;
+  },
+  /** `dt` seconds of every moving door; false when none moves. One with someone in its way goes no further, silent, and tries
+   *  again the next frame; whoever it touches but the player steps aside. */
   swingStep(dt){
-    const S=WgScripts; let moving=false;
+    const S=WgScripts; let moving=dt<1 && this.asideStep(dt);
     for(const d of this._doors.values()){
       if(!d.dir) continue;
+      const way=dt<1? this.inDoorWay(d, Math.max(0, Math.min(this.SWING.angle, d.a+d.dir*this.SWING.speed*dt))) : [];
+      if(way.length){
+        if(!d.jam && S.oneShotsStop) for(const id of [d.def.open, d.def.close]) if(id) S.oneShotsStop(d.t, String(id).toLowerCase());
+        const box=this.doorBox(d);
+        for(const A of way) if(A.key!=='player' && A.t && box) this.stepAside(A, d, box);
+        d.jam=moving=true; continue;
+      }
+      d.jam=false;
       d.a=Math.max(0, Math.min(this.SWING.angle, d.a+d.dir*this.SWING.speed*dt));
       const r=S.rotOf(d.t); r[2]=d.base+d.a; S.place(d.t, {rot:r});
       if((d.dir>0 && d.a>=this.SWING.angle) || (d.dir<0 && d.a<=0)){
@@ -887,7 +985,7 @@ const WgPlay={
   async start(form){
     if(typeof WgChargen==='object') WgChargen.reset();
     const plan=this.startPlan(form);
-    this._doors.clear();
+    this._doors.clear(); this._asides.clear(); this._npcAsked.clear();
     // A place marked before stays marked, but not into a save's game.
     // The quick keys too (a save's own are not read).
     const keep=!(form && form.carry) && this.session;
@@ -1276,7 +1374,7 @@ const WgPlay={
     this.unlisten();
     // A door caught mid-swing ends its swing.
     if(this._swingRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._swingRaf);
-    this._swingRaf=0;
+    this._swingRaf=0; this._asides.clear(); this._npcAsked.clear();
     if(typeof WgScripts==='object' && WgScripts.place && this._doors && [...this._doors.values()].some(d=>d.dir)) this.swingStep(10);
     if(this._pov){ clearTimeout(this._pov.timer); this._pov=null; }
     if(this._swing) this.swingEnd();
@@ -1469,7 +1567,7 @@ const WgPlay={
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds, and does not stop for whoever stands in its way.',
+    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds and waits, silent, for whoever stands in its way; NPCs and two-legged creatures open the doors they walk into, and one a leaf touches steps aside. How near a leaf touches a body, and the way and length of that step, are Play\'s own until read in the game.',
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/archive/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
