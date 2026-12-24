@@ -1645,7 +1645,8 @@ const WgPlay={
    *  icon, name}]. */
   effects(A){
     const M=typeof WgMenus==='object'? WgMenus : null; if(!A || !M || !M.inForce || !M.D) return [];
-    return M.inForce(A).map(e=>{ const r=M.rec('effects', e)||{}, key=((M.D.effectNames)||[])[e]||'';
+    const active=M.inForce(A); if(!Array.isArray(active)) return [];
+    return active.map(e=>{ const r=M.rec('effects', e)||{}, key=((M.D.effectNames)||[])[e]||'';
       return {id:e, icon:r.icon? 'icons/'+r.icon : '', name:M.word(key, 'Effect '+e)}; });
   },
   /** The row of icons left of the local map box. Its place, the icon size (16) and one icon an effect are a guess after
