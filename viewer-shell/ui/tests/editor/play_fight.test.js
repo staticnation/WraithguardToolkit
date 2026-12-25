@@ -415,6 +415,15 @@ module.exports = async (t) => {
     ctx.WgMenus = { D: {}, rec: (tb, id) => ({ items: { cloak: { ench: 'c' } }, ench: { c: { type: 3, fx: [[68, -1, -1, 0, 0, 0, 40, 40], [42, -1, -1, 0, 0, 0, 25, 25]] } }, spells: { atro: { type: 1, fx: [[67, -1, -1, 0, 0, 0, 50, 50], [117, -1, -1, 0, 0, 0, 10, 10]] } } }[tb] || {})[id] || null };
     P.spells = new Set(['atro']); P.equipped = new Set(['cloak']); P._constSig = null; P._gearSig = null; F.gear(S, P);
     t.ok(J(C.wards(S, P).map(x => x.join())) === '["67,50","68,40"]' && C.resist(P, 0) === 10 && C.resist(P, 1) === 25, 'wards and slots: ' + J([C.wards(S, P), C.resist(P, 0), C.resist(P, 1)]));
+    // A disease's and a blight's Fortify and Drain Attribute and Skill on the player's numbers while carried, off when cured.
+    ctx.WgMenus = { D: {}, rec: (tb, id) => ({ spells: { ataxia: { type: 3, fx: [[17, -1, 3, 0, 0, 0, 5, 5], [21, 8, -1, 0, 0, 0, 10, 10], [22, -1, 1, 0, 0, 0, 3, 3]] }, blight: { type: 2, fx: [[79, -1, 0, 0, 0, 0, 7, 7]] } } }[tb] || {})[id] || null };
+    const agi = P.attr[3], st0 = P.attr[0], int0 = P.attr[1], ath = P.pcSkills[8];
+    P.spells = new Set(['ataxia', 'blight']); P.equipped = new Set(); P._gearSig = null; F.gear(S, P);
+    t.ok(P.attr[3] === agi - 5 && P.pcSkills[8] === Math.max(0, ath - 10) && P.attr[0] === st0 + 7 && P.attr[1] === int0, 'a disease drains Agility and Athletics, a blight fortifies Strength; Damage waits: ' + J([P.attr, P.pcSkills[8]]));
+    P.spells = new Set(['blight']); P._gearSig = null; F.gear(S, P);
+    t.ok(P.attr[3] === agi && P.pcSkills[8] === ath && P.attr[0] === st0 + 7, 'cured of the disease: its drain given back');
+    P.spells = new Set(); P._gearSig = null; F.gear(S, P);
+    t.ok(P.attr[0] === st0, 'and of the blight');
     P.spells = new Set(); P.equipped = new Set(); P._gearSig = null; F.gear(S, P);
     F.used = keep.used; C.noise = keep.noise; P.items = keep.items; P.equipped = keep.eq; ctx.WgPlay.session.form.spells = keep.spells; ctx.WgMenus = keep.menus; if (!keep.menus) delete ctx.WgMenus; P.spells = new Set();
   }

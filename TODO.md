@@ -446,9 +446,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   state, and Play's body would need the head swap). Corprus's worsening and its cure need the disease's own Fortify and
   Drain effects on the player's numbers first: `95_wg_play_fight.js` `constants` takes only the resistances and wards from
   the player's abilities, diseases and curses. (Soultrap's gem is Play's, `95_wg_play_craft.js` `trap`.)
-- Diseases' attribute effects on the player (Static 2026-12-25, next in Play): apply the Drain, Damage and Fortify
-  effects of every disease and blight the player carries to the player's attributes and skills, as the game does for
-  its abilities, so a disease shows on the stats window and in every roll. Corprus's worsening needs this first.
+- Diseases on the player (`95_wg_play_fight.js` `illApply`): their Fortify and Drain Attribute and Skill are on its
+  numbers (the least magnitude, a guess as for its other constant effects). Damage Attribute and Skill (22, 26), which
+  wear a number down while the disease lasts (Corprus's worsening), are not applied yet: read how the game ticks a
+  constant Damage effect of an ability-like spell (0x464bb0's caller for constant effects) and whether a cure gives it back.
 - Sun Damage (`93_wg_magic.js` `sunScale`, `92_wg_combat.js`): an NPC's or creature's own Sun Damage ability (a vampire
   NPC's) is not sent with its record (`actor_shields`' way), so only a cast, a potion and the player's own run. Guesses
   until read: fMagicSunBlockedMult is 0.5 when no load order sets it (read GMST 1495's default in the exe's table); a

@@ -47,7 +47,7 @@ const WgPlayFight={
       if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
     }
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
-    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
+    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._illDid=null; A._illSig=null; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
     this._hp=null; this.closePanel();
     // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
     if(A.attr && this.S()) this.sheet(this.S(), A);
@@ -161,8 +161,8 @@ const WgPlayFight={
     return {pieces:A.fight.armor||[], ar:WgCombat.armorRating(A)};
   },
   /** The player's constant effects, from the records the menus read: the effect slots, elemental shields, Reflect and
-   *  Spell Absorption of its abilities, afflictions and curses (their attribute and skill effects are in its numbers
-   *  already), and every effect of what it
+   *  Spell Absorption of its abilities, afflictions and curses (an ability's and a curse's attribute and skill effects are
+   *  in its numbers already; a disease's and a blight's go on with `illApply`), and every effect of what it
    *  wears with a constant enchantment, off and on again as that changes (92_wg_combat.js `enchApply`). A save's numbers
    *  hold what was worn then: that is only counted, to be taken back. */
   constants(S, A){
@@ -172,6 +172,8 @@ const WgPlayFight={
     const sig=worn.join('|')+'/'+own.join('|');
     if(A._constSig===sig) return;
     A._constSig=sig;
+    // Its diseases' and blights' Fortify and Drain Attribute and Skill, on its numbers while it carries them (`illApply`).
+    this.illApply(S, A, own.filter(k=>{ const t=M.rec('spells', k).type; return t===2 || t===3; }));
     if(A._enchDid) C.enchApply(S, A, false);
     // Every effect slot, as commands.rs `resist_slot` has them for NPCs: the resistances, and Fortify Attack 0, Sanctuary
     // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23.
@@ -193,6 +195,29 @@ const WgPlayFight={
       const held=A._enchDid, rest=f.enchFx.filter(e=>![79, 17, 83, 21, 80, 81, 82, 18, 19, 20].includes(e[0])), all=f.enchFx;
       f.enchFx=rest; C.enchApply(S, A, true); A._enchDid=held.concat(A._enchDid); f.enchFx=all;
     }else C.enchApply(S, A, true);
+  },
+  /** The diseases and blights the player carries on its attributes and skills (Static 2026-12-25): their Fortify (79, 83)
+   *  and Drain (17, 21) Attribute and Skill go on its numbers as an ability's do, so they show on the stats window and in
+   *  every roll, and come off exactly as they went on when it is cured (what a Drain could not take below 0 is not given
+   *  back). The list is put on again whenever it changes (`constants`). A save's numbers hold them already
+   *  (`_numbersHold`): then they are only counted, to be taken back. GUESS: the magnitude is the least, as `constants`
+   *  takes it; Damage Attribute and Skill (22, 26: Corprus's worsening) are not applied (TODO.md). */
+  ILL_FX:{79:['attr', 1], 17:['attr', -1], 83:['skill', 1], 21:['skill', -1]},
+  illApply(S, A, ids){
+    const M=typeof WgMenus==='object'? WgMenus : null; if(!M || !S || !S.famSet) return;
+    const sig=ids.slice().sort().join('|');
+    if(A._illSig===sig && A._illDid) return;
+    A._illSig=sig;
+    for(const [kind, i, d] of A._illDid||[]) S.famSet({kind, i, op:'mod'}, A.t, -d);
+    const did=A._illDid=[], hold=!!A._numbersHold;
+    for(const k of ids) for(const e of (M.rec('spells', k)||{}).fx||[]){
+      const f=this.ILL_FX[e[0]], m=+e[6]||0; if(!f || !(m>0)) continue;
+      const i=f[0]==='attr'? +e[2] : +e[1]; if(!(i>=0 && i<(f[0]==='attr'? 8 : 27))) continue;
+      if(hold){ did.push([f[0], i, f[1]*m]); continue; }
+      const arr=f[0]==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=+arr[i]||0;
+      S.famSet({kind:f[0], i, op:'mod'}, A.t, f[1]*m);
+      did.push([f[0], i, (+arr[i]||0)-was]);
+    }
   },
   state(A){ return A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0}); },
 

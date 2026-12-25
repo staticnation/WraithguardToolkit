@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Play: diseases and blights show on your numbers** (`95_wg_play_fight.js` `illApply`). The Fortify and Drain
+  Attribute and Skill effects of every disease and blight you carry now go on your attributes and skills, so the stats
+  window and every roll feel them, and come off again when you are cured. Damage effects (Corprus's slow worsening) are
+  not applied yet (`TODO.md`). Test: `play_fight`.
 - **Play's console runs the console's own commands** (`95_wg_play_options.js` `COMMANDS`, `95_wg_play.js` `goCell`,
   `73_wg_scripts.js`, `06_gl.js`). `coc "Cell name"` (CenterOnCell) takes you to a room, standing just inside its door,
   or to a named exterior; `coe x y` (CenterOnExterior) to the middle of that square, on the land. `tgm` is god mode
