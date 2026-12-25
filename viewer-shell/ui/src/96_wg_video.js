@@ -19,7 +19,7 @@
    ===================================================================================== */
 const WgVideo={
   /** The game's names when Morrowind.ini names none (`GetPrivateProfileString`'s defaults, r50 1.5). */
-  // credits: the main menu's Credits (cs-ghidra/ui_menus_and_video.md 12.5); its [Movies] Credits key is not read here yet.
+  // credits: the main menu's Credits (cs-ghidra/ui_menus_and_video.md 12.5), Morrowind.ini's [Movies] Credits when it names one.
   DEFAULTS:{companyLogo:'mwind_logo.bik', morrowindLogo:'mw_logo.bik', newGame:'mw_intro.bik', credits:'mw_credits.bik'},
   /** Frames asked for at a time, and how many may wait decoded ahead of the one on screen. */
   BATCH:8, AHEAD:45,
@@ -42,7 +42,7 @@ const WgVideo={
     this._info={videos, ini:(r && r.ini && typeof r.ini==='object')? r.ini : null};
     return this._info;
   },
-  /** The file for one of the ini's slots (`companyLogo`, `morrowindLogo`, `newGame`): the ini's name, else the game's default. */
+  /** The file for one of the ini's slots (`companyLogo`, `morrowindLogo`, `newGame`, `credits`): the ini's name, else the game's default. */
   nameOf(slot, info){
     const ini=info && info.ini, v=ini && ini[slot];
     return (v!=null && String(v).trim())? String(v).trim() : this.DEFAULTS[slot];

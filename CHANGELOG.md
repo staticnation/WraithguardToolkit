@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Play: Voice and Footsteps volumes, the ini's credits video, and the Mark on the map** (`95_wg_play_options.js`,
+  `73_wg_scripts.js`, `src/cellviewer/commands/video.rs`, `95_wg_play_map.js`). Options now has the game's five sound
+  sliders: Master, Voice, Effects, Footsteps and Music. Voice scales every spoken line and Footsteps your steps (the
+  same setting as the walking body's panel). The main menu's Credits play the video Morrowind.ini's `[Movies] Credits`
+  names, else `mw_credits.bik`. The Mark spell's mark shows on the local map and the HUD's map in its room or outside.
+  Tests: `play_options`, `play_map`; the ini's Credits key in `video.rs`'s own test.
 - **Snow ripples** (`44_wg_precip.js`, `43_wg_rain.js`). With Morrowind.ini's Snow Ripples on (off in the retail ini),
   every snowflake that falls into the water within Snow Ripple Radius now rings it where it landed, in the same ripple
   field the rain uses, so the dynamic ripples have to be on. Snow Ripple Scale sizes the ring and Snow Ripples Per Flake

@@ -226,7 +226,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   cell (the retail INI writes `Cell 0`; the exe's format is `Cell %d`). Load screens (`95_wg_play_splash.js`,
   `splash_list`): a random `Splash\*.tga` on a new game or a start from a save, swapped every 5 seconds; a door or cell
   change shows only the fade and the loading bar (r50_play_research 2.4).
-- **Open:** the credits video; a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
+- **Open:** a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
 
 ### Cells, streaming and spawns
@@ -278,6 +278,7 @@ Still to read:
 - Which copy `RemoveItem` and a part sale take.
 - The console's own commands (coc, coe, tgm, tcl, tai, ra, tm, sv, qqq: Play runs them after OpenMW's) and the quantity
   window (MenuQuantity), now Play's guesses (TODO.md, `cs-ghidra/OPEN.md`).
+- Options' sound sliders (MenuAudio: order, words, defaults, what Voice covers) and the Mark's map marker.
 - How a disease's constant Damage Attribute and Skill tick on the player (Corprus).
 
 ## 5. Driving Play from the MCP server

@@ -59,6 +59,13 @@ module.exports = async (t) => {
   const b = w.eval('ASKED[ASKED.length-1]');
   t.ok(b.dry && near(b.x, 0) && near(b.y, 0) && near(b.up[0], 1), 'without its water, turned: ' + J([b.x, b.y, b.up]));
   t.ok(near(P.outside()[0], 9000), 'on the world map the player is where the door leads');
+  // The Mark spell's mark: on the map of its room, turned with it; not in another room or outside.
+  w.WgPlay = { session: { mark: { cell: 'a shack', pos: [10, 0, 0], rot: [0, 0, 0] } } };
+  const mk = P.markAt();
+  t.ok(mk && near(mk.v, 10) && near(mk.u, 0), 'the mark in its room, at its place on the turned map: ' + J(mk));
+  w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.markAt() === null, 'not in another room');
+  w.WgPlay.session.mark.cell = ''; t.ok(P.markAt() === null, 'an outside mark is not on a room\'s map');
+  delete w.WgPlay;
   P.explore(...P.uv([100, 200]));
 
   // ---- kept

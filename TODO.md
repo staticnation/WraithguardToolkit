@@ -39,14 +39,13 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 **HUD, menus and videos**
 - The hand-to-hand icon's path is not read;
   the enchantment mark on a magic item's HUD slot is not drawn.
-- The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window.
+- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window; the Mark spell's mark on the world map (it
+  shows on the local map and the HUD's, `markAt`).
 - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
   still moves them), and an item dragged from a container to the world is not dropped (it must go to the pack first).
 - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
-  bolts in flight are not kept (they start again on a load). The main menu (`95_wg_play_options.js` `main`): Credits plays `mw_credits.bik`
-  without reading Morrowind.ini's `[Movies] Credits` (`video_list` does not send it). Options: separate voice and
-  footsteps volumes; the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`
+  bolts in flight are not kept (they start again on a load). Options: the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`
   `CONSOLE_ONLY`): tcb, twf, tb, tfh, tfow, tg, tkm, tmg, tw, twa, ts, tst, tcg, tct, fixme, sva, ssg, fillmap,
   filljournal, bc, tpg, savegame, loadgame.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
@@ -218,6 +217,14 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     cell stays; whether the game's also heals or revives them is not read); tm hides the HUD only; sv lists the picked
     object's locals as "name = value" (the game's layout is not read); qqq leaves Play at once. Find the console's
     command table (the strings "coc", "tgm", "tcl" near the console's Enter handler) and read each handler.
+  - Options' five sound sliders (`95_wg_play_options.js` `show`, `OWN_SOUND`): Master, Voice, Effects, Footsteps and Music
+    in OpenMW's order with the GMST words sVoice and sFootsteps; Voice scales every spoken line from 100 (Play's own,
+    kept in the browser), Footsteps is the walking body's steps volume (default 20, the Preview's). Read the game's
+    MenuAudio builder for the order, words and defaults, and which sounds each slider scales (do Hit and Idle lines go
+    under Voice?).
+  - The Mark spell's map marker (`95_wg_play_map.js` `markAt`, `MARK_ICON`): the install's `menu_map_smark.dds` (OpenMW's
+    picture), drawn on the local map only. Read how the game's map menu draws the mark (its texture, size, and whether
+    the world map shows it).
   - The quantity window (`95_wg_play_menus.js` `askCount`, MenuQuantity): it starts at the whole stack, as OpenMW's,
     its title is the action and the item's name, and Shift skips it; read the game's MenuQuantity builder for its start,
     words and keys, and whether the game asks when the stack is taken from a container by a click.

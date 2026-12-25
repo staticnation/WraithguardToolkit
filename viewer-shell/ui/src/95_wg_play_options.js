@@ -58,11 +58,29 @@ const WgPlayOptions={
     if(which==='master') WgSound.placeVolume(v/100); else if(which==='effects') WgSound.placeEffects(v/100); else WgSound.placeMusicVolume(v/100);
     return true;
   },
+  /** Voice and Footsteps, the game's two other sound sliders (MenuAudio's five: Master, Voice, Effects, Footsteps, Music):
+   *  Play's own, 0 to 100. Voice scales every spoken line (73_wg_scripts.js `voice`), kept in the browser; Footsteps is the
+   *  walking body's steps volume (71_wg_walk.js `footVol`, its panel's slider too). GUESS: the order of the rows and their
+   *  GMST words (sVoice, sFootsteps) after OpenMW's; the game's MenuAudio builder is not read (TODO.md). */
+  voiceVolume(){ let v=100; try{ const x=localStorage.getItem('wgPlayVoiceVol'); if(x!=null && x!=='') v=+x; }catch(_){} return Math.max(0, Math.min(100, Math.round(isFinite(v)? v : 100))); },
+  OWN_SOUND:['voice', 'footsteps'],
+  ownVolume(k){
+    if(k==='voice') return this.voiceVolume();
+    const W=typeof WgWalk==='object' && WgWalk.st; return W? Math.max(0, Math.min(100, Math.round(+W.footVol||0))) : 0;
+  },
+  setOwnVolume(k, v){
+    v=Math.max(0, Math.min(100, Math.round(+v||0)));
+    if(k==='voice'){ try{ localStorage.setItem('wgPlayVoiceVol', String(v)); }catch(_){ return false; } return true; }
+    if(typeof WgWalk!=='object' || !WgWalk.st) return false;
+    WgWalk.st.footVol=v; if(WgWalk.keep) WgWalk.keep(); if(WgWalk.draw && WgWalk._el && !WgWalk._el.hidden) WgWalk.draw();
+    return true;
+  },
   /** The window's settings, as {id: value}: what the rows show and change. */
   values(){
     const P=typeof WgPlay==='object'? WgPlay : null, F=typeof WgPlayFight==='object'? WgPlayFight : null, T=typeof WgTalk==='object'? WgTalk : null;
     const out={};
     for(const [k] of this.SOUND) out[k]=this.volume(k);
+    for(const k of this.OWN_SOUND) out[k]=this.ownVolume(k);
     out.difficulty=F? F.difficulty() : 0;
     out.alwaysRun=!!(P && P._alwaysRun);
     out.subtitles=!!(T && T.subtitles && T.subtitles());
@@ -74,6 +92,7 @@ const WgPlayOptions={
   set(k, v){
     const P=typeof WgPlay==='object'? WgPlay : null, F=typeof WgPlayFight==='object'? WgPlayFight : null, T=typeof WgTalk==='object'? WgTalk : null;
     if(this.SOUND.some(x=>x[0]===k)) return this.setVolume(k, v);
+    if(this.OWN_SOUND.includes(k)) return this.setOwnVolume(k, v);
     if(k==='difficulty'){ if(!F) return false; F.setDifficulty(Math.max(-100, Math.min(100, +v||0))); return true; }
     if(k==='alwaysRun'){ if(!P) return false; P._alwaysRun=!!v; if(P._held) P._held.alwaysRun=!!v; return true; }
     if(k==='subtitles'){ if(!T) return false; T._subs=!!v; return true; }
@@ -100,7 +119,8 @@ const WgPlayOptions={
     ret.onclick=()=>this.close(true);
     M.dialog('MenuPrefs', W('sOptions', 'Options'), [
       wgEl('div', {class:'wg-head', style:'margin:2px 0'}, W('sAudio', 'Audio')),
-      this.SOUND.map(([k, , w, d])=>slider(k, W(w, d), 0, 100)),
+      [['master', 'sMaster', 'Master'], ['voice', 'sVoice', 'Voice'], ['effects', 'sEffects', 'Effects'], ['footsteps', 'sFootsteps', 'Footsteps'], ['music', 'sMusic', 'Music']]
+        .map(([k, w, d])=>slider(k, W(w, d), 0, 100)),
       wgEl('div', {class:'wg-head', style:'margin:8px 0 2px'}, W('sPrefs', 'Preferences')),
       slider('difficulty', W('sDifficulty', 'Difficulty'), -100, 100),
       check('alwaysRun', W('sAlwaysRun', 'Always Run')),

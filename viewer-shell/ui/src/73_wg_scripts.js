@@ -2849,7 +2849,9 @@ const WgScripts={
     const k=(at && at.key || 'player')+'|#say';
     this.playing.set(k, performance.now()+3000);
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
-    this.playAt({file:path, gain:1, min:100, max:2000}, 1, at && !at.player? at : null, k);
+    // Options' Voice slider (95_wg_play_options.js `voiceVolume`) scales every spoken line.
+    const vol=typeof WgPlayOptions==='object' && WgPlayOptions.voiceVolume? WgPlayOptions.voiceVolume()/100 : 1;
+    this.playAt({file:path, gain:1, min:100, max:2000}, vol, at && !at.player? at : null, k);
   },
   /** StopSound's other half: every one-shot sound and voice playing on `t` (`playAt`'s), stopped, so GetSoundPlaying
    *  and SayDone see them ended. Its loops are `loopStop`'s. */

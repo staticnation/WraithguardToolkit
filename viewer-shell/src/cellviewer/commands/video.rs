@@ -127,11 +127,11 @@ fn video_path(name: &str) -> Option<String> {
     Some(if n.to_ascii_lowercase().starts_with("video/") { n } else { format!("Video/{n}") })
 }
 
-/// What Morrowind.ini says of the videos: the three names (`[Movies]`, `None` when not set) and
+/// What Morrowind.ini says of the videos: the four names (`[Movies]`, `None` when not set) and
 /// whether `[PreLoad]` names a first cell, without which the game plays no intro.
 fn video_ini(text: &str) -> serde_json::Value {
     let mut section = String::new();
-    let (mut company, mut logo, mut new_game, mut preload) = (None, None, None, false);
+    let (mut company, mut logo, mut new_game, mut credits, mut preload) = (None, None, None, None, false);
     for line in text.lines() {
         let line = line.trim();
         if line.starts_with('[') && line.ends_with(']') {
@@ -147,12 +147,13 @@ fn video_ini(text: &str) -> serde_json::Value {
             ("movies", "company logo") => company = Some(value.to_string()),
             ("movies", "morrowind logo") => logo = Some(value.to_string()),
             ("movies", "new game") => new_game = Some(value.to_string()),
+            ("movies", "credits") => credits = Some(value.to_string()),
             // The game's format is `Cell %d`; `Cell0` is taken too.
             ("preload", "cell 0") | ("preload", "cell0") => preload = true,
             _ => {}
         }
     }
-    serde_json::json!({"companyLogo": company, "morrowindLogo": logo, "newGame": new_game, "preload": preload})
+    serde_json::json!({"companyLogo": company, "morrowindLogo": logo, "newGame": new_game, "credits": credits, "preload": preload})
 }
 
 /// Morrowind.ini beside one of the data folders (the game's own `Data Files` is the lowest
@@ -166,7 +167,7 @@ fn video_ini_of(vfs: &Vfs) -> Option<String> {
 }
 
 /// The install's videos: `{videos: [name...], ini: {companyLogo, morrowindLogo, newGame,
-/// preload} | null}`, `ini` null when no Morrowind.ini is beside a data folder.
+/// credits, preload} | null}`, `ini` null when no Morrowind.ini is beside a data folder.
 #[tauri::command(async)]
 pub(super) fn video_list(state: State) -> Result<String, String> {
     let v = vfs_of(&state)?;
@@ -384,9 +385,10 @@ mod video_tests {
 
     #[test]
     fn the_ini_names_the_videos_and_the_intro_condition() {
-        let v = video_ini("[Movies]\r\nCompany Logo=bethesda logo.bik\r\nNew Game=mw_intro.bik\r\n[PreLoad]\r\nCell 0=Imperial Prison Ship\r\n");
+        let v = video_ini("[Movies]\r\nCompany Logo=bethesda logo.bik\r\nNew Game=mw_intro.bik\r\nCredits=my_credits.bik\r\n[PreLoad]\r\nCell 0=Imperial Prison Ship\r\n");
         assert_eq!(v["companyLogo"], "bethesda logo.bik");
         assert_eq!(v["newGame"], "mw_intro.bik");
+        assert_eq!(v["credits"], "my_credits.bik");
         assert!(v["morrowindLogo"].is_null());
         assert_eq!(v["preload"], true);
         assert_eq!(video_ini("[PreLoad]\nCell 0=\n[Other]\nCell0=x\n")["preload"], false);

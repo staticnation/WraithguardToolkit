@@ -5,7 +5,7 @@
      into such squares over what it holds, turned so that its north marker points up;
    - only what was explored shows: sixteen by sixteen squares a cell, one marked each 256 units walked, each lit by a soft
      blob (the install's `Textures\MapFOWTexture.tga`);
-   - on it the teleport doors with where they lead, the Detect effects' marks, the Mark spell's (not kept yet), map notes
+   - on it the teleport doors with where they lead, the Detect effects' marks, the Mark spell's mark, map notes
      (a double click), and the player's arrow;
    - the world map: nine pixels a cell in the game's colors by height (viewcore `mapbase`), the cells walked laid over it
      from their pictures, a square on each named one with its name under the pointer;
@@ -336,8 +336,21 @@ const WgPlayMap={
     const icon=6;
     for(const d of this.doors()) if(this.shown(d.u, d.v, P)) this.icon(g, 'textures/door_icon.tga', d===hot? this.color('normal_over', [223, 201, 159]) : this.color('normal', [202, 165, 96]), X(d.u), Y(d.v), icon);
     for(const [k, list] of this.notes) if(this.isHere(k, at)) for(const n of list) this.icon(g, 'icons/map_marker_red.tga', '255,255,255', X(n.u), Y(n.v), 16*Math.max(0.5, Math.min(1, s*16)));
+    const mk=this.markAt(P); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', X(mk.u), Y(mk.v), 12*Math.max(0.5, Math.min(1, s*16)));
     const M=typeof WgMenus==='object'? WgMenus : null;
     for(const d of this._detect){ const r=M && M.rec('effects', d.e); this.icon(g, this.DETECT[d.e], (r && r.rgb? r.rgb : [255, 255, 255]).join(','), X(d.u), Y(d.v), icon, 0.8); }
+  },
+  /** The Mark spell's mark (95_wg_play.js `teleport`, kept in the session and its saves) on the local map: where it stands
+   *  in map units when it is in the room or the outside shown, else null. GUESS: its picture, the install's
+   *  `menu_map_smark.dds` as OpenMW draws it (a small square in the map's colour while that is not read); the game's map
+   *  marker for Mark is not read (TODO.md). */
+  MARK_ICON:'textures/menu_map_smark.dds',
+  markAt(P){
+    const m=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.mark; if(!m || !Array.isArray(m.pos)) return null;
+    P=P||this.place();
+    const room=String(m.cell||'').trim().toLowerCase();
+    if(P.inside? room!==String(P.name||'').trim().toLowerCase() : !!room) return null;
+    const [u, v]=this.uv(m.pos, P); return {u, v};
   },
   isHere(k, sq){ const a=k.lastIndexOf('|'), b=sq.key.lastIndexOf('|'); return k.slice(0, a+1)===sq.key.slice(0, b+1); },
   arrow(g, x, y, turn){

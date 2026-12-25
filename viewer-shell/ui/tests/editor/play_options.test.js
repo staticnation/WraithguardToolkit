@@ -67,6 +67,8 @@ module.exports = async (t) => {
   t.ok(O.set('alwaysRun', true) && P._alwaysRun && P._held.alwaysRun, 'Always Run, as its key turns it');
   t.ok(O.set('subtitles', true) && w.WgTalk.subtitles(), 'Subtitles for the session');
   t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
+  t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
+  t.ok(O.set('footsteps', 55) && w.WgWalk.st.footVol === 55 && O.values().footsteps === 55 && O.set('footsteps', -5) && w.WgWalk.st.footVol === 0, 'Footsteps: the walking body\'s steps volume, kept to 0..100');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
 
   // ---- Esc: the game's main menu (Static 2026-12-25), Shift+Esc Play's own
@@ -92,7 +94,9 @@ module.exports = async (t) => {
   t.ok(M.blocked() === 'options' && !(await M.show()), 'Menu Mode does not open over it');
   key('Escape');
   t.ok(!O.shown() && O.mainShown(), 'Esc in Options goes back to the main menu');
-  btn('options').click(); d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_return]').click();
+  btn('options').click();
+  t.ok([...d.querySelectorAll('[data-dlg=MenuPrefs] input[type=range]')].slice(0, 5).map(e => e.dataset.opt).join() === 'master,voice,effects,footsteps,music', 'Options: the game\'s five sound sliders, in its order');
+  d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_return]').click();
   t.ok(!O.shown() && O.mainShown(), 'so does its Return');
   // Exit and New ask first.
   let left = 0; P.leave = () => { left++; };

@@ -592,7 +592,8 @@ const WgPlay={
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !this.session) return false;
     if(typeof WgChargen==='object' && WgChargen.off.has('teleport')){ this.say(this.word('sTeleportDisabled')); return false; }
     const at=S.posOf({player:true}), rz=S.rotOf({player:true})[2], c=App._scene && App._scene.centre, room=c && c.kind==='int'? String(c.name||'') : '';
-    if(what==='mark'){ this.session.mark={cell:room, pos:at, rot:[0, 0, rz]}; S.say('', 'do', 'Mark: '+(room||'outside')+' '+at.map(Math.round).join(', ')); return true; }
+    if(what==='mark'){ this.session.mark={cell:room, pos:at, rot:[0, 0, rz]}; S.say('', 'do', 'Mark: '+(room||'outside')+' '+at.map(Math.round).join(', '));
+      if(typeof WgPlayMap==='object'){ WgPlayMap._hudAt=null; if(WgPlayMap.repaint) WgPlayMap.repaint(); } return true; }
     if(what==='recall') return this.session.mark? this.goDoor(this.session.mark) : false;
     const m=await this.marker(what==='divine'? 'DivineMarker' : 'TempleMarker');
     return m && this.on? this.goDoor({cell:m.cell, pos:m.pos, rot:[0, 0, rz]}) : false;
