@@ -441,6 +441,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r64_maps §5 | Are people left out of the game's map picture? | unread | `06_gl.js` `mapPicture` | |
 | r64_maps §5 | Fog-of-war blob placed at the square's corner: which way up | open | `95_wg_play_map.js` | |
 | Play 2026-12-25 (TODO.md) | The console's commands: the command table (strings "coc", "tgm", "tcl" near MenuConsole's Enter handler) and each handler: where coc stands the player in a room, tgm's spell and cost rules, tcl's speed, ra's heal or revive | unread | `95_wg_play_options.js` `COMMANDS` | M |
+| Play 2026-12-25 (TODO.md) | An item dragged out of a container onto the world: does the game allow it, and is it a take then a drop? | unread | `95_wg_play_menus.js` `letGo` | L |
 | Play 2026-12-25 (TODO.md) | MenuQuantity: its builder, the slider's start, its words and keys, and whether a click on a container's stack asks | unread | `95_wg_play_menus.js` `askCount` | |
 | Play 2026-12-25 (TODO.md) | MenuSave and MenuLoad (`ui_registerID` 0x58df10's callers), QuickSave and QuickLoad (actions 32, 33 near 0x40f0d0), and the checks before a save is written (`sSaveGameDenied`) | unread | `95_wg_play_save.js` | M |
 | Play 2026-12-25 (TODO.md) | A quick key's book while knocked down: whether the game opens it | unread | `95_wg_play_quick.js` `why` | L |

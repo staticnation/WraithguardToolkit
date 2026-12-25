@@ -1111,6 +1111,13 @@ const WgMenus={
         this.redrawItems(); return true;
       }
     }else if(d.from==='cont' && c && (to==='pack' || to==='figure')){ act=n=>this.move(it.key, n, true); verb='Take'; }
+    else if(d.from==='cont' && c && !c.pick && to==='world'){
+      // Out of a container straight to the ground: taken (a theft, if it is owned, as any take) and dropped at the feet.
+      // GUESS: the game may refuse this or do it in one step without the pack; not read (TODO.md).
+      act=n=>{ const before=this.player().items.get(this.stack(WgCopies.split(it.key)[0])[0])|0; if(!this.move(it.key, n, true)) return false;
+        const [id]=this.stack(WgCopies.split(it.key)[0]), got=(this.player().items.get(id)|0)-before; return got>0? this.drop(id, got) : false; };
+      verb='Drop';
+    }
     if(!act) return false;
     const n=it.count>1 && !all? await this.askCount(it, verb) : it.count;
     if(!(n>0)) return false;

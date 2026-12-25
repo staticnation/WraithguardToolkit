@@ -45,7 +45,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
   keep each room's way out with the mark to show it from anywhere.
 - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
-  still moves them), and an item dragged from a container to the world is not dropped (it must go to the pack first).
+  still moves them). An item dragged from a container to the world is taken (a theft when owned) and dropped at the
+  player's feet: a guess, read whether the game allows it and whether it goes through the pack.
 - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
   bolts in flight are not kept (they start again on a load). Options: the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`

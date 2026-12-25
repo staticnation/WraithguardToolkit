@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Play: drag from a container straight to the ground** (`95_wg_play_menus.js` `letGo`). An item dragged out of an
+  open container onto the world is now taken and dropped at your feet in one go (a theft if it is owned, as any take).
+  Test: `play_menus`.
 - **Play: bare hands show the Hand-to-hand icon** (`95_wg_play.js` `slots`). With no weapon in hand the HUD's weapon slot
   shows the Hand-to-hand skill's icon from your install instead of an empty frame. Test: `play_hud_slots`.
 - **Play: the Mark on the world map** (`95_wg_play_map.js` `worldMarkAt`). The Mark spell's mark now shows on the world

@@ -216,7 +216,9 @@ module.exports = async (t) => {
   const placed = w.WgScripts.placed.length;
   M.pickUp(row('potion'), 'pack', null);
   t.ok(await M.letGo('world', true) === true && !A.items.has('potion') && w.WgScripts.placed.length === placed + 3 && !pane('MenuQuantity'), 'Shift held: all three dropped in the world, no count asked');
-  chest.items.delete('potion');
+  chest.items.set('potion', 2); const placed2 = w.WgScripts.placed.length;
+  M.pickUp(row('potion', chest), 'cont', null);
+  t.ok(await M.letGo('world', true) === true && !chest.items.has('potion') && !A.items.has('potion') && w.WgScripts.placed.length === placed2 + 2, 'from the chest straight to the ground: taken and dropped');
   d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
   t.ok(A.items.get('gold_001') === 15 && A.items.get('sword') === 1 && !M.holds(), 'take all, the gold as gold_001: ' + J([...A.items]));
   t.ok(crimes.length === 1 && crimes[0][0] === 'Theft' && crimes[0][1] >= 200, 'one theft of all that was taken: ' + J(crimes));
