@@ -443,9 +443,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `castSpell`; `cs-ghidra/archive/r58_open.md` 3). Chameleon's alpha limits, 0.25 and the player's 0.75 (7).
 - Formulas read and not in the Preview (`cs-ghidra/archive/r52_magic.md`; Light and Night Eye: `cs-ghidra/archive/r46_todo.md` 6): Vampirism
   (the vampire flag and the head swapped to the race and sex's `B_V_..._head_01`: the Preview and Play keep no vampire
-  state, and Play's body would need the head swap). Corprus's worsening and its cure need the disease's own Fortify and
-  Drain effects on the player's numbers first: `95_wg_play_fight.js` `constants` takes only the resistances and wards from
-  the player's abilities, diseases and curses. (Soultrap's gem is Play's, `95_wg_play_craft.js` `trap`.)
+  state, and Play's body would need the head swap). Corprus's worsening and its cure wait on the disease's Damage
+  effects (the next line). (Soultrap's gem is Play's, `95_wg_play_craft.js` `trap`.)
 - Diseases on the player (`95_wg_play_fight.js` `illApply`): their Fortify and Drain Attribute and Skill are on its
   numbers (the least magnitude, a guess as for its other constant effects). Damage Attribute and Skill (22, 26), which
   wear a number down while the disease lasts (Corprus's worsening), are not applied yet: read how the game ticks a
@@ -487,8 +486,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A flake falling past Low Kill while more fall than wanted leaves instead of wrapping (the rain's rule). Read 0x4525d0.
   - The flake (`BM_Snow_01.nif`) is drawn as its texture on a quad facing the eye, lit with its own material. Read its
     properties in 0x43c030 and 0x452300.
-  - Snow Ripples (the flakes ringing the water when on; off in the retail ini) are read but not drawn. Draw them next
-    (Static 2026-12-25): a flake that reaches the water rings it, Snow Ripples Per Flake of them, as the rain's ripples.
+  - Snow Ripples (`44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit`): a flake that falls through the water
+    within Snow Ripple Radius rings it in MGE's ripple field (so only with the dynamic ripples on), Snow Ripple Scale
+    sizing the stamp and Per Flake deepening it (by its square root, a guess); Snow Ripple Speed is not used. The game
+    draws its own ring sprites for these: read where 0x4502a0's ripple fields are used (the flake's water test in
+    0x4525d0) for the ring's texture, size, life and how Per Flake and Speed act, and draw those instead.
 - Clouds: where the game's incoming layer starts its scroll when a change begins was not read; the Preview starts it
   where the current layer stands (M).
 

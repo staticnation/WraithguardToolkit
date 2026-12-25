@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Snow ripples** (`44_wg_precip.js`, `43_wg_rain.js`). With Morrowind.ini's Snow Ripples on (off in the retail ini),
+  every snowflake that falls into the water within Snow Ripple Radius now rings it where it landed, in the same ripple
+  field the rain uses, so the dynamic ripples have to be on. Snow Ripple Scale sizes the ring and Snow Ripples Per Flake
+  deepens it; the game's own ring sprites are not read yet (`TODO.md`). Test: `sky_snow`.
 - **Play: diseases and blights show on your numbers** (`95_wg_play_fight.js` `illApply`). The Fortify and Drain
   Attribute and Skill effects of every disease and blight you carry now go on your attributes and skills, so the stats
   window and every roll feel them, and come off again when you are cured. Damage effects (Corprus's slow worsening) are

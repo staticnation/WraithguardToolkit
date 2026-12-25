@@ -242,6 +242,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
 | r8 §3; r48_crimes §6 | Which values Morrowind.esm sets for the crime and sneak GMSTs (only the exe defaults were read) | open | `CRIME_GMSTS` (taken from the load order) | L |
 | r16 §1c; r8 §3 | iFightAlarmMult (0x4a0): no code reader found; is it truly unused? | M | | L |
+| Play 2026-12-25 (TODO.md) | Open's trespass: in `open` 0x45fb40, does the alarm at 0x45fdd1 come after the lock-or-trap-data test, or is it raised for any owned door or container? | unread | `95_wg_play_fight.js` `openAt` | |
 
 ## Magic ([magic.md](magic.md))
 
@@ -271,6 +272,10 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r52_followups §1 | How a worn constant enchantment's source runs before the actor has a mobile | open | 92_wg_combat.js `resist`, `enchApply` |  |
 | r39_spells §2.3; r60_enchanted_items §1-2 | Is the (110 - Enchant) charge scale applied to an NPC's cast-on-strike cost with its own Enchant, or only for the player? | M |  |  |
 | r52_misc §6 | Are the world controller's +0xe0 (teleport) and +0xe1 (levitation) bytes written to the .ess and reset by a new game (`resetStateOnLoadGame` 0x40e8a0)? | L | 73_wg_scripts.js, 93_wg_magic.js | M |
+| Play 2026-12-25 (TODO.md) | Which repair ends Invisibility: the callers of `cancelInvis` 0x52d200 for the repair (0x60e260 or the paid `ui_onRepairService` 0x6155c0) and recharge ones | unread | `95_wg_play_services.js` `useTool` | |
+| Play 2026-12-25 (TODO.md) | Spellmaking and Enchanting (MenuSpellmaking 0x6205d0, MenuEnchantment 0x5c1390, MenuSetValues 0x61a3d0, 0x5c3d90): the effects offered, ranges, value limits, running cost, cast types, one's own roll and what the made record holds; the GMST defaults | unread | `95_wg_play_craft.js` | M |
+| Play 2026-12-25 (TODO.md) | How a constant Damage Attribute or Skill of a disease or blight ticks on the player (0x464bb0's caller for constant effects), and whether a cure gives it back (Corprus's worsening) | unread | `95_wg_play_fight.js` `illApply` | M |
+| Play 2026-12-25 (TODO.md) | Sun Damage: fMagicSunBlockedMult's default (GMST 1495 in the exe's table) and how 0x464bb0 rolls a constant effect's magnitude (Play takes the least) | unread | `93_wg_magic.js` `sunScale`, `95_wg_play_fight.js` `constants` | |
 
 ## The player: movement, cameras, skills and character creation ([player_and_progress.md](player_and_progress.md))
 
@@ -407,6 +412,8 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
 | r58_open §29 | Cell ring bit 0x80 = north-east (by the pattern) | M |  | L |
+| Play 2026-12-25 (TODO.md) | Snow: the code defaults of 0x4502a0's fields +0x318..+0x32c (Diameter, Height Min and Max, Entrance Speed, Max Snowflakes, Threshold, Ripples Per Flake), the spawn chance a frame, where a flake starts (0x452300), a flake past Low Kill (0x4525d0), the flake's draw | unread | `25_sky.js` `SNOW_DEFAULTS`, `44_wg_precip.js` | |
+| Play 2026-12-25 (TODO.md) | Snow Ripples: the ring sprite a flake makes in the water (0x4525d0's water test): its texture, size, life, and how Per Flake, Scale and Speed act | unread | `44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit` | L |
 
 ## Menus, HUD, load screens and videos ([ui_menus_and_video.md](ui_menus_and_video.md))
 
@@ -433,6 +440,10 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
 | r64_maps §5 | Are people left out of the game's map picture? | unread | `06_gl.js` `mapPicture` | |
 | r64_maps §5 | Fog-of-war blob placed at the square's corner: which way up | open | `95_wg_play_map.js` | |
+| Play 2026-12-25 (TODO.md) | The console's commands: the command table (strings "coc", "tgm", "tcl" near MenuConsole's Enter handler) and each handler: where coc stands the player in a room, tgm's spell and cost rules, tcl's speed, ra's heal or revive | unread | `95_wg_play_options.js` `COMMANDS` | M |
+| Play 2026-12-25 (TODO.md) | MenuQuantity: its builder, the slider's start, its words and keys, and whether a click on a container's stack asks | unread | `95_wg_play_menus.js` `askCount` | |
+| Play 2026-12-25 (TODO.md) | MenuSave and MenuLoad (`ui_registerID` 0x58df10's callers), QuickSave and QuickLoad (actions 32, 33 near 0x40f0d0), and the checks before a save is written (`sSaveGameDenied`) | unread | `95_wg_play_save.js` | M |
+| Play 2026-12-25 (TODO.md) | A quick key's book while knocked down: whether the game opens it | unread | `95_wg_play_quick.js` `why` | L |
 
 ## Sound ([sound.md](sound.md))
 

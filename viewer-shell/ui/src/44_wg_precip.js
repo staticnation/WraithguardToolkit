@@ -274,7 +274,10 @@ Object.assign(Renderer.prototype,{
    *  wrapping round the eye: sideways in the square Snow Diameter across, and from Low Kill
    *  below back to High Kill above. One that falls past Low Kill with more falling than wanted
    *  is not sent back. */
-  _snowStep(S, want, eye, dt, snap){
+  _snowStep(S, want, eye, dt, snap, waterZ){
+    // Snow Ripples (Morrowind.ini, off in the retail one): a flake that falls through the water within Snow Ripple Radius
+    // of the eye rings it, Snow Ripples Per Flake times, in the ripple field the rain uses (43_wg_rain.js `rainHit`).
+    const rip=want.ripples && waterZ!=null && isFinite(waterZ) && !snap && this.rainHit? want : null;
     const n=Math.max(want.wanted|0, Math.ceil(want.max)|0, 1);
     if(!S.p || S.n<n){
       const old=S.p, on=old? S.n|0 : 0;
@@ -300,7 +303,10 @@ Object.assign(Renderer.prototype,{
     const w=want.wind||[0,0], mx=w[0]*dt, my=w[1]*dt, mz=-(want.fall||0)*dt;
     for(let i=0;i<S.n;i++){
       const k=i*4; if(!S.p[k+3]) continue;
+      const z0=S.p[k+2];
       S.p[k]+=mx; S.p[k+1]+=my; S.p[k+2]+=mz;
+      if(rip && z0>=waterZ && S.p[k+2]<waterZ && Math.hypot(S.p[k]-eye[0], S.p[k+1]-eye[1])<=rip.rippleRadius)
+        this.rainHit(S.p[k], S.p[k+1], Math.max(1, Math.round(+rip.ripplesPerFlake||1)), rip.rippleScale);
       const dx=S.p[k]-eye[0], dy=S.p[k+1]-eye[1];
       if(dx>half) S.p[k]-=box*Math.ceil((dx-half)/box); else if(dx<-half) S.p[k]+=box*Math.ceil((-half-dx)/box);
       if(dy>half) S.p[k+1]-=box*Math.ceil((dy-half)/box); else if(dy<-half) S.p[k+1]+=box*Math.ceil((-half-dy)/box);
@@ -353,7 +359,7 @@ Object.assign(Renderer.prototype,{
       // All at once: a new pool, an immediate weather switch, a new scene or a cell crossed.
       const snap=!S.p || S.snapSeen!==Sky.precipSnap || S.scene!==sc || S.cell!==cell;
       S.snapSeen=Sky.precipSnap; S.scene=sc; S.cell=cell;
-      this._snowStep(S, want, eye, dt, snap);
+      this._snowStep(S, want, eye, dt, snap, this.water? this.water.z : null);
     }
     this.dirty=true;
     if(!F.ready || !this.gl) return;

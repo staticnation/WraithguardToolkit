@@ -110,6 +110,29 @@ module.exports = async (t) => {
   rr._snowStep(S, Object.assign({}, one, { wanted: 0 }), eye, 1, false);
   t.ok(S.alive === 0 && S.p[3] === 0, 'with fewer wanted: it falls out and is not sent back');
 
+  // 8b. Snow Ripples: a flake falling through the water within the radius rings it (43_wg_rain.js `rainHit`), Per Flake times.
+  {
+    const hits = []; rr.rainHit = (x, y, n, sc) => hits.push([Math.round(x), Math.round(y), n, sc]);
+    const rip = Object.assign({}, one, { ripples: true, rippleRadius: 1000, ripplesPerFlake: 3, rippleScale: 1.5 });
+    S = { p: new Float32Array([eye[0], eye[1], eye[2] + 20, 1]), n: 1 };
+    rr._snowStep(S, rip, eye, 1, false, eye[2]);
+    t.ok(JSON.stringify(hits) === JSON.stringify([[eye[0] + 10, eye[1] - 20, 3, 1.5]]), 'through the water: one hit, three ripples, its scale: ' + JSON.stringify(hits));
+    rr._snowStep(S, rip, eye, 1, false, eye[2]);
+    S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, Object.assign({}, rip, { ripples: false }), eye, 1, false, eye[2]);
+    S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, Object.assign({}, rip, { rippleRadius: 5 }), eye, 1, false, eye[2]);
+    S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, rip, eye, 1, false, null);
+    t.ok(hits.length === 1, 'none already under, with Snow Ripples off, past the radius, or with no water: ' + hits.length);
+    delete rr.rainHit;
+    // The ripple field keeps them for its next step, and only with the dynamic ripples on.
+    const R = ctx.Renderer.prototype, keepW = R.wavesOn;
+    if (!R.rainHit) vm.runInContext(src('43_wg_rain.js'), ctx);
+    const rq = new ctx.Renderer(); rq.wavesOn = () => false; rq.rainHit(1, 2, 3, 1);
+    t.ok(!rq._rainHits, 'no dynamic ripples: no hit kept');
+    rq.wavesOn = () => true; rq.rainHit(1, 2, 3, 9);
+    t.ok(JSON.stringify(rq._rainHits) === '[[1,2,3,4]]', 'kept for the next step, the scale held to 4: ' + JSON.stringify(rq._rainHits));
+    if (keepW) R.wavesOn = keepW;
+  }
+
   // 9. The pack: under the water line hidden, the node's alpha on each flake.
   S = { p: new Float32Array([0, 0, 10, 1, 0, 0, -10, 1, 0, 0, 5, 0]), n: 3 };
   const F = { half: 3, matAlpha: 0.8 };

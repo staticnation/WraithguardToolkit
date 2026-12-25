@@ -97,11 +97,21 @@ Object.assign(Renderer.prototype,{
     return (R && R.live && this.wavesOn())? R.src.tex : null;
   },
   /** One frame of MGE's simulation: the drops this frame's time brings, then the steps. */
+  /** A flake's ripple (44_wg_precip.js, Snow Ripples): a drop stamped where it fell (view units; the field tiles every
+   *  527 units, as the water samples it), `n` times, its stamp `scale` times the rain's. Kept until the next step; none
+   *  without the dynamic ripples. GUESS: the game draws its own ring sprites for these (Snow Ripple Scale and Speed size
+   *  and time them); here they join MGE's field, and Snow Ripple Speed is not used (TODO.md). */
+  rainHit(x, y, n, scale){
+    if(!this.wavesOn()) return;
+    const q=this._rainHits||(this._rainHits=[]);
+    if(q.length<256) q.push([x, y, Math.max(1, n|0), Math.max(0.25, Math.min(4, +scale||1))]);
+  },
   rainStep(){
     const now=performance.now()/1000;
+    const hits=this._rainHits; this._rainHits=null;
     const rate=this.wavesOn()? this.rainRate() : 0;
     let R=this._rainT;
-    if(!rate && !(R && R.live)){ if(R) R.at=now; return; }
+    if(!rate && !(hits && hits.length) && !(R && R.live)){ if(R) R.at=now; return; }
     R=this._rainTargets();
     if(!R) return;
     const gl=this.gl;
@@ -116,13 +126,13 @@ Object.assign(Renderer.prototype,{
       }
       R.live=true; R.left=0; R.drops=0; R.lastDrop=now;
     }
-    if(rate>0) R.lastDrop=now;
+    if(rate>0 || (hits && hits.length)) R.lastDrop=now;
     else if(now-R.lastDrop>RAIN_LINGER){ R.live=false; return; }   // the rings have run out
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
     // The drops, into the current field - MGE's three ColorFills, as scissored clears.
     R.drops+=rate*dt;
     let n=Math.floor(R.drops); R.drops-=n;
-    if(n>0){
+    if(n>0 || (hits && hits.length)){
       gl.bindFramebuffer(gl.FRAMEBUFFER,R.src.fb);
       gl.viewport(0,0,RAIN_RES,RAIN_RES);
       gl.enable(gl.SCISSOR_TEST);
@@ -138,6 +148,14 @@ Object.assign(Renderer.prototype,{
         fill(x-2,y-1,x+2,y+1,hi);
         fill(x-1,y-2,x+1,y+2,hi);
         fill(x-1,y-1,x+1,y+1,lo);
+      }
+      // The flakes' own ripples, where each fell: the same stamp, scaled; a flake's several deepen it (by their square root, a guess).
+      for(const [wx, wy, times, sc] of hits||[]){
+        const x=Math.floor((wx/527-Math.floor(wx/527))*RAIN_RES), y=Math.floor((wy/527-Math.floor(wy/527))*RAIN_RES), a=Math.max(1, Math.round(sc)), b=Math.max(1, Math.round(2*sc));
+        const v=Math.min(1, hi*Math.sqrt(times));
+        fill(x-b,y-a,x+b,y+a,v);
+        fill(x-a,y-b,x+a,y+b,v);
+        fill(x-a,y-a,x+a,y+a,Math.min(1, lo*Math.sqrt(times)));
       }
       gl.disable(gl.SCISSOR_TEST);
     }

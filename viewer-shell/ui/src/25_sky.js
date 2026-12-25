@@ -701,7 +701,8 @@ const Sky={
      `[Weather]`'s Snow Gravity Scale, Snow High Kill, Snow Low Kill and Snow Ripple keys).
      Code defaults (cs-ghidra/archive/r52_sky.md 6 style: the code's, not the retail ini's): Snow Gravity
      Scale 0.25 and both kills 700 (r43_sky 4, r47_mwse_ida 6); Snow Ripples off, Ripple Radius
-     1000, scale and speed 1 (r43_sky 4). The retail Morrowind.ini sets 0.1, 700 and 150. */
+     1000, scale and speed 1 (r43_sky 4). The retail Morrowind.ini sets 0.1, 700 and 150. With Snow Ripples on, a flake
+     that falls through the water rings it (44_wg_precip.js `_snowStep`, 43_wg_rain.js `rainHit`). */
   /* GUESS: the code defaults of Snow Diameter, Snow Height Min / Max, Snow Entrance Speed, Max
      Snowflakes and Snow Threshold are not in the notes; the retail ini's values (800, 400, 700,
      6, 750, 0.5) stand in. TODO.md: read their defaults where 0x4502a0's fields +0x318..+0x32c are

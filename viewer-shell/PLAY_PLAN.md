@@ -68,6 +68,9 @@ From 2026-12-21 unless dated otherwise.
 - **Session:** keeps its changes while you switch pages; it does not start clean on its own. (2026-12-24: "not having a
   save is lame, and not being able to restart it was lame when I hit bugs": saves, quicksave and quickload, and New Game
   and Load that start clean.)
+- **Two worlds** (2026-12-25): Play and the Preview's Scripts each keep their own world. Entering Play puts the
+  Preview's aside (`73_wg_scripts.js` `swapWorld`, `95_wg_play.js` `snapshot`, `restore`) and leaving brings it back as it
+  was; Play's waits for the next visit.
 - **Release:** in the next release, off by default behind a setting, as its own tab beside Editor once on.
 - **Fidelity card:** hidden until opened (and in a recorded demo).
 - **Keys:** the game's own key names and bindings. They are in the Windows registry, not in Morrowind.ini (r50_ui 5),
@@ -152,6 +155,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   its witness (r48_crimes 4); what is taken is stolen from the victim (r61 1).
 - **Open:**
   - Read in Ghidra: eating an ingredient (0x5d1ea8) and the pickpocket roll (0x52afd0), now Play's guesses (TODO.md).
+  - Diseases and blights: their Fortify and Drain Attribute and Skill are on the player's numbers (`95_wg_play_fight.js`
+    `illApply`, 2026-12-25); their Damage effects (Corprus's worsening) are not applied yet, waiting on how the game
+    ticks a constant Damage effect (TODO.md).
   - The other enemies' `isTargetAttackable` in the target choice (reach, path); a fighter with no target for a frame
     stands it out (not read).
   - Timed Fortify and Drain of spells and items; "always use best attack"; Stunted Magicka in jail's recovery.
@@ -270,6 +276,9 @@ Still to read:
 - The records a save uses for the cells it changed (q1_save first).
 - A save's `PCDT` `FNAM` against a real save (Play reads rank +0, flags +8 with 0x1 joined, id +12).
 - Which copy `RemoveItem` and a part sale take.
+- The console's own commands (coc, coe, tgm, tcl, tai, ra, tm, sv, qqq: Play runs them after OpenMW's) and the quantity
+  window (MenuQuantity), now Play's guesses (TODO.md, `cs-ghidra/OPEN.md`).
+- How a disease's constant Damage Attribute and Skill tick on the player (Corprus).
 
 ## 5. Driving Play from the MCP server
 
