@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Play: the Mark on the world map** (`95_wg_play_map.js` `worldMarkAt`). The Mark spell's mark now shows on the world
+  map too: where it stands outside, and for a mark made in a room, where that room's door out leads while you are in it.
+  Test: `play_map`.
 - **Play: an enchanted item glows on its HUD slot** (`95_wg_play.js` `drawSlots`). A readied enchanted item, or an
   enchanted weapon in hand, now stands on the inventory's magic glow (your install's `menu_icon_magic`) in its HUD slot.
   Test: `play_hud_slots`.

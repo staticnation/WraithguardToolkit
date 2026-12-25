@@ -352,6 +352,16 @@ const WgPlayMap={
     if(P.inside? room!==String(P.name||'').trim().toLowerCase() : !!room) return null;
     const [u, v]=this.uv(m.pos, P); return {u, v};
   },
+  /** The Mark on the world map, in cells: an outside mark where it stands; one in a room where that room's door out leads
+   *  while the player is in that room (`outside`), else not shown (another room's doors are not loaded). GUESS: as OpenMW
+   *  places an interior's marks; the game's world map is not read for the Mark (TODO.md). */
+  worldMarkAt(){
+    const m=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.mark; if(!m || !Array.isArray(m.pos)) return null;
+    const room=String(m.cell||'').trim().toLowerCase(), P=this.place();
+    if(!room) return [(+m.pos[0]||0)/this.CELL, (+m.pos[1]||0)/this.CELL];
+    if(!P.inside || room!==String(P.name||'').trim().toLowerCase()) return null;
+    const o=this.outside(); return [o[0]/this.CELL, o[1]/this.CELL];
+  },
   isHere(k, sq){ const a=k.lastIndexOf('|'), b=sq.key.lastIndexOf('|'); return k.slice(0, a+1)===sq.key.slice(0, b+1); },
   arrow(g, x, y, turn){
     const i=this.art('textures/compass.tga');
@@ -378,6 +388,7 @@ const WgPlayMap={
       const b=this._base; if(!b) this.loadWorld();
       if(b){ g.imageSmoothingEnabled=false; g.drawImage(b.cv, Math.round(w/2+(b.box[0]-k.u)*k.s), Math.round(h/2-(b.box[3]+1-k.v)*k.s), b.cv.width*k.s/9, b.cv.height*k.s/9); g.imageSmoothingEnabled=true; }
       k.p=[k.p[0]/this.CELL, k.p[1]/this.CELL];
+      const mk=this.worldMarkAt(); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', w/2+(mk[0]-k.u)*k.s, h/2-(mk[1]-k.v)*k.s, 12);
     }
     this.arrow(g, w/2+(k.p[0]-k.u)*k.s, h/2-(k.p[1]-k.v)*k.s, this.heading()-(world? 0 : this.north()));
     return true;

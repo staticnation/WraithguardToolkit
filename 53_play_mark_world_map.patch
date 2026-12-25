@@ -1,0 +1,84 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 35a9538..6f95716 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,9 @@
+ 
+ ### Added
+ 
++- **Play: the Mark on the world map** (`95_wg_play_map.js` `worldMarkAt`). The Mark spell's mark now shows on the world
++  map too: where it stands outside, and for a mark made in a room, where that room's door out leads while you are in it.
++  Test: `play_map`.
+ - **Play: an enchanted item glows on its HUD slot** (`95_wg_play.js` `drawSlots`). A readied enchanted item, or an
+   enchanted weapon in hand, now stands on the inventory's magic glow (your install's `menu_icon_magic`) in its HUD slot.
+   Test: `play_hud_slots`.
+diff --git a/TODO.md b/TODO.md
+index f473c4a..de70260 100644
+--- a/TODO.md
++++ b/TODO.md
+@@ -40,8 +40,9 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
+ - The hand-to-hand icon's path is not read. An enchanted item on a HUD slot stands on the inventory's magic glow
+   (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
+   an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
+-- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window; the Mark spell's mark on the world map (it
+-  shows on the local map and the HUD's, `markAt`).
++- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window. The Mark on the world map (`worldMarkAt`)
++  stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
++  keep each room's way out with the mark to show it from anywhere.
+ - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
+   still moves them), and an item dragged from a container to the world is not dropped (it must go to the pack first).
+ - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
+@@ -224,8 +225,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
+     MenuAudio builder for the order, words and defaults, and which sounds each slider scales (do Hit and Idle lines go
+     under Voice?).
+   - The Mark spell's map marker (`95_wg_play_map.js` `markAt`, `MARK_ICON`): the install's `menu_map_smark.dds` (OpenMW's
+-    picture), drawn on the local map only. Read how the game's map menu draws the mark (its texture, size, and whether
+-    the world map shows it).
++    picture), on the local map and the world map. Read how the game's map menu draws the mark (its texture, size, and
++    where the world map puts a mark made in a room).
+   - The quantity window (`95_wg_play_menus.js` `askCount`, MenuQuantity): it starts at the whole stack, as OpenMW's,
+     its title is the action and the item's name, and Shift skips it; read the game's MenuQuantity builder for its start,
+     words and keys, and whether the game asks when the stack is taken from a container by a click.
+diff --git a/viewer-shell/ui/src/95_wg_play_map.js b/viewer-shell/ui/src/95_wg_play_map.js
+index 329f71c..ac6ef31 100644
+--- a/viewer-shell/ui/src/95_wg_play_map.js
++++ b/viewer-shell/ui/src/95_wg_play_map.js
+@@ -352,6 +352,16 @@ const WgPlayMap={
+     if(P.inside? room!==String(P.name||'').trim().toLowerCase() : !!room) return null;
+     const [u, v]=this.uv(m.pos, P); return {u, v};
+   },
++  /** The Mark on the world map, in cells: an outside mark where it stands; one in a room where that room's door out leads
++   *  while the player is in that room (`outside`), else not shown (another room's doors are not loaded). GUESS: as OpenMW
++   *  places an interior's marks; the game's world map is not read for the Mark (TODO.md). */
++  worldMarkAt(){
++    const m=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.mark; if(!m || !Array.isArray(m.pos)) return null;
++    const room=String(m.cell||'').trim().toLowerCase(), P=this.place();
++    if(!room) return [(+m.pos[0]||0)/this.CELL, (+m.pos[1]||0)/this.CELL];
++    if(!P.inside || room!==String(P.name||'').trim().toLowerCase()) return null;
++    const o=this.outside(); return [o[0]/this.CELL, o[1]/this.CELL];
++  },
+   isHere(k, sq){ const a=k.lastIndexOf('|'), b=sq.key.lastIndexOf('|'); return k.slice(0, a+1)===sq.key.slice(0, b+1); },
+   arrow(g, x, y, turn){
+     const i=this.art('textures/compass.tga');
+@@ -378,6 +388,7 @@ const WgPlayMap={
+       const b=this._base; if(!b) this.loadWorld();
+       if(b){ g.imageSmoothingEnabled=false; g.drawImage(b.cv, Math.round(w/2+(b.box[0]-k.u)*k.s), Math.round(h/2-(b.box[3]+1-k.v)*k.s), b.cv.width*k.s/9, b.cv.height*k.s/9); g.imageSmoothingEnabled=true; }
+       k.p=[k.p[0]/this.CELL, k.p[1]/this.CELL];
++      const mk=this.worldMarkAt(); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', w/2+(mk[0]-k.u)*k.s, h/2-(mk[1]-k.v)*k.s, 12);
+     }
+     this.arrow(g, w/2+(k.p[0]-k.u)*k.s, h/2-(k.p[1]-k.v)*k.s, this.heading()-(world? 0 : this.north()));
+     return true;
+diff --git a/viewer-shell/ui/tests/editor/play_map.test.js b/viewer-shell/ui/tests/editor/play_map.test.js
+index bc4e9c5..7864bf0 100644
+--- a/viewer-shell/ui/tests/editor/play_map.test.js
++++ b/viewer-shell/ui/tests/editor/play_map.test.js
+@@ -65,6 +65,9 @@ module.exports = async (t) => {
+   t.ok(mk && near(mk.v, 10) && near(mk.u, 0), 'the mark in its room, at its place on the turned map: ' + J(mk));
+   w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.markAt() === null, 'not in another room');
+   w.WgPlay.session.mark.cell = ''; t.ok(P.markAt() === null, 'an outside mark is not on a room\'s map');
++  t.ok(J(P.worldMarkAt()) === J([10 / 8192, 0]), 'an outside mark on the world map, in cells: ' + J(P.worldMarkAt()));
++  w.WgPlay.session.mark.cell = 'A Shack'; t.ok(near(P.worldMarkAt()[0] * 8192, 9000), 'in this room: where its door out leads');
++  w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.worldMarkAt() === null, 'another room\'s: not shown');
+   delete w.WgPlay;
+   P.explore(...P.uv([100, 200]));
+ 

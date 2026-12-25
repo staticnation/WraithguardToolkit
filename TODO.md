@@ -40,8 +40,9 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - The hand-to-hand icon's path is not read. An enchanted item on a HUD slot stands on the inventory's magic glow
   (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
   an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
-- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window; the Mark spell's mark on the world map (it
-  shows on the local map and the HUD's, `markAt`).
+- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window. The Mark on the world map (`worldMarkAt`)
+  stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
+  keep each room's way out with the mark to show it from anywhere.
 - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
   still moves them), and an item dragged from a container to the world is not dropped (it must go to the pack first).
 - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
@@ -224,8 +225,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     MenuAudio builder for the order, words and defaults, and which sounds each slider scales (do Hit and Idle lines go
     under Voice?).
   - The Mark spell's map marker (`95_wg_play_map.js` `markAt`, `MARK_ICON`): the install's `menu_map_smark.dds` (OpenMW's
-    picture), drawn on the local map only. Read how the game's map menu draws the mark (its texture, size, and whether
-    the world map shows it).
+    picture), on the local map and the world map. Read how the game's map menu draws the mark (its texture, size, and
+    where the world map puts a mark made in a room).
   - The quantity window (`95_wg_play_menus.js` `askCount`, MenuQuantity): it starts at the whole stack, as OpenMW's,
     its title is the action and the item's name, and Shift skips it; read the game's MenuQuantity builder for its start,
     words and keys, and whether the game asks when the stack is taken from a container by a click.

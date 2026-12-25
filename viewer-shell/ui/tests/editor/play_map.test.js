@@ -65,6 +65,9 @@ module.exports = async (t) => {
   t.ok(mk && near(mk.v, 10) && near(mk.u, 0), 'the mark in its room, at its place on the turned map: ' + J(mk));
   w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.markAt() === null, 'not in another room');
   w.WgPlay.session.mark.cell = ''; t.ok(P.markAt() === null, 'an outside mark is not on a room\'s map');
+  t.ok(J(P.worldMarkAt()) === J([10 / 8192, 0]), 'an outside mark on the world map, in cells: ' + J(P.worldMarkAt()));
+  w.WgPlay.session.mark.cell = 'A Shack'; t.ok(near(P.worldMarkAt()[0] * 8192, 9000), 'in this room: where its door out leads');
+  w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.worldMarkAt() === null, 'another room\'s: not shown');
   delete w.WgPlay;
   P.explore(...P.uv([100, 200]));
 
