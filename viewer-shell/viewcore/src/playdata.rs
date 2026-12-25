@@ -36,6 +36,20 @@ fn wanted(tag: Tag) -> bool {
     ITEMS.iter().chain(OTHERS.iter()).any(|t| **t == tag) || NAMED.contains(&&tag) || matches!(&tag, b"LEVC" | b"LEVI" | b"REGN" | b"CELL")
 }
 
+/// A creature's id and its soul value (NPDT: type, level, the eight attributes, health, magicka and fatigue as i32, then
+/// the soul at +52); `None` without both.
+fn soul(body: &[u8]) -> Option<(String, i32)> {
+    let (mut id, mut soul) = (String::new(), None);
+    for s in Subs::new(body) {
+        match &s.tag {
+            b"NAME" if id.is_empty() => id = cstring(s.data),
+            b"NPDT" if s.data.len() >= 56 => soul = Some(i32at(s.data, 52)),
+            _ => {}
+        }
+    }
+    (!id.is_empty()).then_some(id).zip(soul)
+}
+
 /// A CELL record's key (an interior's lower-cased name, else "x,y") and its flags where it forbids
 /// sleeping; `None` for any other cell, so that a later plugin can take the flag away. Only the
 /// header is read, up to the first reference.
@@ -316,6 +330,20 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
                 let gone = Subs::new(r.body).any(|s| &s.tag == b"DELE");
                 out.push(("names", id.to_ascii_lowercase(), (!gone).then_some(Value::String(name))));
             }
+            // A creature's soul (NPDT +52), for Soultrap's gem and the enchanting windows (`ui/src/95_wg_play_craft.js`).
+            if &r.tag == b"CREA" {
+                let gone = Subs::new(r.body).any(|s| &s.tag == b"DELE");
+                match soul(r.body) {
+                    Some((id, soul)) => out.push(("souls", id.to_ascii_lowercase(), (!gone && soul > 0).then_some(json!(soul)))),
+                    // A deleting plugin's record has no NPDT: its soul goes too.
+                    None if gone => {
+                        if let Some((id, _)) = named(r.body) {
+                            out.push(("souls", id.to_ascii_lowercase(), None));
+                        }
+                    }
+                    None => {}
+                }
+            }
             if &r.tag != b"NPC_" {
                 continue;
             }
@@ -364,9 +392,10 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
 
 /// The tables, the plugins merged in load order: `{items, spells, ench, effects, races, classes,
 /// signs, factions, skills, heads, player, levc, levi, regions, cells, names}`, each an object by id (a cell
-/// by its key, and only where sleeping is forbidden; `names` the names of the NPCs, creatures, containers and activators).
+/// by its key, and only where sleeping is forbidden; `names` the names of the NPCs, creatures, containers and activators;
+/// `souls` each creature's soul value, where it has one).
 pub fn tables(plugins: impl IntoIterator<Item = Vec<u8>>) -> Value {
-    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells", "names"]
+    let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells", "names", "souls"]
         .iter()
         .map(|k| ((*k).to_string(), Value::Object(Map::new())))
         .collect();
@@ -541,6 +570,18 @@ mod tests {
         assert_eq!(t["player"]["player"]["items"], serde_json::json!([["common_shirt_01", 2]]));
         assert_eq!(t["player"].as_object().map(serde_json::Map::len), Some(1));
         assert_eq!(t["names"], serde_json::json!({ "player": "", "other": "Someone Else", "barrel_01": "Barrel", "rock": "" }));
+    }
+
+    #[test]
+    fn creatures_send_their_souls() {
+        let npdt = |soul: i32| words(&[0, 5, 50, 50, 50, 50, 50, 50, 50, 50, 30, 20, 40, soul, 40]);
+        let first = [rec(b"CREA", &[(b"NAME", b"Rat\0".to_vec()), (b"FNAM", b"Rat\0".to_vec()), (b"NPDT", npdt(10))]),
+            rec(b"CREA", &[(b"NAME", b"Ghost\0".to_vec()), (b"NPDT", npdt(0))])]
+        .concat();
+        let second = rec(b"CREA", &[(b"NAME", b"golden_saint\0".to_vec()), (b"NPDT", npdt(400))]);
+        let t = super::tables([first, second]);
+        assert_eq!(t["souls"], serde_json::json!({ "rat": 10, "golden_saint": 400 }));
+        assert_eq!(t["names"]["rat"], "Rat");
     }
 
     #[test]

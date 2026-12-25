@@ -16,11 +16,10 @@
      without evasion and does the knocked down's multiplier (0x573860);
    - the difficulty, on physical blows by or at the player (`applyHealthDamage` 0x557cf0);
    - death: a panel to start again.
-   - magic: Ready Magic, a spell picked from a plain list (until the magic menu), Use casts it by the NPCs' own cost,
+   - magic: Ready Magic, the spell or item picked in the magic window, Use casts it by the NPCs' own cost,
      chance and effects (`castStart`, `castRoll`): a Touch spell on the one under the view, a Target spell's bolt where
      the view looks;
-   The player has no body in first person, so the swing's and the draw's times are fixed
-   stand-ins, not the animation's text keys.
+   The swing's, the draw's and the cast's times are the first-person animation's text keys (`ANIM`, `hear`).
 
    Facts come from the game's binary notes. Copyright (c) 2026 StaticNation, GPL-2.0 as
    part of this page.
@@ -181,6 +180,10 @@ const WgPlayFight={
     // [effect, skill, attribute, range, area, duration, least, most]
     const mine=own.flatMap(k=>M.rec('spells', k).fx||[]), on=worn.flatMap(id=>M.rec('ench', this.itemRec(id).ench).fx||[]);
     f.resist=slots(mine); f.resistEn=slots(on);
+    // Sun Damage (135) from its own abilities, diseases and curses (a vampire's) and worn constant enchantments, as health a
+    // second by the sun (92_wg_combat.js `dotsFrame`, cs-ghidra/archive/r52_magic.md). GUESS: the magnitude taken is the
+    // least, as `slots` takes it; TODO.md: read how 0x464bb0 rolls a constant effect's magnitude.
+    f.sunDamage=mine.concat(on).reduce((n, e)=>n+(e[0]===135? +e[6]||0 : 0), 0);
     f.shields=mine.map(e=>[e[0], e[6], false]).concat(on.map(e=>[e[0], e[6], true])).filter(s=>(s[0]>=4 && s[0]<=6) || s[0]===67 || s[0]===68);
     f.enchFx=on.map(e=>[e[0], e[2], e[1], +e[6]||0]);
     A._enchOn=true;
@@ -213,7 +216,6 @@ const WgPlayFight={
   free(A, what){ return !this.refusal(A, what); },
   /** A Ready key that did nothing: the game says nothing on the screen, so the reason goes to the Log. False. */
   refused(key, why){ if(typeof WgLog==='object') WgLog.add('Play: '+key+' did nothing: '+why, 'info'); return false; },
-  /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
   /** The first-person animation: its text keys time the player's draws, swings and casts, and its `Sound:` keys are
    *  heard as they pass. */
   ANIM:'xbase_anim.1st.nif',
@@ -225,6 +227,7 @@ const WgPlayFight={
     for(const k of g[4]||[]) if(k[1]==='sound' && k[0]>from && k[0]<=to+1e-9) S.sound(k[2], k[3]==null? 1 : k[3], null, k[4]);
     if(to>from) o.heard=to;
   },
+  /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
   toggle(){
     const S=this.S(), A=this.player(), no=S? this.refusal(A, 'fighting') : 'the Scripts are not there';
     if(no) return this.refused('Ready Weapon', no);
@@ -714,6 +717,8 @@ const WgPlayFight={
     const gain=list.map(i=>this.bonus(A, i));
     list.forEach((i, n)=>{ A.attr[i]=A.attr[i]+gain[n]; });
     A.level=(A.level|0||1)+1; if(A.fight) A.fight.level=A.level; if(S.state) S.state.pcLevel=A.level;
+    // Over 9, not iLevelupTotal: the game's own test (`postLevelUp` 0x56bdd0, cs-ghidra/player_and_progress.md), so a load
+    // order's lower total levels up again at each rest until 10 is reached, as in the game.
     if((A.levelProgress|0)>9){ A.attrCount=new Array(8).fill(0); A.levelProgress=Math.max(0, (A.levelProgress|0)-(+this.gmst('iLevelupTotal', 10))); }
     if(A.max){
       // What depends on a raised attribute is worked out again, keeping the share left (`calcDerivedStats` 0x527bc0).
@@ -852,14 +857,12 @@ const WgPlayFight={
     return null;
   },
   /** One use off it; the last one breaks it. */
-  wear(A, t){
-    const M=A._tools||(A._tools=new Map()), left=(M.has(t.id)? M.get(t.id) : (t.r.health|0)||1)-1;
-    if(left>0){ M.set(t.id, left); return; }
-    M.delete(t.id);
-    const n=(A.items.get(t.id)|0)-1;
-    if(n>0) A.items.set(t.id, n); else{ A.items.delete(t.id); A.equipped.delete(t.id); A._gearSig=null; }
-  },
-  /** Use with one readied on what stands under the crosshair (`attemptPickProbe` 0x4eb160). */
+  wear(A, t){ WgCopies.use(A, t.id, t.r.health); },
+  /** Use with one readied on what stands under the crosshair (`attemptPickProbe` 0x4eb160; cs-ghidra/archive/r54_play_skills.md
+   *  4): past the gate (`canPickProbeObject` 0x4eb0d0: nothing at all happens otherwise), Invisibility ends first
+   *  (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4), so the trespass after the attempt is noticed as a seen
+   *  player's; then the attempt; then a Trespass when the thing is an NPC's other than the player's with no global set,
+   *  or one at 0 (a faction's takes none). */
   async useTool(o){
     const S=this.S(), A=this.player(), t=A && this.tool(A); if(!S || !t || !o || !o.id) return false;
     const key=o.refKey||o.key, def=S.actorDefs.get(String(o.id).toLowerCase());
@@ -870,6 +873,7 @@ const WgPlayFight={
       // Only a locked lock with a level takes the pick (`canPickProbeObject` 0x4eb0d0); a key-only one has none.
       const ref=this.lockRef(o), st=S.lockState(ref);
       if(!st.locked || !st.level) return false;
+      this.unseen(S, A);
       this.wear(A, t);
       const chance=(+this.gmst('fPickLockMult', -10))*st.level+ft*q*skill;
       if(chance>0 && WgCombat.r100()<=chance){
@@ -879,6 +883,7 @@ const WgPlayFight={
       }
     }else{
       const trap=this.trapOf(o); if(!trap) return false;
+      this.unseen(S, A);
       const sp=await this.spell(S, A, trap);
       this.wear(A, t);
       const x=(skill+(+this.gmst('fTrapCostMult', -0.5))*((sp && +sp.cost)||0))*q*ft;
@@ -888,19 +893,28 @@ const WgPlayFight={
         this.say(x>0? this.gmst('sTrapFail', 'The probe fails') : this.gmst('sTrapImpossible', 'That trap cannot be disarmed')); this.sound('Disarm Trap Fail');
       }
     }
-    // Done to another's: trespass; and it ends Invisibility.
-    if(this.owned(A, d)) this.crime('Trespass');
-    if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it works a lock');
+    // Done to an NPC's: trespass (the Invisibility ended before the attempt).
+    if(this.owned(A, d)==='npc') this.crime('Trespass');
     return true;
   },
-  /** The player's Lock or Open on the door or container under the view (93_wg_magic.js `castAtObject`). */
+  /** A pick's or probe's attempt ends the player's Invisibility (cancelInvis 0x52d200). */
+  unseen(S, A){ if(typeof WgMagic==='object') WgMagic.cancelInvis(S, A, 'it works a lock'); },
+  /** The player's Lock or Open on the door or container under the view (93_wg_magic.js `castAtObject`). An Open (13) that
+   *  lands on another's thing the player may not use (`owned`: allowed are no owner, the player's, an NPC's whose global is
+   *  set and not 0, a faction's when the player has its rank) is a Trespass whether or not it unlocks (`open` 0x45fb40,
+   *  the alarm at 0x45fdd1; cs-ghidra/archive/r52_followups.md 3): the very crime a pick on another's lock files (`crime`:
+   *  when someone outside the player's group notices, the NPCs within fAlarmRadius witness). A Lock files none. */
   async openAt(S, A, k){
     const fx=S.spellFx && S.spellFx.get(k);
     if(!fx || !fx.list.some(([e, rg])=>(e===12 || e===13) && rg>0) || typeof WgMagic!=='object') return false;
     const h=typeof WgPlay==='object' && WgPlay.target && WgPlay.target(), o=h && h.obj; if(!o || !o.id) return false;
-    const key=o.refKey||o.key, data=await this.refData(o);
-    const ref=this.lockRef(o), had=S.lockState(ref).locked, txt=WgMagic.castAtObject(S, ref, k);
-    if(had && !S.lockState(ref).locked && this.owned(A, data)) this.crime('Trespass');
+    const data=await this.refData(o);
+    const ref=Object.assign(this.lockRef(o), {door:o.door||null, doorDef:o.doorDef||null}), txt=WgMagic.castAtObject(S, ref, k);
+    // Play's guess (TODO.md "Guesses to confirm or correct in Ghidra (Play's items and pickpocketing)"): the trespass only
+    // where Open lands, a door or container with lock or trap data (after a Lock of the same spell has made some); whether
+    // 0x45fb40 raises the alarm (0x45fdd1) before that gate, on any owned door or container, is not read.
+    const open=fx.list.some(([e, rg])=>e===13 && rg>0), lands=WgMagic.lockable(S, ref) && S.lockState(ref).data;
+    if(open && lands && this.owned(A, data)) this.crime('Trespass');
     return !!txt;
   },
 
@@ -1012,7 +1026,10 @@ const WgPlayFight={
     const again=wgEl('button', {class:'btn pri', id:'plAgain'}, 'Reload from the start'), load=wgEl('button', {class:'btn dim', id:'plLoad'}, 'Load a save…');
     again.onclick=()=>this.restart();
     load.onclick=()=>this.loadSave();
-    wgSet(d, [wgEl('h2', null, 'You have died'), wgEl('div', {style:'display:flex;gap:8px;justify-content:center'}, again, load)]);
+    // Play's own saves (95_wg_play_save.js): the load list over the panel's place; its Cancel brings the panel back.
+    const mine=typeof WgPlaySave==='object'? wgEl('button', {class:'btn dim', id:'plLoadGame'}, 'Load game') : null;
+    if(mine) mine.onclick=()=>{ this.closePanel(); WgPlaySave.loadMenu(()=>this.died(A)); };
+    wgSet(d, [wgEl('h2', null, 'You have died'), wgEl('div', {style:'display:flex;gap:8px;justify-content:center'}, again, mine, load)]);
     document.body.appendChild(d);
   },
   closePanel(){ if(this._panel){ this._panel.remove(); this._panel=null; } },
@@ -1026,12 +1043,14 @@ const WgPlayFight={
   },
   async restart(){
     const form=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.form; if(!form) return false;
-    this.reset();
+    this.wipe();
     await WgPlay.start(form);
     return true;
   },
+  /** The session ended cleanly (95_wg_play_save.js `wipe`), or the world reset where that file is not loaded. */
+  wipe(){ if(typeof WgPlaySave==='object' && WgPlaySave.wipe) WgPlaySave.wipe(); else this.reset(); },
   async loadSave(){
-    this.reset();
+    this.wipe();
     WgPlay.card();
     await WgPlay.fromSave(WgPlay._card);
   },
@@ -1098,13 +1117,13 @@ const WgPlayFight={
     slider.oninput=()=>{ this.setDifficulty(slider.value); out.textContent=' '+this.difficulty(); };
     const row=(l, c)=>wgEl('div', {class:'pr'}, wgEl('label', null, l), c);
     return [row('Difficulty', wgEl('div', null, slider, out)),
-      row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated (until the inventory)', spellcheck:'false'})),
+      row('Equipped', wgEl('input', {type:'text', id:'plGear', class:'fld', value:(form && form.gear)||'', placeholder:'item ids, comma separated', spellcheck:'false'})),
       row('Spells', wgEl('input', {type:'text', id:'plSpells', class:'fld', value:(form && form.spells)||'', placeholder:'spell ids, comma separated', spellcheck:'false'}))];
   },
   FIDELITY:['Fighting: the player strikes, blocks and takes blows by the NPCs\' own rules, with the critical strike and the difficulty (r52_combat). Ready Weapon and Use work; the draw, the swing and the cast take the first-person animation\'s text key times and play its sounds, with the swish, draw and put-away, hit, block and miss sounds; the body plays them (95_wg_play_body.js). The key names and times were checked against a real install\'s first-person .kf (r55); how it looks and sounds in play was not. The hit cone\'s up and down test is taken as the view against the target\'s body.',
     'Locks and crime: a door or container takes the plugins\' lock, key and trap; a lockpick or probe is worn as a weapon and used with Use; opening another\'s is no crime, picking its lock or using its bed is trespass, taking from it theft. A stolen thing marks every one like it, as the game does; who it is from knows it when it is offered, and paying a fine or jail takes it to the prison\'s stolen goods chest (any one: which prison is not kept).',
     'Skills and levels: weapon and hand to hand hits, blocks, hits on armor, casts, locks, probes, running, swimming, jumps, falls, sneaking unnoticed near someone and persuasion raise skills by the game\'s requirement and counters. A level is taken after a sleep (95_wg_play_rest.js).',
-    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell list stands in for the magic menu, an enchanted item is used or strikes with its own charge, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
+    'Magic: Ready Magic and Use cast by the NPCs\' rules; the spell or item is picked in the magic window, an enchanted item is used or strikes with its own charge, and recharges; what is worn with a constant effect takes hold on the player, an attribute it raises not raising health, magicka or fatigue with it; a power comes back 24 game hours after. Spells known: the form\'s ids, AddSpell\'s and a Morrowind save\'s.'],
 };
 if(typeof WgPlay==='object'){
   WgPlay.skillUse=(skill, amount)=>WgPlayFight.skillUse(skill, amount);

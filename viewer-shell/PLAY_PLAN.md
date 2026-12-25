@@ -31,7 +31,11 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
   arrest, jail, voice), and `96_wg_video.js` (Bink). The program's side: `play_data`, `play_journal`, `play_book_text`,
   `editPlayServices`, `editDialoguePlay` (`editcore`), `video_*` and `splash_list`; the decoder is the `wg-bink` crate.
 - **The session.** A Play session keeps its changes (globals, journal, what was taken, spawns, books read, the Mark),
-  kept in the browser with the page. Play never writes a save file.
+  kept in the browser with the page, while you switch between Play and the other pages. Saves (`95_wg_play_save.js`,
+  Static 2026-12-24): the main menu's Save and Load, QuickSave on F5 and QuickLoad on F9, keep and bring back the whole
+  session in Wraithguard's own format (`wraithguard-play-save`, JSON in the browser's IndexedDB; Export and Import to a
+  `.wgsave` file). New Game, Load and the death panel's buttons end the game in hand cleanly first (`wipe`). Play does not
+  write a Morrowind `.ess` yet (later work: the format is the game's, and what Play keeps is not yet all of it).
 
 **Which rules.** The app serves both games' data. Play keeps this split:
 
@@ -47,8 +51,8 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
 
 A "Rules: Morrowind / OpenMW" setting per area exists only for land blending so far.
 
-**Out of scope:** writing saves (a written save is a file someone could load into the game, and Play's state is not the
-game's whole state); multiplayer; controllers beyond `49_wg_gamepad.js`; the main menu's options screens; frame timing
+**Out of scope:** writing Morrowind `.ess` saves for now (a written save is a file someone could load into the game, and
+Play's state is not the game's whole state; Play's own saves are in); multiplayer; controllers beyond `49_wg_gamepad.js`; the main menu's options screens; frame timing
 and the fixed-function look.
 
 ## 2. Static's decisions
@@ -61,7 +65,9 @@ From 2026-12-21 unless dated otherwise.
   CharGen scripts. A start form (a cell, a spot, a preset, or a save) stays as a shortcut.
 - **Character creation is in scope:** name, race with the head and hair, class (pick, quiz or custom), birthsign and the
   stat review, in the game's menus.
-- **Session:** keeps its changes; it does not start clean.
+- **Session:** keeps its changes while you switch pages; it does not start clean on its own. (2026-12-24: "not having a
+  save is lame, and not being able to restart it was lame when I hit bugs": saves, quicksave and quickload, and New Game
+  and Load that start clean.)
 - **Release:** in the next release, off by default behind a setting, as its own tab beside Editor once on.
 - **Fidelity card:** hidden until opened (and in a recorded demo).
 - **Keys:** the game's own key names and bindings. They are in the Windows registry, not in Morrowind.ini (r50_ui 5),
@@ -83,7 +89,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   The game's 34 actions with their default keys and the registry's rebound ones (`ACTIONS`, `keymap`); Always Run; Auto
   Run (r45_magic 4.4); the mouse looks with no button held (the shell hides and re-centres the pointer; the browser's lock
   only without the shell) at the game's radians = counts x sensitivity, 0.002 unless the registry has the player's, with
-  Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Shift+Esc lets the pointer go (Esc is the game's, the main menu). Next and Previous Weapon and
+  Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Shift+Esc lets the pointer go (Esc is the game's, the main menu). While Play has the view the Preview's own interface hides (top bar, columns, bottom bar, the view's buttons and hints; `syncChrome`, body class `wgPlayFull`) so the game fills the window; Shift+Esc or another window brings it back, a click in the view hides it again, and the start card shows it (Static 2026-12-25). Next and Previous Weapon and
   Spell, the quick keys 1 to 10 and the Quick Menu key's quick keys window (`95_wg_play_quick.js`; their order and what a
   key does are OpenMW's until read, `TODO.md`). Movement as the Preview's walking body, with the 46 degree slope and the
   32 unit step (r50_ui 6); sliding along walls; actors block the body. The HUD: health, magicka and fatigue bars in the INI's colours,
@@ -137,7 +143,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   used, on strike, recharging, worn constant effects (r60). Mark, Recall and the Interventions (r67). Skill gain per use
   and the game's level-up window with its coins and the `iLevelup*` settings (r54, r52_rest_level 4-5). Crime:
   `commitCrime` with witnesses for theft, attack, killing and trespass (r48_crimes 1, 3), theft from taking, trespass from
-  a lock or an owned bed, stolen marks and confiscation (r61). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
+  a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
   the sneak attack is the critical strike; a hidden player (Invisibility or Chameleon) rolled for again on every step of an
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4). Items used from the pack (`95_wg_play_items.js`): a potion drunk
   as the NPCs drink one; an ingredient eaten (its first effect; Play's guess, the routine 0x5d1ea8 unread).
@@ -160,7 +166,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
   message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
-  `main`: Return, New with a question, Save and Load shown but not usable, Options, Credits playing `mw_credits.bik`, Exit
+  `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Credits playing `mw_credits.bik`, Exit
   with a question; Shift+Esc lets the mouse go), Options from it (the Preview's three volumes, difficulty, Always Run,
   Subtitles, and Wraithguard's all topics and videos switches; its Return goes back to the main menu) and
   the console on the key left of 1 (a line runs as a one-line script with the clicked object as its reference). The
@@ -174,9 +180,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     (r63_paper_doll 8). Item drag and drop; the quantity prompt on drop.
   - Pinned windows (r58_menus: docked). Where the HUD's effects row and target bar stand, and the Options window's parts
     and words, as the game builds them (OpenMW's for now; `TODO.md`, "Guesses ... (Play's menus)").
-  - Saves for the main menu's Save and Load; the main menu's own layout and art read in the game (its buttons' order,
+  - The save and load lists, QuickSave's and QuickLoad's messages and when saving is refused, read in the game (guesses
+    now, `TODO.md` "Play's saves"); a Morrowind `.ess` written; the main menu's own layout and art read in the game (its buttons' order,
     words, questions and pictures are guesses, `TODO.md`); the console-only commands (coc, tgm, tcl and the rest).
-  - Spellmaking and Enchanting windows.
   - Read in Ghidra: Alchemy's numbers (`AttemptPotionBrew` 0x59c030), now Play's guesses (TODO.md).
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).
 
@@ -184,8 +190,12 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 
 - **In:** Persuasion, Barter (prices by wear, merchants sell out and restock), Training, Travel (followers come along),
   Spells and Repair (by an NPC and with a tool, each copy mended on its own) in the game's parts and sizes
-  (`95_wg_play_services.js`, r52_services 1-10). Guild commands: join, rank, expulsion, faction reputation. Rest and
-  wait (`95_wg_play_rest.js`, r52_rest_level 2-3, read in the exe in R53): the checks, the hourly pass, recovery, the
+  (`95_wg_play_services.js`, r52_services 1-10). Spellmaking and Enchanting (`95_wg_play_craft.js`): the effects of the
+  spells known, the exe's running cost and prices (r52_services 9, M), the made spell known and cast as any; one's own
+  enchanting from a filled soul gem in the pack, its chance trunc(Enchant - fEnchantmentChanceMult x cost); the item's
+  capacity its points x fEnchantmentMult; the made item strikes, casts or is worn as the load order's. Soultrap fills
+  the smallest gem that holds the soul (cs-ghidra/magic.md 8.9); a filled gem sells at its value x the soul. Guild
+  commands: join, rank, expulsion, faction reputation. Rest and wait (`95_wg_play_rest.js`, r52_rest_level 2-3, read in the exe in R53): the checks, the hourly pass, recovery, the
   interruption roll and spawn, effects run on, level-up after a sleep.
 - **From a save** (the start card's "From a save…", `toolscore/src/save_ess.rs`, `save.rs`): a Morrowind save gives
   where the player stands, the stats, level, race, class and sex, what is carried and equipped, the spells known, the
@@ -193,7 +203,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   checked on a real save), the globals and the bounty. An OpenMW save gives the stats, factions, globals, journal and
   inventory.
 - **Open:**
-  - Spellmaking, Enchanting and Companion Share windows.
+  - The Companion Share window.
+  - Read in Ghidra: the spell and enchantment success (0x5c3d90), which effects and values the two windows allow, the cast
+    types an item takes, the made item's value and charge (TODO.md).
   - Whether intimidate or taunt start a fight on the spot (r52_services, unread).
   - From a save: the cells and references the save changed, active effects, the weather, the explored map, a save's
     own made spells and enchantments, a save's spawns and corpses; an OpenMW save's place, equipped items and spells.

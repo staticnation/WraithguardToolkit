@@ -4727,8 +4727,9 @@ fn constant_resists<'s>(w: &World, spells: impl Iterator<Item = &'s String>, wor
     (ab, en)
 }
 
-/// An actor's constant elemental shields (Fire 4, Lightning 5, Frost 6), which burn whoever hits it: `(effect, magnitude
-/// (the low end), whether a worn enchantment gives it)`, its abilities' and afflictions' first.
+/// An actor's constant elemental shields (Fire 4, Lightning 5, Frost 6), which burn whoever hits it, and its Reflect (67) and
+/// Spell Absorption (68): `(effect, magnitude (the low end), whether a worn enchantment gives it)`, its abilities' and
+/// afflictions' first.
 fn constant_shields<'s>(w: &World, spells: impl Iterator<Item = &'s String>, worn: &[&str]) -> Vec<(i32, i32, bool)> {
     let mut seen = std::collections::HashSet::new();
     let own = spells.map(|s| s.to_ascii_lowercase()).filter(|k| seen.insert(k.clone())).filter_map(|k| w.npc.spells.get(&k)).filter(|d| (1..=4).contains(&d.kind));
@@ -4959,7 +4960,7 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     for (row, [e, attr, skill, m]) in &ench_fx {
         tb.u(*row as u64).i(*e as i64).i(*attr as i64).i(*skill as i64).i(*m as i64);
     }
-    // The constant elemental shields, which burn whoever hits the actor (`constant_shields`).
+    // The constant elemental shields, which burn whoever hits the actor, and Reflect and Spell Absorption (`constant_shields`).
     tb.table("actor_shields", "uiiu", shields.len());
     for (row, (e, m, worn)) in &shields {
         tb.u(*row as u64).i(i64::from(*e)).i(i64::from(*m)).u(u64::from(*worn));

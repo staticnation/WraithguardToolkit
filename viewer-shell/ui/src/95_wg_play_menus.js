@@ -21,7 +21,7 @@
  *  A copy is named by a key: the id alone (its only row, or no copy in particular), or the id and which: `w` the active
  *  one, `f` one as new, a number for `_spare`. */
 const WgCopies={
-  MAPS:[['_cond', 'c'], ['_tools', 'u'], ['_charge', 'q']],
+  MAPS:[['_cond', 'c'], ['_tools', 'u'], ['_charge', 'q'], ['_soul', 's']],
   key(id, at){ return at===''? id : id+'\u0001'+at; },
   split(key){ const s=String(key), i=s.indexOf('\u0001'); if(i<0) return [s.toLowerCase(), '']; const at=s.slice(i+1); return [s.slice(0, i), /^\d+$/.test(at)? +at : at]; },
   /** The data without what is as new; null when all is. */
@@ -31,9 +31,10 @@ const WgCopies={
     if(d.c!=null && !(+r.health>0 && d.c>=+r.health)) out.c=Math.max(0, d.c);
     if(d.u!=null && !(+r.health>0 && d.u>=+r.health)) out.u=d.u;
     if(d.q!=null && !(en && +en.charge>0 && d.q>=+en.charge)) out.q=d.q;
+    if(d.s) out.s=String(d.s).toLowerCase();   // a soul gem's soul: the creature's id (Soultrap, 95_wg_play_craft.js)
     return Object.keys(out).length? out : null;
   },
-  same(a, b){ return !!a && !!b && a.c===b.c && a.u===b.u && a.q===b.q; },
+  same(a, b){ return !!a && !!b && a.c===b.c && a.u===b.u && a.q===b.q && a.s===b.s; },
   /** The active copy's data: the fight's own reading first, where it has the piece in use. */
   active(A, id){
     const d={}, f=A.fight||{};
@@ -121,6 +122,23 @@ const WgCopies={
     if(s.d) sp.push(s.d);
     if(sp.length) S.set(id, sp); else S.delete(id);
     this.setActive(A, id, d);
+  },
+  /** One use off the active copy of a lockpick, probe or repair hammer (`_tools`); the last one breaks it, and the next
+   *  copy (a worn-down one first, else one as new) is the one in use, still equipped where it was. `full`: the record's
+   *  uses where the menus' records are not read. The uses left on it; 0 when it broke. One rule for the fight's tools and
+   *  the repair window's (95_wg_play_fight.js `wear`, 95_wg_play_services.js `useTool`). */
+  use(A, id, full){
+    id=String(id).toLowerCase();
+    const r=typeof WgMenus==='object' && WgMenus.D? WgMenus.item(id) : null, most=(r && +r.health>0? +r.health : +full)||1;
+    const M=A._tools||(A._tools=new Map()), left=(M.has(id)? M.get(id) : most)-1;
+    if(left>0){ M.set(id, left); A._gearSig=null; return left; }
+    const worn=!!(A.equipped && A.equipped.has(id));
+    M.delete(id);
+    // The broken one is the active copy: taken out, the next takes its place.
+    if(!this.take(A, id, 1, 'w').n) this.take(A, id, 1, '');
+    if(worn && A.items.get(id)>0) A.equipped.add(id);
+    A._gearSig=null;
+    return 0;
   },
   /** None left: nothing remembered for the next one. */
   clear(A, id){ if(A._spare) A._spare.delete(id); this.setActive(A, id, null); },
@@ -524,6 +542,8 @@ const WgMenus={
     if(r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'){ const P=A||this.player(), used=P && P._tools && P._tools.get(String(id).toLowerCase()); out.push(W('sUses', 'Uses')+': '+(used!=null? used : r.health|0)); out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))); }
     out.push(W('sWeight', 'Weight')+': '+(+(+r.w||0).toFixed(2)));
     if(r.v!=null) out.push(W('sValue', 'Value')+': '+r.v);
+    const soul=A && A._soul && A._soul.get(String(id).toLowerCase());
+    if(soul) out.push(W('sSoulGem', 'Soul')+': '+this.nameOf(soul, soul)+(typeof WgPlayCraft==='object'? ' ('+WgPlayCraft.soulOf(soul)+')' : ''));
     if(r.t==='ALCH') for(const e of r.fx||[]) out.push(this.effectText(e));
     const en=r.ench && this.rec('ench', r.ench);
     if(en){
@@ -629,6 +649,7 @@ const WgMenus={
         else if(it.r.t==='BOOK' && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.use(it.id);
         else if((it.r.t==='ALCH' || it.r.t==='INGR') && typeof WgPlayItems==='object') WgPlayItems.use(it.key);   // drunk or eaten (95_wg_play_items.js)
         else if(it.r.t==='APPA' && typeof WgPlayCraft==='object') WgPlayCraft.alchemy();   // the Alchemy window (95_wg_play_craft.js)
+        else if(it.d && it.d.s && typeof WgPlayCraft==='object') WgPlayCraft.enchanting(it.key);   // a filled soul gem: one's own enchanting
         this.draw();
       };
       return c;
@@ -750,7 +771,6 @@ const WgMenus={
     if(typeof WgPlayFight==='object' && WgPlayFight.selectSpell) WgPlayFight.selectSpell(A, A.readyMagic);
     return A.readyMagic;
   },
-  effectIcon(e){ const m=this.rec('effects', e[0]); return this.icon(m && m.icon, this.effectText(e)); },
   /** The magic effects in force on the player, by effect id: what was cast on it, and its abilities'. */
   inForce(A){
     const ids=new Set([...((A && A._mg)||[]), ...((A && A.dots)||[])].map(x=>+x.e).filter(e=>e>=0));

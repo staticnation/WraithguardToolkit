@@ -488,21 +488,36 @@ const WgPlayMap={
     for(const m of [this.tiles, this.seen, this.rooms, this.marked, this.notes, this.small]) m.clear();
     this._base=null; this._last=null; this._hudAt=null; this._place=null; this._loaded=true; this.keep();
   },
+  /** What is explored, as plain data: the browser's copy (`keep`) and a save's (95_wg_play_save.js). */
+  save(){
+    const hex=a=>[...a].map(x=>x.toString(16).padStart(4, '0')).join(''), b64=a=>{ let s=''; for(let i=0; i<a.length; i+=4) s+=String.fromCharCode(a[i], a[i+1], a[i+2]); return btoa(s); };
+    return {seen:[...this.seen].map(([k, s])=>[k, hex(s)]), rooms:[...this.rooms], marked:[...this.marked], notes:[...this.notes], small:[...this.small].slice(-1200).map(([k, p])=>[k, b64(p)])};
+  },
   keep(){
     this._dirty=0;
-    const hex=a=>[...a].map(x=>x.toString(16).padStart(4, '0')).join(''), b64=a=>{ let s=''; for(let i=0; i<a.length; i+=4) s+=String.fromCharCode(a[i], a[i+1], a[i+2]); return btoa(s); };
-    const v={seen:[...this.seen].map(([k, s])=>[k, hex(s)]), rooms:[...this.rooms], marked:[...this.marked], notes:[...this.notes], small:[...this.small].slice(-1200).map(([k, p])=>[k, b64(p)])};
+    const v=this.save();
     try{ localStorage.setItem('wgPlayMap', JSON.stringify(v)); }catch(_){ try{ v.small=[]; localStorage.setItem('wgPlayMap', JSON.stringify(v)); }catch(_){} }
   },
-  load(){
-    if(this._loaded) return; this._loaded=true;
+  /** `save`'s data read back over what is known (a save's map replaces it, and is kept as the browser's copy). */
+  restore(v){
+    if(!v || typeof v!=='object') return false;
+    for(const m of [this.tiles, this.seen, this.rooms, this.marked, this.notes, this.small]) m.clear();
+    this._base=null; this._last=null; this._hudAt=null; this._place=null;
+    this.put(v); this._loaded=true; this.keep();
+    return true;
+  },
+  put(v){
     try{
-      const v=JSON.parse(localStorage.getItem('wgPlayMap')||'null'); if(!v) return;
       for(const [k, s] of v.seen||[]) if(/^[0-9a-f]{64}$/.test(s)) this.seen.set(String(k), Uint16Array.from(s.match(/.{4}/g), x=>parseInt(x, 16)));
       for(const [k, r] of v.rooms||[]) if(r && [r.u, r.v, r.n].every(Number.isFinite)) this.rooms.set(String(k), {u:r.u, v:r.v, n:r.n});
       for(const k of v.marked||[]) this.marked.add(String(k));
-      for(const [k, l] of v.notes||[]) this.notes.set(String(k), l.filter(n=>n && Number.isFinite(n.u) && Number.isFinite(n.v) && typeof n.text==='string'));
+      for(const [k, l] of v.notes||[]) this.notes.set(String(k), (l||[]).filter(n=>n && Number.isFinite(n.u) && Number.isFinite(n.v) && typeof n.text==='string'));
       for(const [k, s] of v.small||[]){ const b=atob(s), p=new Uint8ClampedArray(324); for(let i=0; i<81; i++){ for(let j=0; j<3; j++) p[i*4+j]=b.charCodeAt(i*3+j); p[i*4+3]=255; } this.small.set(String(k), p); }
     }catch(_){}
+  },
+  load(){
+    if(this._loaded) return; this._loaded=true;
+    let v=null; try{ v=JSON.parse(localStorage.getItem('wgPlayMap')||'null'); }catch(_){}
+    if(v) this.put(v);
   },
 };

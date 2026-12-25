@@ -4,6 +4,58 @@
 
 ### Added
 
+- **Play fills the window** (`95_wg_play.js` `syncChrome`). While Play has the view, the Preview's own interface hides:
+  the top bar, both columns, the bottom status bar and the view's buttons, sliders and hints, so the game fills the
+  window. Shift+Esc lets the mouse go and brings it all back (also with a game window up), as does switching to another
+  window; a click in the view hides it again. The start card shows it, and leaving Play puts it back. Play's own HUD,
+  menus, main menu, console, books, conversations and videos stay. Test: `play_mouse`.
+- **Play mode: saves, quicksave and quickload, and a clean restart** (`95_wg_play_save.js`, `95_wg_play_options.js`,
+  `95_wg_play.js`, `95_wg_play_chargen.js`, `95_wg_play_fight.js`, `95_wg_play_map.js`). The main menu's Save and Load
+  now work: Save asks for a name (or a save to write over), Load lists your saves newest first with Delete, and Export
+  and Import move one to a `.wgsave` file and back. F5 quicksaves and F9 quickloads (or the keys you rebound in the game).
+  A save keeps the whole Play session: the scripts' globals, locals and running scripts, the journal and topics, every
+  actor with what it carries and wears, its health and its AI, what was disabled, moved, placed or killed, leveled
+  spawns, doors, made potions, books read, the map, merchants' gold and stock, disarmed traps, the hour and the weather,
+  where you stand and what Lua mods saved. Saves are Wraithguard's own format kept beside the page, not Morrowind
+  `.ess` files. New Game, Load and the death panel's buttons now end the game in hand cleanly first, so a bug no longer
+  means restarting the program; the start card and the death panel have a Load game button too. Switching between Play
+  and the other pages keeps the session as before. The save lists' layout and words, the quicksave messages and when
+  saving is refused are guesses until read in the game (`TODO.md`). Test: `play_save`.
+- **Sun Damage burns in daylight** (`93_wg_magic.js` `sunScale`, `92_wg_combat.js` `effects`, `dotsFrame`,
+  `95_wg_play_fight.js` `constants`; `cs-ghidra/archive/r52_magic.md`). A Sun Damage spell or potion, and in Play your own
+  (a vampire's ability or a worn constant enchantment), take magnitude x scale health a second, never resisted. The scale
+  is the game's: 0 indoors (unless the room behaves as outdoors) and at night; else max(glare x day,
+  fMagicSunBlockedMult x day), with day the sun's rise and set by the clock and glare the weather's Glare View, blended
+  into the next weather's by its Clouds Maximum Percent. Vampirism and Corprus's worsening are still not modeled
+  (`TODO.md`). Test: `sun_damage`.
+- **Play mode: Spellmaking, Enchanting and Soultrap** (`95_wg_play_craft.js`, `95_wg_play_services.js`, `93_wg_magic.js`,
+  `viewcore` `playdata.rs`). The Spellmaking and Enchanting services in a conversation open the game's windows: pick
+  effects from the spells you know, set their range, magnitude, duration and area, and see the cost and price as the game
+  sums them. A spell you make is known and casts like any other. A filled soul gem clicked in your pack opens your own
+  enchanting, with the game's chance; a merchant's always works. The item you make strikes, casts or is worn like the load
+  order's own. Soultrap now fills the smallest gem that holds a creature's soul when it dies, and a filled gem sells for
+  its value times the soul. Which effects and values the windows allow, the cast types and your own roll follow OpenMW
+  until they are read in the game (`TODO.md`). Tests: `play_craft_magic`, viewcore `creatures_send_their_souls`.
+- **The game's own snowflakes** (`44_wg_precip.js` `_snowStep`, `_drawSnow`, `25_sky.js` `snowNow`, `viewcore`
+  `weather.rs`; `cs-ghidra/archive/r52_sky.md` 8 and 9). Snow no longer runs `snow.nif`'s particle systems (they stand in
+  only where the install has no `BM_Snow_01.nif`). As in the game, floor((w - Snow Threshold) x Max Snowflakes /
+  (1 - Threshold)) flakes fall for the snow's weight w, coming in by chance at up to (wanted - falling) x dt / Snow
+  Entrance Speed a frame, and all at once after a fixed weather is picked or a cell is crossed. Each drifts with the
+  blended wind and falls at Snow Gravity Scale x Precip Gravity (75 a second at the code defaults), wrapping round you
+  in a square Snow Diameter across and between Snow Low Kill below and Snow High Kill above, hidden under the water,
+  at alpha (w - T) / (1 - T). The snow keys are read from Morrowind.ini's `[Weather Snow]` and `[Weather]` and from
+  openmw.cfg. The spawn chance, where a flake starts, the default values and how a flake is lit are the Preview's own until
+  read in the game (`TODO.md`); snow ripples are not drawn. Tests: `sky_snow`, `weather` `snow_keys_come_from_both_ini_sections_or_openmw_cfg`.
+- **Play mode: an Open spell on another's door or container is a trespass, and a pick or a repair ends Invisibility**
+  (`95_wg_play_fight.js`, `93_wg_magic.js`, `95_wg_play_services.js`; `cs-ghidra/archive/r52_followups.md` 3 and 4,
+  `cs-ghidra/archive/r54_play_skills.md` 4). Your Open on a door or container you may not use (an NPC's whose global is
+  not set, or a faction's you lack the rank for) is a Trespass whether or not it opens the lock: the same crime with the
+  same witnesses as picking someone's lock. A Lock spell files nothing. Lock and Open now take only doors and
+  containers, from your spells and from a script's `Cast`. Trying a lockpick or probe ends your Invisibility before the
+  attempt, so the trespass that follows is seen; picking a faction's lock is no longer a trespass (in the game only an
+  NPC's is). Trying a repair tool ends Invisibility too. Play's guesses (whether Open's trespass needs the lock data
+  Open itself needs, and which repair ends Invisibility) are in `TODO.md`. Tests: `play_open_trespass`, `magic`,
+  `play_services`.
 - **Play mode: Esc opens the game's main menu** (`95_wg_play_options.js`, `95_wg_play_menus.js`, `96_wg_video.js`). A plain
   Esc in the world now opens the main menu the game maps to it, with Return, New, Save, Load, Options, Credits and Exit,
   instead of going straight to Options; Shift+Esc still lets the mouse go. New asks first, then starts a new game on the
@@ -1061,6 +1113,31 @@
   Menu Mode alone. A script's ForceGreeting or a guard's arrest that comes while Menu Mode, a dialog, a video or a load
   screen is up waits until they are shut, so the dialogue no longer opens under them where it could not be clicked.
   Whether the game waits too is not read yet (`TODO.md`). Test: `play_one_window`.
+
+- **Play mode: the review's smaller leftovers** (`duet_plans/REVIEW.md` 2, 3, 7, 25, 26, 27, 28). The Preview's Scripts
+  turned on after leaving Play start from the load order instead of bringing Play's world back (it waits for Play's next
+  visit). Going back into Play keeps the camera you left it with, not the start form's. The class quiz's spoken
+  question stops when the quiz ends or is cancelled. A Lua mod window's clicks and typing made while the mods start are no
+  longer dropped. A book's quick key does nothing behind a menu, the dialogue or a video. A lockpick, probe or repair
+  hammer wears by one rule, kept with the item's copies: when one of a stack breaks, the next is in hand. Training checks
+  the skill's own governing attribute where the trainer's skill table was not sent, not Strength. Without the load
+  order's GMSTs, resting and the services take the exe's own fatigue recovery defaults (fFatigueReturnBase 1.5,
+  fFatigueReturnMult 1, fEndFatigueMult 0.01), as the fight and the AI already did; a `TODO.md` line asking for 1.25 and
+  0.5 as fFatigueBase and fFatigueMult is gone, since 1.0 and 1.0 are the exe's own and every copy already used them.
+  Tests: `scripts_after_play`, `play_fight`.
+
+- **Play mode: notes in the code that were no longer true** (`duet_plans/REVIEW.md` 31). The fight's header, the Fidelity
+  card's Activate and magic lines, the key hook's and the elemental shields' notes say what the code
+  does now; an unused icon helper is gone. Activating a dead NPC without the menus says that they are dead, not that
+  looting comes later. The start form's Equipped field no longer says it waits for an inventory.
+
+- **Play mode and the Preview each keep their own world** (`73_wg_scripts.js` `swapWorld`, `95_wg_play.js` `snapshot`,
+  `restore`; `duet_plans/REVIEW.md` 2). With the Preview's Scripts on when you enter Play, what they had done (moved,
+  turned off or placed objects, globals, the journal, a waiting message box) is put aside while Play has its own, and it
+  comes back as it was when you leave; Play's world waits for the next visit. Turning the Scripts on in the Preview after
+  Play also puts Play's world aside instead of dropping it. The scene is built again when either world changed it, and
+  sounds playing and spells in flight stop at the change. The Preview's OpenMW Lua starts again after Play, as before.
+  Tests: `scripts_after_play`, `play_leave`.
 
 ### Added
 

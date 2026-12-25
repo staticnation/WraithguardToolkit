@@ -3763,6 +3763,33 @@ const WgScripts={
     this.redrawWorld();
   },
   unsuspend(){ if(!this._suspended || !this.on) return; this._suspended=false; this.redrawWorld(); },
+  /** What makes a world: everything the scripts did to the scene and to themselves (what `reset` clears), but not what the
+   *  load order gives (the records' tables) nor the drawing's own caches. The Preview and Play each keep one (Static
+   *  2026-12-25: two worlds), swapped on entering and leaving Play (95_wg_play.js `snapshot`, `restore`). */
+  WORLD:['state', 'inst', 'globalRun', '_liveWant', '_needLive', 'objScript', 'disabled', '_seeded', 'deleted', 'deadCount', 'locks',
+    'controlsOff', 'moved', 'placed', '_placeN', '_startAt', '_levelSet', '_held', '_away', '_cellNow', '_homeRef', 'anims', 'log',
+    '_logged', 'playing', 'actors', 'topics', 'msg', 'dead', '_kept', '_bound', '_globalsRead'],
+  /** Whether a world changed the scene, so that the scene must be built again when it comes or goes. */
+  worldShows(w){ return !!w && (w.disabled.size>0 || w.placed.length>0 || w.moved.size>0 || w.deleted.size>0 || w.anims.size>0 || w._cellNow.size>0); },
+  /** Takes the world out (returned) and puts `w` in its place, or a fresh one (as `reset` leaves it, on the same date). The
+   *  scene is built again when either changed it. Running sounds and bolts in flight end. The OpenMW Lua is not swapped: Play's
+   *  starts and ends with Play, and the Preview's starts again after it (95_wg_play_lua.js `leave`). */
+  swapWorld(w){
+    for(const k of [...this.loops.keys()]) this.loopStop(k);
+    this.clearBolts(true);
+    const out={};
+    for(const k of this.WORLD) out[k]=this[k];
+    if(w) for(const k of this.WORLD){ if(k in w) this[k]=w[k]; }
+    else{
+      for(const k of this.WORLD){ const v=out[k]; this[k]=v instanceof Map? new Map() : v instanceof Set? new Set() : Array.isArray(v)? [] : typeof v==='boolean'? false : typeof v==='number'? 0 : null; }
+      const st=out.state||{};
+      this.state={day:st.day, month:st.month, year:st.year, globals:new Map(), journal:new Map(), entries:[], heard:[], pcLevel:0, pcBounty:0, pcBountySuspended:false};
+    }
+    this._instV++; this._firstV=-1;
+    if(this.worldShows(out) || this.worldShows(this)){ App._scene=null; this._sceneSeen=null; if(typeof schedulePreview==='function') schedulePreview(); }
+    this.drawMsg(); this.drawState(); this.drawLog();
+    return out;
+  },
   redrawWorld(){
     this._sceneSeen=null;
     if(!(this.moved.size || this.disabled.size || this.placed.length || this.anims.size)) return;
@@ -3770,6 +3797,10 @@ const WgScripts={
     if(typeof schedulePreview==='function') schedulePreview();
   },
   setOn(on){
+    // Turned on in the Preview while Play's world is kept (`suspend`): the Preview's scripts start from the load order, and
+    // Play's world is put aside for its next visit (`swapWorld`, 95_wg_play.js `snapshot`).
+    const fresh=!!on && this._suspended && !(typeof WgPlay==='object' && WgPlay.on);
+    if(fresh){ if(typeof WgPlay==='object') WgPlay._playWorld=this.swapWorld(null); else this.reset(false); this._suspended=false; }
     this.on=!!on;
     const b=$('#tbScripts'); if(b) b.classList.toggle('on', this.on);
     if(this.on){

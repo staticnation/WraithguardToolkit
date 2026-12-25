@@ -144,7 +144,8 @@ const WgQuick={
       if(slot==='weapon' && F && F.state && !F.state(A).drawn) F.toggle();
       return true;
     }
-    if(r.t==='BOOK' && Boolean(globalThis.WgPlayBooks)){ globalThis.WgPlayBooks.use(v.id); return true; }
+    // A book opens over the world only: not behind a menu, the dialogue or a video, nor for one dead or knocked down.
+    if(r.t==='BOOK' && Boolean(globalThis.WgPlayBooks)){ const no=this.why(A, 'book'); if(no) return this.refused(key, no); globalThis.WgPlayBooks.use(v.id); return true; }
     if((r.t==='ALCH' || r.t==='INGR') && typeof WgPlayItems==='object'){ const no=this.why(A, 'fighting'); if(no) return this.refused(key, no); return WgPlayItems.use(v.id)!==false; }   // drunk or eaten (95_wg_play_items.js)
     return this.refused(key, 'Play cannot use '+(r.n||v.id)+' yet');
   },

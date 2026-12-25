@@ -184,7 +184,6 @@ const Sky={
       sunGlareFaderAngleMax: g('sunGlareFaderAngleMax',15),   // degrees (r27 item 3; ini default 15)
       sunGlareFaderColor: this._glareColor(t.sunGlareFaderColor),
       precipGravity: g('precipGravity',300),   // the rain's fall, units a second: the code default (cs-ghidra/archive/r52_sky.md 6)
-      snowGravityScale: g('snowGravityScale',0.1), snowLowKill: g('snowLowKill',150), snowHighKill: g('snowHighKill',700),   // round 17c
       timescaleClouds: t.timescaleClouds===true || t.timescaleClouds===1,   // the clouds scroll by game hours (cs-ghidra/archive/r52_sky.md 7)
     };
   },
@@ -448,7 +447,7 @@ const Sky={
     }
     return sc.centre.region||this.region||'';
   },
-  setImmediate(idx){ this.weather=this.WEATHERS[idx]||'Clear'; this.next=null; this.blend=0; this._shown(); },
+  setImmediate(idx){ this.weather=this.WEATHERS[idx]||'Clear'; this.next=null; this.blend=0; this.precipSnap++; this._shown(); },
   startTransition(idx){
     if(this.blend!==0) return;   // StartWeatherTransition 0x441a10: only when none is under way
     this.next=this.WEATHERS[idx]||'Clear'; this.blend=0.01;
@@ -513,7 +512,7 @@ const Sky={
       const e=this.regionState(reg);
       if(e){ e.idx=this.index(name); return; }
     }
-    this.weather=name; this.next=null; this.blend=0;
+    this.weather=name; this.next=null; this.blend=0; this.precipSnap++;
   },
   setSimulate(on){
     this.simulate=!!on;
@@ -687,6 +686,54 @@ const Sky={
     if(!this.STORM_KINDS.includes(name)) return w>0? 1 : 0;
     const T=Math.min(0.999, this.rec(name, 'stormThreshold', this.STORM_THRESHOLD[name]));
     return w>=T? (w-T)/(1-T) : 0;
+  },
+
+  /* ---- Snow (`WeatherSnow::simulate` 0x4502a0, flakes 0x452300 / 0x4525d0; cs-ghidra/archive/r52_sky.md 8) ----
+     The game spawns its own flakes: as many as floor((w - Snow Threshold) x Max Snowflakes /
+     (1 - Threshold)) for the snow's weight w, coming in by chance at up to (wanted - active) x
+     dt / Snow Entrance Speed a frame, all at once after an immediate weather switch or a cell
+     change (`precipSnap` counts the switches; 44_wg_precip.js `_snowStep`). The snow node's
+     alpha is (w - T) / (1 - T), and it is hidden below the threshold and under the water. A
+     flake moves with the blended wind (`windNow`) plus Snow Gravity Scale x Precip Gravity
+     downward (0.25 x 300 = 75 a second at the code defaults), wrapping round the player in a
+     square Snow Diameter across and between Snow Low Kill below and Snow High Kill above.
+     The keys come with the Snow record (viewcore weather.rs SNOW_KEYS: `[Weather Snow]`'s and
+     `[Weather]`'s Snow Gravity Scale, Snow High Kill, Snow Low Kill and Snow Ripple keys).
+     Code defaults (cs-ghidra/archive/r52_sky.md 6 style: the code's, not the retail ini's): Snow Gravity
+     Scale 0.25 and both kills 700 (r43_sky 4, r47_mwse_ida 6); Snow Ripples off, Ripple Radius
+     1000, scale and speed 1 (r43_sky 4). The retail Morrowind.ini sets 0.1, 700 and 150. */
+  /* GUESS: the code defaults of Snow Diameter, Snow Height Min / Max, Snow Entrance Speed, Max
+     Snowflakes and Snow Threshold are not in the notes; the retail ini's values (800, 400, 700,
+     6, 750, 0.5) stand in. TODO.md: read their defaults where 0x4502a0's fields +0x318..+0x32c are
+     set up. Ripples Per Flake's default is likewise the retail ini's 1 (the rain's is 3). */
+  SNOW_DEFAULTS:{snowDiameter:800, snowHeightMin:400, snowHeightMax:700, snowEntranceSpeed:6, maxSnowflakes:750,
+                 snowThreshold:0.5, snowGravityScale:0.25, snowHighKill:700, snowLowKill:700,
+                 snowRipples:0, snowRippleRadius:1000, snowRipplesPerFlake:1, snowRippleScale:1, snowRippleSpeed:1},
+  /** Immediate weather switches so far (`setImmediate`, the picker's fixed weather): the snow
+   *  pool fills at once when this moves. */
+  precipSnap:0,
+  /** The Snow record's flake numbers, the code defaults for what the ini leaves out. */
+  snowParams(){
+    const d=this.SNOW_DEFAULTS, g=k=>this.rec('Snow', k, d[k]);
+    const t=(this.has() && this.data.ini.timing) || {};
+    return {threshold:Math.min(0.999, Math.max(0, g('snowThreshold'))), max:Math.max(0, g('maxSnowflakes')),
+            diameter:Math.max(1, g('snowDiameter')), hMin:g('snowHeightMin'), hMax:g('snowHeightMax'),
+            entrance:Math.max(1e-3, g('snowEntranceSpeed')),
+            gravityScale:g('snowGravityScale'), highKill:Math.max(0, g('snowHighKill')), lowKill:Math.max(0, g('snowLowKill')),
+            gravity:(t.precipGravity!=null && isFinite(t.precipGravity) && +t.precipGravity>0)? +t.precipGravity : 300,
+            ripples:g('snowRipples')!==0, rippleRadius:g('snowRippleRadius'), ripplesPerFlake:g('snowRipplesPerFlake'),
+            rippleScale:g('snowRippleScale'), rippleSpeed:g('snowRippleSpeed')};
+  },
+  /** The snow now: null while the Snow weight is at or under its threshold, else the flakes
+   *  wanted, the node's alpha, the blended wind ([x, y] a second) and the fall a second. */
+  snowNow(){
+    const w=(this.mix().find(x=>x[0]==='Snow')||[0,0])[1];
+    const p=this.snowParams(), T=p.threshold;
+    if(!(w>T)) return null;
+    const out=Object.assign({weight:w, wanted:Math.floor((w-T)*p.max/(1-T)), alpha:(w-T)/(1-T)}, p);
+    out.wind=this.windNow(this._windEye);
+    out.fall=p.gravityScale*p.gravity;
+    return out;
   },
 
   /* ---- The moons (r43 3: [Moons], LoadMoonsFromIni 0x43ce50; cs-ghidra/archive/r52_sky.md 1, Moon::update 0x444e20) --------

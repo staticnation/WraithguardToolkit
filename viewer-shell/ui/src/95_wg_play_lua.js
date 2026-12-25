@@ -71,8 +71,10 @@ const WgPlayLua={
     // What was pressed or happened while it started waits for the first frame.
     const mine={_events:[], _press:[], _mouse:[], _wheel:null, _mm:[0, 0], _wantSave:false}, its={_keys:[], _acts:[], _console:[]};
     const swap=(o, q)=>{ for(const k of Object.keys(q)){ const v=o[k]; o[k]=q[k]; q[k]=v; } };
-    swap(this, mine); swap(WgLua, its);
-    let f; try{ f=WgLua.delta(0); }finally{ swap(this, mine); swap(WgLua, its); }
+    // A mod window's clicks and typing too (75_wg_luaui.js `take`).
+    const ui=typeof WgLuaUI==='object'? WgLuaUI : null, theirs=ui? {events:[]} : null;
+    swap(this, mine); swap(WgLua, its); if(ui) swap(ui, theirs);
+    let f; try{ f=WgLua.delta(0); }finally{ swap(this, mine); swap(WgLua, its); if(ui) swap(ui, theirs); }
     for(const k of ['player', 'hour', 'day', 'month', 'year', 'weather', 'globals', 'actors', 'journal', 'play']) if(f[k]!==undefined) out[k]=f[k];
     out.play=Object.assign(out.play||{}, {newGame:fresh});
     if(!fresh){ const d=this.read(); if(d) out.saved=d; }
@@ -372,8 +374,8 @@ const WgPlayLua={
 
   CHARGEN:{name:'ChargenName', race:'ChargenRace', choice:'ChargenClass', quiz:'ChargenClassGenerate', result:'ChargenClassGenerate', pick:'ChargenClassPick', create:'ChargenClassCreate',
     birth:'ChargenBirth', review:'ChargenClassReview'},
-  SERVICE:{barter:'Barter', training:'Training', travel:'Travel', spells:'SpellBuying', repair:'MerchantRepair'},
-  DIALOG:{MenuAlchemy:'Alchemy', MenuContents:'Container', MenuRestWait:'Rest', MenuLevelUp:'LevelUp', MenuBook:'Book', MenuScroll:'Scroll', MenuJournal:'Journal'},
+  SERVICE:{barter:'Barter', training:'Training', travel:'Travel', spells:'SpellBuying', repair:'MerchantRepair', spellmaking:'SpellCreation', enchanting:'Enchanting'},
+  DIALOG:{MenuAlchemy:'Alchemy', MenuEnchantment:'Enchanting', MenuContents:'Container', MenuRestWait:'Rest', MenuLevelUp:'LevelUp', MenuBook:'Book', MenuScroll:'Scroll', MenuJournal:'Journal'},
   /** The modes whose windows are up, the last on top; then the ones only scripts show. */
   own(){
     const out=[], C=typeof WgChargen==='object'? WgChargen : null, V=typeof WgPlaySvc==='object'? WgPlaySvc : null;
@@ -428,7 +430,7 @@ const WgPlayLua={
     if(m==='Interface') WgMenus.close();
     else if(m==='Dialogue') WgTalk.close();
     else if(Object.values(this.SERVICE).includes(m) || m==='Repair') WgPlaySvc.hide();
-    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.close(); else WgMenus.undialog(d); }
+    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if(d==='MenuEnchantment' && typeof WgPlayCraft==='object') WgPlayCraft.closeSelf(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.close(); else WgMenus.undialog(d); }
   },
   /** One of Play's own windows opened for a mode: false when Play has none, or a mod has replaced it. */
   open(m, key){

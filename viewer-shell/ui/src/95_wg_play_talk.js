@@ -218,7 +218,7 @@ const WgTalk={
     if(this.open || this._busy) return false;
     const who=this.speakerOf(o); if(!who) return false;
     const why=this.refusal(who.A);
-    if(why){ if(typeof WgPlay==='object') WgPlay.say(why==='dead'? 'Looting comes later in Play' : (who.id+' cannot talk now ('+why+')')); return true; }
+    if(why){ if(typeof WgPlay==='object') WgPlay.say(why==='dead'? who.id+' is dead' : (who.id+' cannot talk now ('+why+')')); return true; }
     this.talkTo(who.t, {});
     return true;
   },

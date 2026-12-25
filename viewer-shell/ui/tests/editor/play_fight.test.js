@@ -26,6 +26,10 @@ module.exports = async (t) => {
   };
   vm.createContext(ctx);
   vm.runInContext(['38_wg_cellkey.js', '73_wg_scripts.js', '77_wg_ai.js', '92_wg_combat.js', '95_wg_play_fight.js'].map(src).join('\n'), ctx);
+  // The copies' rules alone (a tool's use comes off its copy, 95_wg_play_menus.js `WgCopies`), without the menus themselves;
+  // taken away again so that the rest runs as before.
+  const copies = () => { const m = src('95_wg_play_menus.js'), a = m.indexOf('var WgCopies=') + 'var WgCopies='.length, b = m.lastIndexOf('};', m.indexOf('var WgMenus='));
+    ctx.WgCopies = vm.runInContext('(' + m.slice(a, b + 1) + ')', ctx); };
   const S = ctx.WgScripts, C = ctx.WgCombat, F = ctx.WgPlayFight;
   S.say = () => {}; S.drawState = () => {}; S.los = () => true;
   let died = 0; F.died = () => { died++; };
@@ -305,7 +309,8 @@ module.exports = async (t) => {
 
   // ---- lockpick and probe (0x4eb160), a use off each; another's: trespass.
   const crimes = []; S.commitCrime = type => { crimes.push(type); return []; };
-  ctx.WgMenus = { holds: () => false, D: { gmst: {} }, rec: (tb, id) => ({ pick: { t: 'LOCK', quality: 1, health: 2 }, probe: { t: 'PROB', quality: 1, health: 5 } })[id] };
+  ctx.WgMenus = { holds: () => false, D: { gmst: {} }, rec: (tb, id) => ({ pick: { t: 'LOCK', quality: 1, health: 2 }, probe: { t: 'PROB', quality: 1, health: 5 } })[id], item(id) { return this.rec('items', id) || {}; } };
+  copies();
   P.pcSkills[18] = 80; P.attr[3] = 50; P.attr[7] = 40; P.fp = 200;
   P.items.set('pick', 1); P.equipped.add('pick');
   F._ref.set('c1', { owner: 'fargoth' });
@@ -316,6 +321,12 @@ module.exports = async (t) => {
   rolls = [0.0];
   await F.useTool(chest);
   t.ok(!lockOf(chest).locked && !P.items.has('pick') && !F.tool(P), 'picked, and the pick is used up');
+  // Two in the stack (duet_plans/REVIEW.md 27): the last use breaks one, and the next is in hand with all its uses.
+  P.items.set('pick', 2); P.equipped.add('pick'); P._tools = null;
+  const chest2 = { id: 'chest', refKey: 'c3', lock: lk({ level: 5, locked: true }) }; rolls = [0.99, 0.99];
+  await F.useTool(chest2); await F.useTool(chest2);
+  t.ok(P.items.get('pick') === 1 && P.equipped.has('pick') && !(P._tools && P._tools.has('pick')) && F.tool(P), 'one of two broke: the other is equipped, as new');
+  P.items.delete('pick'); P.equipped.delete('pick');
   P.items.set('pick', 1); P.equipped.add('pick'); P._tools = null;
   t.ok(await F.useTool(chest) === false && P.items.get('pick') === 1 && crimes.length === 2, 'an open lock takes no pick, and no crime');
   P.items.delete('pick'); P.equipped.delete('pick');
@@ -323,7 +334,7 @@ module.exports = async (t) => {
   const trapped = { id: 'chest', refKey: 'c2', lock: lk({ trap: 'spark' }) }; rolls = [0.0];
   await F.useTool(trapped);
   t.ok(!F.trapOf(trapped) && crimes.length === 2, 'the probe disarms; no one\'s: no crime');
-  delete ctx.WgMenus;
+  delete ctx.WgMenus; delete ctx.WgCopies;
 
   // ---- skill gain and the level (cs-ghidra/archive/r52_rest_level.md 4 and 5).
   const recs = { skills: { 5: { attr: 0, spec: 0, use: [1] }, 26: { attr: 4, spec: 2, use: [1] } } };

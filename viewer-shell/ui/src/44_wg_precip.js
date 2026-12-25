@@ -13,14 +13,24 @@
      which blows toward +Y (cs-ghidra/archive/r52_sky.md 3). The game tilts the rain about X; the drops
      here fall downwind. Each a thin vertical streak with the game's raindrop texture
      (`tx_raindrop_01.dds`).
-   - Snow, Blizzard, Ashstorm and Blight: the game's own particle meshes for them
-     (`snow.nif`, `blizzard.nif`, `ashcloud.nif`, `blightcloud.nif`), run by the particle
-     systems (28_particles.js) and carried along with the eye. An ash or blight storm's is
-     turned to blow away from Red Mountain, as the game turns it (0x44ddb0, 0x44efb0), and
-     shows from its Storm Threshold with alpha (w - T) / (1 - T) (25_sky.js `stormAlpha`).
-     The blizzard's node likewise, from its Storm Threshold, turned a fixed 270 degrees about
-     the vertical (0x451380, r52_sky 9). Snow is still the mesh's own systems: the game spawns
-     its own flakes by Max Snowflakes and Snow Threshold (r52_sky 8), not done here.
+   - Snow: the game's own flakes (`WeatherSnow::simulate` 0x4502a0, cs-ghidra/archive/r52_sky.md 8;
+     25_sky.js `snowNow`): a pool of Max Snowflakes, as many falling as floor((w - Snow
+     Threshold) x Max Snowflakes / (1 - Threshold)), coming in by chance at up to (wanted -
+     active) x dt / Snow Entrance Speed a frame, and all at once after an immediate weather
+     switch or a cell change. Each moves with the blended wind and falls at Snow Gravity Scale
+     x Precip Gravity, wrapping round the eye in a square Snow Diameter across and between Snow
+     Low Kill below and Snow High Kill above; under the water line it is not drawn. The node's
+     alpha (w - T) / (1 - T) is on every flake. A flake is the game's `BM_Snow_01.nif` (the
+     pool's mesh, 0x43c030, r43_sky 4), a billboard root: drawn here as its texture on a quad
+     facing the eye, the mesh's size, with its material. `snow.nif`'s own systems stay off
+     while the pool runs; they come back only where the install has no readable flake mesh.
+   - Blizzard, Ashstorm and Blight: the game's own particle meshes for them (`blizzard.nif`,
+     `ashcloud.nif`, `blightcloud.nif`), run by the particle systems (28_particles.js) and
+     carried along with the eye. An ash or blight storm's is turned to blow away from Red
+     Mountain, as the game turns it (0x44ddb0, 0x44efb0), and shows from its Storm Threshold
+     with alpha (w - T) / (1 - T) (25_sky.js `stormAlpha`). The blizzard spawns no particles of
+     its own: its node likewise, from its Storm Threshold, not under the water, turned a fixed
+     270 degrees about the vertical (0x451380, r52_sky 9).
 
    Outdoors only (and in rooms that behave as outdoors), not seen from under the water,
    and with the Particles switch: these are particles like the rest.
@@ -58,25 +68,39 @@ void main(){
 }`;
 
 Object.assign(Renderer.prototype,{
-  /** The weather's precipitation, or null: `{kind:'rain', drops}` or `{kind:'mesh', mesh}`. */
-  precipNow(){
-    if(this.opts.particles===false || this.underNow) return null;
+  /** Whether the weather's effects can show: the Particles switch on, the eye over the water,
+   *  outdoors (or in a room that behaves so), and a sky to ask. */
+  _wxShown(){
+    if(this.opts.particles===false || this.underNow) return false;
     const room=this.opts.room||null;
-    if(room && !room.quasi) return null;
-    if(typeof Sky!=='object' || !Sky.mix) return null;
+    if(room && !room.quasi) return false;
+    return typeof Sky==='object' && !!Sky.mix;
+  },
+  /** The weather's precipitation, or null: `{kind:'rain', drops}` or `{kind:'mesh', mesh}`.
+   *  The snow's own flakes are `snowNow`, beside it. */
+  precipNow(){
+    if(!this._wxShown()) return null;
     const rain=Sky.rainNow();
     if(rain) return Object.assign({kind:'rain', storm:rain.name==='Thunderstorm'}, rain);
-    // The heaviest-weighted mesh weather in the blend, shown while its alpha is above 0.
+    // The heaviest-weighted mesh weather in the blend, shown while its alpha is above 0;
+    // snow.nif only where the flake pool cannot run (no flake mesh).
     let best=null;
-    for(const [w, k] of Sky.mix()) if(WX_MESH[w] && k>0 && (!best || k>best.k)) best={w, k};
+    const snowMesh=!!(this._snowFlake && this._snowFlake.failed);
+    for(const [w, k] of Sky.mix()) if(WX_MESH[w] && (w!=='Snow' || snowMesh) && k>0 && (!best || k>best.k)) best={w, k};
     if(best){
       const alpha=Sky.stormAlpha(best.w);
       if(alpha>0) return {kind:'mesh', mesh:WX_MESH[best.w], storm:best.w==='Ashstorm'||best.w==='Blight', blizzard:best.w==='Blizzard', alpha};
     }
     return null;
   },
+  /** The snow's flakes now (25_sky.js `snowNow`), or null: none while snow.nif stands in. */
+  snowNow(){
+    if(!this._wxShown() || !Sky.snowNow) return null;
+    if(this._snowFlake && this._snowFlake.failed) return null;
+    return Sky.snowNow();
+  },
   /** Whether the particle pass should run for the weather alone. */
-  wantsPrecip(){ return !!this.precipNow(); },
+  wantsPrecip(){ return !!(this.precipNow() || this.snowNow()); },
 
   /* ---- rain ---- */
   _rainInit(){
@@ -201,7 +225,185 @@ Object.assign(Renderer.prototype,{
     this.dirty=true;
   },
 
-  /* ---- snow, blizzard, ash and blight: the game's meshes, carried with the eye ---- */
+  /* ---- snow: the game's flakes (0x4502a0, 0x452300, 0x4525d0; r52_sky 8) ---- */
+  /** The flake: `BM_Snow_01.nif`'s first textured shape, read once. `{tex, half, ...}` when
+   *  read, `{failed:true}` when the install has none (snow.nif's systems then stand in). */
+  _snowFlakeAsk(){
+    const F=this._snowFlake||(this._snowFlake={asked:false, ready:false, failed:false, tex:null, half:4,
+                                                 matAlpha:1, emissive:[0,0,0], diffuse:[1,1,1], vcolMode:2, unlit:false,
+                                                 blend:['SRC_ALPHA','ONE_MINUS_SRC_ALPHA']});
+    if(F.asked || typeof loadMeshes!=='function') return F;
+    F.asked=true;
+    loadMeshes(['Meshes\\BM_Snow_01.nif']).then(([info])=>{
+      const part=info && !info.err && (info.parts||[]).find(p=>p && p.pos && p.pos.length>=3);
+      if(!part){ F.failed=true; this.dirty=true; return; }
+      // Its size: the largest extent of the shape, as the half-size of the quad.
+      const P=part.pos, lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+      for(let i=0;i+2<P.length;i+=3) for(let j=0;j<3;j++){ const v=P[i+j]; if(v<lo[j]) lo[j]=v; if(v>hi[j]) hi[j]=v; }
+      const ext=Math.max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]);
+      if(isFinite(ext) && ext>0) F.half=ext/2;
+      if(part.matAlpha!=null && isFinite(part.matAlpha)) F.matAlpha=+part.matAlpha;
+      if(part.emissive) F.emissive=part.emissive.slice(0,3);
+      if(part.diffuse) F.diffuse=part.diffuse.slice(0,3);
+      if(part.vcolMode!=null) F.vcolMode=part.vcolMode|0;
+      F.unlit=!!part.unlit;
+      // The NiAlphaProperty's blend (bit 0 on, then the four-bit source and destination codes).
+      const af=part.alphaFlags|0;
+      if((af&1) && typeof PART_BLEND!=='undefined') F.blend=[PART_BLEND[(af>>1)&15]||'SRC_ALPHA', PART_BLEND[(af>>5)&15]||'ONE_MINUS_SRC_ALPHA'];
+      F.ready=true;
+      const done=t=>{ F.tex=(t&&t.gl)||null; this.dirty=true; };
+      if(part.glTex) done(part.glTex);
+      else if(part.tex && typeof loadTexture==='function') loadTexture(part.tex).then(done).catch(()=>{});
+      this.dirty=true;
+    }).catch(()=>{ F.failed=true; this.dirty=true; });
+    return F;
+  },
+  /** The new flakes this frame: `room` short of the wanted count, `x` = room x dt / Snow
+   *  Entrance Speed. GUESS (r52_sky 8 says only "by chance, up to"): x x rand, rounded down,
+   *  plus one more with the chance of what was rounded off. TODO.md: read in 0x4502a0 how the
+   *  chance enters. */
+  _snowSpawnCount(room, x){
+    if(!(room>0) || !(x>0)) return 0;
+    const r=(typeof Sky==='object' && Sky.rand)? ()=>Sky.rand() : Math.random;
+    const k=Math.min(room, x)*r(), n=Math.floor(k);
+    return Math.min(room, n+(r()<k-n? 1 : 0));
+  },
+  /** Moves the flakes on by `dt`: a pool of Max Snowflakes (`S.p`: x, y, z, alive), of which
+   *  `S.alive` are falling. New ones come in by `_snowSpawnCount`, or all that are wanted at
+   *  once with `snap`. Each moves with the blended wind and falls at `want.fall` a second,
+   *  wrapping round the eye: sideways in the square Snow Diameter across, and from Low Kill
+   *  below back to High Kill above. One that falls past Low Kill with more falling than wanted
+   *  is not sent back. */
+  _snowStep(S, want, eye, dt, snap){
+    const n=Math.max(want.wanted|0, Math.ceil(want.max)|0, 1);
+    if(!S.p || S.n<n){
+      const old=S.p, on=old? S.n|0 : 0;
+      S.p=new Float32Array(n*4);
+      if(old) S.p.set(old.subarray(0, on*4));
+      S.n=n;
+    }
+    const box=want.diameter, half=box/2, low=want.lowKill, high=want.highKill, span=Math.max(1, low+high);
+    // GUESS: where a new flake starts (`WeatherParticleSnowflake::create` 0x452300 is not read):
+    // anywhere in the square, Snow Height Min to Max above the eye (the rain's scheme), within
+    // the kill heights. TODO.md: read 0x452300.
+    const hMin=Math.min(want.hMin, high), hMax=Math.min(Math.max(want.hMin, want.hMax), high);
+    const put=k=>{
+      S.p[k]=eye[0]+(Math.random()*2-1)*half;
+      S.p[k+1]=eye[1]+(Math.random()*2-1)*half;
+      S.p[k+2]=eye[2]+hMin+Math.random()*(hMax-hMin);
+      S.p[k+3]=1;
+    };
+    let live=0; for(let i=0;i<S.n;i++) if(S.p[i*4+3]) live++;
+    const room=Math.max(0, want.wanted-live);
+    let add=snap? room : this._snowSpawnCount(room, room*dt/want.entrance);
+    for(let i=0;i<S.n && add>0;i++){ const k=i*4; if(!S.p[k+3]){ put(k); add--; live++; } }
+    const w=want.wind||[0,0], mx=w[0]*dt, my=w[1]*dt, mz=-(want.fall||0)*dt;
+    for(let i=0;i<S.n;i++){
+      const k=i*4; if(!S.p[k+3]) continue;
+      S.p[k]+=mx; S.p[k+1]+=my; S.p[k+2]+=mz;
+      const dx=S.p[k]-eye[0], dy=S.p[k+1]-eye[1];
+      if(dx>half) S.p[k]-=box*Math.ceil((dx-half)/box); else if(dx<-half) S.p[k]+=box*Math.ceil((-half-dx)/box);
+      if(dy>half) S.p[k+1]-=box*Math.ceil((dy-half)/box); else if(dy<-half) S.p[k+1]+=box*Math.ceil((-half-dy)/box);
+      const dz=S.p[k+2]-eye[2];
+      if(dz<-low){
+        // GUESS: a flake over the wanted count leaves as it falls out (the rain's rule; r52_sky 8
+        // gives only the wrap). TODO.md: read 0x4525d0.
+        if(live>want.wanted){ S.p[k+3]=0; live--; }
+        else S.p[k+2]+=span*Math.ceil((-low-dz)/span);
+      } else if(dz>high) S.p[k+2]-=span*Math.ceil((dz-high)/span);
+    }
+    S.alive=live;
+  },
+  /** The falling flakes over the water line, packed as the particles' instances (position
+   *  and half-size, colour and alpha, turn) into `S.buf`; their count. */
+  _snowPack(S, F, alpha, waterZ){
+    if(!S.p) return 0;
+    if(!S.buf || S.buf.length<S.n*9) S.buf=new Float32Array(S.n*9);
+    const B=S.buf, a=Math.max(0, Math.min(1, alpha))*F.matAlpha;
+    let n=0;
+    for(let i=0;i<S.n;i++){
+      const k=i*4; if(!S.p[k+3]) continue;
+      if(waterZ!=null && S.p[k+2]<waterZ) continue;   // under the water: hidden
+      const b=n*9; n++;
+      B[b]=S.p[k]; B[b+1]=S.p[k+1]; B[b+2]=S.p[k+2]; B[b+3]=F.half;
+      B[b+4]=1; B[b+5]=1; B[b+6]=1; B[b+7]=a;
+      B[b+8]=0;
+    }
+    return n;
+  },
+  /** Which cell the eye is in, for the pool's fill at a cell change: the scene and the
+   *  exterior cell under the eye. */
+  _snowCell(eye){
+    const sc=typeof App==='object' && App._scene;
+    if(!sc) return '';
+    if(sc.centre && sc.centre.kind==='int') return 'int';
+    const o=sc.origin||[0,0];
+    return Math.floor((eye[0]+o[0])/8192)+','+Math.floor((eye[1]+o[1])/8192);
+  },
+  _drawSnow(VP, eye, airOn, sun, fogK, side){
+    const want=this.snowNow();
+    if(!want){ if(this._snow) this._snow.p=null; this.snowFlakesDrawn=0; return; }
+    const F=this._snowFlakeAsk();
+    const S=this._snow||(this._snow={p:null, n:0, alive:0, last:null, snapSeen:null, scene:null, cell:null});
+    const now=performance.now()/1000;
+    if(side<=0){
+      const dt=S.last==null? 0 : Math.min(0.1, Math.max(0, now-S.last));
+      S.last=now;
+      const sc=(typeof App==='object' && App._scene)||null, cell=this._snowCell(eye);
+      // All at once: a new pool, an immediate weather switch, a new scene or a cell crossed.
+      const snap=!S.p || S.snapSeen!==Sky.precipSnap || S.scene!==sc || S.cell!==cell;
+      S.snapSeen=Sky.precipSnap; S.scene=sc; S.cell=cell;
+      this._snowStep(S, want, eye, dt, snap);
+    }
+    this.dirty=true;
+    if(!F.ready || !this.gl) return;
+    const n=this._snowPack(S, F, want.alpha, this.water? this.water.z : null);
+    this.snowFlakesDrawn=n;   // for the tests
+    if(!n) return;
+    this._partInit();
+    const gl=this.gl, o=this.opts, P=this._parts, pr=this.progPart;
+    gl.useProgram(pr.p);
+    const c=this.cam, ce=Math.cos(c.el), se=Math.sin(c.el), ca=Math.cos(c.az), sa=Math.sin(c.az);
+    gl.uniformMatrix4fv(pr.u.uVP,false,VP);
+    gl.uniform3fv(pr.u.uRight,[-sa, ca, 0]); gl.uniform3fv(pr.u.uUp,[-se*ca, -se*sa, ce]);
+    gl.uniform3fv(pr.u.uSun,sun);
+    gl.uniform1f(pr.u.uBright, o.bright==null?1.0:o.bright);
+    gl.uniform1i(pr.u.uTex,0); gl.uniform1i(pr.u.uGlow,1);
+    gl.uniform3fv(pr.u.uFogCol,this.backdrop());
+    if(fogK!=null) gl.uniform1f(pr.u.uFogK,fogK);
+    airOn(pr);
+    gl.uniform1i(pr.u.uSide, side|0);
+    gl.uniform1f(pr.u.uWaterZ, this.water? this.water.z : 0);
+    if(pr.u.uFogBlack) gl.uniform1i(pr.u.uFogBlack, F.blend[1]==='ONE'? 1 : 0);
+    /* GUESS: the flake is lit as a sheet facing the eye (a NiAutoNormalParticles' way) with
+       its shape's material and vertex-colour routing; how the game lights BM_Snow_01's clones
+       is not in the notes. TODO.md: read the flake's properties in 0x43c030 / 0x452300. */
+    gl.uniform3fv(pr.u.uEmissive, F.emissive);
+    gl.uniform3fv(pr.u.uMatDiffuse, F.diffuse);
+    gl.uniform3fv(pr.u.uMatAmbient, F.diffuse);
+    gl.uniform1i(pr.u.uVColMode, F.vcolMode);
+    gl.uniform1i(pr.u.uPartLight, 1);
+    gl.uniform1f(pr.u.uMatAlpha, F.matAlpha*Math.max(0, Math.min(1, want.alpha)));
+    gl.uniform1i(pr.u.uLit, typeof partLitRoute==='function'? partLitRoute(F.unlit, F.vcolMode) : 1);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.enable(gl.BLEND); gl.blendFunc(gl[F.blend[0]]||gl.SRC_ALPHA, gl[F.blend[1]]||gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(pr.u.uHasGlow, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, F.tex||this.white);
+    gl.uniform1i(pr.u.uHasTex, F.tex?1:0);
+    gl.bindVertexArray(P.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,P.inst);
+    gl.bufferData(gl.ARRAY_BUFFER,S.buf.subarray(0,n*9),gl.DYNAMIC_DRAW);
+    gl.drawElementsInstanced(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0,n);
+    gl.bindVertexArray(null);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    this._texU=null;
+  },
+
+  /* ---- blizzard, ash and blight (and snow.nif where there is no flake): the game's meshes, carried with the eye ---- */
   _wxKey(mesh){ return '__wx:'+mesh; },
   _wxUpdate(eye){
     const want=this.precipNow();
@@ -255,12 +457,13 @@ Object.assign(Renderer.prototype,{
 });
 
 /* The particle pass, with the weather's effects: the meshes kept up to date before it,
-   the rain drawn after it. */
+   the rain and the snow's flakes drawn after it. */
 {
   const base=Renderer.prototype.drawParticles;
   Renderer.prototype.drawParticles=function(VP, eye, airOn, sun, fogK, side){
     this._wxUpdate(eye);
     if(this._parts && this._parts.groups.size) base.call(this, VP, eye, airOn, sun, fogK, side);
     this._drawRain(VP, eye, airOn, sun, fogK, side|0);
+    this._drawSnow(VP, eye, airOn, sun, fogK, side|0);
   };
 }

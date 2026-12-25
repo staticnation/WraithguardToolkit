@@ -138,6 +138,8 @@ const WgChargen={
   async newGame(){
     const M=this.M(), P=WgPlay, S=typeof WgScripts==='object'? WgScripts : null;
     if(!S || this._starting) return false;
+    // The game in hand ends cleanly first: no window, timer, loop or world of it is left (95_wg_play_save.js `wipe`).
+    if(typeof WgPlaySave==='object' && WgPlaySave.wipe) WgPlaySave.wipe();
     this._starting=true;
     // The game's load screen: a Splash picture behind the bar from the start until the first cell is drawn, then the intro (r50 2.4).
     const splash=typeof WgPlaySplash==='object'? WgPlaySplash : null;
@@ -225,7 +227,7 @@ const WgChargen={
     for(const [k, top] of at){ const p=k && d.body.querySelector('[data-el="'+k+'"]'); if(p) p.scrollTop=top; }
     const first=d.body.querySelector('input, [data-first]'); if(first && first.focus) try{ first.focus(); }catch(_){}
   },
-  close(){ this.menu=null; this._headAsk=null; this.dropHead(); this._review=false; this._quiz=null; if(typeof WgMenus==='object') WgMenus.undialog('chargen'); },
+  close(){ this.menu=null; this._headAsk=null; this.dropHead(); this.hush(); this._review=false; this._quiz=null; if(typeof WgMenus==='object') WgMenus.undialog('chargen'); },
   /** Play entered again with a menu still to answer. */
   resume(){ if(!this.menu) return; if(this.M().D) this.show(this.menu); else this.open(this.menu, this._review); },
   /** After a menu's OK: back to the stat review it came from, else gone. */
@@ -433,7 +435,7 @@ const WgChargen={
     Q.points[k]++; Q.at++;
     if(Q.at<Q.questions.length){ this.show('quiz'); return; }
     const cls=this.classNamed(this.quizClass(...Q.points));
-    this._quiz=null;
+    this._quiz=null; this.hush();   // the last question's line stops with the quiz
     if(!cls){ this.M().say('The load order has no class for that result.'); this.show('choice'); return; }
     this._result=cls;
     this.show('result');

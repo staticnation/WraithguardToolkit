@@ -88,7 +88,7 @@ the MIT code. See `ui/LICENSE`, `../License/Gardenfell`, `../License/MGE-XE` and
 | `41_wg_meshview.js` | 30 KB | The mesh viewer: one mesh, or each mod's copy side by side, with the block tree, field editor, draw order and triangle checks. |
 | `42_wg_bloom.js` | 8 KB | Bloom: MGE XE's Bloom Fine (Hrnchamd). *GPL port.* |
 | `43_wg_rain.js` | 8 KB | Rain ripples: MGE XE's precipitation ripple simulation on the water. *GPL port.* |
-| `44_wg_precip.js` | 11 KB | Weather effects: OpenMW-style rain around the camera, and the game's snow, blizzard, ash and blight meshes. |
+| `44_wg_precip.js` | 24 KB | Weather effects: the game's rain and snowflakes around the camera, and its blizzard, ash and blight meshes. |
 | `45_wg_nav.js` | 2 KB | A record found where it stands, the cell opened on it (`go`; no loopback poll since 5.0). |
 | `46_wg_tfh.js` | 13 KB | The full help: owner, lock, contents and inventory with icons, leveled lists, services, travel, spells, dialogue. |
 | `47_wg_overlay.js` | 5 KB | Line overlays in the viewport: path grids, light radii, collision, door links, NPC reach, the review's markers, contested vertices, the tape, cell borders. |

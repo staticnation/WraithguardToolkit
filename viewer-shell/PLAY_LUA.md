@@ -57,7 +57,7 @@ State: **in** works in Play; **part** works with the difference named; **left** 
 | API | Without Play | Behind it in Play | State |
 | --- | --- | --- | --- |
 | `I.UI` modes read, `UiModeChanged`, `isWindowVisible`, `getWindowsForMode` | no modes | every window of Play, by OpenMW's window ids (`WaitDialog`, `LevelUpDialog`, `Trade`...); Jail while a sentence is served, Loading under a door's bar, LoadingWallpaper under a splash picture | in (the windows of each mode are a guess until read in OpenMW's `ui.lua`: `TODO.md`) |
-| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, Alchemy, and the services inside a conversation | part: QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
+| `setMode`, `addMode`, `removeMode`, with `windows` and `target` | nothing | Interface, Container, Dialogue, Journal, Book, Scroll, Rest, LevelUp, Alchemy, Enchanting (one's own too), and the services inside a conversation (SpellCreation among them) | part: QuickKeysMenu and the rest have no window in Play; the mode opens for the scripts |
 | `registerWindow` | nothing | the game's Stats, Map, Inventory, Magic or Container left out for the mod's | part: not yet for Book, Scroll, Journal, Dialogue, Trade and the services |
 | `setPauseOnMode`, `world.pause`, `isWorldPaused`, `setSimulationTimeScale` | the Lua's clock only | the scripts' world; paused while a menu holds the world | part: the player's own step keeps its pace |
 | `setGameTimeScale` | the Lua's clock only | the game's `timescale` | in |

@@ -29,14 +29,19 @@
      list; a blight with Corprus is spared. Remove Curse rolls again on every frame it runs (cs-ghidra/archive/r52_magic.md). Cure Poison
      (72) and Cure Paralyzation (73) end every Poison (27) or Paralyze (45) at once;
    - Invisibility ends (`cancelInvis`, cs-ghidra/archive/r52_followups.md 4) while its actor swings down, hits or casts, and as
-     it activates something or drinks a potion; Chameleon stays;
-   - Lock (12) and Open (13) on a door or container a script's Cast names (`lockOpen`, cs-ghidra/archive/r52_followups.md 3).
+     it activates something, drinks a potion, tries a lockpick or probe, casts from an enchanted item or tries a repair
+     tool; Chameleon stays (Play has no alchemy or recharge window, the other two);
+   - Lock (12) and Open (13) on a door or container (`lockable`) that a script's Cast or the player's spell names
+     (`lockOpen`, cs-ghidra/archive/r52_followups.md 3); the player's Open on another's is a Trespass (95_wg_play_fight.js
+     `openAt`).
    A recast of the same spell by the same caster replaces what it had on that actor (cs-ghidra/archive/r30.md 2); a Bound effect is
    NonRecastable (flag 0x4000): the one running stays and the recast lands nothing.
    Not modeled: the fade of an invisible or chameleon model (`alpha` gives the game's numbers, nothing draws them),
    Levitate refused by DisableLevitation (no such switch in the Preview), and these effects the
    game was read for but the Preview has no place for (cs-ghidra/archive/r52_magic.md, cs-ghidra/archive/r46_todo.md 6): Light's radius, Night Eye,
-   Soultrap's gem, Corprus, Vampirism, Sun Damage. Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
+   Corprus, Vampirism. Sun Damage (135) is 92_wg_combat.js's, a health loss scaled by `sunScale`. Soultrap (58) fills
+   its caster's smallest fitting gem as its creature dies
+   (95_wg_play_craft.js `trap`, cs-ghidra/magic.md 8.9). Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page. */
 'use strict';
 
 const WgMagic={
@@ -60,7 +65,7 @@ const WgMagic={
   /** Whether this effect is kept here (92_wg_combat.js `effects` hands it over). */
   handles(e){
     return this.COUNTER[e]!=null || e===44 || e===118 || e===119 || this.summon(e) || this.bound(e) ||
-      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null || this.MIND[e]!=null || this.TELEPORT[e]!=null;
+      this.BY_TYPE[e]!=null || this.BY_EFFECT[e]!=null || this.MIND[e]!=null || this.TELEPORT[e]!=null || e===58;
   },
   C(){ return typeof WgCombat==='object'? WgCombat : null; },
   name(D){ return D.key==='player'? 'the player' : D.id; },
@@ -116,6 +121,34 @@ const WgMagic={
   },
   /** Whether effect `e` is running on it (one kept here, or a health, magicka, fatigue, resist or weakness one). */
   has(A, e){ return !!A && (((A._mg||[]).some(x=>x.e===e)) || ((A.dots||[]).some(x=>x.e===e))); },
+
+  /* ---- Sun Damage (135, 0x464bb0; `calcSunDamageScalar` 0x440630; cs-ghidra/archive/r52_magic.md, cs-ghidra/magic.md) ---- */
+  /** The share of a Sun Damage's magnitude lost as health each second now, 0..1 (92_wg_combat.js `effects`, `dotsFrame`;
+   *  never resisted). 0 with no sky and indoors, unless the room behaves as outdoors; else max(glare x day,
+   *  fMagicSunBlockedMult x day). `day` is the sun's visibility by the clock (25_sky.js `sunVis`: 0 at night, up over
+   *  Sunrise Duration, 1 until Sunset Time, down over Sunset Duration); `glare` the weather's Glare View, blended to the
+   *  incoming weather's by the transition over its Clouds Maximum Percent (25_sky.js `cloudOpacity`: the incoming value
+   *  once past it). */
+  sunScale(){
+    const K=typeof Sky==='object'? Sky : null; if(!K || !K.has || !K.has()) return 0;
+    const R=typeof App==='object' && App? App.R : null, room=R && R.opts && R.opts.room;
+    if(room && !room.quasi) return 0;
+    const T=K.timing(), h=K._hourSeen!=null? K._hourSeen : K.hour, day=K.sunVis(((+h||0)%24+24)%24, T);
+    if(!(day>0)) return 0;
+    const gv=w=>{ const wi=K.data.ini.weathers[w]; return wi && wi.glareView!=null && isFinite(wi.glareView)? Math.max(0, Math.min(1, +wi.glareView)) : 1; };
+    let glare=gv(K.weather);
+    if(K.next && K.blend>0 && K.next!==K.weather){
+      const c=(K.data.ini.weathers[K.next]||{}).cloudsMaxPercent;   // 1 when the ini has none, as 25_sky.js `ramp` takes it
+      glare+=(gv(K.next)-glare)*K.cloudOpacity(K.blend, c!=null && isFinite(c)? +c : 1);
+    }
+    return Math.max(0, Math.min(1, Math.max(glare*day, this.sunBlocked()*day)));
+  },
+  /** fMagicSunBlockedMult (GMST 1495): the load order's in Play (all its settings), else 0.5. GUESS: 0.5 is taken as the
+   *  value when nothing sets it; the exe's own default is not read (TODO.md: read GMST 1495's default in the table). */
+  sunBlocked(){
+    const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g.fmagicsunblockedmult : null;
+    return v!=null && v!=='' && isFinite(v)? +v : 0.5;
+  },
 
   /* ---- landing ---- */
   /** Effect `e` of spell `k` (null: not a spell) from `A` lands on `D`: [least, most], `dur` seconds. */
@@ -173,6 +206,10 @@ const WgMagic={
       const [i, sign]=this.MIND[e];
       x.rate=i; x.v=Math.trunc(sign*rolled*(1-r/100));
       D.rates=(D.rates||[0, 0, 0, 0]).slice(); D.rates[i]=(+D.rates[i]||0)+x.v;
+    }else if(e===58){
+      // Soultrap (0x463270, cs-ghidra/magic.md 8.9): only on a creature with a soul; the gem is filled as it dies (`frame`).
+      const P=typeof WgPlayCraft==='object'? WgPlayCraft : null;
+      if(D.tag!=='CREA' || !P || !(P.soulOf(D.id)>0)){ if(A && A.key==='player' && P) P.say(P.word('sMagicInvalidTarget', 'Invalid target.')); return; }
     }else if(this.summon(e)){
       if(!this.spawn(S, A, D, x)) return;
     }else if(this.bound(e)){
@@ -290,6 +327,8 @@ const WgMagic={
           const B=S.actorOf({key:x.ref.key, id:x.ref.id, ref:x.ref}, true);
           if(B){ x.joined=true; B.ai={kind:'follow', who:D.t, left:Infinity, goal:null, repeat:false, done:false, args:[], own:true}; B.summonedBy=D.key; }
         }
+        // Soultrap: once its creature is dead, the caster's gems are searched and the effect ends, filled or not (8.9).
+        if(x.e===58 && D.dead){ if(typeof WgPlayCraft==='object') WgPlayCraft.trap(S, D, x); this.end(S, D, x, 'its creature died'); continue; }
         x.left-=Math.min(dt, x.left);
         if(x.ref && D.dead) this.end(S, D, x, 'its caster died');
         else if(x.left<=0) this.end(S, D, x, 'time');
@@ -308,10 +347,13 @@ const WgMagic={
     if(type==null) return no('its creature type is not sent to the page');
     return type===2? true : no('not Undead');
   },
-  /** Every Invisibility on `D` ends (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4: as it activates something or
-   *  drinks a potion; `frame` as it swings or casts): the spells' and potions' (`end`), and the share its worn constant
-   *  enchantments put on (92_wg_combat.js `enchApply`), which comes back only when they are put on again. Chameleon is
-   *  not touched. Answers how many ended. */
+  /** Every Invisibility on `D` ends (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4: as it activates something
+   *  (73_wg_scripts.js, 95_wg_play.js `activate`), drinks a potion (92_wg_combat.js `drink`), tries a lockpick or probe
+   *  (95_wg_play_fight.js `useTool`), casts from an enchanted item (95_wg_play_fight.js `useItem`) or tries a repair tool
+   *  (95_wg_play_services.js `useTool`); `frame` as it swings or casts. Play has no alchemy window and no recharge with a
+   *  soul gem, the other two): the spells' and potions' (`end`), and the share its worn constant enchantments put on
+   *  (92_wg_combat.js `enchApply`), which comes back only when they are put on again. Chameleon is not touched. Answers
+   *  how many ended. */
   cancelInvis(S, D, why){
     if(!D) return 0;
     let n=0;
@@ -323,15 +365,25 @@ const WgMagic={
     }
     return n;
   },
+  /** Whether Lock and Open take reference `t` (0x45f9a0, 0x45fb40: a door or a container, cs-ghidra/archive/r52_followups.md
+   *  3): a placed door (the scene's reference has a door record, `doorDef`, or a load door, `door`) or one whose base is
+   *  a container (`actorDefs`' CONT). */
+  lockable(S, t){
+    if(!t || t.player) return false;
+    const r=S.refOf? S.refOf(t) : null, def=S.actorDefs && S.actorDefs.get(String(t.id||'').toLowerCase());
+    return !!(t.door || t.doorDef || (r && (r.door || r.doorDef)) || (def && def.tag==='CONT'));
+  },
   /** Lock (12) and Open (13) land on reference `t` with magnitude `m` (cs-ghidra/archive/r52_followups.md 3), on the Preview's
-   *  lock levels (73_wg_scripts.js `lockState`: the plugins', then a script's Lock and Unlock). The game takes a door or
-   *  a container; the Preview has no object type for other references, so any reference that is no actor. Lock locks at
-   *  the magnitude when the object is unlocked or its level is lower, never lowering one. Open needs lock data already
-   *  (a plugin's, or a level a script set) and unlocks when the level is at most the magnitude ("Open Lock", sMagicOpenSuccess);
-   *  it leaves the trap alone. Answers the log text. */
+   *  lock levels (73_wg_scripts.js `lockState`: the plugins', then a script's Lock and Unlock). Only a door or a container
+   *  (`lockable`); anything else is told so and left. The container that Lock refuses by a test not identified (vfunc
+   *  +0x174) is not told apart. Lock locks at the magnitude when the object is unlocked or its level is lower, never
+   *  lowering one. Open needs lock data already (a plugin's lock or trap, or a level a script set) and unlocks when the
+   *  level is at most the magnitude ("Open Lock", sMagicOpenSuccess); it leaves the trap alone. The player's Open on
+   *  another's thing is a Trespass (95_wg_play_fight.js `openAt`). Answers the log text. */
   lockOpen(S, t, e, m){
     if(!t || !t.key || !(m>0)) return '';
     const st=S.lockState(t), lv=st.locked? st.level : 0, who=t.id||'it';
+    if(!this.lockable(S, t)) return (e===12? 'Lock ' : 'Open ')+m+': '+who+' is no door or container';
     if(e===12){
       if(lv>0 && lv>=m) return 'Lock '+m+': '+who+' stays locked at '+lv;
       S.locks.set(t.key, m); return 'Lock '+m+': '+who+' locked at '+m;
@@ -340,7 +392,8 @@ const WgMagic={
     if(lv>m) return 'Open '+m+': too weak for '+who+'\'s lock ('+lv+')';
     S.unlockRef(t); return 'Open '+m+': '+who+' unlocked (sMagicOpenSuccess)';
   },
-  /** A script's Cast at a reference that is no actor: the spell's Touch and Target Lock and Open land on it (`lockOpen`),
+  /** A script's Cast at a reference that is no actor, or the player's spell at what stands under the view
+   *  (95_wg_play_fight.js `openAt`): the spell's Touch and Target Lock and Open land on it (`lockOpen`),
    *  each magnitude rolled once. The magnitudes come with the spells the scene's actors cast (`spellDefs`); a spell only
    *  `spellFx` knows is told so. Answers the log text, '' when the spell has neither effect. */
   castAtObject(S, t, k){

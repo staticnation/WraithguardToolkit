@@ -824,6 +824,7 @@ const WgPlay={
     this._left=false;
     this.snapshot();
     document.body.classList.add('wgPlayMode');
+    this._lookOff=false; this.syncChrome();   // the logos and what follows fill the window
     if(typeof App==='object' && App.syncVpHint) App.syncVpHint();
     const i=document.querySelector('#brand i'); if(i){ this._brand=i.textContent; i.textContent='Play'; }
     document.title='Wraithguard - Play';
@@ -848,12 +849,21 @@ const WgPlay={
   snapshot(){
     const S=typeof WgScripts==='object'? WgScripts : null, R=typeof App==='object'? App.R : null;
     this._before={on:!!(S && S.on), paused:!!(S && S.paused), walk:this.walkValues(), nav:R? R.nav : null};
+    // Two worlds: the Preview's running Scripts keep theirs while Play has its own (put aside on leaving, `restore`).
+    const mine=this.session && this.session.started? this._playWorld||null : null;
+    if(S && S.on && S.swapWorld) this._previewWorld=S.swapWorld(mine);
+    else if(S && mine && S.swapWorld) S.swapWorld(mine);   // the Scripts were turned off in the Preview since: Play's world comes back
+    this._playWorld=null;
   },
   /** Scripts that Play turned on are taken off the Preview with their world kept for the next visit (`WgScripts.suspend`). */
   restore(){
     const b=this._before; if(!b) return; this._before=null;
     const S=typeof WgScripts==='object'? WgScripts : null, R=typeof App==='object'? App.R : null;
-    if(S){ S.paused=b.paused; if(!b.on && S.on && S.suspend) S.suspend(); }
+    if(S){
+      S.paused=b.paused;
+      if(b.on && S.swapWorld){ this._playWorld=S.swapWorld(this._previewWorld||null); this._previewWorld=null; if(!S.on && S.setOn) S.setOn(true); }
+      else if(!b.on && S.on && S.suspend) S.suspend();
+    }
     if(typeof WgWalk==='object' && WgWalk.st){ this._playWalk=this.walkValues(); Object.assign(WgWalk.st, b.walk); if(WgWalk.keep) WgWalk.keep(); }
     if(b.nav && R && R.setNav && R.nav!==b.nav) R.setNav(b.nav);
     const C=typeof WgChargen==='object'? WgChargen : null;
@@ -867,7 +877,9 @@ const WgPlay={
     const plan=this.session.plan, S=typeof WgScripts==='object'? WgScripts : null;
     const gone=!!(S && S.actors && !S.actors.get('player'));
     if(gone){ this.spawn(plan); this.carry(plan.carry); }
-    this.place(Object.assign({}, plan, {pos:null}));
+    // The camera as it was left (`third` keeps the session's last toggle), not the start form's choice.
+    const third=this.session.third!=null? this.session.third : plan.third;
+    this.place(Object.assign({}, plan, {pos:null, third}));
     if(!gone && this._playWalk && typeof WgWalk==='object') Object.assign(WgWalk.st, this._playWalk);
     const C=typeof WgChargen==='object'? WgChargen : null, sw=this._playSwitches;
     if(C && sw){ if(C.off){ C.off.clear(); for(const x of sw.off) C.off.add(x); } if(C.allowed) Object.assign(C.allowed, sw.allowed); }
@@ -880,6 +892,7 @@ const WgPlay={
     this._left=true;
     this._gen=(this._gen||0)+1;
     document.body.classList.remove('wgPlayMode');
+    this.syncChrome();   // the Preview's interface back
     const i=document.querySelector('#brand i'); if(i && this._brand!=null) i.textContent=this._brand;
     document.title='Wraithguard - Cell Preview';
     const b=$('#btnPlay'); if(b) b.classList.remove('on');
@@ -1264,8 +1277,8 @@ const WgPlay={
     }else if(!on && this._fovFn){ if(R.fovY===this._fovFn) delete R.fovY; this._fovFn=null; }
     R.dirty=true;
   },
-  /** The walking body's key hook (06_gl.js `keyOf`): the letter the body reads for this key under the game's map, null for a key it
-   *  does not use, undefined when this is not a walking key at all. */
+  /** The walking body's key hook (06_gl.js `keyOf`): the letter the body reads for this key under the game's map, or null for
+   *  any key it does not move by (a window up, the player down, a script's switch, or not a walking key). */
   keyHook(e){
     const c=e && e.code; if(!c) return null;
     if(typeof WgTalk==='object' && WgTalk.open) return null;   // a menu is up: the body stands still
@@ -1320,7 +1333,22 @@ const WgPlay={
     const show=!!(!loading && this.on && this._lookOff && this.session && this.session.started && !(typeof WgMenus==='object' && WgMenus.holds()));
     if(show && !n && this._hud && this._hud.parentNode){ n=this._lookNote=wgEl('div', {id:'wgPlayLook'}, 'Click the view to look around'); this._hud.parentNode.appendChild(n); }
     if(n) n.hidden=!show;
+    this.syncChrome();
     return is;
+  },
+  /** The Preview's own interface (the top bar, both columns, the bottom bar, the view's buttons, sliders and hints) hides
+   *  while Play holds the view, so the game fills the window (Static 2026-12-25: "auto hide in playmode so it gets full
+   *  window ... unless shift esc brings the focus out"). Shift+Esc (or another window) brings it back with the pointer, a
+   *  click in the view hides it again; the start card shows it, since Leave and the Preview's settings are there. Play's
+   *  own windows (HUD, menus, main menu, console, books, videos, conversations) live in #vpwrap and stay. */
+  chromeHidden(){
+    return !!(this.on && !this._lookOff && !(this._card && !this._card.hidden));
+  },
+  syncChrome(){
+    const b=typeof document==='object' && document.body; if(!b) return false;
+    const hide=this.chromeHidden();
+    if(b.classList.contains('wgPlayFull')!==hide) b.classList.toggle('wgPlayFull', hide);   // #vpwrap's ResizeObserver resizes the view
+    return hide;
   },
   letGo(){ this._lookOff=true; this.syncLook(); },
   begin(){
@@ -1334,7 +1362,8 @@ const WgPlay={
     };
     // Shift+Esc lets the mouse go (Static 2026-12-24: "maybe shift esc is better to free mouse, so esc works like the game"):
     // a plain Esc is the game's, which opens Options (95_wg_play_options.js).
-    this._lookEsc=e=>{ if(e.code==='Escape' && e.shiftKey && !e.repeat && this.wantsLook()){ e.preventDefault(); this.letGo(); } };
+    // It also brings back the Preview's interface (`syncChrome`), so it works with a game window up too, not only while looking.
+    this._lookEsc=e=>{ if(e.code==='Escape' && e.shiftKey && !e.repeat && this.on && !this._lookOff && this.session && this.session.started){ e.preventDefault(); this.letGo(); } };
     // What the service windows read, asked for ahead once the cell's own load is done with the engine (95_wg_play_services.js).
     setTimeout(()=>{ if(this.on && typeof WgPlaySvc==='object' && WgPlaySvc.ahead) WgPlaySvc.ahead(); }, 8000);
     this._lookBlur=()=>this.letGo();
@@ -1349,7 +1378,9 @@ const WgPlay={
       if(acts.some(a=>a==='forward' || a==='back' || a==='left' || a==='right')) this._autoRun=false;
       if(acts.includes('autoRun') && !e.repeat && this.inWorld()){ e.preventDefault(); this.toggleAutoRun(); }
       if(acts.includes('pov') && !e.repeat && this.inWorld() && !(typeof WgChargen==='object' && WgChargen.off.has('viewswitch'))){ e.preventDefault(); this.povDown(); }
-      if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); } };
+      if(acts.includes('activate') && !e.repeat){ e.preventDefault(); this.activate(); }
+      // QuickSave and QuickLoad (95_wg_play_save.js), on the game's keys or the registry's.
+      if(typeof WgPlaySave==='object' && (acts.includes('quickSave') || acts.includes('quickLoad'))) WgPlaySave.key(acts, e); };
     this._ku=e=>{ const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=false; if(acts.includes('pov')) this.povUp(); };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
     this._timer=setInterval(()=>this.tick(), 100);
@@ -1440,6 +1471,8 @@ const WgPlay={
   background:var(--bg2);color:var(--tx);border:1px solid var(--line);border-radius:var(--r-box);padding:12px 14px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 #wgPlayCard[hidden]{display:none}
 .wgPlayMode #vphintWalk{display:none}
+.wgPlayFull #topbar,.wgPlayFull #left,.wgPlayFull #right,.wgPlayFull #vpbar,.wgPlayFull #vpTop,.wgPlayFull #vptools,
+.wgPlayFull #vpSpeed,.wgPlayFull #vphint,.wgPlayFull #stats,.wgPlayFull #legend,.wgPlayFull #doorTip{display:none!important}
 #wgPlayCard h2{margin:0 0 8px;font-size:15px}
 #wgPlayCard .pr{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;align-items:center;margin:4px 0}
 #wgPlayCard .pr input[type=text],#wgPlayCard .pr input[type=number],#wgPlayCard .pr select{width:100%;box-sizing:border-box}
@@ -1511,6 +1544,7 @@ const WgPlay={
     const f=Object.assign({}, this.FORM, (this.session && this.session.form)||{});
     if(!d){ d=document.createElement('div'); d.id='wgPlayCard'; document.body.appendChild(d); this._card=d; }
     d.hidden=false;
+    this.syncChrome();   // the card is the Preview's: its interface shows with it
     const opt=(v, t, sel)=>wgEl('option', Object.assign({value:v}, sel? {selected:''} : {}), t);
     const attrs=this.ATTRS.map((n, i)=>wgEl('label', null, n, wgEl('input', {type:'number', min:0, max:255, 'data-a':i, value:f.attr[i], class:'fld'})));
     const row=(l, c)=>wgEl('div', {class:'pr'}, wgEl('label', null, l), c);
@@ -1528,12 +1562,13 @@ const WgPlay={
       wgEl('div', {class:'att'}, attrs),
       row('Athletics, Acrobatics, Sneak', wgEl('div', {style:'display:flex;gap:4px'}, ['athletics','acrobatics','sneak'].map(k=>wgEl('input', {type:'number', min:0, max:255, id:'pl_'+k, class:'fld', value:f[k]})))),
       f.carry? wgEl('div', {class:'hint', id:'plCarry'}, 'From the save: '+(f.carry.inventory||[]).length+' kinds of item, '+(f.carry.equipped||[]).length+' equipped'+((f.carry.spells||[]).length? ', '+f.carry.spells.length+' spells, powers and abilities' : '')+'.') : null,
-      wgEl('div', {class:'bar'}, typeof WgPlayLua==='object'? wgEl('button', {class:'btn dim', id:'plMods', title:'Which of the load order\'s Lua mods run in Play'}, 'Lua mods') : null, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
-      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. The mouse looks around; Shift+Esc lets it go and a click in the view takes it back. Esc opens the game\'s main menu, and the key left of 1 the console.'),
+      wgEl('div', {class:'bar'}, typeof WgPlayLua==='object'? wgEl('button', {class:'btn dim', id:'plMods', title:'Which of the load order\'s Lua mods run in Play'}, 'Lua mods') : null, wgEl('button', {class:'btn dim', id:'plSave', title:'Start from a save: a Morrowind save gives where the player stands, the stats, what the player carries and has equipped; an OpenMW save the stats and what the player carries'}, 'From a save…'), typeof WgPlaySave==='object'? wgEl('button', {class:'btn dim', id:'plLoadGame', title:'Load one of Play\'s own saves (Save in the main menu, or QuickSave)'}, 'Load game') : null, typeof WgChargen==='object'? wgEl('button', {class:'btn dim', id:'plNew', title:'A new game as the game starts one: the prison ship, and character creation as the load order\'s scripts run it'}, 'New game') : null, wgEl('button', {class:'btn pri', id:'plGo'}, 'Start')),
+      wgEl('div', {class:'hint'}, 'New game starts on the prison ship with character creation; Start is the shortcut: a character in a cell. The mouse looks around and the game fills the window; Shift+Esc lets the mouse go and brings back the Preview\'s menus and buttons, and a click in the view takes it back. Esc opens the game\'s main menu, and the key left of 1 the console.'),
       wgEl('div', {class:'hint'}, 'Keys: ', wgEl('span', {id:'plKeys'}, this.keyHint())),
       wgEl('details', {class:'vids', id:'plVideos'}, wgEl('summary', null, 'Videos'), wgEl('div', {class:'vl'}, wgEl('div', {class:'hint'}, 'Reading your install\'s Video folder...'))),
       this.fidelityCard()]);
     const fresh=d.querySelector('#plNew'); if(fresh) fresh.onclick=()=>WgChargen.newGame();
+    const mine=d.querySelector('#plLoadGame'); if(mine) mine.onclick=()=>{ d.hidden=true; WgPlaySave.loadMenu(()=>this.card()); };
     const mods=d.querySelector('#plMods'); if(mods) mods.onclick=()=>WgPlayLua.panel();
     d.querySelector('#plGo').onclick=()=>this.start(this.readForm(d));
     d.querySelector('#plVideosOn').onchange=e=>this.setVideos(e.target.checked);
@@ -1582,14 +1617,15 @@ const WgPlay={
   FIDELITY:[
     'Rules: movement, jump and falls follow the game (r16, r26, r45), and a jump\'s fatigue (r52); slope 46 degrees and a 32 unit step are the exe\'s (r50).',
     'Camera: FOV 75; the third person stands 180 units behind the head with no zoom and is pulled in by objects and the land, as the game does (r52), round a pivot at the race\'s height x 124. There is no vanity mode.',
-    'Activate works on teleport doors and people; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds and waits, silent, for whoever stands in its way; NPCs and two-legged creatures open the doors they walk into, and one a leaf touches steps aside. How near a leaf touches a body, and the way and length of that step, are Play\'s own until read in the game.',
+    'Activate works on doors, people, containers, bodies, books and things to take; the tooltip shows where a door leads or who stands there. Doors and containers take the lock, key and trap the load order and scripts have, a load door plays its open sound; a swinging door turns a quarter turn in a second with its sounds and waits, silent, for whoever stands in its way; NPCs and two-legged creatures open the doors they walk into, and one a leaf touches steps aside. How near a leaf touches a body, and the way and length of that step, are Play\'s own until read in the game.',
     'Cells: as in the game, only the scripts of the room you are in, or of the 3x3 squares round you outdoors, run; a cell you leave keeps its things and their scripts\' values, and they go on when you come back. The game\'s cell cache (Morrowind.ini\'s Exterior and Interior Cell Buffer, 25 and 5) decides when a cell is read again. An NPC or creature that walks into the next square, and anything a script\'s Position or PositionCell sends to another cell, is in that cell from then on. Not read in the game yet (guesses): that the walk moves an actor into the next cell; that an outdoor cell you walk back into while it is still cached keeps its dead as they were; that looping sounds stop at a door or a teleport but not at a step into the next square; that a left cell\'s looping sound stops.',
-    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/archive/r52_dialogue.md). Spellmaking, enchanting and companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
-    'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left and fills no soul gems), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
+    'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/archive/r52_dialogue.md). Companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
+    'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left; a filled soul gem at its value x the soul), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
-    'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; Save and Load are not usable until Play keeps saves; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
+    'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
+    'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves: the game cannot load them and Play cannot write an .ess yet. The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],

@@ -18,4 +18,16 @@ module.exports = async (t) => {
   t.ok(suspended === 1 && w.WgScripts.paused === true, 'Scripts off again, their pause as it was');
   w.WgScripts.on = true; P.snapshot(); P.restore();
   t.ok(suspended === 1, 'Scripts that were on stay on');
+
+  // Two worlds (Static 2026-12-25): Scripts on before Play keep the Preview's world; Play's is put aside on leaving.
+  const swaps = [];
+  w.WgScripts.swapWorld = x => { swaps.push(x); return { name: swaps.length === 1 ? 'preview' : 'play' }; };
+  P.session = { started: true }; P._playWorld = { name: 'play-before' };
+  P.snapshot();
+  t.ok(swaps[0].name === 'play-before' && P._previewWorld.name === 'preview' && !P._playWorld, 'entering: Play\'s world in, the Preview\'s aside');
+  P.restore();
+  t.ok(swaps[1].name === 'preview' && P._playWorld.name === 'play' && !P._previewWorld && suspended === 1, 'leaving: the Preview\'s back, Play\'s aside, nothing suspended');
+  w.WgScripts.on = false; swaps.length = 0; P.snapshot();
+  t.ok(swaps.length === 1 && swaps[0].name === 'play' && !P._playWorld, 'Scripts turned off since: Play\'s world comes back all the same');
+  P.restore(); delete w.WgScripts.swapWorld;
 };

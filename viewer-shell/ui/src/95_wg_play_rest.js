@@ -291,7 +291,7 @@ const WgPlayRest={
     const cap=A.key==='player' || A===this.player()? (M && M.capacity? M.capacity(A) : 0) : (C && C.capacity? C.capacity(A) : 0);
     if(cap>0) enc=(A===this.player()? M.burden(A) : C.burden(A))/cap;
     return {hp:0.1*end, mp:this.stunted(A)? 0 : this.gm('fRestMagicMult', 0.15)*int,
-      fp:this.gm('fEndFatigueMult', 0.04)*end*(this.gm('fFatigueReturnBase', 2.5)+this.gm('fFatigueReturnMult', 0.02)*(1-enc))*3600};
+      fp:this.gm('fEndFatigueMult', 0.01)*end*(this.gm('fFatigueReturnBase', 1.5)+this.gm('fFatigueReturnMult', 1)*(1-enc))*3600};
   },
   recover(A, sleeping){
     if(!A || !A.max) return;

@@ -56,6 +56,28 @@ const WEATHER_KEYS: [(&str, &str); 12] = [
     ("stormThreshold", "Storm_Threshold"),
 ];
 
+/// The snow's keys (cs-ghidra/archive/r52_sky.md 8, `WeatherSnow::simulate` 0x4502a0), read for
+/// Snow alone: (JSON name, the key after `Weather_Snow_`). The first six are `[Weather Snow]`'s;
+/// the rest are `[Weather]`'s `Snow Gravity Scale`, `Snow High Kill`, `Snow Low Kill` and the
+/// `Snow Ripple...` keys, which OpenMW's fallback spelling puts under the same prefix
+/// (`Weather_Snow_Gravity_Scale`).
+const SNOW_KEYS: [(&str, &str); 14] = [
+    ("snowDiameter", "Snow_Diameter"),
+    ("snowHeightMin", "Snow_Height_Min"),
+    ("snowHeightMax", "Snow_Height_Max"),
+    ("snowEntranceSpeed", "Snow_Entrance_Speed"),
+    ("maxSnowflakes", "Max_Snowflakes"),
+    ("snowThreshold", "Snow_Threshold"),
+    ("snowGravityScale", "Gravity_Scale"),
+    ("snowHighKill", "High_Kill"),
+    ("snowLowKill", "Low_Kill"),
+    ("snowRipples", "Ripples"),
+    ("snowRippleRadius", "Ripple_Radius"),
+    ("snowRipplesPerFlake", "Ripples_Per_Flake"),
+    ("snowRippleScale", "Ripple_Scale"),
+    ("snowRippleSpeed", "Ripple_Speed"),
+];
+
 /// The `[Moons]` keys the game reads for each moon (r43 3, LoadMoonsFromIni 0x43ce50): (JSON
 /// name, the key after `Moons_<Masser|Secunda>_`).
 const MOON_KEYS: [(&str, &str); 11] = [
@@ -97,7 +119,20 @@ pub fn records_json(text: &str, weathers: &[&str]) -> String {
     };
     let ws: Vec<String> = weathers
         .iter()
-        .map(|w| format!("\"{w}\":{{{}}}", block(&format!("Weather_{w}"), &WEATHER_KEYS)))
+        .map(|w| {
+            let prefix = format!("Weather_{w}");
+            let mut body = block(&prefix, &WEATHER_KEYS);
+            if *w == "Snow" {
+                let snow = block(&prefix, &SNOW_KEYS);
+                if !snow.is_empty() {
+                    if !body.is_empty() {
+                        body.push(',');
+                    }
+                    body.push_str(&snow);
+                }
+            }
+            format!("\"{w}\":{{{body}}}")
+        })
         .collect();
     format!(
         "{{\"weathers\":{{{}}},\"moons\":{{\"masser\":{{{}}},\"secunda\":{{{}}}}}}}",
@@ -278,6 +313,29 @@ mod tests {
         assert!((r.get("weathers").unwrap().get("Blizzard").unwrap().get("transitionDelta").unwrap().as_f64().unwrap() - 0.03).abs() < 1e-6);
         assert!(r.get("weathers").unwrap().get("Rain").unwrap().get("maxRaindrops").is_none(), "not a number");
         assert!((r.get("moons").unwrap().get("secunda").unwrap().get("speed").unwrap().as_f64().unwrap() - 1.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn snow_keys_come_from_both_ini_sections_or_openmw_cfg() {
+        // Morrowind.ini: the flakes' numbers under [Weather Snow], the fall, kills and ripples under [Weather].
+        let ini = "[Weather]\r\nSnow Ripples=0\r\nSnow Ripple Radius=1024\r\nSnow Gravity Scale=0.1\r\nSnow High Kill=700\r\nSnow Low Kill=150\r\n[Weather Snow]\r\nSnow Diameter=800\r\nSnow Height Min=400\r\nSnow Height Max=700\r\nSnow Entrance Speed=6\r\nMax Snowflakes=750\r\nSnow Threshold=0.5\r\nWind Speed=0\r\n";
+        let r = crate::json::parse(&super::records_json(ini, &super::ALL_WEATHERS)).unwrap();
+        let w = |n: &str, k: &str| r.get("weathers").unwrap().get(n).unwrap().get(k).and_then(|v| v.as_f64());
+        assert_eq!(w("Snow", "maxSnowflakes"), Some(750.0));
+        assert_eq!(w("Snow", "snowDiameter"), Some(800.0));
+        assert_eq!(w("Snow", "snowHeightMax"), Some(700.0));
+        assert_eq!(w("Snow", "snowEntranceSpeed"), Some(6.0));
+        assert!((w("Snow", "snowThreshold").unwrap() - 0.5).abs() < 1e-6);
+        assert!((w("Snow", "snowGravityScale").unwrap() - 0.1).abs() < 1e-6);
+        assert_eq!(w("Snow", "snowLowKill"), Some(150.0));
+        assert_eq!(w("Snow", "snowRipples"), Some(0.0));
+        assert_eq!(w("Snow", "windSpeed"), Some(0.0), "and the record's own keys beside them");
+        assert_eq!(w("Rain", "snowGravityScale"), None, "Snow's alone");
+        let cfg = "fallback=Weather_Snow_Gravity_Scale,0.1\nfallback=Weather_Snow_Max_Snowflakes,750\nfallback=Weather_Snow_Snow_Threshold,0.5\n";
+        let r = crate::json::parse(&super::records_json(cfg, &super::ALL_WEATHERS)).unwrap();
+        let w = |k: &str| r.get("weathers").unwrap().get("Snow").unwrap().get(k).and_then(|v| v.as_f64());
+        assert_eq!(w("maxSnowflakes"), Some(750.0));
+        assert!((w("snowGravityScale").unwrap() - 0.1).abs() < 1e-6 && (w("snowThreshold").unwrap() - 0.5).abs() < 1e-6);
     }
 
     #[test]

@@ -20,14 +20,14 @@ const WgPlaySvc={
   rand:Math.random,
 
   /** The services that have a window here. */
-  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells', Repair:'repair'},
+  KINDS:{Persuasion:'persuasion', Barter:'barter', Training:'training', Travel:'travel', Spells:'spells', Repair:'repair', Spellmaking:'spellmaking', Enchanting:'enchanting'},
   has(id){ return Object.prototype.hasOwnProperty.call(this.KINDS, id); },
   /** The vanilla settings, for a load order whose answer lacks one. */
   DEFAULTS:{fFatigueBase:1, fFatigueMult:1, fPersonalityMod:5, fLuckMod:10, fReputationMod:1, fLevelMod:5, iPerMinChance:5, iPerMinChange:10,
     fPerDieRollMult:0.3, fPerTempMult:1, fBribe10Mod:35, fBribe100Mod:75, fBribe1000Mod:150, fDispositionMod:1, fBargainOfferBase:50,
     fBargainOfferMulti:-4, iBarterSuccessDisposition:1, iBarterFailDisposition:-1, fBarterGoldResetDelay:24, iTrainingMod:10,
-    iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.04, fFatigueReturnBase:2.5,
-    fFatigueReturnMult:0.02, fRestMagicMult:0.15, fTravelMult:4000,
+    iLevelupMajorMult:1, iLevelupMinorMult:1, iLevelupMiscMultAttriubte:1, iLevelupTotal:10, fEndFatigueMult:0.01, fFatigueReturnBase:1.5,
+    fFatigueReturnMult:1, fRestMagicMult:0.15, fTravelMult:4000,
     fTravelTimeMult:16000, fMagesGuildTravel:10, fSpellValueMult:10, fRepairMult:3, fRepairAmountMult:3},
   gm(id){ const v=this.data && this.data.gmst? this.data.gmst[id] : null; return v!=null && v!==''? +v : this.DEFAULTS[id]; },
   word(id, dflt){
@@ -350,11 +350,12 @@ const WgPlaySvc={
   /** Picks, probes and repair tools: worn by their uses. */
   isTool(x){ return !!x && (x.tag==='LOCK' || x.tag==='PROB' || x.tag==='REPA'); },
   /** One item's worth on a tile (0x5a46e0): a weapon or armor by that copy's condition over its best, a tool by
-   *  its uses left, on either side. Play keeps no light time left and fills no soul gem, so lights and gems are at their value. */
+   *  its uses left, on either side; a filled soul gem its value x the soul's. Play keeps no light time left, so lights are at their value. */
   worth(side, key){ return this.worthWith(this.part(key)[0], this.dataOf(side, key)); },
   worthWith(id, d){
     const x=this.info(id)||{}, value=x.value||0, share=(v, max)=>Math.trunc(value*Math.min(max, v)/max);
     if(!d) return value;
+    if(d.s && typeof WgPlayCraft==='object' && WgPlayCraft.soulOf(d.s)>0) return Math.trunc(value*WgPlayCraft.soulOf(d.s));
     if(this.isTool(x)) return d.u!=null? share(d.u, +x.uses||+x.health||1) : value;
     return d.c!=null && x.health>0 && (x.tag==='WEAP' || x.tag==='ARMO')? share(d.c, x.health) : value;
   },
@@ -532,7 +533,9 @@ const WgPlaySvc={
     const P=WgTalk.player(), T=WgTalk, sk=T.pcSkills(P), price=this.trainingPrice(i);
     const rec=(this.data.skills||[])[i]||{}, trainer=+((this.data.speaker.skills||[])[i])||0;
     const refuse=(id, text)=>{ this.note=this.word(id, text); this.draw(); return false; };
-    const base=this.baseOf(P, 'skill', i, sk[i]), a=rec.attribute|0;
+    // The governing attribute: the dialogue's skill table, else the menus' records (no Strength for a table not sent).
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, alt=F && F.skillType? F.skillType(P, i).attr : -1;
+    const base=this.baseOf(P, 'skill', i, sk[i]), a=rec.attribute!=null? rec.attribute|0 : alt>=0? alt : 0;
     if(base>trainer) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
     if(this.gold()<price) return false;
     if(!(base<this.baseOf(P, 'attr', a, this.pc().attr[a]))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
@@ -797,13 +800,18 @@ const WgPlaySvc={
     finally{ this._busy=false; }
   },
   /** One attempt with the tool (`game_attemptRepair` 0x60ecd0): Armorer and a tenth of Strength and Luck, divided by the
-   *  fatigue term as the game does, against 0..99; the roll itself sets how much comes back. A use either way. */
+   *  fatigue term as the game does, against 0..99; the roll itself sets how much comes back. A use either way. It ends
+   *  the player's Invisibility (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4: repair or recharge, taken to
+   *  be the player's own click, `OnClickRepairOrRecharge` 0x60e260; an NPC's repair for gold, `repairBy`, does not). */
   useTool(id){
     const P=WgTalk.player(), tool=this.toolId, x=this.info(tool);
     if(!x || !P || !(P.items.get(tool)>0) || !this.damaged().includes(id)) return false;
+    const S=typeof WgScripts==='object'? WgScripts : null;
+    // Play's guess (TODO.md "Guesses to confirm or correct in Ghidra (Play's items and pickpocketing)"): which repair ends
+    // Invisibility is not read; the player's own tool (0x60e260) is taken, not an NPC's service (`ui_onRepairService` 0x6155c0).
+    if(S && typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(S, P, 'it repairs');
     const a=this.pc().attr, chance=((WgTalk.pcSkills(P)[1]||0)+0.1*(a[0]||0)+0.1*(a[7]||0))/this.pc().fp;
     const roll=Math.floor(this.rand()*100), ok=roll<chance;
-    const S=typeof WgScripts==='object'? WgScripts : null;
     if(ok){
       const c=this.condOf(id);
       this.setCondition(id, Math.min(c.max, c.now+Math.max(1, Math.trunc(this.gm('fRepairAmountMult')*(+x.quality||0)*roll))));
@@ -811,13 +819,8 @@ const WgPlaySvc={
     }
     this._marking=this.markRepaired(id);
     if(S && S.sound) S.sound(ok? 'repair' : 'repair fail', 1, null, 1);
-    const uses=P._tools||(P._tools=new Map()), left=(uses.has(tool)? uses.get(tool) : (+x.uses||+x.health||1))-1;
-    if(left>0) uses.set(tool, left);
-    else{
-      uses.delete(tool);
-      const n=(P.items.get(tool)|0)-1;
-      if(n>0) P.items.set(tool, n); else{ P.items.delete(tool); this.hide(); }
-    }
+    // One use off it (95_wg_play_menus.js `WgCopies.use`); the window goes with the last hammer.
+    if(!WgCopies.use(P, tool, +x.uses||+x.health) && !(P.items.get(tool)>0)) this.hide();
     this.draw();
     if(typeof WgMenus==='object' && WgMenus.open) WgMenus.draw();
     return ok;
@@ -887,7 +890,12 @@ const WgPlaySvc={
     T.take(r); T.say(line, '');
     return true;
   },
-  hide(){ this.open=false; if(this._el) this._el.hidden=true; this.aside(false); },
+  hide(){ this.open=false; if(this._el) this._el.hidden=true; this.aside(false); if(typeof WgPlayCraft==='object'){ WgPlayCraft.sm=null; WgPlayCraft.en=null; } },
+  /* ---- spellmaking and enchanting (95_wg_play_craft.js) ---- */
+  prepareSpellmaking(){ if(typeof WgPlayCraft==='object') WgPlayCraft.smStart(); },
+  prepareEnchanting(){ if(typeof WgPlayCraft==='object') WgPlayCraft.enStart(false, null); },
+  drawSpellmaking(body){ if(typeof WgPlayCraft==='object') WgPlayCraft.drawSpellmaking(body, this); },
+  drawEnchanting(body){ if(typeof WgPlayCraft==='object') WgPlayCraft.drawEnchanting(body, this); },
   /** The game puts the dialogue window away while a service's is up, Persuasion's apart. */
   aside(on){ const t=typeof WgTalk==='object' && WgTalk._el; if(t) t.style.visibility=on? 'hidden' : ''; },
 
@@ -925,6 +933,8 @@ const WgPlaySvc={
     Spells:['MenuServiceSpells', 'width:450px;height:290px', ['sServiceSpellsTitle', 'Spells'], ['sSpellServiceTitle', ''], ['sOK', 'OK']],
     Repair:['MenuServiceRepair', 'width:420px;height:250px', ['sServiceRepairTitle', 'Repair'], ['sRepairServiceTitle', ''], ['sOK', 'OK']],
     tool:['MenuRepair', 'width:330px;height:250px', null, null, ['sCancel', 'Cancel']],
+    Spellmaking:['MenuSpellmaking', 'width:min(92vw,560px);max-height:90vh', ['sSpellmakingMenuTitle', 'Spellmaking'], null, ['sCancel', 'Cancel']],
+    Enchanting:['MenuEnchantment', 'width:min(92vw,560px);max-height:90vh', ['sEnchantmentMenu1', 'Enchanting'], null, ['sCancel', 'Cancel']],
   },
   draw(){
     if(typeof document!=='object') return;

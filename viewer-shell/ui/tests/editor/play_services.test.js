@@ -313,7 +313,11 @@ module.exports = async (t) => {
   t.ok(d.getElementById('wgSvc').parentNode === (d.getElementById('vpwrap') || d.body) && +d.getElementById('wgSvc').style.zIndex > 310, 'and stands over the menus');
   const chance = (50 + 4 + 4) / V.pc().fp;
   V.rand = () => (Math.ceil(chance) + 0.5) / 100;
+  // Each attempt ends the player's Invisibility (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4).
+  const unseen = []; w.WgMagic = { cancelInvis: (S0, A0, why) => { unseen.push(A0 === P && why); return 0; } };
   t.ok(V.useTool('blade') === false && V.condOf('blade').now === 100 && P._tools.get('hammer') === 1, 'a failed attempt still takes a use');
+  t.ok(J(unseen) === '["it repairs"]', 'and ends Invisibility: ' + J(unseen));
+  delete w.WgMagic;
   V.rand = () => 0.205;
   t.ok(V.useTool('blade') === true && V.condOf('blade').now === 100 + 30 && !P.items.has('hammer') && !V.open && P.skillUses[1] > 0, 'the roll sets what comes back, and the last use breaks the tool: ' + V.condOf('blade').now);
   // The item script's OnPCRepair: its script starts running with the local set.

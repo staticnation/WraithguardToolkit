@@ -41,7 +41,9 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   the enchantment mark on a magic item's HUD slot is not drawn.
 - The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
   prompt on drop.
-- The main menu (`95_wg_play_options.js` `main`): Save and Load wait for Play's saves; Credits plays `mw_credits.bik`
+- Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
+  the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
+  bolts in flight are not kept (they start again on a load). The main menu (`95_wg_play_options.js` `main`): Credits plays `mw_credits.bik`
   without reading Morrowind.ini's `[Movies] Credits` (`video_list` does not send it). Options: separate voice and
   footsteps volumes; the console-only commands (coc, coe, tgm, tcl, ra and the rest) and the console's own window place.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
@@ -58,9 +60,6 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   "cannot be a constant effect" warnings. Take the bits from `ordercore::effects::flags` by the effect's index instead.
 
 **Fight, magic and crime**
-- The fatigue term's fallbacks disagree (`duet_plans/REVIEW.md` 10 and 28): `92_wg_combat.js` `GS` and `77_wg_ai.js`
-  `AI_GMSTS` use fFatigueBase 1 and fFatigueMult 1, the services 1.25 and 0.5 (the stock GMSTs). Only without the
-  game's GMSTs; give the combat and AI tables the stock values.
 - Stolen goods offered to an enchanting service; which prison's chest holds the confiscated ones
   (`cs-ghidra/archive/r61_stolen_goods.md`).
 - Eating an ingredient and pickpocketing are Play's guesses after OpenMW (`95_wg_play_items.js`); each guess and the
@@ -73,10 +72,11 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
 - The "always use best attack" option.
 - Stunted Magicka in jail's recovery.
-- A tool wearing one use is written twice (`REVIEW.md` 27).
 
 **Dialogue, factions and services**
-- The Spellmaking, Enchanting and Companion Share windows.
+- The Companion Share window.
+- Spellmaking's and Enchanting's guesses after OpenMW (`95_wg_play_craft.js`) are under "Guesses to confirm or correct in
+  Ghidra (Spellmaking and Enchanting)" below; a Morrowind save's own made spells, enchantments and filled gems are not read.
 - Whether intimidate or taunt start combat on the spot.
 - Whether a quest index has an entry before the journal notice shows (`cs-ghidra/archive/r14.md` 4).
 - Rank requirements in the stats window.
@@ -126,6 +126,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   checks: whether anything in the CS calls 0x547bb0 from a dialog, and whether Morrowind.exe's 0x4de380 reads a
   plugin's ZNAM as well as a save's.
 - **Guesses to confirm or correct in Ghidra (Play's items and pickpocketing).** Each is in the code until its read:
+  - Open's trespass (`95_wg_play_fight.js` `openAt`) is filed only where Open lands: a door or container with lock or trap
+    data (or one a Lock of the same spell has just given some). Read in `open` 0x45fb40 whether the alarm at 0x45fdd1
+    comes after the lock-or-trap-data test, or is raised for any owned door or container.
+  - Which repair ends Invisibility (`95_wg_play_services.js` `useTool`): the player's own repair tool is taken
+    (`OnClickRepairOrRecharge` 0x60e260), not an NPC's repair for gold (`repairBy`, `ui_onRepairService` 0x6155c0). Read the
+    callers of `cancelInvis` 0x52d200 for the repair and recharge ones.
   - Eating an ingredient (`95_wg_play_items.js` `eat`): its first effect only; a d100 over (Alchemy + 0.2 Intelligence +
     0.1 Luck) x the fatigue term has no effect; the duration and magnitude from the roll and the effect's base cost; used
     up either way; Alchemy use 1 on success; Play's own "has no effect." message; the sound `Swallow`. Read
@@ -152,7 +158,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - What a quick key does (`95_wg_play_quick.js` `use`) is OpenMW's: an item worn and a weapon drawn, a book read, a potion
     or ingredient used, a spell or enchanted item chosen and magic readied. Read `UseQuickKey` 0x6085c0 for each kind, a key
     with nothing on it, a thing no longer carried, and the 4-slot wait at 0x7d5598; and the quick keys window's own words
-    (Play uses `sQuickMenuTitle`, `sQuickMenuInstruc`, `sQuickMenu1` to `sQuickMenu4`, OpenMW's names).
+    (Play uses `sQuickMenuTitle`, `sQuickMenuInstruc`, `sQuickMenu1` to `sQuickMenu4`, OpenMW's names). A book's key does
+    nothing while a menu, the dialogue or a video is up, or while the player is dead, knocked down or mid-swing (`why`); read
+    the same function for whether a knocked-down player can open a book.
   - The registry's mouse values (`viewcore/src/winkeys.rs` `mouse_from_values`) are read as a 4-byte little-endian float of
     any value type, Mouse Flip Y as a byte. Read `writeRegistrySettings` 0x4293a0 (and its reader near 0x428e68) for the
     type each is written with.
@@ -183,6 +191,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     for the layout and the pictures' names, the New and Exit buttons' click handlers (beside
     `ui_MenuOptions_CreditsButton_onClick` 0x5fd740) for the GMSTs of their questions, the MenuPrefs OK handler for where
     it goes back to, and the main loop's Esc test for what Esc does with the main menu up.
+  - Play's saves (`95_wg_play_save.js`; Static 2026-12-24). The save and load lists (`saveMenu`, `loadMenu`: a name box
+    over a list, Save or Overwrite, Delete asking once, Load, Cancel back to the main menu; their GMST words `sSaveGame`,
+    `sLoadGame`, `sSave`, `sLoad`, `sOverwrite`, `sDelete`, `sCancel`) are guesses after OpenMW's: read `ui_init_MenuSave`
+    and `ui_init_MenuLoad` (find them through `ui_registerID` 0x58df10's callers for "MenuSave" and "MenuLoad", or from the
+    main menu's Save and Load click handlers beside 0x5fd740) for the layout, the words and the overwrite and delete
+    questions. QuickSave and QuickLoad (`quickSave`, `quickLoad`): one slot written over, its name "Quicksave", the HUD
+    line "Game saved" and "There is no quicksave", and QuickLoad loading at once with no question; read the main loop's
+    handling of action 32 and 33 (`QuickSave`, `QuickLoad`, beside the key handler near 0x40f0d0) for the file name, the
+    messages and whether it asks. When the game refuses to save (`whyNot`: in dialogue, a character creation menu, dead,
+    a load under way) and the line it shows (`sSaveGameDenied`): read the save path's checks before it writes the file
+    (`TES3File::save` callers, from the Save button's click handler). The death panel's Load game, and the start card's,
+    are Wraithguard's own.
   - The console (`95_wg_play_options.js` `run`): a value printed as "Name >> value", and the functions taken as answering
     one (`answers`: every Get..., the On... and Is... tests). Read the console's run path (MenuConsole's Enter handler,
     found through `ui_registerID` 0x58df10's caller for "MenuConsole") for how it prints a result and picks a reference.
@@ -245,6 +265,32 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     Read the callers of 0x48c720 with its loops-only switch: 0x489050 and 0x484f60 only, or also the shift in 0x486620.
   - A looping sound of a reference whose cell was left is stopped (`loopsFrame`). Read what happens to a cached cell's 3D
     sounds when it leaves the 3x3 (0x487210 -> 0x483410).
+- **Guesses to confirm or correct in Ghidra (Spellmaking and Enchanting).** Each is in the code until its read
+  (`95_wg_play_craft.js`); the windows' ids are `MenuSpellmaking` 0x6205d0, `MenuEnchantment` 0x5c1390 and `MenuSetValues`
+  0x61a3d0 (`cs-ghidra/archive/r46_tables.md` Table A), the player's create `AttemptCreateEnchantedItem` 0x5c3d90:
+  - The effects offered (`knownEffects`): those of the type-0 spells known with MGEF flag 0x200 (spellmaking) or 0x400
+    (enchanting). Read how each menu fills its effect list (powers, abilities, an effect known twice).
+  - The ranges (`ranges`): the MGEF's own cast bits, a constant enchantment self only, one cast on strike never self. Read
+    the range button's handler in both menus.
+  - The values (`clamp`): magnitude 1 to 100, duration 1 to 1440, area 0 to 50, the same effect once, eight at most. Read
+    `MenuSetValues`' sliders' ranges and the menus' duplicate test.
+  - The running cost (`cost`, `items_services_and_lists.md` 12, M): area and magnitudes 0 counting as 1, a spell's duration
+    + 1, an enchantment's 0 as 1, a constant one's D 100 when area and both magnitudes are 1; the made spell's and
+    enchantment's cost cut to a whole number. Confirm the assembly read and how the SPDT and ENDT cost is stored.
+  - The cast types an item takes (`castTypes`): a scroll cast once; arrows, bolts and thrown on strike; other weapons on
+    strike, used or constant; armor and clothing used or constant. Read the cast-type button in `MenuEnchantment`.
+  - One's own roll (`makeEnchantment`): a d100 under the shown chance succeeds, with no fatigue term or constant multiplier;
+    the gem used either way, Azura's Star coming back empty; Enchant use 2 on success (the call at 0x5c4cb6). An NPC's
+    service always succeeds. Read 0x5c3d90.
+  - Only the item's capacity is checked (`makeEnchantment`); whether the soul limits the cost too is not read. The
+    enchantment's charge is the soul's value (0 for a constant one); the made item keeps the old one's value. Read the
+    record 0x5c3d90 builds.
+  - The checks and their words: sNotifyMessage30, 10, 18 (Spellmaking); sEnchantmentMenu11, sNotifyMessage10, 52, 11, 29, 18,
+    34 and sEnchantmentMenu12 (Enchanting); the sounds `item gold down`, `enchant success`, `enchant fail`. OpenMW's ids; read
+    the game's.
+  - The settings' stand-ins where the load order has none: fSpellMakingValueMult 7, fEnchantmentValueMult 25,
+    fEnchantmentChanceMult 3, fEnchantmentConstantDurationMult 100, fEnchantmentMult 0.1, fSoulGemMult 3. Check the exe's GMST
+    default table.
 - **Code Patch switches** (`19_wg_codepatch.js`, `cs-ghidra/archive/r40_mcp_a.md`, `cs-ghidra/archive/r40_mcp_b.md`, `cs-ghidra/archive/r40_mcp_d.md`), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (check against `cs-ghidra/archive/r40_mcp_d.md`); the meaning of the changes `cs-ghidra/archive/r40_mcp_d.md` marks M.
@@ -371,17 +417,21 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 ## Magic and the player against the game (`cs-ghidra/archive/r45_magic.md` section 6, `cs-ghidra/archive/r52_magic.md`)
 
 - Effects not modeled, by value: Cure Corprus (no Corprus effect; its worsening every 24 hours is r52_magic's). The
-  model fade of Invisibility and Chameleon is not drawn (`WgMagic.alpha` has the numbers). Invisibility ending on a
-  pick or probe, an enchanted item's cast, alchemy, repair and recharge (`cs-ghidra/archive/r52_followups.md` 4: the Preview has none of
-  these actions), and Levitate refused while levitation is disabled (the Preview has no DisableLevitation switch).
-  Lock and Open (`cs-ghidra/archive/r52_followups.md` 3) do not look at a reference's owner, so Open's trespass is not filed, and any
-  non-actor counts as a door or container.
-  A script's `Cast`/`ExplodeSpell` still
+  model fade of Invisibility and Chameleon is not drawn (`WgMagic.alpha` has the numbers). Invisibility ending on
+  alchemy's Create button and on a recharge (`cs-ghidra/archive/r52_followups.md` 4: Play has neither window), and Levitate
+  refused while levitation is disabled (the Preview has no DisableLevitation switch). A script's `Cast`/`ExplodeSpell` still
   works out only Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others).
 - Reflect and Spell Absorption do not turn away Burden, Feather and the Strength effects (`73_wg_scripts.js`
   `castSpell`; `cs-ghidra/archive/r58_open.md` 3). Chameleon's alpha limits, 0.25 and the player's 0.75 (7).
-- Formulas read and not in the Preview (`cs-ghidra/archive/r52_magic.md`; Light and Night Eye: `cs-ghidra/archive/r46_todo.md` 6): Soultrap's gem choice;
-  Vampirism's head; Sun Damage's scale (the Preview has no soul gems or vampires).
+- Formulas read and not in the Preview (`cs-ghidra/archive/r52_magic.md`; Light and Night Eye: `cs-ghidra/archive/r46_todo.md` 6): Vampirism
+  (the vampire flag and the head swapped to the race and sex's `B_V_..._head_01`: the Preview and Play keep no vampire
+  state, and Play's body would need the head swap). Corprus's worsening and its cure need the disease's own Fortify and
+  Drain effects on the player's numbers first: `95_wg_play_fight.js` `constants` takes only the resistances and wards from
+  the player's abilities, diseases and curses. (Soultrap's gem is Play's, `95_wg_play_craft.js` `trap`.)
+- Sun Damage (`93_wg_magic.js` `sunScale`, `92_wg_combat.js`): an NPC's or creature's own Sun Damage ability (a vampire
+  NPC's) is not sent with its record (`actor_shields`' way), so only a cast, a potion and the player's own run. Guesses
+  until read: fMagicSunBlockedMult is 0.5 when no load order sets it (read GMST 1495's default in the exe's table); a
+  constant Sun Damage takes its least magnitude, as the resistances do (read how 0x464bb0 rolls it).
 - The player: a jump's fatigue is taken in Play only (outside it the Fatigue slider has no maximum); the Acrobatics uses
   are not counted. A knockdown from a fall is only reported. NPCs neither jump nor take fall damage.
 
@@ -403,9 +453,19 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Rain and storms (r52_sky 3-6): the rain's tilt is taken as downwind (the note's sign depends on the matrix convention). Blight's disease roll
   lands on the player, whom the Preview does not simulate.
 - The glare occlusion's ray does not test the land.
-- Snow (r52_sky 8): the game spawns its own flakes by Max Snowflakes and Snow Threshold (alpha (w - T)/(1 - T), Snow
-  Gravity Scale, kill heights); the Preview runs snow.nif's particle systems. Needs the snow keys in viewcore's
-  `weather.rs` and a flake pool.
+- Snow (r52_sky 8; `25_sky.js` `SNOW_DEFAULTS`, `snowNow`, `44_wg_precip.js` `_snowStep`, `_drawSnow`): the flake pool
+  follows the game, and these are the Preview's guesses until read in Ghidra:
+  - The code defaults of Snow Diameter, Snow Height Min and Max, Snow Entrance Speed, Max Snowflakes, Snow Threshold and
+    Snow Ripples Per Flake are the retail ini's (800, 400, 700, 6, 750, 0.5, 1). Read where 0x4502a0's fields
+    +0x318..+0x32c are set up.
+  - How the chance enters the flakes added a frame (up to (wanted - active) x dt / Entrance Speed): taken as that times a
+    roll, rounded with the chance of the rest (`_snowSpawnCount`). Read in 0x4502a0.
+  - Where a new flake starts: anywhere in the square, Snow Height Min to Max above the eye, as the rain does. Read
+    `WeatherParticleSnowflake::create` 0x452300.
+  - A flake falling past Low Kill while more fall than wanted leaves instead of wrapping (the rain's rule). Read 0x4525d0.
+  - The flake (`BM_Snow_01.nif`) is drawn as its texture on a quad facing the eye, lit with its own material. Read its
+    properties in 0x43c030 and 0x452300.
+  - Snow Ripples (the flakes ringing the water when on; off in the retail ini) are read but not drawn.
 - Clouds: where the game's incoming layer starts its scroll when a change begins was not read; the Preview starts it
   where the current layer stands (M).
 
@@ -433,8 +493,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   open on an OpenMW setup.
 - MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
   adds the running magic effects).
-- Combat against the exe (`cs-ghidra/archive/r52_misc.md` 1, 2, 4), in `92_wg_combat.js`, smaller: the target choice starts at 4000 units
-  and rolls the sneak check for a hidden player every step (`73_wg_scripts.js` / `77_wg_ai.js`).
 
 ## MWScript compiler
 

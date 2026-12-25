@@ -1406,7 +1406,10 @@ const WgCombat={
       }
       const res=this.resistOf(e);
       const stat=e===23 || e===14 || e===15 || e===16 || e===27? 'hp' : e===24? 'mp' : e===25? 'fp' : e===75? 'hp' : e===76? 'mp' : e===77? 'fp'
-        : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : null;
+        : e===86? 'hp' : e===87? 'mp' : e===88? 'fp' : e===135? 'hp' : null;
+      // Sun Damage (135, cs-ghidra/archive/r52_magic.md): health, never resisted, each second scaled by the sun now (93_wg_magic.js
+      // `sunScale`: 0 indoors and at night).
+      const sun=e===135;
       // Absorb Health, Magicka, Fatigue (86-88, cs-ghidra/archive/r40_combat.md 5): the target loses what the caster (an actor) gains.
       const absorb=e>=86 && e<=88 && A && A!==D? A : null;
       // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
@@ -1428,8 +1431,8 @@ const WgCombat={
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
-      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep; if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
-      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, dur, by:A, keep, absorb, e, spell:!!k, k});
+      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep*(sun? this.sunNow() : 1); if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
+      (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, dur, by:A, keep, absorb, e, spell:!!k, k, sun});
     }
     if(src!=null) for(const x of [...(D.dots||[]), ...(D._mg||[])]) if(!before.has(x)){ x.src=src; x.cast=cast; }
     // What was reflected lands on the caster, whose own Reflect and Absorption are not asked.
@@ -1501,6 +1504,8 @@ const WgCombat={
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
   },
+  /** Sun Damage's scale now (93_wg_magic.js `sunScale`), 0 with no magic module. */
+  sunNow(){ return typeof WgMagic==='object' && WgMagic.sunScale? WgMagic.sunScale() : 0; },
   /** An Absorb's caster side: the amount the target lost, up to the stat's most (cs-ghidra/archive/r40_combat.md 5). */
   gain(C, stat, v){
     if(!C || C.dead || !(v>0)) return;
@@ -1532,6 +1537,9 @@ const WgCombat={
   },
   /** Each frame, each effect in force: rolled again and applied x the frame's seconds, the last frame cut to what is left. */
   dotsFrame(S, A, dt){
+    // The player's own Sun Damage (a vampire's ability: 95_wg_play_fight.js `constants` sums it), each second by the sun now.
+    const own=A.fight && +A.fight.sunDamage;
+    if(own>0 && dt>0 && !A.dead){ const v=own*this.sunNow()*dt; if(v>=0.001) this.statChange(S, null, A, 'hp', -v); }
     if(!A.dots || !A.dots.length) return;
     for(const x of A.dots.slice()){
       const t=Math.min(dt, x.left); x.left-=t;
@@ -1540,7 +1548,7 @@ const WgCombat={
       if(x.slot!=null || x.fam || x.ward){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
       if(t>0 && !A.dead){
         x.mag=this.roll(x.lo, x.hi);
-        const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t;
+        const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t*(x.sun? this.sunNow() : 1);
         if(Math.abs(v)>=0.001){ this.statChange(S, x.by, A, x.stat, v); if(x.absorb) this.gain(x.absorb, x.stat, -v); }
       }
       if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);

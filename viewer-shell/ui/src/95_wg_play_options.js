@@ -2,10 +2,10 @@
    Wraithguard: Play's Options window and console (PLAY_PLAN.md P4).
 
    - The main menu (MenuOptions): Esc with nothing up opens it, as the game's Esc does (Static 2026-12-25: "I meant for it to
-     open the menu the original game is mapped to"); Shift+Esc lets the mouse go (95_wg_play.js, Static 2026-12-24), so a
+     open the menu the original game is mapped to"); Shift+Esc lets the mouse go and shows the Preview's interface (95_wg_play.js, Static 2026-12-24 and 12-25), so a
      plain Esc is the game's and the mouse stays the game's mouse. Its buttons are the game's (cs-ghidra/r47_ida_names.tsv,
-     `UIId_MenuOptions_*` 0x5faa60..0x5fab20): Return, New (a new game, asked first), Save and Load (shown, not usable: Play
-     keeps no saves yet), Options (the window below, which goes back to this menu), Credits (`mw_credits.bik`, as
+     `UIId_MenuOptions_*` 0x5faa60..0x5fab20): Return, New (a new game, asked first, after a clean end of the session: 95_wg_play_save.js
+     `wipe`), Save and Load (the save and load lists of 95_wg_play_save.js), Options (the window below, which goes back to this menu), Credits (`mw_credits.bik`, as
      `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 plays it) and Exit (leaves Play, asked first). The buttons' order, their
      words, the two questions and the install's button pictures (`menu_<name>_idle.dds`, `_over`) are guesses (TODO.md).
    - Options: from the main menu's Options. The sound sliders are the Preview's own three (master, effects, music), the difficulty is the
@@ -131,7 +131,11 @@ const WgPlayOptions={
   askShown(){ return !!(typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuOptions_ask')); },
   /** Why a button cannot be used now, or '' when it can. */
   mainOff(k){
-    if(k==='save' || k==='load') return 'Play keeps no saves yet';
+    const Sv=typeof WgPlaySave==='object'? WgPlaySave : null;
+    if(k==='save' || k==='load'){
+      if(!Sv) return 'Play keeps no saves here';
+      if(k==='save'){ const why=Sv.whyNot(); return why? 'You cannot save now ('+why+')' : ''; }
+    }
     if(k==='new' && !(typeof WgChargen==='object' && WgChargen.newGame)) return 'A new game needs character creation, which is not loaded';
     return '';
   },
@@ -182,6 +186,8 @@ const WgPlayOptions={
   mainPick(k){
     if(this.mainOff(k)) return false;
     if(k==='return') return this.closeMain();
+    if(k==='save'){ this.closeMain(); return WgPlaySave.saveMenu(); }
+    if(k==='load'){ this.closeMain(); return WgPlaySave.loadMenu(); }
     if(k==='options'){ this.closeMain(); this._fromMain=true; if(!this.show()){ this._fromMain=false; this.main(); return false; } return true; }
     if(k==='new') return this.ask('Start a new game? What is not saved will be lost.', ()=>{ this.closeMain(); WgChargen.newGame(); });
     if(k==='exit') return this.ask('Leave Play?', ()=>{ this.closeMain(); if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); });
@@ -316,6 +322,8 @@ const WgPlayOptions={
       }
       if(e.code!=='Escape' || e.shiftKey || e.defaultPrevented || typing(e.target)) return;
       if(this.askShown()){ e.preventDefault(); WgMenus.undialog('MenuOptions_ask'); return; }
+      // The save and load lists go back to the main menu (95_wg_play_save.js), as their Cancel does.
+      if(typeof WgPlaySave==='object' && WgPlaySave.shown()){ e.preventDefault(); if(WgMenus._dlg.some(x=>x.name==='MenuLoad')) WgPlaySave.cancel(); else WgPlaySave.back(); return; }
       if(this.shown()){ e.preventDefault(); this.close(true); return; }
       if(this.mainShown()){ e.preventDefault(); this.closeMain(); return; }
       if(P.inWorld && !P.inWorld()) return;

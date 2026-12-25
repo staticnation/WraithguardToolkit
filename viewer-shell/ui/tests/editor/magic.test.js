@@ -269,7 +269,7 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   B._enchDid = null;
 
   // ---- Lock and Open (cs-ghidra/archive/r52_followups.md 3) on the Preview's lock levels.
-  const door = { key: 'd1', id: 'door' };
+  const door = { key: 'd1', id: 'door', doorDef: {} };
   t.ok(/no lock/.test(M.lockOpen(S, door, 13, 50)) && !S.locks.has('d1'), 'Open on an object with no lock data: nothing');
   S.locks.set('d1', 30);
   M.lockOpen(S, door, 12, 20); t.ok(S.locks.get('d1') === 30, 'Lock 20 on a level 30: never lowered');
@@ -277,10 +277,13 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   M.lockOpen(S, door, 13, 30); t.ok(S.locks.get('d1') === -30 && !S.lockState(door).locked && S.lockState(door).level === 30, 'Open 30 on 30: at most the magnitude, unlocked, the level kept');
   M.lockOpen(S, door, 12, 10); t.ok(S.locks.get('d1') === 10, 'Lock 10 on an unlocked object: locked at 10');
   S.locks.delete('d1');
+  S.actorDefs.set('chest', { tag: 'CONT' });
   const chest = { key: 'c9', id: 'chest', _ref: { lock: { level: 40, locked: true, key: '', trap: '' } } };
   t.ok(S.lockState(chest).locked && /too weak/.test(M.lockOpen(S, chest, 13, 20)), 'a plugin\'s lock: Open takes it');
   M.lockOpen(S, chest, 13, 40); t.ok(!S.lockState(chest).locked && S.lockState(chest).level === 40, 'and opens it');
-  S.locks.delete('c9');
+  S.locks.delete('c9'); S.actorDefs.delete('chest');
+  const urn = { key: 'u9', id: 'urn', _ref: { lock: { level: 10, locked: true, key: '', trap: '' } } };
+  t.ok(/no door or container/.test(M.lockOpen(S, urn, 13, 50)) && S.lockState(urn).locked && /no door or container/.test(M.lockOpen(S, urn, 12, 50)) && !S.locks.has('u9'), 'neither a door nor a container: Lock and Open leave it');
 
   // ---- the player's body (cs-ghidra/archive/r45_magic.md 5): the fall rule, the air, Slow Fall, the player's effects.
   Object.assign(W.st, { acrobatics: 0, fatigue: 100, jump: 0, slowFall: 0, levitate: 0, levOn: false });
