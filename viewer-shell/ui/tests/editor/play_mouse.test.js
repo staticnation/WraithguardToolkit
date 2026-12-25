@@ -64,7 +64,7 @@ module.exports = async (t) => {
   t.ok(M.open, 'the menus open while the left button is held');
   M.close();
   w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true }));
-  t.ok(!P._lookOff && R.fly.active, 'a plain Esc is the game\'s (Options): it does not let the pointer go');
+  t.ok(!P._lookOff && R.fly.active, 'a plain Esc is the game\'s (its main menu): it does not let the pointer go');
   w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'Escape', shiftKey: true, bubbles: true, cancelable: true }));
   t.ok(P._lookOff && !R.fly.active, 'Shift+Esc lets the pointer go');
   let swings = 0; const swing = () => swings++; w.addEventListener('pointerdown', swing, true);

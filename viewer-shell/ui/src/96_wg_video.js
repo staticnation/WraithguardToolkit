@@ -19,7 +19,8 @@
    ===================================================================================== */
 const WgVideo={
   /** The game's names when Morrowind.ini names none (`GetPrivateProfileString`'s defaults, r50 1.5). */
-  DEFAULTS:{companyLogo:'mwind_logo.bik', morrowindLogo:'mw_logo.bik', newGame:'mw_intro.bik'},
+  // credits: the main menu's Credits (cs-ghidra/ui_menus_and_video.md 12.5); its [Movies] Credits key is not read here yet.
+  DEFAULTS:{companyLogo:'mwind_logo.bik', morrowindLogo:'mw_logo.bik', newGame:'mw_intro.bik', credits:'mw_credits.bik'},
   /** Frames asked for at a time, and how many may wait decoded ahead of the one on screen. */
   BATCH:8, AHEAD:45,
   /** Frames in before the first is shown (all of them, for a shorter video): half a second against a late batch. */

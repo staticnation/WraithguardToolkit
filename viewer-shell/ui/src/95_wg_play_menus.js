@@ -1054,6 +1054,7 @@ const WgMenus={
     if(this._msg || this._dlg.some(x=>x.name==='MenuMessage') || seen('wgTalkMsg')) return 'message';
     if(typeof WgPlayOptions==='object' && WgPlayOptions._con) return 'console';
     if(typeof WgPlayOptions==='object' && WgPlayOptions.shown()) return 'options';
+    if(typeof WgPlayOptions==='object' && WgPlayOptions.mainShown && (WgPlayOptions.mainShown() || WgPlayOptions.askShown())) return 'main';
     return '';
   },
   /** Menu Mode's windows: the builder (and its allowed flag) and where each first stands, as fractions of the view

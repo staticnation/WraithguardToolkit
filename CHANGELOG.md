@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play mode: Esc opens the game's main menu** (`95_wg_play_options.js`, `95_wg_play_menus.js`, `96_wg_video.js`). A plain
+  Esc in the world now opens the main menu the game maps to it, with Return, New, Save, Load, Options, Credits and Exit,
+  instead of going straight to Options; Shift+Esc still lets the mouse go. New asks first, then starts a new game on the
+  prison ship. Options opens the Options window, and its Return or Esc comes back to the main menu. Credits plays the
+  install's `mw_credits.bik`. Exit asks first, then leaves Play. Save and Load are shown but can't be used yet, because
+  Play keeps no saves. A second Esc closes the menu, and Esc on a question answers No. The buttons use your install's
+  button pictures when it has them, else the words. Their order, the words, the two questions and the pictures' names
+  are guesses until read in the game (`TODO.md`). Tests: `play_options`, `play_mouse`.
 - **Play mode: Options, a console, the HUD's active effects and your target's health** (`95_wg_play_options.js`,
   `95_wg_play.js`, `95_wg_play_menus.js`). Esc opens Options as in the game, and Shift+Esc now lets the mouse go. Options
   has the volumes, the difficulty, Always Run, Subtitles, and Wraithguard's all topics and videos switches. The key left
@@ -482,6 +490,20 @@
   of the old rule (`_ltexForVtex`) is gone too.
 
 ### Fixed
+
+- **Play mode: a cell's scripts run when its scripts were read late** (`73_wg_scripts.js` `gather`). Play builds a cell
+  after 6 seconds without waiting longer for its scripts read ahead (`18_cellpreview.js` `scriptsAhead`). When that read
+  came in later, the cell's own read had already skipped those objects as asked and bound none of them, so no script of
+  that cell ever ran. In a new game on a big load order that was the Census Office: Socucius Ergalla answered with plain
+  dialogue instead of opening the class menu, and the stats sheet already lay on the table. The cell's own read now waits
+  for one still out (30 seconds at most), and one that lands later binds the cell itself. Test: `play_scripts_late` (in a
+  bare vm).
+- **Play mode: swinging doors turn again** (`95_wg_play.js` `useDoor`, `73_wg_scripts.js` `place`). Since the doors
+  commit (9f1ea79), a swinging door played its open and close sounds but never turned, so you couldn't leave the Census
+  Office in a new game. The door's handle carried a stand-in record holding only its lock, and `place` took that for the
+  reference to move: with no key the door was never asked to be drawn live, and a door already drawn live would have
+  gone to 0,0,0. The handle is the door's key and id again, and `place` skips a lock-only stand-in and moves the scene's
+  own reference, as `posOf` and `rotOf` already do. Test: `play_door_draw` (the real `place`, in a bare vm).
 
 - **Play mode: dialogue reads your standing in each faction** (`95_wg_play_talk.js` `stateFor`; `editcore` `dialogue_game.rs`
   `faction_values`, `disposition`; `cs-ghidra/dialogue_and_journal.md`). Expulsion and faction reputation only reached

@@ -41,7 +41,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   the enchantment mark on a magic item's HUD slot is not drawn.
 - The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
   prompt on drop.
-- Options (`95_wg_play_options.js`): the main menu behind it (New, Save, Load, Credits, Exit); separate voice and
+- The main menu (`95_wg_play_options.js` `main`): Save and Load wait for Play's saves; Credits plays `mw_credits.bik`
+  without reading Morrowind.ini's `[Movies] Credits` (`video_list` does not send it). Options: separate voice and
   footsteps volumes; the console-only commands (coc, coe, tgm, tcl, ra and the rest) and the console's own window place.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
@@ -174,6 +175,14 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     `sMaster`, `sEffects`, `sMusic`, `sPrefs`, `sDifficulty`, `sAlwaysRun`, `sSubtitles`, `sReturn`) are OpenMW's settings
     window's. Find the MenuPrefs builder through `ui_registerID` 0x58df10's caller for "MenuPrefs", and the main menu's
     through `ui_MenuOptions_CreditsButton_onClick` 0x5fd740's parent.
+  - The main menu on Esc (`95_wg_play_options.js` `MAIN`, `main`, `ask`, `mainArt`; Static 2026-12-25): its buttons top
+    to bottom Return, New, Save, Load, Options, Credits, Exit; their English words; New's question ("Start a new game? What
+    is not saved will be lost.") and Exit's ("Leave Play?"), with sYes and sNo; Options going back to the main menu on its
+    Return and on Esc; a second Esc closing the menu; and the button pictures as `textures/menu_<name>_idle.dds` and
+    `_over.dds`. Read `ui_init_MenuOptions` 0x5fa980 and the `UIId_MenuOptions_*` ids (0x5faa60..0x5fac00, r47_ida_names)
+    for the layout and the pictures' names, the New and Exit buttons' click handlers (beside
+    `ui_MenuOptions_CreditsButton_onClick` 0x5fd740) for the GMSTs of their questions, the MenuPrefs OK handler for where
+    it goes back to, and the main loop's Esc test for what Esc does with the main menu up.
   - The console (`95_wg_play_options.js` `run`): a value printed as "Name >> value", and the functions taken as answering
     one (`answers`: every Get..., the On... and Is... tests). Read the console's run path (MenuConsole's Enter handler,
     found through `ui_registerID` 0x58df10's caller for "MenuConsole") for how it prints a result and picks a reference.

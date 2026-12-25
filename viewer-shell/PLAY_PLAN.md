@@ -83,7 +83,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   The game's 34 actions with their default keys and the registry's rebound ones (`ACTIONS`, `keymap`); Always Run; Auto
   Run (r45_magic 4.4); the mouse looks with no button held (the shell hides and re-centres the pointer; the browser's lock
   only without the shell) at the game's radians = counts x sensitivity, 0.002 unless the registry has the player's, with
-  Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Shift+Esc lets the pointer go (Esc is the game's, Options). Next and Previous Weapon and
+  Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Shift+Esc lets the pointer go (Esc is the game's, the main menu). Next and Previous Weapon and
   Spell, the quick keys 1 to 10 and the Quick Menu key's quick keys window (`95_wg_play_quick.js`; their order and what a
   key does are OpenMW's until read, `TODO.md`). Movement as the Preview's walking body, with the 46 degree slope and the
   32 unit step (r50_ui 6); sliding along walls; actors block the body. The HUD: health, magicka and fatigue bars in the INI's colours,
@@ -159,8 +159,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   `95_wg_play_map.js`, r64), the container, the message box with buttons, the journal, books and scrolls (skill books
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
-  message box, the console or Options (`blocked`). Options on Esc (`95_wg_play_options.js`: the Preview's three volumes,
-  difficulty, Always Run, Subtitles, and Wraithguard's all topics and videos switches; Shift+Esc lets the mouse go) and
+  message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
+  `main`: Return, New with a question, Save and Load shown but not usable, Options, Credits playing `mw_credits.bik`, Exit
+  with a question; Shift+Esc lets the mouse go), Options from it (the Preview's three volumes, difficulty, Always Run,
+  Subtitles, and Wraithguard's all topics and videos switches; its Return goes back to the main menu) and
   the console on the key left of 1 (a line runs as a one-line script with the clicked object as its reference). The
   HUD's active-effects row and the target's health bar (fNPCHealthBarTime, then fNPCHealthBarFade). Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
   it with the best of each kind; the potion made is the player's own record, drunk from the pack, kept with the session
@@ -172,7 +174,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     (r63_paper_doll 8). Item drag and drop; the quantity prompt on drop.
   - Pinned windows (r58_menus: docked). Where the HUD's effects row and target bar stand, and the Options window's parts
     and words, as the game builds them (OpenMW's for now; `TODO.md`, "Guesses ... (Play's menus)").
-  - The main menu (New, Save, Load, Credits, Exit) behind Options; the console-only commands (coc, tgm, tcl and the rest).
+  - Saves for the main menu's Save and Load; the main menu's own layout and art read in the game (its buttons' order,
+    words, questions and pictures are guesses, `TODO.md`); the console-only commands (coc, tgm, tcl and the rest).
   - Spellmaking and Enchanting windows.
   - Read in Ghidra: Alchemy's numbers (`AttemptPotionBrew` 0x59c030), now Play's guesses (TODO.md).
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).

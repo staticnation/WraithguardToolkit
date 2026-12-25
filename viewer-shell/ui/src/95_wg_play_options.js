@@ -1,8 +1,14 @@
 /* =====================================================================================
    Wraithguard: Play's Options window and console (PLAY_PLAN.md P4).
 
-   - Options: Esc with nothing up opens it, as the game's Esc opens its menu; Shift+Esc lets the mouse go (95_wg_play.js,
-     Static 2026-12-24), so a plain Esc is the game's and the mouse stays the game's mouse. The sound sliders are the Preview's own three (master, effects, music), the difficulty is the
+   - The main menu (MenuOptions): Esc with nothing up opens it, as the game's Esc does (Static 2026-12-25: "I meant for it to
+     open the menu the original game is mapped to"); Shift+Esc lets the mouse go (95_wg_play.js, Static 2026-12-24), so a
+     plain Esc is the game's and the mouse stays the game's mouse. Its buttons are the game's (cs-ghidra/r47_ida_names.tsv,
+     `UIId_MenuOptions_*` 0x5faa60..0x5fab20): Return, New (a new game, asked first), Save and Load (shown, not usable: Play
+     keeps no saves yet), Options (the window below, which goes back to this menu), Credits (`mw_credits.bik`, as
+     `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 plays it) and Exit (leaves Play, asked first). The buttons' order, their
+     words, the two questions and the install's button pictures (`menu_<name>_idle.dds`, `_over`) are guesses (TODO.md).
+   - Options: from the main menu's Options. The sound sliders are the Preview's own three (master, effects, music), the difficulty is the
      fight's (95_wg_play_fight.js), Always Run the one its key turns, Subtitles Morrowind.ini's [General] Subtitles for the
      session; the "all topics" switch and the videos' switch are Wraithguard's own. The world holds while it is up.
      The window's parts and words are a guess after OpenMW's settings window (the game's MenuPrefs builder is not read).
@@ -90,7 +96,7 @@ const WgPlayOptions={
       return wgEl('label', {'data-el':'MenuPrefs_'+k, title:title||'', style:'display:flex;align-items:center;gap:6px;margin:3px 0;cursor:pointer'}, c, label);
     };
     const ret=wgEl('button', {'data-el':'MenuPrefs_return'}, W('sReturn', 'Return'));
-    ret.onclick=()=>this.close();
+    ret.onclick=()=>this.close(true);
     M.dialog('MenuPrefs', W('sOptions', 'Options'), [
       wgEl('div', {class:'wg-head', style:'margin:2px 0'}, W('sAudio', 'Audio')),
       this.SOUND.map(([k, , w, d])=>slider(k, W(w, d), 0, 100)),
@@ -105,12 +111,88 @@ const WgPlayOptions={
       'min-width:340px;max-width:min(92vw,460px);max-height:86vh');
     return true;
   },
-  close(){
+  /** Options shut; `back`: its Return or Esc, which goes back to the main menu when it was opened from there. */
+  close(back){
     if(!this.shown()) return false;
     WgMenus.undialog('MenuPrefs');
+    const main=this._fromMain; this._fromMain=false;
+    if(back && main && this.main()) return true;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgTalk==='object' && WgTalk.open && WgTalk.draw) WgTalk.draw();
     return true;
+  },
+
+  /* ---- the main menu (MenuOptions) --------------------------------------------------------------- */
+
+  /** The buttons, top to bottom: [id, word]. The order and the English words are a guess (TODO.md "Play's menus"). */
+  MAIN:[['return', 'Return'], ['new', 'New'], ['save', 'Save'], ['load', 'Load'], ['options', 'Options'], ['credits', 'Credits'], ['exit', 'Exit']],
+  _fromMain:false,      // Options was opened from the main menu: its Return goes back to it
+  mainShown(){ return !!(typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuOptions')); },
+  askShown(){ return !!(typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuOptions_ask')); },
+  /** Why a button cannot be used now, or '' when it can. */
+  mainOff(k){
+    if(k==='save' || k==='load') return 'Play keeps no saves yet';
+    if(k==='new' && !(typeof WgChargen==='object' && WgChargen.newGame)) return 'A new game needs character creation, which is not loaded';
+    return '';
+  },
+  /** The main menu up: true when it opened. */
+  main(){
+    const M=typeof WgMenus==='object'? WgMenus : null;
+    if(!M || this.mainShown() || this.shown() || !this.free()) return false;
+    const col=wgEl('div', {style:'display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:180px'});
+    for(const [k, w] of this.MAIN){
+      const off=this.mainOff(k);
+      const b=wgEl('button', {'data-el':'MenuOptions_'+k, 'data-main':k, title:off, disabled:off? '' : null, style:'min-height:2em'}, w);
+      if(off) b.disabled=true;
+      b.onclick=()=>this.mainPick(k);
+      this.mainArt(b, k);
+      col.appendChild(b);
+    }
+    M.dialog('MenuOptions', '', [col], 'min-width:200px;max-width:min(92vw,300px)');
+    return true;
+  },
+  /** The install's picture for a button, when it has one (a guess at the game's names, TODO.md): the word until then. */
+  mainArt(b, k){
+    const P=typeof WgPlay==='object'? WgPlay : null; if(!P || !P.art || typeof Engine!=='object' || !Engine.bytes) return;
+    Promise.all(['idle', 'over'].map(s=>Promise.resolve(P.art('textures/menu_'+k+'_'+s+'.dds')).catch(()=>null))).then(([idle, over])=>{
+      if(!idle || !b.isConnected) return;
+      const img=wgEl('img', {src:idle, alt:b.textContent, style:'display:block;margin:auto;max-height:2em'});
+      if(over){ b.onpointerenter=()=>{ img.src=over; }; b.onpointerleave=()=>{ img.src=idle; }; }
+      wgSet(b, img);
+    });
+  },
+  closeMain(){
+    if(typeof WgMenus!=='object') return false;
+    const was=this.mainShown() || this.askShown();
+    WgMenus.undialog('MenuOptions_ask'); WgMenus.undialog('MenuOptions');
+    if(was && typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
+    return was;
+  },
+  /** A question over the main menu with the game's Yes and No; `yes` runs on Yes. */
+  ask(text, yes){
+    const M=WgMenus, W=(k, d)=>this.word(k, d);
+    const y=wgEl('button', {'data-el':'MenuOptions_ask_yes'}, W('sYes', 'Yes')), n=wgEl('button', {'data-el':'MenuOptions_ask_no'}, W('sNo', 'No'));
+    y.onclick=()=>{ M.undialog('MenuOptions_ask'); yes(); };
+    n.onclick=()=>M.undialog('MenuOptions_ask');
+    M.dialog('MenuOptions_ask', '', [wgEl('div', {style:'margin:4px 0 10px'}, text), wgEl('div', {style:'display:flex;justify-content:center;gap:8px'}, y, n)],
+      'min-width:260px;max-width:min(92vw,420px)');
+    return true;
+  },
+  /** A main menu button pressed. */
+  mainPick(k){
+    if(this.mainOff(k)) return false;
+    if(k==='return') return this.closeMain();
+    if(k==='options'){ this.closeMain(); this._fromMain=true; if(!this.show()){ this._fromMain=false; this.main(); return false; } return true; }
+    if(k==='new') return this.ask('Start a new game? What is not saved will be lost.', ()=>{ this.closeMain(); WgChargen.newGame(); });
+    if(k==='exit') return this.ask('Leave Play?', ()=>{ this.closeMain(); if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); });
+    if(k==='credits'){
+      this.closeMain();
+      const V=typeof WgVideo==='object'? WgVideo : null; if(!V) return false;
+      // The credits play with the game's sound on and Esc skipping (cs-ghidra/ui_menus_and_video.md 12.5, its Esc open).
+      Promise.resolve(V.list? V.list().catch(()=>null) : null).then(info=>V.play(V.nameOf('credits', info), {esc:true, pauseMusic:false}));
+      return true;
+    }
+    return false;
   },
 
   /* ---- the console ---------------------------------------------------------------------------- */
@@ -223,7 +305,8 @@ const WgPlayOptions={
   begin(){
     this.end();
     const P=WgPlay, typing=t=>t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable);
-    // After the windows' own Esc (each closes itself first): a plain Esc no one took. Shift+Esc is Play's, which lets the mouse go.
+    // After the windows' own Esc (each closes itself first): a plain Esc no one took opens the main menu, and shuts what of
+    // it is up (the question, Options back to the menu, the menu). Shift+Esc is Play's, which lets the mouse go.
     this._kd=e=>{
       if(!P.on || e.repeat) return;
       if(e.code==='Backquote' && !typing(e.target)){
@@ -232,15 +315,17 @@ const WgPlayOptions={
         return;
       }
       if(e.code!=='Escape' || e.shiftKey || e.defaultPrevented || typing(e.target)) return;
-      if(this.shown()){ e.preventDefault(); this.close(); return; }
+      if(this.askShown()){ e.preventDefault(); WgMenus.undialog('MenuOptions_ask'); return; }
+      if(this.shown()){ e.preventDefault(); this.close(true); return; }
+      if(this.mainShown()){ e.preventDefault(); this.closeMain(); return; }
       if(P.inWorld && !P.inWorld()) return;
-      if(this.show()) e.preventDefault();
+      if(this.main()) e.preventDefault();
     };
     window.addEventListener('keydown', this._kd);
   },
   end(){
     if(this._kd){ window.removeEventListener('keydown', this._kd); this._kd=null; }
-    this.closeConsole(); this.close();
+    this.closeConsole(); this.close(); this.closeMain();
     this._sel=null;
   },
 };

@@ -1,5 +1,6 @@
-/* Play's Options window, console and the HUD's new parts (src/95_wg_play_options.js, src/95_wg_play_menus.js `blocked`,
-   src/95_wg_play.js `effects`, `foeBar`; PLAY_PLAN.md P4): Esc opens Options as in the game and Shift+Esc is Play's own,
+/* Play's main menu, Options window, console and the HUD's new parts (src/95_wg_play_options.js, src/95_wg_play_menus.js
+   `blocked`, src/95_wg_play.js `effects`, `foeBar`; PLAY_PLAN.md P4): Esc opens the game's main menu (MenuOptions: Return,
+   New, Save, Load, Options, Credits, Exit) as in the game and Shift+Esc is Play's own, Options goes back to the main menu,
    the settings reach the Preview's sliders, the fight and the talk, the console runs a line with the picked reference,
    Menu Mode does not open under a video, the death panel, a message box or the console, the active-effects row lists
    what is in force and the target's bar lasts fNPCHealthBarTime then fades over fNPCHealthBarFade. */
@@ -68,27 +69,60 @@ module.exports = async (t) => {
   t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
 
-  // ---- Esc: Options as in the game, Shift+Esc Play's own
+  // ---- Esc: the game's main menu (Static 2026-12-25), Shift+Esc Play's own
   O.begin();
   const key = (code, more) => { const e = new w.KeyboardEvent('keydown', Object.assign({ code, bubbles: true, cancelable: true }, more || {})); w.dispatchEvent(e); return e; };
+  const btn = k => d.querySelector('[data-dlg=MenuOptions] [data-main=' + k + ']');
   key('Escape', { shiftKey: true });
-  t.ok(!O.shown(), 'Shift+Esc opens nothing here (it lets the mouse go)');
+  t.ok(!O.mainShown() && !O.shown(), 'Shift+Esc opens nothing here (it lets the mouse go)');
   key('Escape');
-  t.ok(O.shown() && M.holds(), 'Esc opens Options, and the world holds');
+  t.ok(O.mainShown() && !O.shown() && M.holds(), 'Esc opens the main menu, not Options, and the world holds');
+  t.ok(J([...d.querySelectorAll('[data-dlg=MenuOptions] [data-main]')].map(b => b.dataset.main)) === '["return","new","save","load","options","credits","exit"]', 'its buttons are the game\'s');
+  t.ok(btn('save').disabled && btn('load').disabled && !btn('options').disabled && !btn('exit').disabled, 'Save and Load are shown but not usable: Play keeps no saves yet');
+  t.ok(M.blocked() === 'main' && !(await M.show()), 'Menu Mode does not open over it');
+  key('Escape');
+  t.ok(!O.mainShown(), 'Esc again closes it');
+  key('Escape'); btn('return').click();
+  t.ok(!O.mainShown(), 'Return closes it');
+  // Options from the main menu, and back.
+  key('Escape'); btn('options').click();
+  t.ok(O.shown() && !O.mainShown() && M.holds(), 'Options opens from the main menu');
   const box = d.querySelector('[data-dlg=MenuPrefs]');
   t.ok(box && box.querySelector('[data-opt=difficulty]') && box.querySelector('[data-opt=alwaysRun]').checked, 'its rows show what is set');
   t.ok(M.blocked() === 'options' && !(await M.show()), 'Menu Mode does not open over it');
   key('Escape');
-  t.ok(!O.shown(), 'Esc again closes it');
+  t.ok(!O.shown() && O.mainShown(), 'Esc in Options goes back to the main menu');
+  btn('options').click(); d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_return]').click();
+  t.ok(!O.shown() && O.mainShown(), 'so does its Return');
+  // Exit and New ask first.
+  let left = 0; P.leave = () => { left++; };
+  btn('exit').click();
+  t.ok(O.askShown() && !left, 'Exit asks first');
+  key('Escape');
+  t.ok(!O.askShown() && O.mainShown() && !left, 'Esc is No: the main menu stays');
+  btn('exit').click(); d.querySelector('[data-el=MenuOptions_ask_yes]').click();
+  t.ok(left === 1 && !O.mainShown() && !O.askShown(), 'Yes leaves Play');
+  delete P.leave;
+  let fresh = 0; w.WgChargen = { newGame() { fresh++; } };
+  key('Escape'); btn('new').click(); d.querySelector('[data-el=MenuOptions_ask_no]').click();
+  t.ok(!fresh && O.mainShown(), 'New asks first, and No keeps the game');
+  btn('new').click(); d.querySelector('[data-el=MenuOptions_ask_yes]').click();
+  t.ok(fresh === 1 && !O.mainShown(), 'Yes starts a new game');
+  delete w.WgChargen;
+  // Credits: the game's credits video, Esc skipping.
+  const played = []; w.WgVideo.play = async (n, o) => { played.push([n, o.esc]); }; w.WgVideo.nameOf = (slot) => (slot === 'credits' ? 'mw_credits.bik' : '');
+  key('Escape'); btn('credits').click(); await new Promise(r => setTimeout(r, 0));
+  t.ok(J(played) === '[["mw_credits.bik",true]]' && !O.mainShown(), 'Credits plays mw_credits.bik: ' + J(played));
+  delete w.WgVideo.play; delete w.WgVideo.nameOf;
   M.open = true; const e1 = key('Escape'); M.open = false;
-  t.ok(!O.shown() || e1.defaultPrevented, 'an Esc a window took opens no Options');
-  O.close();
-  w.WgVideo._cur = {}; key('Escape'); t.ok(!O.shown(), 'no Options over a video'); w.WgVideo._cur = null;
+  t.ok(!O.mainShown() || e1.defaultPrevented, 'an Esc a window took opens no main menu');
+  O.closeMain();
+  w.WgVideo._cur = {}; key('Escape'); t.ok(!O.mainShown(), 'no main menu over a video'); w.WgVideo._cur = null;
 
   // ---- the console
   key('Backquote');
   t.ok(O._con && M.holds() && M.blocked() === 'console', 'the key left of 1 opens the console; the world holds and Menu Mode waits');
-  t.ok(!O.show(), 'no Options over the console');
+  t.ok(!O.show() && !O.main(), 'no Options or main menu over the console');
   let out = O.run('player->GetHealth');
   t.ok(w.WgScripts._asked.name === 'gethealth' && w.WgScripts._asked.ref === 'player' && out.some(l => l.text === 'player->GetHealth >> 12.5'), 'a function that answers prints its value: ' + J(out));
   O.pick({ obj: { id: 'Fargoth', refKey: 'r1' } });
@@ -123,5 +157,5 @@ module.exports = async (t) => {
   P.noteFoe(B); B.hp = -3; t.ok(P.foeBar(P._foe.at).frac === 0, 'a dead target\'s bar is empty');
 
   O.end(); P.on = false;
-  t.ok(!O._con && !O.shown() && !O._kd, 'leaving Play closes both and stops listening');
+  t.ok(!O._con && !O.shown() && !O.mainShown() && !O._kd, 'leaving Play closes them all and stops listening');
 };

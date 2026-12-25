@@ -2477,7 +2477,10 @@ const WgScripts={
     this.moved.set(t.key, m);
     /* An actor drawn live is moved where it stands (18_cellpreview.js `previewMoveRef`), so
        it glides; anything else waits for the scene to be drawn again, a few times a second. */
-    const r=t._ref || t.ref || this.refByKey(t.key);
+    // A target's `_ref` that is only a stand-in for its lock (95_wg_play_fight.js `lockRef`) is no reference to move: the
+    // scene's own is looked up by key, as `posOf` and `rotOf` do.
+    const own=t._ref && (t._ref.key || t._ref.pos)? t._ref : null;
+    const r=own || t.ref || this.refByKey(t.key) || t._ref;
     const live=typeof previewMoveRef==='function' && r &&
       previewMoveRef(t.key, m.pos || r.pos || [0,0,0], m.rot || r.rot || [0,0,0], m.scale!=null? m.scale : (r.scale||1));
     if(!live){
@@ -3549,12 +3552,24 @@ const WgScripts={
     for(const [id, x] of Object.entries(got.potionDefs||{})) this.potionDefs.set(id, x);
     if(got.magic && typeof WgMagic==='object') WgMagic.learn(got.magic);
     for(const [id, x] of Object.entries(got.spellFx||{})) this.spellFx.set(id, x);
-    if(ahead){ if(this._gathering) await Promise.allSettled([...this._gathering]); return; }   // ids another gathering asked about
+    if(ahead){
+      if(this._gathering) await Promise.allSettled([...this._gathering]);   // ids another gathering asked about
+      // Landed after the scene's own gathering had bound it (Play builds a scene without waiting past 6 s for this one,
+      // 18_cellpreview.js `scriptsAhead`): its scripted references are bound now, or their scripts would never run.
+      if(this.on && App._scene && this._sceneSeen===App._scene) this.bindScene();
+      return;
+    }
     if(!this._globalsRead){
       this._globalsRead=true;
       for(const g of got.globals||[]){ const k=g.name.toLowerCase(); if(!this.state.globals.has(k)) this.state.globals.set(k, {name:g.name, kind:g.kind, v:g.value}); }
       for(const s of got.start||[]) this.start(s);
     }
+    /* A gathering ahead (95_wg_play_spawn.js `prepare`) may still be out for ids this one took as asked and skipped. Bound
+       before it lands, the scene's scripted references got no instance: the Census Office's scripts never ran in a new
+       game on a big load order (Static 2026-12-25: Socucius answered with plain dialogue and the stats sheet stood on the
+       table). Waited for here, at most 30 s; one that lands later binds the scene itself (above). */
+    if(this._gathering && this._gathering.size) await Promise.race([Promise.allSettled([...this._gathering]), new Promise(r=>setTimeout(r, 30000))]);
+    if(!this.on) return;
     this.bindScene();
   },
   /** An actor the AI walks, its walk mesh asked for ahead (18_cellpreview.js
