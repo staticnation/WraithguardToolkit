@@ -1664,7 +1664,7 @@ const WgPlay={
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left; a filled soul gem at its value x the soul), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves: the game cannot load them and Play cannot write an .ess yet. The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
@@ -1775,9 +1775,10 @@ const WgPlay={
   /* ---- the weapon and magic slots (cs-ghidra/archive/r50_ui.md 2; the name's 4 seconds: cs-ghidra/archive/r52_misc.md 11) ------------- */
 
   /** What the two slots show: {weapon, magic}, each {id, name, icon, frac}, `frac` null for no bar. The weapon is the one in the
-   *  right hand at its condition, bare hands an empty slot (the hand-to-hand icon's path is not in the notes); the magic is the
+   *  right hand at its condition, bare hands the Hand-to-hand icon (`HAND_ICON`, a guess); the magic is the
    *  readied spell, its first effect's icon (the plain magic icon without one), or the readied item at its charge. Condition and
    *  charge are the inventory's own reads (95_wg_play_menus.js `condition`, `chargeLeft`), kept in one place. */
+  HAND_ICON:'icons/k/stealth_handtohand.dds',
   slots(A){
     const M=typeof WgMenus==='object'? WgMenus : null, frac=(v, max)=>max>0? Math.max(0, Math.min(1, (+v||0)/max)) : null;
     const out={weapon:{id:'', name:'', icon:'', frac:null, ench:false}, magic:{kind:'', id:'', name:'', icon:'', frac:null, ench:false}};
@@ -1785,7 +1786,12 @@ const WgPlay={
     const w=M.weaponInHand? M.weaponInHand(A) : '';
     if(w){ const r=M.item(w), max=+r.health||0;
       out.weapon={id:w, name:r.n||w, icon:r.icon? 'icons/'+r.icon : '', frac:max>0? frac(M.condition(A, w, max), max) : null, ench:!!r.ench}; }
-    else out.weapon.name=M.word? M.word('sSkillHandtohand', 'Hand to Hand') : 'Hand to Hand';
+    else{
+      // Bare hands: the Hand-to-hand skill's icon. GUESS: the install's `icons\k\stealth_handtohand.dds` (the skill's
+      // own, as OpenMW shows it); the game's HUD path is not read (TODO.md).
+      out.weapon.name=M.word? M.word('sSkillHandtohand', 'Hand to Hand') : 'Hand to Hand';
+      out.weapon.icon=this.HAND_ICON;
+    }
     const R=A.readyMagic;
     if(R && R.id && R.kind==='item'){
       const r=M.item(R.id), en=r.ench && M.rec('ench', r.ench), max=en? +en.charge||0 : 0;

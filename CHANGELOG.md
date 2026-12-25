@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Play: bare hands show the Hand-to-hand icon** (`95_wg_play.js` `slots`). With no weapon in hand the HUD's weapon slot
+  shows the Hand-to-hand skill's icon from your install instead of an empty frame. Test: `play_hud_slots`.
 - **Play: the Mark on the world map** (`95_wg_play_map.js` `worldMarkAt`). The Mark spell's mark now shows on the world
   map too: where it stands outside, and for a mark made in a room, where that room's door out leads while you are in it.
   Test: `play_map`.

@@ -37,7 +37,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   "Guesses to confirm or correct in Ghidra (Play's controls)" below.
 
 **HUD, menus and videos**
-- The hand-to-hand icon's path is not read. An enchanted item on a HUD slot stands on the inventory's magic glow
+- Bare hands on the HUD's weapon slot show `icons\k\stealth_handtohand.dds` (the skill's icon, OpenMW's choice;
+  `95_wg_play.js` `HAND_ICON`), a guess: read the slot's bare-hands path in the HUD builder (0x5f4cde). An enchanted item on a HUD slot stands on the inventory's magic glow
   (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
   an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
 - The maps (`95_wg_play_map.js`): what a save has explored; pinning a window. The Mark on the world map (`worldMarkAt`)

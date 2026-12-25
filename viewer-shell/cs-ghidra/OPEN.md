@@ -445,6 +445,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | Play 2026-12-25 (TODO.md) | MenuSave and MenuLoad (`ui_registerID` 0x58df10's callers), QuickSave and QuickLoad (actions 32, 33 near 0x40f0d0), and the checks before a save is written (`sSaveGameDenied`) | unread | `95_wg_play_save.js` | M |
 | Play 2026-12-25 (TODO.md) | A quick key's book while knocked down: whether the game opens it | unread | `95_wg_play_quick.js` `why` | L |
 | Play 2026-12-25 (TODO.md) | MenuAudio: the order, GMST words and defaults of its five sliders, and which sounds Voice and Footsteps scale | unread | `95_wg_play_options.js` `show` | L |
+| Play 2026-12-25 (TODO.md) | The HUD weapon slot's picture for bare hands (Play shows `icons\k\stealth_handtohand.dds`) | unread | `95_wg_play.js` `HAND_ICON` | L |
 | Play 2026-12-25 (TODO.md) | The HUD slot's mark for an enchanted item: its picture and size (Play puts the inventory's `menu_icon_magic` under the icon) | unread | `95_wg_play.js` `drawSlots` | L |
 | Play 2026-12-25 (TODO.md) | The Mark spell's map marker: its texture and size, and whether the world map shows it | unread | `95_wg_play_map.js` `markAt` | L |
 

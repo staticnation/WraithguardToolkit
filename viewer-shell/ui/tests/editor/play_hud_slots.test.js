@@ -41,7 +41,7 @@ module.exports = async (t) => {
   t.ok(s.magic.name === 'Ring of Sparks' && s.magic.icon === 'icons/c\\ring.tga' && s.magic.frac === M.chargeLeft(A, 'ring', M.D.ench.sparks_en) / 100, 'an item: its icon and its charge: ' + J(s.magic));
   A.equipped = new Set();
   s = P.slots(A);
-  t.ok(s.weapon.id === '' && s.weapon.name === 'Hand to Hand' && s.weapon.frac === null, 'bare hands: an empty slot');
+  t.ok(s.weapon.id === '' && s.weapon.name === 'Hand to Hand' && s.weapon.frac === null && s.weapon.icon === 'icons/k/stealth_handtohand.dds', 'bare hands: the Hand-to-hand icon, no bar');
 
   // Drawn: the bars' colors and the name once per change, gone after 4 seconds.
   const timers = [], st = w.setTimeout, ct = w.clearTimeout;
