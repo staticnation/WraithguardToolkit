@@ -15,7 +15,8 @@
    - Console: the key left of 1 (scan code 0x29, one of the three fixed keys, cs-ghidra/archive/r50_ui.md 5) shows or hides
      it. A line runs as a one-line script (73_wg_scripts.js), with the object clicked in the view as its reference, as the
      game's console takes the picked one; `player->` and any id work as in a script. A function that answers a value
-     prints it. The console-only commands (coc, tgm, tcl and the rest) are not run yet.
+     prints it. Of the console-only commands Play runs coc, coe, tgm, tcl, tai, ra, tm, sv, help and qqq (`COMMANDS`, after
+     OpenMW's); the rest say they are not run yet.
    - Neither opens over a load screen, a video, the death panel or a message box.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
@@ -214,6 +215,142 @@ const WgPlayOptions={
     'twa', 'togglewaterawareness', 'ts', 'togglesky', 'tst', 'togglestats', 'tcg', 'togglecollisiongrid', 'tct', 'toggleloadfade',
     'ra', 'resetactors', 'fixme', 'sv', 'show', 'showvars', 'sva', 'showscenegraph', 'ssg', 'help', 'fillmap', 'filljournal',
     'bc', 'betacomment', 'tpg', 'togglepathgrid', 'qqq', 'quitgame', 'savegame', 'loadgame']),
+  /** The console-only commands Play runs: name -> its function, given the words after it (quotes taken off). Their effects follow
+   *  OpenMW's console (the game's own console handlers are not read, TODO.md "Play's console commands"). */
+  COMMANDS:{
+    coc(a){ return this.centerOn(a.join(' ')); }, centeroncell(a){ return this.centerOn(a.join(' ')); },
+    coe(a){ return this.centerOnExterior(a); }, centeronexterior(a){ return this.centerOnExterior(a); },
+    tgm(){ return this.flip('god', 'God mode'); }, togglegodmode(){ return this.flip('god', 'God mode'); },
+    tcl(){ return this.collision(); }, togglecollision(){ return this.collision(); },
+    tai(){ return this.flip('aiOff', 'AI', true); }, toggleai(){ return this.flip('aiOff', 'AI', true); },
+    ra(){ return this.resetActors(); }, resetactors(){ return this.resetActors(); },
+    tm(){ return this.toggleMenus(); }, togglemenus(){ return this.toggleMenus(); },
+    sv(){ return this.showVars(); }, showvars(){ return this.showVars(); },
+    help(){ this.print('Console commands Play runs: '+[...new Set(Object.keys(this.COMMANDS).filter(k=>k.length<=4))].join(', ')+'. Any script line runs too.'); return true; },
+    qqq(){ this.print('Leaving Play.'); setTimeout(()=>{ if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); }, 0); return true; },
+    quitgame(){ return this.COMMANDS.qqq.call(this); },
+  },
+  /** The words of a console line: the first one (any `ref->` taken off) lower case, then its arguments, a quoted one whole,
+   *  commas between them dropped as the game's parser does. */
+  words(text){
+    const out=[], re=/"([^"]*)"|([^\s,"]+)/g; let m;
+    const line=String(text||'').replace(/^\s*[\w.'-]+\s*->\s*/, '');
+    while((m=re.exec(line))) out.push(m[1]!=null? m[1] : m[2]);
+    if(out.length) out[0]=out[0].toLowerCase();
+    return out;
+  },
+  /** A console-only command run, said and answered: true when the line was one (handled, or said not to be run yet). */
+  command(text){
+    const w=this.words(text), name=w[0]||'', fn=Object.prototype.hasOwnProperty.call(this.COMMANDS, name)? this.COMMANDS[name] : null;
+    if(fn){ try{ fn.call(this, w.slice(1)); }catch(e){ this.print(String((e && e.message)||e), 'error'); } return true; }
+    if(this.CONSOLE_ONLY.has(name)){ this.print(String(text).trim().split(/\s+/)[0].replace(/^.*->/, '')+' is a console command Play does not run yet.', 'error'); return true; }
+    return false;
+  },
+  /** Play's session, else a line saying why not (false). */
+  playing(){
+    const P=typeof WgPlay==='object'? WgPlay : null;
+    if(P && P.on && P.session && P.session.started) return P;
+    this.print('Only in a Play session.', 'error'); return null;
+  },
+  /** A switch of the scripts' (`god`, `aiOff`) turned, said as the game says it ("God mode -> On"; `inverted`: On when off). */
+  flip(key, label, inverted){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S){ this.print('The scripts are not running.', 'error'); return true; }
+    S[key]=!S[key];
+    if(key==='god' && S[key] && S.actors && S.godFill) S.godFill(S.actors.get('player'));
+    this.print(label+' -> '+((inverted? !S[key] : S[key])? 'On' : 'Off'));
+    return true;
+  },
+  /** ToggleCollision: the body flies through walls and floors (06_gl.js `noclip`); off again, it walks and falls. */
+  collision(){
+    const R=typeof App==='object' && App.R; if(!R){ this.print('No view to walk in.', 'error'); return true; }
+    R.noclip=!R.noclip;
+    if(!R.noclip && R.walkSt){ R.walkSt.ground=false; R.walkSt.vz=0; }
+    this.print('Collision -> '+(R.noclip? 'Off' : 'On'));
+    return true;
+  },
+  /** CenterOnCell: the cell of that name, an interior or a named exterior (the install's cell list, `resolveName`; an
+   *  exact name first). Indoors the player stands just inside a door of the room that leads out, else at the middle of what
+   *  is in it; outdoors at the middle of the cell, on the land. */
+  centerOn(name){
+    const P=this.playing(); if(!P) return true;
+    const q=String(name||'').trim(); if(!q){ this.print('CenterOnCell needs a cell name.', 'error'); return true; }
+    const spec=P.resolveName? P.resolveName(q) : null;
+    if(!spec){ this.print('No cell named '+q+'.', 'error'); return true; }
+    if(spec.startsWith('int:')){
+      const cell=spec.slice(4);
+      this.print('CenterOnCell '+cell);
+      this.closeConsole();
+      P.goCell({kind:'int', name:cell, label:cell.trim()}, sc=>sc? this.inside(sc) : null);
+      return true;
+    }
+    const [x, y]=spec.split(',').map(Number);
+    return this.toExterior(P, x, y, 'CenterOnCell '+q);
+  },
+  /** CenterOnExterior x, y: the middle of that exterior cell, on the land. */
+  centerOnExterior(a){
+    const P=this.playing(); if(!P) return true;
+    const x=Number(a[0]), y=Number(a[1]);
+    if(!Number.isInteger(x) || !Number.isInteger(y)){ this.print('CenterOnExterior needs a cell\'s x and y.', 'error'); return true; }
+    return this.toExterior(P, x, y, 'CenterOnExterior '+x+' '+y);
+  },
+  toExterior(P, x, y, said){
+    const C=8192, named=typeof GameData==='object' && GameData.grid? GameData.grid.get(x+','+y) : null;
+    this.print(said+(named && named.name? ' ('+named.name+')' : ''));
+    this.closeConsole();
+    // The facing is kept (OpenMW's coe turns no one); the height is the land's once it is in.
+    const R=typeof App==='object' && App.R, rot=R && R.cam && P.headingFor? P.headingFor(R.cam.az) : 0, pos=[(x+0.5)*C, (y+0.5)*C, null];
+    P.goCell({kind:'ext', x, y, name:named? named.name||'' : '', label:(named && named.name? named.name+'  ' : '')+'('+x+', '+y+')'}, ()=>({pos, rot}));
+    return true;
+  },
+  /** Where CenterOnCell stands the player in a room `sc`: 96 units in from its first door that leads out, toward the middle
+   *  of the room's things; with no such door, that middle. A guess (OpenMW goes to the far side's door marker that leads in,
+   *  which needs that other cell read; TODO.md). */
+  inside(sc){
+    const refs=[]; for(const c of (sc && sc.cells)||[]) for(const r of c.refs||[]) if(r && r.pos) refs.push(r);
+    if(!refs.length) return {pos:[0, 0, 0], rot:0};
+    const mid=[0, 1, 2].map(i=>refs.reduce((s, r)=>s+(+r.pos[i]||0), 0)/refs.length);
+    const door=refs.find(r=>r.door && r.door.pos);
+    if(!door) return {pos:mid, rot:0};
+    const dx=mid[0]-door.pos[0], dy=mid[1]-door.pos[1], d=Math.hypot(dx, dy)||1, k=Math.min(96, d)/d;
+    // Facing the room: the game's heading is clockwise from north (+y).
+    return {pos:[door.pos[0]+dx*k, door.pos[1]+dy*k, +door.pos[2]||0], rot:Math.atan2(dx, dy)};
+  },
+  /** ResetActors: every actor of the cells loaded back where its reference stands in the plugins, its fight and its walk
+   *  dropped (the dead stay dead). Those a script sent to another cell stay there (a guess, TODO.md). */
+  resetActors(){
+    const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !S.actors){ this.print('The scripts are not running.', 'error'); return true; }
+    let n=0;
+    for(const A of S.actors.values()){
+      if(A.key==='player' || A.dead || !A.t || (S.here && !S.here(A))) continue;
+      const r=S.refOf? S.refOf(A.t) : null; if(!r || !r.pos) continue;
+      if(S.combatEnd && A.combat) S.combatEnd(A);
+      A.combat=null; A._route=null; A._post=null; A._back=false;
+      S.place(A.t, {pos:r.pos.slice(), rot:(r.rot||[0, 0, 0]).slice()});
+      n++;
+    }
+    this.print('ResetActors: '+n+' put back.');
+    return true;
+  },
+  /** ToggleMenus: the HUD hidden or shown (the windows Menu Mode opens still show). */
+  toggleMenus(){
+    const P=typeof WgPlay==='object'? WgPlay : null, h=P && P._hud;
+    if(!h){ this.print('No HUD to hide.', 'error'); return true; }
+    const off=h.classList.toggle('wg-tm');
+    this.print('Menus -> '+(off? 'Off' : 'On'));
+    return true;
+  },
+  /** ShowVars: the picked object's script and its local variables, as the game lists them. */
+  showVars(){
+    const S=typeof WgScripts==='object'? WgScripts : null, x=this._sel;
+    if(!x){ this.print('Pick an object in the view first.', 'error'); return true; }
+    const it=S && S.inst && S.inst.get(x.key);
+    if(!it || !it.locals){ this.print(x.id+' has no script running.'); return true; }
+    // The locals as 73_wg_scripts.js keeps them: a Map of name -> {kind, v}, made at the script's first run.
+    const vars=typeof it.locals.entries==='function'? [...it.locals.entries()] : Object.entries(it.locals);
+    const val=l=>{ const v=l && typeof l==='object'? l.v : l; return typeof v==='number'? +v.toFixed(4) : v; };
+    this.print((it.script||x.id)+': '+(vars.length? vars.map(([k, l])=>k+' = '+val(l)).join(', ') : 'no local variables'));
+    return true;
+  },
   /** A line's value printed: a function that answers one. */
   answers(fn){ return /^get/.test(fn) || fn==='menumode' || fn==='cellchanged' || fn==='onactivate' || fn==='onpcadd' || fn==='onpcequip' || fn==='onpcdrop' || fn==='ondeath' || fn==='onknockout' || fn==='onmurder' || fn==='samefaction' || fn==='hasitemequipped' || fn==='isactor' || fn==='isfemale' || fn==='isguard' || fn==='iswerewolf' || fn==='playerisinjail'; },
   print(text, kind){
@@ -231,6 +368,8 @@ const WgPlayOptions={
     const S=typeof WgScripts==='object'? WgScripts : null, text=String(line||'').trim(), out=[];
     if(!text) return out;
     this.print('> '+text, 'in');
+    // The console's own commands first: they are not script functions (`command`).
+    { const from=this._out.length; if(this.command(text)) return this._out.slice(from); }
     if(!S || !S.parse || !S.block){ this.print('The scripts are not running.', 'error'); return this._out.slice(-1); }
     const name='(console)';
     // Said again each time: the scripts' log keeps a skipped function's line once a script.
@@ -240,7 +379,6 @@ const WgPlayOptions={
     const st=(sc && sc.body)||[];
     if(!st.length){ this.print('Nothing to run in that line.', 'error'); return this._out.slice(-1); }
     const s=st[0];
-    if(s.k==='call' && this.CONSOLE_ONLY.has(s.fn)){ this.print(s.raw.split(/\s+/)[0]+' is a console command Play does not run yet.', 'error'); return this._out.slice(-1); }
     const from=this._out.length, logFrom=(S.log||[]).length;
     const ctx={run:{script:name, locals:new Map()}, self:this.self(), sc, steps:0, line:0, console:true};
     try{

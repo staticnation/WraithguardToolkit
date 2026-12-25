@@ -7,7 +7,8 @@
      Element names are the game's (cs-ghidra/archive/r46_tables.md Table A), as `data-el`.
    - Menu Mode holds the world (scripts run with MenuMode on; 73_wg_scripts.js asks
      `holds()`), as the dialogue window does.
-   - Inventory: the game's four filters, equip by the game's slots, drop, tooltips,
+   - Inventory: the game's four filters, equip by the game's slots, drop, drag and drop (to the world, the figure or a
+     container, a stack asking how many first), tooltips,
      weight against fEncumbranceStrMult x Strength (cs-ghidra/archive/r16.md 4), which the
      walking body feels.
 
@@ -639,8 +640,10 @@ const WgMenus={
     sort.onchange=()=>{ this.sort={by:sort.value, desc:sort.value==='weight' || sort.value==='value'}; this.draw(); };
     filters.appendChild(sort);
     const cells=this.rows(A).map(it=>{
-      const c=this.tile('MenuInventory_Thing', it, null, A, ()=>['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : '')]);
+      const c=this.tile('MenuInventory_Thing', it, null, A, ()=>['Ctrl+click drops'+(it.count>1? ' (Shift: all)' : ''), 'Drag it to the world to drop it, to the figure to wear it']);
+      this.draggable(c, it, 'pack');
       c.onclick=e=>{
+        if(this.justDragged()) return;
         this.hideTip();
         if(e.ctrlKey){ this.drop(it.key, e.shiftKey? it.count : 1); }
         else if(it.equipped) this.unequip(it.id);
@@ -1023,7 +1026,8 @@ const WgMenus={
     const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
       this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id))).map(it=>{   // an id the load order's records lack is left out
         const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
-        cell.onclick=e=>{ this.hideTip(); this.move(it.key, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
+        this.draggable(cell, it, take? 'cont' : 'pack');
+        cell.onclick=e=>{ if(this.justDragged()) return; this.hideTip(); this.move(it.key, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
         return cell;
       }));
     const all=wgEl('button', {'data-el':'MenuContents_takeallbutton'}, W('sTakeAll', 'Take All'));
@@ -1043,6 +1047,97 @@ const WgMenus={
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
     const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
     [...d.el.querySelectorAll('[data-keep]')].forEach((p, i)=>{ p.scrollLeft=at[i]||0; });
+  },
+  /* ---- drag and drop: an item picked up follows the pointer and goes where it is let go (PLAY_PLAN.md P4) ---- */
+
+  _drag:null,           // the item being dragged: {it, from: 'pack' | 'cont', ghost}
+  _dragEnd:-Infinity,   // when the last drag ended: the click after it is not a click
+  justDragged(){ return performance.now()-this._dragEnd<300; },
+  /** A tile made draggable: a press that moves 6 px picks `it` up (`from` the player's pack or the open container); let go
+   *  over the other pane, the figure or the world, it goes there (`letGo`). A press that does not move stays a click. */
+  draggable(c, it, from){
+    c.addEventListener('pointerdown', e=>{
+      if(e.button!==0 || e.ctrlKey) return;
+      const x0=e.clientX, y0=e.clientY;
+      const move=ev=>{
+        if(!this._drag){ if(Math.hypot(ev.clientX-x0, ev.clientY-y0)<6) return; this.pickUp(it, from, c); }
+        const g=this._drag && this._drag.ghost; if(g){ g.style.left=(ev.clientX-16)+'px'; g.style.top=(ev.clientY-16)+'px'; }
+      };
+      const up=ev=>{
+        window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true);
+        if(!this._drag) return;
+        const under=document.elementFromPoint? document.elementFromPoint(ev.clientX, ev.clientY) : null;
+        this.letGo(this.targetOf(under), ev.shiftKey);
+      };
+      window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
+    });
+  },
+  pickUp(it, from, tile){
+    this.hideTip();
+    const im=tile && tile.querySelector('img'), ghost=wgEl('img', {class:'mi', alt:'', width:32, height:32, draggable:'false', src:(im && im.src)||'',
+      style:'position:fixed;z-index:400;pointer-events:none;opacity:.85'});
+    document.body.appendChild(ghost);
+    this._drag={it, from, ghost};
+    return this._drag;
+  },
+  /** Where an element under the pointer lies: 'cont' the container's pane, 'pack' the player's, 'figure' the inventory's
+   *  figure, 'world' outside every window (the view, or a window's dimmed backdrop), null another window. */
+  targetOf(el){
+    if(!el || !el.closest) return 'world';
+    if(el.closest('[data-el=MenuContents_scrollpane]')) return 'cont';
+    if(el.closest('[data-el=MenuInventory_character_box]')) return 'figure';
+    if(el.closest('[data-el=MenuInventory_scrollpane]')) return 'pack';
+    return el.closest('.wg-win')? null : 'world';
+  },
+  /** The dragged item let go over `to` (`targetOf`): to the world it drops, into the container it goes in, out of it
+   *  into the pack, onto the figure it is worn (or used, as a click would). A stack asks how many first (`askCount`),
+   *  unless Shift is held, which moves it all. Nothing happens over another window, or dropped where it came from. */
+  async letGo(to, all){
+    const d=this._drag; this._drag=null; this._dragEnd=performance.now();
+    if(d && d.ghost) d.ghost.remove();
+    if(!d || !to) return false;
+    const it=d.it, c=this._cont;
+    let act=null, verb='';
+    if(d.from==='pack'){
+      if(to==='world' && !(c && c.pick)){ act=n=>this.drop(it.key, n); verb='Drop'; }
+      else if(to==='cont' && c){ act=n=>this.move(it.key, n, false); verb='Put in'; }
+      else if(to==='figure'){
+        // Worn, or used, one at a time: no count is asked.
+        if(it.equipped) return false;
+        if(it.slot) this.equip(it.key);
+        else if((it.r.t==='ALCH' || it.r.t==='INGR') && typeof WgPlayItems==='object') WgPlayItems.use(it.key);
+        else if(it.r.t==='BOOK' && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.use(it.id);
+        else return false;
+        this.redrawItems(); return true;
+      }
+    }else if(d.from==='cont' && c && (to==='pack' || to==='figure')){ act=n=>this.move(it.key, n, true); verb='Take'; }
+    if(!act) return false;
+    const n=it.count>1 && !all? await this.askCount(it, verb) : it.count;
+    if(!(n>0)) return false;
+    const ok=act(n);
+    this.redrawItems();
+    return ok;
+  },
+  redrawItems(){ if(this._cont) this.drawContainer(); this.draw(); },
+  /** The game's quantity window (MenuQuantity): a slider and the number from 1 to the stack, OK and Cancel; the count
+   *  chosen, or 0. It starts at the whole stack, as OpenMW's count window does (the game's own start and words are not read, TODO.md). */
+  askCount(it, verb){
+    return new Promise(done=>{
+      const max=Math.max(1, it.count|0), W=(k, d)=>this.word(k, d);
+      const range=wgEl('input', {type:'range', min:1, max, value:max, 'data-el':'MenuQuantity_Scrollbar', style:'flex:1'});
+      const num=wgEl('input', {type:'number', min:1, max, value:max, 'data-el':'MenuQuantity_Count', style:'width:5em'});
+      const end=n=>{ this.undialog('MenuQuantity'); done(n); };
+      range.oninput=()=>{ num.value=range.value; };
+      num.oninput=()=>{ const v=Math.max(1, Math.min(max, Math.round(+num.value||1))); range.value=String(v); };
+      const ok=wgEl('button', {'data-el':'MenuQuantity_buttonOk'}, W('sOK', 'OK')), no=wgEl('button', {'data-el':'MenuQuantity_buttonCancel'}, W('sCancel', 'Cancel'));
+      ok.onclick=()=>end(Math.max(1, Math.min(max, Math.round(+num.value||1))));
+      no.onclick=()=>end(0);
+      num.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok.onclick(); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); end(0); } };
+      const dlg=this.dialog('MenuQuantity', (verb? verb+' ' : '')+it.name, [wgEl('div', {class:'gm-row', style:'gap:6px;align-items:center'}, range, num), wgEl('div', {class:'gm-end'}, ok, no)],
+        'min-width:280px');
+      dlg.el._done=end;
+      setTimeout(()=>{ try{ num.focus(); num.select(); }catch(_){} }, 0);
+    });
   },
   closeContainer(){
     const c=this._cont; this._cont=null; this.undialog('MenuContents');

@@ -497,6 +497,44 @@ const WgPlay={
       this._going=false;
     }
   },
+  /** The console's CenterOnCell and CenterOnExterior (95_wg_play_options.js `centerOn`): fade out, the cell `to` ({kind:'int',
+   *  name} or {kind:'ext', x, y}) loaded, the player set down where `arrive(scene)` says, fade in. `arrive(null)` is asked
+   *  before the load (an exterior's middle is known then, to aim the build), `arrive(App._scene)` after it: {pos, rot} in world
+   *  units and radians, a pos with no height stands on the land there (OpenMW's `getHeightAt`). No sound, no one taken along.
+   *  False when nothing loaded. */
+  async goCell(to, arrive){
+    if(!to || this._going || !this.on || !this.session || !this.session.started) return false;
+    this._going=this.arriving=true;
+    this.shutMenus();
+    const third=!!(App.R && App.R.thirdDist>0);
+    try{
+      await this.fade(1);
+      this.loading(0.1);
+      const before=App._scene, aim=arrive(null);
+      App.mode='cell'; App.cellSel=to; App._streamStep=null;
+      if(aim && aim.pos && typeof CellKey==='object') App._doorAim={pos:aim.pos.slice(0, 2).concat(+aim.pos[2]||0), rot:+aim.rot||0, key:CellKey.doorKey(to)};
+      if(typeof syncCellButton==='function') syncCellButton();
+      schedulePreview();
+      const ok=await this.sceneChanged(before);
+      const plan=ok && this.on? arrive(App._scene) : null;
+      if(plan && plan.pos){
+        await this.standing(plan.pos);
+        const R=App.R, o=(App._scene && App._scene.origin)||[0,0], pos=plan.pos.slice();
+        if(pos[2]==null){
+          const lx=pos[0]-o[0], ly=pos[1]-o[1], gz=R && R.groundZ? R.groundZ(lx, ly) : null;
+          pos[2]=gz!=null && isFinite(gz)? gz : (R && R._floorAt? R._floorAt(lx, ly, 1e5) : null) || 0;
+        }
+        this.loading(1);
+        if(this.on) this.place({pos, rot:+plan.rot||0, third});
+      }else this.loading(1);
+      return ok;
+    }finally{
+      this.arriving=false;
+      this.loading(null);
+      await this.fade(0);
+      this._going=false;
+    }
+  },
   /** A load begins: Menu Mode's windows and an open book or the journal go (a script's or a spell's move can come with one up). */
   shutMenus(){
     if(typeof WgMenus==='object' && WgMenus.open) WgMenus.close();
@@ -1485,6 +1523,7 @@ const WgPlay={
 #wgPlayCard .vids .vr .hint{margin:0}
 #wgPlayHud{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:40;font-family:inherit}
 #wgPlayHud[hidden]{display:none}
+#wgPlayHud.wg-tm{display:none}
 #wgPlayHud .bars{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:2px}
 #wgPlayHud .fb{position:relative;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .fb i{position:absolute;left:0;top:0;bottom:0}

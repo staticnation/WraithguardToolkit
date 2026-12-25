@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Play's console runs the console's own commands** (`95_wg_play_options.js` `COMMANDS`, `95_wg_play.js` `goCell`,
+  `73_wg_scripts.js`, `06_gl.js`). `coc "Cell name"` (CenterOnCell) takes you to a room, standing just inside its door,
+  or to a named exterior; `coe x y` (CenterOnExterior) to the middle of that square, on the land. `tgm` is god mode
+  (health, magicka and fatigue stay full and nothing kills you), `tcl` turns collision off (you fly through walls and
+  floors), `tai` holds every actor's AI, `ra` puts the actors of the cells loaded back where they started, `tm` hides
+  the HUD, `sv` lists the picked object's script variables, `help` lists them and `qqq` leaves Play. They follow
+  OpenMW's console; the game's own handlers are not read yet (`TODO.md`). The other console-only commands still say
+  they are not run. Tests: `play_options`, `play_fight`.
+- **Play: item drag and drop** (`95_wg_play_menus.js`). Drag an item out of the inventory into the world to drop it,
+  onto your figure to wear or use it, or between your pack and an open container (or a pickpocket's victim) to move it.
+  A stack asks how many first in the game's quantity window (a slider and the number, starting at the whole stack);
+  hold Shift to move it all. A click still does what it did. Test: `play_menus`.
 - **Play fills the window** (`95_wg_play.js` `syncChrome`). While Play has the view, the Preview's own interface hides:
   the top bar, both columns, the bottom status bar and the view's buttons, sliders and hints, so the game fills the
   window. Shift+Esc lets the mouse go and brings it all back (also with a game window up), as does switching to another

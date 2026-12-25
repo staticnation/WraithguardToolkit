@@ -39,13 +39,16 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 **HUD, menus and videos**
 - The hand-to-hand icon's path is not read;
   the enchantment mark on a magic item's HUD slot is not drawn.
-- The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window; the quantity
-  prompt on drop.
+- The maps (`95_wg_play_map.js`): the Mark spell's mark, and what a save has explored; pinning a window.
+- Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
+  still moves them), and an item dragged from a container to the world is not dropped (it must go to the pack first).
 - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
   bolts in flight are not kept (they start again on a load). The main menu (`95_wg_play_options.js` `main`): Credits plays `mw_credits.bik`
   without reading Morrowind.ini's `[Movies] Credits` (`video_list` does not send it). Options: separate voice and
-  footsteps volumes; the console-only commands (coc, coe, tgm, tcl, ra and the rest) and the console's own window place.
+  footsteps volumes; the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`
+  `CONSOLE_ONLY`): tcb, twf, tb, tfh, tfow, tg, tkm, tmg, tw, twa, ts, tst, tcg, tct, fixme, sva, ssg, fillmap,
+  filljournal, bc, tpg, savegame, loadgame.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
 
@@ -203,6 +206,21 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     a load under way) and the line it shows (`sSaveGameDenied`): read the save path's checks before it writes the file
     (`TES3File::save` callers, from the Save button's click handler). The death panel's Load game, and the start card's,
     are Wraithguard's own.
+  - Play's console commands (`95_wg_play_options.js` `COMMANDS`), all after OpenMW's console, the game's own handlers
+    unread: coc in a room stands the player 96 units in from the room's first door that leads out, facing in (OpenMW
+    goes to the door marker of a door elsewhere that leads in, `findInteriorPosition`; read what the game's
+    CenterOnCell picks); coc with an exterior's name takes the first square of that name in the cell list; coe and coc
+    outside stand on the land at the square's middle and keep the facing; tgm keeps health, magicka and fatigue full and
+    the player from dying (`73_wg_scripts.js` `godFill`; whether the game's also makes spells always cast and costs
+    nothing is not read); tcl flies through everything at the run speed or the levitation speed, whichever is faster
+    (06_gl.js `noclip`; the game's speed is not read); tai holds every actor's AI step, combat included; ra puts the
+    actors of the cells loaded back at their references' places and drops their fights (one a script sent to another
+    cell stays; whether the game's also heals or revives them is not read); tm hides the HUD only; sv lists the picked
+    object's locals as "name = value" (the game's layout is not read); qqq leaves Play at once. Find the console's
+    command table (the strings "coc", "tgm", "tcl" near the console's Enter handler) and read each handler.
+  - The quantity window (`95_wg_play_menus.js` `askCount`, MenuQuantity): it starts at the whole stack, as OpenMW's,
+    its title is the action and the item's name, and Shift skips it; read the game's MenuQuantity builder for its start,
+    words and keys, and whether the game asks when the stack is taken from a container by a click.
   - The console (`95_wg_play_options.js` `run`): a value printed as "Name >> value", and the functions taken as answering
     one (`answers`: every Get..., the On... and Is... tests). Read the console's run path (MenuConsole's Enter handler,
     found through `ui_registerID` 0x58df10's caller for "MenuConsole") for how it prints a result and picks a reference.
@@ -428,6 +446,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   state, and Play's body would need the head swap). Corprus's worsening and its cure need the disease's own Fortify and
   Drain effects on the player's numbers first: `95_wg_play_fight.js` `constants` takes only the resistances and wards from
   the player's abilities, diseases and curses. (Soultrap's gem is Play's, `95_wg_play_craft.js` `trap`.)
+- Diseases' attribute effects on the player (Static 2026-12-25, next in Play): apply the Drain, Damage and Fortify
+  effects of every disease and blight the player carries to the player's attributes and skills, as the game does for
+  its abilities, so a disease shows on the stats window and in every roll. Corprus's worsening needs this first.
 - Sun Damage (`93_wg_magic.js` `sunScale`, `92_wg_combat.js`): an NPC's or creature's own Sun Damage ability (a vampire
   NPC's) is not sent with its record (`actor_shields`' way), so only a cast, a potion and the player's own run. Guesses
   until read: fMagicSunBlockedMult is 0.5 when no load order sets it (read GMST 1495's default in the exe's table); a
@@ -465,7 +486,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A flake falling past Low Kill while more fall than wanted leaves instead of wrapping (the rain's rule). Read 0x4525d0.
   - The flake (`BM_Snow_01.nif`) is drawn as its texture on a quad facing the eye, lit with its own material. Read its
     properties in 0x43c030 and 0x452300.
-  - Snow Ripples (the flakes ringing the water when on; off in the retail ini) are read but not drawn.
+  - Snow Ripples (the flakes ringing the water when on; off in the retail ini) are read but not drawn. Draw them next
+    (Static 2026-12-25): a flake that reaches the water rings it, Snow Ripples Per Flake of them, as the rain's ripples.
 - Clouds: where the game's incoming layer starts its scroll when a change begins was not read; the Preview starts it
   where the current layer stands (M).
 

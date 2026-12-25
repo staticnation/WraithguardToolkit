@@ -475,6 +475,11 @@ module.exports = async (t) => {
   // ---- in Play the Fight score is always on.
   t.ok(ctx.WgAI.fightNear === true, 'fight on sight');
 
+  // ---- the console's god mode (tgm): hit, but nothing lost and no death; magicka and fatigue held full.
+  P.hp = 1; P.mp = 0; S.god = true; S.hurt(P, 5, B, null);
+  t.ok(!P.dead && P.hp === P.max[0] && P.mp === P.max[1], 'god mode: the blow takes nothing and kills no one: ' + J([P.hp, P.mp, P.max]));
+  S.god = false;
+
   // ---- death.
   P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);
   t.ok(P.dead && died === 1 && F.stuck(), 'dead: the panel, and the body stands still');

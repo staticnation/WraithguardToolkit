@@ -1451,7 +1451,7 @@ const WgScripts={
     const walk=150, run=300, W=typeof WgAI==='object'? WgAI : null;
     for(const A of this.actors.values()){
       // The player has no AI: Play's fight takes its step (its tick, swing and death, 95_wg_play_fight.js).
-      if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); continue; }
+      if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); if(this.god) this.godFill(A); continue; }
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
       let pace=W? W.speeds(A) : {walk, run};
@@ -1466,6 +1466,8 @@ const WgScripts={
           // A Lua script that took the AI off drives it itself (`self.controls`); else the AI does.
           if(A.luaAI===false){ if(A.ctl) this.byControls(A, dt, pace); }
           else if(!A.combat && this.warming(A.key)){ /* waits for its walk mesh (`warm`) */ }
+          // The console's ToggleAI (95_wg_play_options.js): no actor thinks or moves; the player and the scripts go on.
+          else if(this.aiOff){ /* held */ }
           else this.actorStep(A, dt, pace.walk, pace.run, W);
         }
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
@@ -2406,8 +2408,12 @@ const WgScripts={
   },
   /** A blow (or a health change): at 0 an actor dies, lies down, and stops fighting; the one
    *  struck fights back. */
+  /** God mode's player: health, magicka and fatigue held at their full (OpenMW's tgm; the game's own is not read, TODO.md). */
+  godFill(A){ if(!A || A.dead || !A.max) return; for(let i=0; i<3; i++){ const f=['hp','mp','fp'][i]; if(+A[f]<+A.max[i]) A[f]=+A.max[i]; } },
   hurt(A, n, by, ctx){
     if(A.dead) return;
+    // The console's ToggleGodMode (95_wg_play_options.js): the player is hit but loses nothing and does not die.
+    if(this.god && A.key==='player'){ if(by && by!==A) this.struck(A, by); this.godFill(A); return; }
     if(n){ A.hp-=n; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
     if(n>0 && typeof WgTalk==='object') WgTalk.onHurt(A, A.hp<=1);   // the Hit voice (r52 4)
     if(n>0 && by && by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);   // a killing blow shows the bar too

@@ -129,8 +129,43 @@ module.exports = async (t) => {
   t.ok(d.querySelector('[data-el=MenuConsole_selected]').textContent === 'Fargoth', 'the picked object is named at the top');
   out = O.run('Enable');
   t.ok(w.WgScripts._ran.fn === 'enable' && w.WgScripts._ran.self.key === 'r1' && out.some(l => l.text === 'Enable (Fargoth)'), 'a line runs with the picked object as its reference, and its log line is shown');
-  out = O.run('coc "Balmora"');
-  t.ok(out.length === 1 && /console command Play does not run yet/.test(out[0].text) && out[0].kind === 'error', 'a console-only command says it is not run');
+  out = O.run('tfow');
+  t.ok(out.length === 1 && /console command Play does not run yet/.test(out[0].text) && out[0].kind === 'error', 'a console-only command Play lacks says it is not run');
+  // ---- the console-only commands Play runs
+  t.ok(J(O.words('player->coe -2, 3')) === J(['coe', '-2', '3']) && J(O.words('COC "Balmora, Caius Cosades\' House"')) === J(['coc', "Balmora, Caius Cosades' House"]),
+    'the words of a line: the ref taken off, a quoted name whole, commas dropped');
+  const wasOn = P.on; P.on = false;
+  out = O.run('coc "Balmora"'); P.on = wasOn;
+  t.ok(out.length === 1 && /Only in a Play session/.test(out[0].text) && out[0].kind === 'error', 'coc outside a Play session says so: ' + J(out));
+  out = O.run('tgm'); t.ok(w.WgScripts.god === true && out[0].text === 'God mode -> On', 'tgm turns god mode on: ' + J(out));
+  out = O.run('ToggleGodMode'); t.ok(w.WgScripts.god === false && out[0].text === 'God mode -> Off', 'ToggleGodMode turns it off');
+  out = O.run('tai'); t.ok(w.WgScripts.aiOff === true && out[0].text === 'AI -> Off', 'tai holds the AI: ' + J(out));
+  O.run('tai'); t.ok(w.WgScripts.aiOff === false, 'tai again lets it go');
+  out = O.run('help'); t.ok(/coc, .*tgm/.test(out[0].text), 'help lists the commands Play runs: ' + J(out));
+  out = O.run('sv'); t.ok(out[0].text === 'Fargoth has no script running.', 'sv on the picked object with no script says so: ' + J(out));
+  w.WgScripts.inst.set('r1', { script: 'FargothScript', locals: new Map([['state', { kind: 's', v: 2 }], ['timer', { kind: 'f', v: 0.5 }]]) });
+  out = O.run('sv'); t.ok(out[0].text === 'FargothScript: state = 2, timer = 0.5', 'sv lists its script\'s locals: ' + J(out));
+  w.WgScripts.inst.delete('r1');
+  // In a session: coc names a room, coe a square; both go through goCell with where to stand.
+  const gone = [];
+  const keep = { on: P.on, session: P.session, goCell: P.goCell, resolveName: P.resolveName };
+  P.on = true; P.session = { started: true }; P.goCell = (to, arrive) => { gone.push({ to, pre: arrive(null) }); gone[gone.length - 1].arrive = arrive; return Promise.resolve(true); };
+  P.resolveName = (n) => (n.toLowerCase() === 'balmora, guild of mages' ? 'int:Balmora, Guild of Mages' : n === 'Balmora' ? '-3,-2' : null);
+  out = O.run('coc "Balmora, Guild of Mages"');
+  t.ok(gone.length === 1 && gone[0].to.kind === 'int' && gone[0].to.name === 'Balmora, Guild of Mages' && gone[0].pre === null && !O._con, 'coc to a room loads it, standing found after the load, the console shut: ' + J(gone));
+  const room = { cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [200, 0, 0] }, { pos: [400, 0, 0], door: { pos: [1, 2, 3] } }] }] };
+  const inRoom = gone[0].arrive(room);
+  t.ok(Math.round(inRoom.pos[0]) === 304 && inRoom.pos[1] === 0 && Math.abs(inRoom.rot + Math.PI / 2) < 1e-9, 'in the room: 96 units in from the door that leads out, facing in: ' + J(inRoom));
+  t.ok(J(O.inside({ cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [100, 50, 10] }] }] }).pos) === J([50, 25, 5]), 'a room with no door: its middle');
+  key('Backquote');
+  O.run('coe -2 3');
+  t.ok(gone.length === 2 && gone[1].to.kind === 'ext' && gone[1].to.x === -2 && gone[1].to.y === 3 && J(gone[1].pre.pos) === J([-12288, 28672, null]), 'coe goes to the middle of that square, on the land: ' + J(gone[1]));
+  key('Backquote');
+  O.run('coc Balmora'); t.ok(gone.length === 3 && gone[2].to.kind === 'ext' && gone[2].to.x === -3, 'coc with an exterior\'s name goes to its square');
+  key('Backquote');
+  out = O.run('coc Nowhere'); t.ok(/No cell named Nowhere/.test(out[0].text) && gone.length === 3, 'an unknown cell is said, nothing loads');
+  out = O.run('coe x 1'); t.ok(/needs a cell/.test(out[0].text), 'coe needs two numbers');
+  Object.assign(P, keep);
   t.ok(O.run('   ').length === 0, 'an empty line runs nothing');
   O.pick(null); t.ok(O._sel === null, 'a click on nothing drops the pick');
   key('Backquote');

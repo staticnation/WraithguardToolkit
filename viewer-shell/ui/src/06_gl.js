@@ -8382,7 +8382,8 @@ class Renderer{
     const e=this._eye();
     let feet=e[2]-WALK.eye;
     const water=(B && B.waterZ)? B.waterZ() : (this.water? this.water.z : null);
-    const lev=!!(B && B.levitating && B.levitating());
+    // The console's ToggleCollision (95_wg_play_options.js): the body flies through everything, as OpenMW's tcl.
+    const nc=!!this.noclip, lev=nc || !!(B && B.levitating && B.levitating());
     const swimDepth=sp.swimDepth||WALK.swim;
     // Water Walking (71_wg_walk.js `waterWalking`): a body at or near the surface stands on it instead of swimming.
     const onWater=!lev && !!(B && B.waterWalking && B.waterWalking()) && water!=null && isFinite(water) && feet>=water-50;
@@ -8403,7 +8404,7 @@ class Renderer{
       if(k.E || k.J) v[2]+=1; if(k.Q) v[2]-=1;
       if(p){ add(fwd, p[0]); add(right, p[1]); v[2]+=p[2]||0; }
       const vl=Math.hypot(v[0], v[1], v[2]);
-      const top=mode==='fly'? sp.fly : (walking? sp.swimWalk : sp.swimRun);
+      const top=mode==='fly'? (nc? Math.max(sp.fly||0, sp.run||WALK.run) : sp.fly) : (walking? sp.swimWalk : sp.swimRun);
       if(vl>0){ const m=top/Math.max(1, vl); v=v.map(x=>x*m); }
       const a=1-Math.exp(-dt*8);
       for(let i=0;i<3;i++){ f.vel[i]+=(v[i]-f.vel[i])*a; if(Math.abs(f.vel[i])<1 && !v[i]) f.vel[i]=0; }
@@ -8436,7 +8437,7 @@ class Renderer{
       f.vel[2]=0;
       dx=f.vel[0]*dt; dy=f.vel[1]*dt;
     }
-    if((dx||dy) && this._blocked(e, feet, dx, dy)){
+    if(!nc && (dx||dy) && this._blocked(e, feet, dx, dy)){
       // Slide along what is in the way: each axis on its own.
       if(!this._blocked(e, feet, dx, 0)) dy=0;
       else if(!this._blocked(e, feet, 0, dy)) dx=0;
@@ -8444,7 +8445,7 @@ class Renderer{
       if(!dx){ f.vel[0]=0; if(w.mom) w.mom[0]=0; }
       if(!dy){ f.vel[1]=0; if(w.mom) w.mom[1]=0; }
     }
-    let floor=this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
+    let floor=nc? null : this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
     if(onWater && (floor==null || floor<water)) floor=water;
     if(mode!=='walk'){
       feet+=dz;

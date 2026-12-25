@@ -190,6 +190,33 @@ module.exports = async (t) => {
   t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && !crimes.length, 'taken; the theft waits for the menu to close: ' + J(crimes));
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
   t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && !crimes.length, 'put back');
+  // ---- drag and drop: where a let-go lands, and a stack asking how many.
+  const pane = (n) => d.querySelector('[data-el="' + n + '"]');
+  t.ok(M.targetOf(pane('MenuContents_scrollpane')) === 'cont' && M.targetOf(pane('MenuInventory_scrollpane')) === 'pack' && M.targetOf(pane('MenuContents_closebutton')) === null
+    && M.targetOf(d.getElementById('vpwrap')) === 'world' && M.targetOf(null) === 'world', 'the panes, another window\'s part and the world told apart');
+  const row = (id, of) => M.rows(of ? { items: of.items, of } : A, 'all', { by: 'name' }).find(x => x.id === id);
+  M.pickUp(row('sword', chest), 'cont', null);
+  t.ok(d.querySelector('body > img.mi') && await M.letGo('pack', false) === true && A.items.get('sword') === 1 && !chest.items.has('sword') && !d.querySelector('body > img.mi') && M.justDragged(),
+    'one sword dragged from the chest to the pack: taken, no count asked, the picture gone, the click after it ignored');
+  M.pickUp(row('sword'), 'pack', null); await M.letGo(null, false);
+  t.ok(A.items.get('sword') === 1, 'let go over another window: nothing happens');
+  A.items.set('potion', 5);
+  M.pickUp(row('potion'), 'pack', null);
+  let asked = M.letGo('cont', false);
+  await new Promise(r => setTimeout(r, 0));
+  const q = pane('MenuQuantity');
+  t.ok(q && pane('MenuQuantity_Count').value === '5' && pane('MenuQuantity_Scrollbar').max === '5', 'a stack of five asks how many, starting at all five');
+  pane('MenuQuantity_Count').value = '2'; pane('MenuQuantity_Count').dispatchEvent(new w.Event('input'));
+  t.ok(pane('MenuQuantity_Scrollbar').value === '2', 'the number moves the slider');
+  pane('MenuQuantity_buttonOk').click();
+  t.ok(await asked === true && A.items.get('potion') === 3 && chest.items.get('potion') === 2 && !pane('MenuQuantity'), 'two put in the chest: ' + J([A.items.get('potion'), chest.items.get('potion')]));
+  M.pickUp(row('potion'), 'pack', null); asked = M.letGo('world', false); await new Promise(r => setTimeout(r, 0));
+  pane('MenuQuantity_buttonCancel').click();
+  t.ok(await asked === false && A.items.get('potion') === 3, 'Cancel: nothing dropped');
+  const placed = w.WgScripts.placed.length;
+  M.pickUp(row('potion'), 'pack', null);
+  t.ok(await M.letGo('world', true) === true && !A.items.has('potion') && w.WgScripts.placed.length === placed + 3 && !pane('MenuQuantity'), 'Shift held: all three dropped in the world, no count asked');
+  chest.items.delete('potion');
   d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
   t.ok(A.items.get('gold_001') === 15 && A.items.get('sword') === 1 && !M.holds(), 'take all, the gold as gold_001: ' + J([...A.items]));
   t.ok(crimes.length === 1 && crimes[0][0] === 'Theft' && crimes[0][1] >= 200, 'one theft of all that was taken: ' + J(crimes));

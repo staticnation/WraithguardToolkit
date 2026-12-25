@@ -177,12 +177,13 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   stat review windows.
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light; click to take off, drag on to wear
-    (r63_paper_doll 8). Item drag and drop; the quantity prompt on drop.
+    (r63_paper_doll 8). Drag and drop in the barter window.
   - Pinned windows (r58_menus: docked). Where the HUD's effects row and target bar stand, and the Options window's parts
     and words, as the game builds them (OpenMW's for now; `TODO.md`, "Guesses ... (Play's menus)").
   - The save and load lists, QuickSave's and QuickLoad's messages and when saving is refused, read in the game (guesses
     now, `TODO.md` "Play's saves"); a Morrowind `.ess` written; the main menu's own layout and art read in the game (its buttons' order,
-    words, questions and pictures are guesses, `TODO.md`); the console-only commands (coc, tgm, tcl and the rest).
+    words, questions and pictures are guesses, `TODO.md`); the console-only commands Play lacks (tfow, fillmap, tw, ts and
+    the rest; coc, coe, tgm, tcl, tai, ra, tm, sv and qqq run, after OpenMW's).
   - Read in Ghidra: Alchemy's numbers (`AttemptPotionBrew` 0x59c030), now Play's guesses (TODO.md).
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).
 
