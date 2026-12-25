@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Play: an enchanted item glows on its HUD slot** (`95_wg_play.js` `drawSlots`). A readied enchanted item, or an
+  enchanted weapon in hand, now stands on the inventory's magic glow (your install's `menu_icon_magic`) in its HUD slot.
+  Test: `play_hud_slots`.
 - **Play: Voice and Footsteps volumes, the ini's credits video, and the Mark on the map** (`95_wg_play_options.js`,
   `73_wg_scripts.js`, `src/cellviewer/commands/video.rs`, `95_wg_play_map.js`). Options now has the game's five sound
   sliders: Master, Voice, Effects, Footsteps and Music. Voice scales every spoken line and Footsteps your steps (the

@@ -37,8 +37,9 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   "Guesses to confirm or correct in Ghidra (Play's controls)" below.
 
 **HUD, menus and videos**
-- The hand-to-hand icon's path is not read;
-  the enchantment mark on a magic item's HUD slot is not drawn.
+- The hand-to-hand icon's path is not read. An enchanted item on a HUD slot stands on the inventory's magic glow
+  (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
+  an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
 - The maps (`95_wg_play_map.js`): what a save has explored; pinning a window; the Mark spell's mark on the world map (it
   shows on the local map and the HUD's, `markAt`).
 - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click

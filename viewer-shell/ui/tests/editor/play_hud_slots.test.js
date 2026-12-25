@@ -58,6 +58,12 @@ module.exports = async (t) => {
   t.ok(timers.length === 1, 'shown once per change, not every tick');
   timers[0].f();
   t.ok(nm.hidden, 'gone after 4 seconds');
+  // An enchanted item readied: its icon on the magic glow; a spell and a plain dagger on none.
+  t.ok(!h.querySelector('.mslot').classList.contains('ench') && !h.querySelector('.wslot').classList.contains('ench'), 'a spell, a plain weapon: no glow');
+  A.readyMagic = { kind: 'item', id: 'ring' }; P.drawSlots(A);
+  t.ok(h.querySelector('.mslot').classList.contains('ench') && P.slots(A).magic.ench === true && P.slots(A).weapon.ench === false, 'the enchanted ring: the magic slot glows');
+  A.readyMagic = { kind: 'spell', id: 'fireball' }; P.drawSlots(A);
+  t.ok(!h.querySelector('.mslot').classList.contains('ench'), 'back to a spell: no glow');
   A.readyMagic = { kind: 'item', id: 'ring' };
   P.drawSlots(A);
   t.ok(nm.textContent === 'Ring of Sparks' && !h.querySelector('.mslot-bar').hidden && h.querySelector('.mslot-bar i').style.width === '40%', 'an item: its name and its charge bar');

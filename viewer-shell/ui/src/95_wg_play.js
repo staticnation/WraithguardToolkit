@@ -1561,6 +1561,7 @@ const WgPlay={
 #wgPlayHud .wslot{left:77px}
 #wgPlayHud .mslot{left:117px}
 #wgPlayHud .wslot img,#wgPlayHud .mslot img{position:absolute;left:2px;top:2px;width:32px;height:32px}
+:root[data-gm~="tile"] #wgPlayHud :is(.wslot,.mslot).ench{background:var(--gm-tile-magic) 2px 2px/32px 32px no-repeat}
 #wgPlayHud .sb{position:absolute;bottom:8px;width:36px;height:6px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .sb[hidden],#wgPlayHud .slotname[hidden]{display:none}
 #wgPlayHud .fx{position:absolute;right:79px;bottom:8px;display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px;max-width:40%}
@@ -1663,7 +1664,7 @@ const WgPlay={
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left; a filled soul gem at its value x the soul), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read), and the enchantment mark on a magic item\'s icon is not drawn. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show an empty weapon slot (the hand-to-hand icon\'s path was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves: the game cannot load them and Play cannot write an .ess yet. The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
@@ -1779,19 +1780,19 @@ const WgPlay={
    *  charge are the inventory's own reads (95_wg_play_menus.js `condition`, `chargeLeft`), kept in one place. */
   slots(A){
     const M=typeof WgMenus==='object'? WgMenus : null, frac=(v, max)=>max>0? Math.max(0, Math.min(1, (+v||0)/max)) : null;
-    const out={weapon:{id:'', name:'', icon:'', frac:null}, magic:{kind:'', id:'', name:'', icon:'', frac:null}};
+    const out={weapon:{id:'', name:'', icon:'', frac:null, ench:false}, magic:{kind:'', id:'', name:'', icon:'', frac:null, ench:false}};
     if(!A || !M || !M.item) return out;
     const w=M.weaponInHand? M.weaponInHand(A) : '';
     if(w){ const r=M.item(w), max=+r.health||0;
-      out.weapon={id:w, name:r.n||w, icon:r.icon? 'icons/'+r.icon : '', frac:max>0? frac(M.condition(A, w, max), max) : null}; }
+      out.weapon={id:w, name:r.n||w, icon:r.icon? 'icons/'+r.icon : '', frac:max>0? frac(M.condition(A, w, max), max) : null, ench:!!r.ench}; }
     else out.weapon.name=M.word? M.word('sSkillHandtohand', 'Hand to Hand') : 'Hand to Hand';
     const R=A.readyMagic;
     if(R && R.id && R.kind==='item'){
       const r=M.item(R.id), en=r.ench && M.rec('ench', r.ench), max=en? +en.charge||0 : 0;
-      out.magic={kind:'item', id:R.id, name:r.n||R.id, icon:r.icon? 'icons/'+r.icon : '', frac:en && en.type!==0 && max>0? frac(M.chargeLeft(A, R.id, en), max) : null};
+      out.magic={kind:'item', id:R.id, name:r.n||R.id, icon:r.icon? 'icons/'+r.icon : '', frac:en && en.type!==0 && max>0? frac(M.chargeLeft(A, R.id, en), max) : null, ench:!!r.ench};
     }else if(R && R.id){
       const sp=M.rec('spells', R.id)||{}, e=(sp.fx||[])[0], fx=e && M.rec('effects', e[0]);
-      out.magic={kind:'spell', id:R.id, name:sp.n||R.id, icon:fx && fx.icon? 'icons/'+fx.icon : 'textures/menu_icon_magic_mini.tga', frac:null};
+      out.magic={kind:'spell', id:R.id, name:sp.n||R.id, icon:fx && fx.icon? 'icons/'+fx.icon : 'textures/menu_icon_magic_mini.tga', frac:null, ench:false};
     }
     return out;
   },
@@ -1804,6 +1805,8 @@ const WgPlay={
       const f=h.querySelector('.'+cls), bar=h.querySelector('.'+cls+'-bar'); if(!f || !bar) continue;
       const img=f.querySelector('img');
       f.title=x.name||'';
+      // An enchanted item's icon on the inventory's magic glow (`menu_icon_magic`, 95_wg_play_look.js `tile-magic`).
+      f.classList.toggle('ench', !!x.ench);
       if(img && img.dataset.src!==x.icon){
         img.dataset.src=x.icon; img.hidden=true; img.removeAttribute('src');
         const want=x.icon;
