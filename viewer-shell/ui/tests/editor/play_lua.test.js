@@ -62,8 +62,12 @@ module.exports = async (t) => {
   F.used(20, 0); t.ok(J(uses) === '[[20,21]]', 'a skill\'s use is Play\'s: ' + J(uses));
 
   // ---- started: what the scripts get.
-  Lu.on.add('scripts/a/p.lua');
-  t.ok(await L.begin(), 'a mod on: the Lua runs');
+  // Play's own switches: every mod of the load order on at first (Static 2026-12-25), the Preview's kept apart.
+  Lu.on = new w.Set(['scripts/preview/only.lua']); L._previewOn = null;
+  await L.leave();
+  Lu.scriptList = async () => [{ path: 'scripts/a/p.lua', flags: [], files: ['a.omwscripts'] }];
+  t.ok(await L.begin(), 'a mod in the load order: on at first in Play, and the Lua runs');
+  t.ok(Lu.on.has('scripts/a/p.lua') && Lu.on.has('@builtins') && !Lu.on.has('@mwse') && !Lu.on.has('scripts/preview/only.lua'), 'Play\'s switches, not the Preview\'s: ' + J([...Lu.on]));
   const st = calls[0][1].extra.state, p = st.play;
   t.ok(p && p.name === 'Nerev' && p.class === 'acrobat' && p.level === 2 && p.classRec.major[0] === 20 && st.actors.player.hp === 50, 'the player is there before the first script: ' + J(p).slice(0, 200));
   t.ok(J(st.actors.player.attributes[0]) === '[40,5,0]' && J(st.actors.player.attributes[1]) === '[41,0,0]', 'an enchantment is a modifier, not the base: ' + J(st.actors.player.attributes));
@@ -137,6 +141,13 @@ module.exports = async (t) => {
   t.ok(R.hp === 16 && R.enemies.length === 1, 'and lands as the mod left it: ' + R.hp);
   L.blow(A, R, { about: {} }, () => S.hurt(R, 3, A, null)); [...L._blows.values()][0].t -= 5000; L.tick();
   t.ok(R.hp === 13, 'one the scripts never answered lands anyway');
+  // MWSE's report-only events (luaplay.lua `MW_BUILD`): sent only for the names a running MWSE mod registered.
+  { const was = status; status = Object.assign({}, was || {}, { mwse: ['damaged', 'exerciseSkill'] }); await done([]);
+    S.hurt(R, 2, A, null); F.used(20, 0, 2); await tell();
+    const ev = frames[frames.length - 1].play.events.filter(e => e.e === 'mw');
+    t.ok(ev.some(e => e.n === 'damaged' && e.key === 'r1' && e.by === 'player' && e.hp === 2) && ev.some(e => e.n === 'exerciseSkill' && e.i === 20) && !ev.some(e => e.n === 'death'),
+      'MWSE hears the damage and the skill use it asked for, nothing else: ' + J(ev));
+    status = was; await done([]); }
   let opened = 0; M.activate = () => { opened++; return true; }; F.activateHook = () => false;
   w.App.R.pickRay = () => ({ t: 50, obj: { refKey: 'c1', id: 'chest' } });
   w.WgPlay.activate(); t.ok(opened === 0, 'an activation is asked first'); await tell();
@@ -203,5 +214,24 @@ module.exports = async (t) => {
   S.locks.set('c1', 40); Lu.FX.lock.call(Lu, { key: 'c1', level: 0 });
   t.ok(!S.lockState({ key: 'c1' }).locked && S.lockState({ key: 'c1' }).level === 40, 'an unlock keeps the level');
   L.reset(); L.live = false; L.unlisten(); await Lu.stop();
+
+  // ---- Play's Lua mods panel: its own switches, and one tick box for all of them.
+  Lu.keepOn = null; Lu.on = new w.Set(); w.localStorage.removeItem('wgPlayLuaOff'); L._offs = null;
+  Lu.withNeeds = async (ps) => [ps, []];
+  Lu.scriptList = async () => [{ path: 'scripts/a/p.lua', flags: [], files: ['a.omwscripts'] }, { path: 'scripts/b/q.lua', flags: [], files: ['b.omwscripts'] }];
+  const box = d.createElement('div'); d.body.appendChild(box);
+  await L.drawPanel(box);
+  const all = () => box.querySelector('[data-el=wgPlayModsAll] input');
+  t.ok(all() && all().checked && !L.isOff('scripts/b/q.lua') && L.isOff('@mwse'), 'at first every mod is on and the All box is ticked; MWSE\'s is off');
+  all().checked = false; all().onchange(); await wait(); await wait();
+  t.ok(L.isOff('scripts/a/p.lua') && L.isOff('scripts/b/q.lua') && L.isOff('@builtins') && !Lu.on.size && J(JSON.parse(w.localStorage.getItem('wgPlayLuaOff')).sort()) === J(['@builtins', '@mwse', 'scripts/a/p.lua', 'scripts/b/q.lua']),
+    'All off: every switch off, kept as Play\'s, the Preview\'s untouched');
+  await L.drawPanel(box);
+  const rows = [...box.querySelectorAll('label input')];
+  rows[2].checked = true; rows[2].onchange(); await wait(); await wait();
+  t.ok(!L.isOff('scripts/a/p.lua') && all().indeterminate, 'one mod on: the All box shows some');
+  all().checked = true; all().onchange(); await wait(); await wait();
+  t.ok(!L.isOff('scripts/b/q.lua') && !L.isOff('@builtins') && all().checked && L.isOff('@mwse'), 'All on: every mod and OpenMW\'s own scripts on, MWSE\'s left as it was');
+  box.remove();
 };
 module.exports.make = make;

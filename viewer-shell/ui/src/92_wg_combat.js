@@ -432,10 +432,22 @@ const WgCombat={
     const x=this.enchOf(S, id); if(!x || x.sp.type!==1) return false;
     S.say(A.id, 'do', A.id+'\'s '+id+' casts '+x.k.slice(5));
     const own=x.sp.effects.filter(e=>e[2]===0), on=x.sp.effects.filter(e=>e[2]!==0);
-    if(own.length) this.effects(S, A, A, own, x.k);
-    if(on.length) this.effects(S, A, D, on, x.k);
+    const cast=this.newCast();
+    if(own.length) this.effects(S, A, A, own, x.k, x.k, cast);
+    if(on.length) this.effects(S, A, D, on, x.k, x.k, cast);
     if(S.inForceAdd){ S.inForceAdd(A, x.k, 0); S.inForceAdd(D, x.k, 1); S.inForceAdd(D, x.k, 2); }
+    // Its area around the one it hit (0x5175c0, cs-ghidra/magic.md 3.4).
+    if(on.length && D && D.t) this.area(S, A, D.t, on, x.k, cast, D);
     return true;
+  },
+  /** An arrow, bolt or thrown weapon that met the land or the water: its on-strike enchantment goes off at `p`; only its
+   *  area reaches anyone (cs-ghidra/combat.md 15). */
+  shotAt(S, A, p, id){
+    const x=id && this.enchOf(S, id); if(!x || x.sp.type!==1) return false;
+    const on=x.sp.effects.filter(e=>e[2]!==0);
+    if(!on.some(e=>+e[3]>0)) return false;
+    S.say(A.id, 'do', A.id+'\'s '+id+' casts '+x.k.slice(5)+' where it lands');
+    return this.area(S, A, {point:p}, on, x.k, this.newCast(), null)>0;
   },
   /** Used items gain fMagicItemRechargePerSecond a second up to their best (0x4107f0). */
   recharge(S, A, secs){
@@ -1139,7 +1151,7 @@ const WgCombat={
         const gz=R && R.groundZ? R.groundZ(a.p[0]-o[0], a.p[1]-o[1]) : null;
         if(gz!=null && a.p[2]<gz){ end={ground:true}; break; }
         for(const B of S.actors.values()){
-          if(B===a.shooter || B.dead || !B.move) continue;
+          if(B===a.shooter || B.dead || !B.move || (S.isBody && !S.isBody(B))) continue;
           const q=S.posOf(B.t);
           if(Math.hypot(a.p[0]-q[0], a.p[1]-q[1])<=S.BOLT_BODY.r && a.p[2]>=q[2] && a.p[2]<=q[2]+S.BOLT_BODY.h){ end={hit:B}; break; }
         }
@@ -1152,7 +1164,13 @@ const WgCombat={
   },
   arrowLands(S, a, end){
     const A=a.shooter, who=A.id;
-    if(!end.hit){ S.say(who, 'do', who+'\'s arrow '+(end.water? 'hits the water' : end.ground? 'hits the ground' : 'is gone')); return; }
+    if(!end.hit){
+      S.say(who, 'do', who+'\'s arrow '+(end.water? 'hits the water' : end.ground? 'hits the ground' : 'is gone'));
+      // The land or the water: its cast-on-strike enchantment goes off there, area and all (0x573670 -> 0x5175c0,
+      // `onWaterCollision` 0x573790; cs-ghidra/combat.md 15).
+      if(end.water || end.ground) this.shotAt(S, A, a.p.slice(), a.ammo);
+      return;
+    }
     const D=end.hit;
     // Only the shooter's enemies (a non-player's arrow): another actor it passes into makes it vanish.
     if(A.key!=='player' && !(A.enemies||[]).some(e=>S.sameRef(e, D.t))){ S.say(who, 'do', who+'\'s arrow vanishes into '+D.id); return; }
@@ -1265,12 +1283,45 @@ const WgCombat={
     if(S.inForceAdd){ S.inForceAdd(A, k, 0); S.inForceAdd(fa, k, 1); }
     const cast=this.newCast();
     this.effects(S, A, A, sp.effects.filter(e=>e[2]===0), k, k, cast);
-    if(sp.effects.some(e=>e[2]===1)) this.effects(S, A, fa, sp.effects.filter(e=>e[2]===1), k, k, cast);
+    // Touch: on the one in reach, and its area around it (0x517b40).
+    if(sp.effects.some(e=>e[2]===1) && fa){
+      const touch=sp.effects.filter(e=>e[2]===1);
+      this.effects(S, A, fa, touch, k, k, cast);
+      if(fa.t) this.area(S, A, fa.t, touch, k, cast, fa);
+    }
     if(sp.effects.some(e=>e[2]===2)){
       this.pending.set(cast, {k, A, fx:sp.effects.filter(e=>e[2]===2)});
       const spec=S.spellBolts.get(k);
-      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast); else{ if(S.inForceAdd) S.inForceAdd(fa, k, 2); this.effects(S, A, fa, sp.effects.filter(e=>e[2]===2), k, k, cast); }
+      if(spec) S.launchBolt(A.t, foe, k, spec, A.id, cast);
+      else{
+        this.pending.delete(cast);
+        if(S.inForceAdd) S.inForceAdd(fa, k, 2);
+        const fx=sp.effects.filter(e=>e[2]===2);
+        this.effects(S, A, fa, fx, k, k, cast);
+        if(fa && fa.t) this.area(S, A, fa.t, fx, k, cast, fa);
+      }
     }
+  },
+  /** An impact's area (`FUN_005702b0` from the Touch 0x517b40 and the Target impact 0x5175c0; cs-ghidra/magic.md 3.4):
+   *  each effect of `list` with an area reaches every other living actor within area x 22.1 units of `at` (73_wg_scripts.js
+   *  `areaActors`: a reference, or `{point}` for a contact with no actor), the caster and `skip` (the one hit, already
+   *  hit) left out. Each gets its own entry, so its own roll and resist (`effects`). A Self effect's area is never read
+   *  (magic.md 3.1). Answers how many it reached. */
+  area(S, A, at, list, k, cast, skip){
+    const fx=(list||[]).filter(e=>+e[2]>0 && +e[3]>0);
+    if(!fx.length || !S.areaActors || !at) return 0;
+    const by=new Map();
+    for(const e of fx) for(const B of S.areaActors(at, +e[3], A && A.t)){
+      if(!B || B===A || B===skip || B.dead) continue;
+      if(!by.has(B)) by.set(B, []);
+      by.get(B).push(e);
+    }
+    for(const [B, l] of by){
+      if(S.inForceAdd) S.inForceAdd(B, k, l[0][2]);
+      this.effects(S, A, B, l, k, k, cast);
+    }
+    if(by.size) S.say(A? A.id : '', 'do', k+'\'s area reaches '+[...by.keys()].map(B=>B.key==='player'? 'the player' : B.id).join(', '));
+    return by.size;
   },
   _cast:0,
   pending:new Map(),
@@ -1279,6 +1330,16 @@ const WgCombat={
     const p=this.pending.get(b.cast); if(!p) return;
     this.pending.delete(b.cast);
     const D=S.actorOf(hit, true); if(D) this.effects(S, p.A, D, p.fx, p.k, p.k, b.cast);
+    // And its area around where it hit (0x5175c0), the one hit left out.
+    this.area(S, p.A, {point:b.p.slice()}, p.fx, p.k, b.cast, D);
+  },
+  /** A combat bolt that met a wall, an object, the land or the water (73_wg_scripts.js `endBolt`): no one is hit, but
+   *  every contact is the same impact, so its area still lands around the point (cs-ghidra/magic.md 3.3; the water:
+   *  0x574da0, r58_open 16). At its range (`gone`) nothing. */
+  boltMiss(S, b, end){
+    const p=this.pending.get(b.cast); if(!p) return;
+    this.pending.delete(b.cast);
+    if(end && (end.wall || end.ground || end.water)) this.area(S, p.A, {point:b.p.slice()}, p.fx, p.k, b.cast, null);
   },
   /** The resistance slot each effect consults (cs-ghidra/archive/r40_combat.md 1.3): Fire, Frost, Shock, Poison and Paralyze
    *  their own only; Burden, Drain, Damage, Weakness, Charm, Silence, Blind, Sound, Calm to Rally, Absorb and Turn Undead
@@ -1415,6 +1476,21 @@ const WgCombat={
       // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
       // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/archive/r45_magic.md 2, 3).
       if(typeof WgMagic==='object' && WgMagic.handles(e)){ WgMagic.land(S, A, D, e, lo, hi, dur, k); continue; }
+      // Fortify and Drain of an attribute, a skill, health, magicka or fatigue for a time (79, 17, 83, 21, 80-82, 18-20): put
+      // on once, rolled once, and taken back exactly at the end (AppliedOnce, cs-ghidra/magic.md 5.4-5.5). A spell's changes
+      // the current value only, not the most (0x519850: the +4 modifier is an ability's); a Fortify has no cap.
+      const once=(e===79 || e===17)? {kind:'attr', i:+attr} : (e===83 || e===21)? {kind:'skill', i:skill==null? -1 : +skill}
+        : (e>=80 && e<=82)? {kind:'stat', k:['hp', 'mp', 'fp'][e-80]} : (e>=18 && e<=20)? {kind:'stat', k:['hp', 'mp', 'fp'][e-18]} : null;
+      if(once){
+        if(!(dur>=1)) continue;   // put on and taken off at once
+        const r=this.resistRoll(A, D, e, k);
+        if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
+        const up=e===79 || e===83 || (e>=80 && e<=82), m=this.roll(lo, hi)*(1-r/100);
+        const v=this.onceOn(S, D, once, up? m : -m);
+        if(v==null) continue;
+        (D.dots=D.dots||[]).push({once, v, mag:m, left:dur, dur, by:A, e, spell:!!k, k});
+        continue;
+      }
       const fam=e===85? {kind:'attr', i:+attr, op:'mod'} : e===89? {kind:'skill', i:skill==null? -1 : +skill, op:'mod'} : null;
       if(!stat && !res && !fam) continue;
       const r=this.resistRoll(A, D, e, k);
@@ -1465,13 +1541,30 @@ const WgCombat={
       for(const [w, mag] of wards){
         if(!(this.r100()<=mag) || (w===68 && kept)) continue;
         if(w===68){ S.say(D.id, 'do', D.id+' reflects '+(k||'the effect')+' back at '+A.id); back.push(row); return false; }
-        const cost=sp? +sp.cost||0 : 0, most=D.max && D.max[1]!=null? +D.max[1] : Infinity;
-        if(cost>0) D.mp=Math.min(most, (+D.mp||0)+cost);
-        S.say(D.id, 'do', D.id+' absorbs '+(k||'the effect')+(cost>0? ' (+'+cost+' magicka)' : ''));
+        this.absorbPay(S, D, k, sp);
         return false;
       }
       return true;
     });
+  },
+  /** An absorbed effect (`onAbsorbMagicka` 0x519900): the target gets the whole spell's cost in magicka, up to its most. */
+  absorbPay(S, D, k, sp){
+    if(sp===undefined) sp=k!=null? S.spellDefs.get(k) : null;
+    const cost=sp? +sp.cost||0 : 0, most=D.max && D.max[1]!=null? +D.max[1] : Infinity;
+    if(cost>0) D.mp=Math.min(most, (+D.mp||0)+cost);
+    S.say(D.id, 'do', D.id+' absorbs '+(k||'the effect')+(cost>0? ' (+'+cost+' magicka)' : ''));
+  },
+  /** One effect of a script's Cast or ExplodeSpell reaching `D` (73_wg_scripts.js `castSpell`; cs-ghidra/magic.md 4.1):
+   *  only Spell Absorption is asked, since Reflect is not for a script's targeted Cast (+0x14). Each Absorption rolls on
+   *  its own (rand % 100 <= magnitude); true when one takes the effect, `D` then given the spell's cost. */
+  absorbs(S, D, k){
+    if(!D) return false;
+    for(const [w, mag] of this.wards(S, D)){
+      if(w!==67 || !(this.r100()<=mag)) continue;
+      this.absorbPay(S, D, k);
+      return true;
+    }
+    return false;
   },
   /** A cast's number: below zero, apart from the scripts' own (73_wg_scripts.js `castSpell`). */
   newCast(){ return --this._cast; },
@@ -1527,8 +1620,28 @@ const WgCombat={
   },
   /** An effect in force on D ends (its time up, a Dispel or a cure): a Resist or Weakness's share taken out of its slot,
    *  an Absorb Attribute or Skill given back (`absorbStat`). The caller takes it off the list. */
+  /** A Fortify or Drain for a time put on `D`: `v` added to the attribute, skill or current health, magicka or fatigue;
+   *  answers what it changed (an attribute or skill stops at 0), for its end to take back, or null when there is nothing. */
+  onceOn(S, D, once, v){
+    if(!(Math.abs(v)>=0.001)) return null;
+    if(once.kind==='stat'){
+      if(D.dead) return null;
+      D[once.k]=(+D[once.k]||0)+v;
+      if(once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null);
+      return v;
+    }
+    if(!S.famSet || !S.statsOf || !(once.i>=0 && once.i<(once.kind==='attr'? 8 : 27))) return null;
+    const arr=once.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, was=+arr[once.i]||0;
+    if(!S.famSet({kind:once.kind, i:once.i, op:'mod'}, D.t, v)) return null;
+    return (+S.statsOf(D)[once.kind==='attr'? 'attr' : 'skill'][once.i]||0)-was;
+  },
   dotOff(S, D, x){
     if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v;
+    // A Fortify or Drain for a time: exactly what it changed, taken back.
+    if(x.once){
+      if(x.once.kind==='stat'){ if(!D.dead){ D[x.once.k]=(+D[x.once.k]||0)-x.v; if(x.once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null); } }
+      else if(S.famSet) S.famSet({kind:x.once.kind, i:x.once.i, op:'mod'}, D.t, -x.v);
+    }
     if(x.fam && S.famSet){
       const arr=x.fam.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, cur=arr[x.fam.i];
       S.famSet({kind:x.fam.kind, i:x.fam.i, op:'mod'}, D.t, Math.max(cur, Math.min(cur+x.v, x.pre))-cur);
@@ -1545,7 +1658,7 @@ const WgCombat={
       const t=Math.min(dt, x.left); x.left-=t;
       // A Resist or Weakness: in the slot while it runs, taken back exactly at its end; an Absorb Attribute or Skill
       // given back at its end.
-      if(x.slot!=null || x.fam || x.ward){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      if(x.slot!=null || x.fam || x.ward || x.once){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
       if(t>0 && !A.dead){
         x.mag=this.roll(x.lo, x.hi);
         const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t*(x.sun? this.sunNow() : 1);

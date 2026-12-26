@@ -834,6 +834,9 @@ Sources: [r8](archive/r8.md), [r9](archive/r9.md), [r44_anim](archive/r44_anim.m
   +0x2ec applied by 0x470700" were wrong: +0x2ec is the lip-sync level. [corrected; r48_harmful §3, r47_mwse_ida §3 over r44_anim §1g, r46_classes §2.3]
 - App (as of r48): `WgBlink` (18_cellpreview.js) matches the pause and the cycle; it has no talk morph and takes the
   controller's own start and stop for the blink times; nothing sets the lip-sync level. [settled; r48_harmful §3, r44_anim §"Differences"]
+- App (Play 2026-12-26, stack 76): `WgBlink` takes the head mesh's four text keys (the engine sends them), sets the clock
+  to (Talk Stop - Talk Start) x the voice's level while it is above 0 and holds a due blink 0.1 s at a time; the level
+  is `WgTalk.lipLevel` (the voice's peak per MP3 frame). [settled for what the App does; whether Talk Start is added: open]
 
 Sources: [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r48_harmful](archive/r48_harmful.md)
 

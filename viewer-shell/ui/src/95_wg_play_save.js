@@ -135,7 +135,7 @@ const WgPlaySave={
    *  the load order (records, parsed scripts, the actors' definitions), what is drawn (animations, bolts in flight, sounds),
    *  the scripts that errored (a load gives each a new start) and the log. */
   SCRIPT_KEYS:['state', 'inst', 'globalRun', 'disabled', '_seeded', 'deleted', 'deadCount', 'locks', 'controlsOff', 'moved', 'placed', '_placeN',
-    '_startAt', '_levelSet', '_held', '_away', '_cellNow', '_homeRef', 'actors', '_kept', 'topics', '_packed', '_castN', 'msg'],
+    '_startAt', '_levelSet', '_held', '_away', '_cellNow', '_homeRef', 'actors', '_kept', 'topics', '_packed', '_castN', 'msg', '_idOff'],
   /** The spawns' own (95_wg_play_spawn.js): which list gave what, and what each roll gave. What the scene drew is not kept. */
   SPAWN_KEYS:['points', 'rolls', 'kept', 'states'],
 

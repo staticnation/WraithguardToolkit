@@ -185,7 +185,7 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
             std::thread::spawn(move || {
                 let b = s.get().unwrap();
                 match op.as_str() {
-                    "state" => b.answer(id, true, r#"{"page":"tools","tool":"mcp","pages":["preview","tools"],"title":"Wraithguard - Tools"}"#),
+                    "state" => b.answer(id, true, r#"{"page":"tools","tool":"mcp","pages":["preview","tools"],"title":"Wraithguard - Tools","play":{"started":true,"cell":"int:Census Office","player":{"name":"Nerevar","race":"dark elf","class":"Warrior","level":1,"position":[1.5,-2,0],"health":[40,50],"magicka":[10,10],"fatigue":[100,100]},"menus":["MenuDialog"],"speaker":{"id":"socucius ergalla","name":"Socucius Ergalla"}}}"#),
                     // A picture: a PNG's header is all the server reads of it. A cell named "liar"
                     // says another size than its PNG has; "gif" sends something else.
                     "world" => {
@@ -309,6 +309,8 @@ async fn the_window_answers_through_the_bridge_and_only_the_hosted_server_has_on
 
     let body = call(&server.url, &auth, &sid, "gui_state", json!({})).await;
     assert!(body.contains(r#""page":"tools""#) && body.contains("Wraithguard - Tools"), "{body}");
+    // Play's part comes through as the page gives it: the player, the menus up, the one spoken to.
+    assert!(body.contains(r#""name":"Nerevar""#) && body.contains(r#""menus":["MenuDialog"]"#) && body.contains(r#""speaker":{"id":"socucius ergalla""#) && body.contains(r#""health":[40.0,50.0]"#), "{body}");
     // Read-only does not stop it: it changes what the window shows, no file.
     let body = call(&server.url, &auth, &sid, "gui_navigate", json!({"page": "load_order", "cell": "WG Test Hall"})).await;
     assert!(body.contains(r#""page":"load_order""#) && !body.contains(r#""isError":true"#), "{body}");

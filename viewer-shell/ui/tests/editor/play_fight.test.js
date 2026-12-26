@@ -177,6 +177,10 @@ module.exports = async (t) => {
   t.ok(P._cb.drawn === true && !P._cb.draw, 'drawn after the draw');
   F.held.add('forward'); t.ok(F.press() === true && P._cb.swing.type === 'thrust' && P._cb.swing.hi === 8, 'forward: thrust'); P._cb.swing = null; F.held.clear();
   F.held.add('left'); F.press(); t.ok(P._cb.swing.type === 'slash', 'a side: slash'); P._cb.swing = null; F.held.clear();
+  // Always Use Best Attack (the registry's Use Best Attack): the kind with the most damage, whatever is held; chop on a tie.
+  F.setBestAttack(true);
+  F.held.add('left'); t.ok(F.attackType({ attack: [1, 5, 2, 4, 3, 9] }) === 'thrust' && F.attackType({ attack: [1, 7, 2, 7, 3, 7] }) === 'chop', 'best attack: the strongest kind, held or not'); F.held.clear();
+  F.setBestAttack(false);
   F.press(); t.ok(P._cb.swing.type === 'chop', 'else chop');
   const hp0 = B.hp, fp0 = P.fp;
   P._cb.swing.t = 0.175;   // half the wind-up

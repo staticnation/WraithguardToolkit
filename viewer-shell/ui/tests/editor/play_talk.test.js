@@ -89,7 +89,11 @@ module.exports = async (t) => {
   S.state.globals.set('gamehour', { name: 'GameHour', kind: 'f', v: 3 });
   S.state.globals.set('dayspassed', { name: 'DaysPassed', kind: 's', v: 7 });
   S.state.globals.set('crimegolddiscount', { name: 'CrimeGoldDiscount', kind: 's', v: 0 });
-  P.hp = 1; P.fp = 0;
+  P.hp = 1; P.fp = 0; P.mp = 10;
+  // Jail's recovery: the player's comes hour by hour as asleep; another actor gets all back, magicka not if Stunted
+  // (crimePrisonTime 0x56a620, cs-ghidra/crime_and_stealth.md 9.3). F stands in as a Stunted one.
+  Object.assign(F, { max: [30, 40, 50], hp: 2, mp: 0, fp: 0 });
+  const stuntedWas = w.WgPlayRest.stunted; w.WgPlayRest.stunted = A => A === F;
   const G = S.actorOf({ key: 'g1', id: 'guard1' }, true); G._arrest = true;
   answers.push(ans({ topic: 'Greeting 1', id: 'ga', text: 'Stop right there!', segments: seg('Stop right there!'), script: 'Choice "Pay" 1 "Jail" 2' }, { speaker: { id: 'guard1', name: 'Guard' }, globals: { pchascrimegold: 0, crimegolddiscount: 125.5 } }));
   await T.talkTo({ key: 'g1', id: 'guard1' }, { arrest: true });
@@ -108,6 +112,13 @@ module.exports = async (t) => {
   t.ok(doors.length === 1 && doors[0].cell === 'Seyda Neen, Prison', 'to the nearest prison marker\'s door: ' + J(doors));
   t.ok(S.state.day === day0 + 2, 'two days pass (250 / 100): ' + day0 + ' -> ' + S.state.day);
   t.ok(S.state.globals.get('dayspassed').v === 9 && P.hp === 80 && P.fp === 200 && P.mp === 50, 'DaysPassed counts them and the player wakes restored: ' + J([S.state.globals.get('dayspassed').v, P.hp, P.fp]));
+  w.WgPlayRest.stunted = stuntedWas;
+  t.ok(F.hp === 30 && F.fp === 50 && F.mp === 0, 'another actor restored, but no magicka while Stunted: ' + J([F.hp, F.mp, F.fp]));
+  { // A Stunted player sleeps the sentence through with no magicka back.
+    const R = w.WgPlayRest, was = R.stunted; R.stunted = A => A === P; P.mp = 5; P.hp = 1;
+    for (let i = 0; i < 48; i++) R.recover(P, true);
+    R.stunted = was;
+    t.ok(P.mp === 5 && P.hp === 80, 'a Stunted player\'s sleep gives health, not magicka: ' + J([P.hp, P.mp])); }
   const msg = d.getElementById('wgTalkMsg');
   t.ok(msg && !msg.hidden && /You spent 2 days in prison\./.test(msg.textContent) && T.holds(), 'the message, the world held until OK: ' + (msg && msg.textContent));
   msg.querySelector('#wgTalkOk').onclick();
@@ -223,4 +234,19 @@ module.exports = async (t) => {
   const pk = T.peaks(ch2);
   t.ok(J(pk) === '[16384,8192]', 'a peak per frame: ' + J(pk));
   t.ok(T.level({ peaks: pk, rate: 1152, dur: 2 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 1.5) === 0.25 && T.level({ peaks: null, dur: 1, rate: 1 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 3) === -1, 'the level at a time');
+
+  // ---- the speaker turns to face the player while the window is up, 15 degrees a step; one that is down does not.
+  w.WgAI.turnTo = function (t, at) { const p = S.posOf(t), r = S.rotOf(t), z = Math.atan2(at[0] - p[0], at[1] - p[1]); let e = z - r[2]; e = Math.atan2(Math.sin(e), Math.cos(e));
+    r[2] = Math.abs(e) <= Math.PI / 12 ? z : r[2] + Math.sign(e) * Math.PI / 12; S.place(t, { rot: r }); return Math.abs(e) <= Math.PI / 4; };
+  const fT = S.refByKey('f1'), fA = S.actorOf(fT, true), pp = S.posOf({ player: true }), fp = S.posOf(fT);
+  S.place(fT, { rot: [0, 0, 0] });
+  const fw = { t: fT, A: fA, id: 'fargoth' };
+  T.open = true; T.who = fw;
+  t.ok(T.face(fw) === true, 'the speaker turns');
+  await new Promise(r => setTimeout(r, 30 * 16));
+  const want = Math.atan2(pp[0] - fp[0], pp[1] - fp[1]);
+  t.ok(Math.abs(S.rotOf(fT)[2] - want) < 1e-6 && !T._faceT, 'faces the player and stops: ' + S.rotOf(fT)[2] + ' vs ' + want);
+  fA.down = 1; S.place(fT, { rot: [0, 0, 0] });
+  t.ok(T.face(fw) === false && S.rotOf(fT)[2] === 0, 'one that is down does not turn');
+  fA.down = 0; T.open = false; T.who = null;
 };

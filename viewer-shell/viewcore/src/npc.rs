@@ -21,7 +21,7 @@
 //! - **at the race's size**: its height and weight for the sex;
 //! - **a shield** on the left arm, from the item's own mesh when it names no body parts.
 //!
-//! Not done: weapons (the game shows them only drawn), the head's lip-sync morphs, and
+//! Not done: weapons (the game shows them only drawn), and
 //! werewolves. The page asks for an NPC by the virtual mesh path [`NPC_PREFIX`] + id.
 //!
 //! Copyright (c) 2026 StaticNation, MIT (as the rest of viewcore).
@@ -1014,6 +1014,12 @@ pub fn level_item<'a>(t: &'a NpcTables, id: &'a str, level: i32) -> Option<&'a s
 /// What an NPC is dressed in: the body part for each place, and what it carries.
 struct Kit<'a> {
     chosen: [Option<String>; 27],
+    /// The item that put each place's part there (an armour piece's or garment's id), for the inventory figure's click.
+    by: [Option<String>; 27],
+    /// The ids of the shield, the weapon and the torch below.
+    shield_id: Option<String>,
+    weapon_id: Option<String>,
+    torch_id: Option<String>,
     /// A shield's own mesh, when the shield names no body parts.
     shield: Option<&'a WearDef>,
     weapon: Option<&'a WearDef>,
@@ -1042,7 +1048,10 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
     let mut prio = [0i32; 27];
     // The best item per slot, the best weapon and the first torch.
     let mut best: [Option<&WearDef>; 13] = Default::default();
+    let mut best_id: [Option<String>; 13] = Default::default();
+    let mut by: [Option<String>; 27] = Default::default();
     let (mut weapon, mut torch): (Option<&WearDef>, Option<&WearDef>) = (None, None);
+    let (mut weapon_id, mut torch_id): (Option<String>, Option<String>) = (None, None);
     let on = |id: &str| worn.is_none_or(|w| w.iter().any(|x| x.eq_ignore_ascii_case(id)));
     for (count, item) in &npc.items {
         if *count == 0 {
@@ -1053,20 +1062,24 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
         // Arrows and bolts are not held; a thrown weapon is.
         if w.weapon && w.kind != 12 && w.kind != 13 && on(item) && (worn.is_some() || weapon.map(|c| w.rank > c.rank).unwrap_or(true)) {
             weapon = Some(w);
+            weapon_id = Some(item.to_string());
         }
-        if w.tool && worn.is_some() && npc.id.is_empty() && on(item) {
-            weapon = weapon.or(Some(w));
+        if w.tool && worn.is_some() && npc.id.is_empty() && on(item) && weapon.is_none() {
+            weapon = Some(w);
+            weapon_id = Some(item.to_string());
         }
         // The game takes the FIRST light in inventory order (cs-ghidra/archive/r30.md 5), not the best one, and in the unpatched
         // game a light that cannot be carried too (the Can Carry test is the Morrowind Code Patch's fix 134; cs-ghidra/archive/r33.md).
         if (w.light || w.torch) && torch.is_none() {
             torch = Some(w);
+            torch_id = Some(item.to_string());
         }
         let Some(slot) = slot_of(w) else { continue };
         if worn.is_some() {
             // The pass's own choice: worn or not (it has settled the beast's parts and the pairs that exclude each other).
             if on(item) && (w.armor || w.clothing) {
                 best[slot as usize] = Some(w);
+                best_id[slot as usize] = Some(item.to_string());
             }
             continue;
         }
@@ -1077,11 +1090,13 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
         let cur = &mut best[slot as usize];
         if cur.map(|c| w.rank > c.rank).unwrap_or(true) {
             *cur = Some(w);
+            best_id[slot as usize] = Some(item.to_string());
         }
     }
     // A weapon in both hands, or a bow: the game takes the shield off (cs-ghidra/archive/r37.md 3).
     if weapon.is_some_and(WearDef::two_handed) {
         best[12] = None;
+        best_id[12] = None;
     }
     for (slot, base) in SLOTS {
         let Some(w) = best[slot as usize] else { continue };
@@ -1095,6 +1110,7 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             let Some(id) = shown(prt, id) else { continue };
             prio[prt] = p;
             chosen[prt] = Some(id);
+            by[prt] = best_id[slot as usize].clone();
         }
     }
     // Head and hair, from the record - a vampire's head from the race's vampire part.
@@ -1137,7 +1153,9 @@ fn choose_kit<'a>(t: &'a NpcTables, npc: &'a NpcDef, beast: bool, worn: Option<&
             }
         }
     }
-    Kit { chosen, shield: best[12].filter(|w| w.parts.is_empty()), weapon, torch }
+    let shield = best[12].filter(|w| w.parts.is_empty());
+    let shield_id = shield.and(best_id[12].clone());
+    Kit { chosen, by, shield, shield_id, weapon, weapon_id, torch, torch_id }
 }
 
 /// What a body part becomes in the first person (`setBodyPartForItem` 0x473cb0, cs-ghidra/archive/r62_first_person.md 4): the chest
@@ -1200,6 +1218,8 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     let mut taken: Vec<(String, String)> = Vec::new();
     for (prt, body) in chosen.iter().enumerate() {
         let Some(body) = body else { continue };
+        // The item that put it there, on each part it adds (`DrawPart::item`): the inventory figure's click takes it off.
+        let by = kit.by[prt].clone().unwrap_or_default();
         if body.is_empty() {
             continue;
         }
@@ -1236,6 +1256,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
                 }
                 taken.push(tag);
                 p.morph = None;
+                p.item = by.clone();
                 nif::bind_to_skeleton(&mut p, skel);
                 out.push(p);
             }
@@ -1246,7 +1267,11 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
             }
             taken.push(tag);
             for mut p in parts {
-                p.morph = None;
+                // The head keeps its face morph: its blink and its talk (`MorphAnim::marks`, 18_cellpreview.js `WgBlink`).
+                if prt != 0 {
+                    p.morph = None;
+                }
+                p.item = by.clone();
                 if nif::attach_to_bone(&mut p, skel, bone, bone.starts_with("Left")) {
                     out.push(p);
                 }
@@ -1254,12 +1279,13 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
         }
     }
     // Carried: a mesh of its own on a bone, with its particle systems (a torch's flame).
-    let mut carry = |model: &str, bone: &str, out: &mut Vec<DrawPart>| -> bool {
+    let mut carry = |model: &str, bone: &str, item: &Option<String>, out: &mut Vec<DrawPart>| -> bool {
         let Some(buf) = load(vfs, model) else { return false };
         let Some(parts) = nif::read_parts_skinned(&buf) else { return false };
         let mut any = false;
         for mut p in parts {
             p.morph = None;
+            p.item = item.clone().unwrap_or_default();
             if nif::attach_to_bone(&mut p, skel, bone, false) {
                 out.push(p);
                 any = true;
@@ -1282,7 +1308,7 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
             /* And its light, as OpenMW gives a carried light: the LIGH record's radius
                and colour, at the mesh's AttachLight (its origin when it has none), on the
                hand's bone as the flame is. */
-            if carry(&w.model, BONES[10], &mut out) && w.radius > 0.0 {
+            if carry(&w.model, BONES[10], &kit.torch_id, &mut out) && w.radius > 0.0 {
                 let local = load(vfs, &w.model).and_then(|b| nif::read_for_draw(&b, None)).and_then(|r| r.attach).unwrap_or([0.0; 3]);
                 if let Some(at) = nif::bone_point(skel, BONES[10], local) {
                     light = Some(CarriedLight { at, colour: w.colour.map(|c| c as f32 / 255.0), radius: w.radius });
@@ -1290,18 +1316,18 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
             }
         }
         (_, Some(w)) if chosen[10].is_none() && !w.model.is_empty() => {
-            carry(&w.model, BONES[10], &mut out);
+            carry(&w.model, BONES[10], &kit.shield_id, &mut out);
         }
         _ => {}
     }
     // The weapon: in the hand when drawn; else in its sheath, where the skeleton has one.
     if let Some(w) = kit.weapon.filter(|w| !w.model.is_empty()) {
         if opts.drawn {
-            carry(&w.model, BONES[25], &mut out);
+            carry(&w.model, BONES[25], &kit.weapon_id, &mut out);
         } else if let Some(bone) = sheath_bone(w.kind).filter(|_| !w.tool).filter(|b| skel.bone(b, nif::identity()).is_some()) {
             let scabbard = sheath_of(&w.model);
-            if !carry(&scabbard, bone, &mut out) {
-                carry(&w.model, bone, &mut out);
+            if !carry(&scabbard, bone, &kit.weapon_id, &mut out) {
+                carry(&w.model, bone, &kit.weapon_id, &mut out);
             }
         }
     }
@@ -1413,7 +1439,10 @@ mod tests {
         assert!(opts.first && !npc_request("__npc/player?first").unwrap().1.first, "only after look");
         let npc = def_of(&t, id, &opts).unwrap();
         assert!(is_first(&npc) && person(&t, &npc).first && anim_file(&t, &npc, false) == "base_anim.1st.nif");
-        let c = choose_kit(&t, &npc, false, opts.worn.as_deref(), true).chosen;
+        let kit = choose_kit(&t, &npc, false, opts.worn.as_deref(), true);
+        // Each place an item fills is tagged with the item, for the inventory figure's click; the skin's are not.
+        assert_eq!((kit.by[3].as_deref(), kit.by[7].as_deref(), kit.by[6].as_deref()), (None, Some("gauntlet"), None));
+        let c = kit.chosen;
         let at = |i: usize| c[i].as_deref();
         assert_eq!(at(3), Some("skin_chest.1st"), "the shirt has no first-person chest: the skin's shows");
         assert_eq!((at(6), at(7)), (Some("skin_hand.1st"), Some("glove.1st")));

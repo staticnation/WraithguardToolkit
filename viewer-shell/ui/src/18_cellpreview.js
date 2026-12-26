@@ -3106,11 +3106,22 @@ const WgBlink={
   on:true,
   /** The open eye's pause in seconds: the game's rand() % 300 x 0.01 + 2.0 (`rand`: [0, 1), else Math.random). */
   pause(rand){ return (Math.floor((rand||Math.random)()*32768)%300)*0.01+2.0; },
-  /** A copy of a morph controller with a blink clock of its own. */
-  attach(mo, rand){ return Object.assign({}, mo, {blink:{until:null, from:null, rand:rand||null}}); },
-  /** The controller's time at `secs` (10_preview.js `ctrlTime` asks it for a controller with `blink`). */
+  /** A copy of a morph controller with a blink clock of its own; `key`: the actor's reference, whose voice moves the mouth. */
+  attach(mo, rand, key){ return Object.assign({}, mo, {blink:{until:null, from:null, rand:rand||null, key:key||null}}); },
+  /** The talk morph's level for the actor (95_wg_play_talk.js `lipLevel`: 0..1 while its voice plays, -1 when it is silent). */
+  level(b){ return b.key && typeof WgTalk==='object' && WgTalk.lipLevel? WgTalk.lipLevel(b.key) : -1; },
+  /** The controller's time at `secs` (10_preview.js `ctrlTime` asks it for a controller with `blink`). The head mesh's own
+   *  "Blink Start/Stop" and "Talk Start/Stop" text keys mark the two windows (`face`, from the engine; the controller's start
+   *  and stop when the file has none). While the voice's level is above 0 the clock is (Talk Stop - Talk Start) x the level
+   *  and no blink starts: one due waits 0.1 s at a time (`animateLipsync` 0x470780, cs-ghidra/animation_and_nif.md 11). */
   time(c, secs){
-    const b=c.blink, start=+c.start||0, stop=+c.stop||0, f=c.freq==null? 1 : +c.freq;
+    const b=c.blink, fc=c.face||null, num=(v, d)=>Number.isFinite(v)? v : d, f=c.freq==null? 1 : +c.freq;
+    const start=fc? num(fc[0], +c.start||0) : +c.start||0, stop=fc? num(fc[1], +c.stop||0) : +c.stop||0;
+    const lv=this.level(b);
+    if(lv>0 && fc && Number.isFinite(fc[2]) && Number.isFinite(fc[3])){
+      b.from=null; if(b.until==null || b.until<secs+0.1) b.until=secs+0.1;
+      return (fc[3]-fc[2])*Math.min(1, lv);
+    }
     if(b.until==null) b.until=secs+this.pause(b.rand);
     if(b.from==null){
       if(secs<b.until) return start;
@@ -3234,11 +3245,11 @@ const WgAnimPool={
     return out;
   },
   /** A part with links of its own over the shared geometry (as `phasedPart` gives a herd's bin its clock). */
-  ownPart(part, npc){
+  ownPart(part, npc, key){
     const q=Object.create(part);
     if(part.morph) q._gpu=null;
     // An NPC's face morph on the game's blink clock (`WgBlink`), its own for each actor.
-    if(part.morph && npc && WgBlink.on) q.morph=WgBlink.attach(part.morph);
+    if(part.morph && npc && WgBlink.on) q.morph=WgBlink.attach(part.morph, null, key);
     q._skinAt=undefined; q._skinPos=null; q._skinNrm=null; q._skinTex=null; q._skinGpu=false; q._phased=null; q._blend=null;
     q._animShift=0; q._animSpeed=1;
     const copy=x=>Object.assign({}, x);
@@ -3267,7 +3278,7 @@ const WgAnimPool={
       // A group the pool does not have plays on from its built mesh; the actor is adopted at its next change.
       if(spec && !this.covers(L.base, spec)) return false;
       ++L.ask;   // a build still on its way for this actor is not wanted any more
-      const old=L.batches, npc=String(L.base).startsWith(NPC_MESH_PREFIX), add=liveBatches(L, info.parts.map(p=>this.ownPart(p, npc)));
+      const old=L.batches, npc=String(L.base).startsWith(NPC_MESH_PREFIX), add=liveBatches(L, info.parts.map(p=>this.ownPart(p, npc, key)));
       if((spec||null)!==(was||null) && typeof WgAnimBlend==='object'){
         WgAnimBlend.begin(old, add, was, spec||null, L.base, (App.R && App.R._uvSecs)||0);
         WgAnimBlend.load([L.base]);

@@ -183,6 +183,24 @@ const WgTalk={
   },
   /** A menu is up: the keys held for walking are let go (their release is not seen while it is). */
   halt(){ const R=typeof App==='object' && App.R; if(R && R.fly) R.fly.keys={}; },
+  /** The speaker turns to the player while the window is up, at the AI's own pace (`WgAI.turnTo`: 15 degrees a step, a
+   *  step each 30 ms, for at most a second), though the world is held. Not one that is down, dead or paralyzed. Play's
+   *  guess until read (TODO.md): the game turns a speaker spoken to as its AI turns one to greet; the camera stays. */
+  face(who){
+    const A=who && who.A, W=typeof WgAI==='object' && WgAI.turnTo? WgAI : null, S=typeof WgScripts==='object'? WgScripts : null;
+    if(this._faceT){ clearInterval(this._faceT); this._faceT=0; }
+    if(!A || !W || !S || !who.t || A.dead || A.out || +A.down>0 || (typeof WgMagic==='object' && WgMagic.mag && WgMagic.mag(A, 'paralyze')>0)) return false;
+    let n=0;
+    const step=()=>{
+      const r0=S.rotOf(who.t)[2];
+      W.turnTo(who.t, S.posOf({player:true}));
+      const done=!this.open || this.who!==who || S.rotOf(who.t)[2]===r0 || ++n>=33;
+      if(done && this._faceT){ clearInterval(this._faceT); this._faceT=0; }
+      return done;
+    };
+    if(!step() && this.open && typeof setInterval==='function') this._faceT=setInterval(step, 30);
+    return true;
+  },
   word(id, dflt){ const v=this.gm[id]; return v!=null && String(v).trim()? String(v) : dflt; },
 
   /* ---- the speaker ------------------------------------------------------------------------ */
@@ -240,6 +258,7 @@ const WgTalk={
     this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
     this.open=true;
     this.halt();
+    this.face(who);
     this.draw();
     try{
       // Its record's disposition first, so the greeting's conditions and a result's ModDisposition start from it.
@@ -559,10 +578,18 @@ const WgTalk={
         for(let i=0; i<plan.days*24; i++) h=WgPlayRest.passHour(S.state, h);
         WgPlayRest.setClock(h);
       }
-      // The player sleeps the sentence through (a day or more of recovery fills all three).
-      if(P && P.max){ P.hp=P.max[0]; P.mp=P.max[1]; P.fp=P.max[2]; }
-      // Other actors' health, magicka and fatigue back (r52 7.3; Stunted Magicka is not read here).
-      for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.max){ A.hp=A.max[0]; A.mp=A.max[1]; A.fp=A.max[2]; }
+      // The player sleeps the sentence through: days x 24 of its sleeping recovery (`restRecoverStats` 0x52b610 from
+      // `crimePrisonTime` 0x56a620, cs-ghidra/crime_and_stealth.md 9.3), so Stunted Magicka gives it no magicka back.
+      const R=typeof WgPlayRest==='object' && WgPlayRest.recover? WgPlayRest : null;
+      if(P && P.max){
+        if(R) for(let i=0; i<plan.days*24; i++) R.recover(P, true);
+        else{ P.hp=P.max[0]; P.mp=P.max[1]; P.fp=P.max[2]; }
+      }
+      // Other actors' health, magicka (not if Stunted) and fatigue back (r52 7.3, cs-ghidra/crime_and_stealth.md 9.3).
+      for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.max){
+        A.hp=A.max[0]; A.fp=A.max[2];
+        if(!(R && R.stunted && R.stunted(A))) A.mp=A.max[1];
+      }
       if(S.drawState) S.drawState();
     }
     // The stolen goods go to the prison's chest (`crimePrisonTime` 0x56a620).
@@ -699,8 +726,8 @@ const WgTalk={
     const f=Math.floor(secs*lip.rate/1152);
     return f<lip.peaks.length? Math.max(0, Math.min(1, lip.peaks[f]/32768)) : -1;
   },
-  /** The voice's level table, for the actor's head (kept by ref key; the renderer does not read it yet: the head's talk keys are
-   *  not sent). */
+  /** The voice's level table, for the actor's head (kept by ref key): the head's talk morph follows it (18_cellpreview.js
+   *  `WgBlink`, on the head mesh's Talk Start and Talk Stop text keys). */
   async lipLoad(A, file){
     if(typeof WgSound!=='object' || !WgSound.playable || !A) return null;
     try{
@@ -773,7 +800,14 @@ const WgTalk={
     return out.map(s=>({id:s, label:this.word(words[s], s)}));
   },
   /** Whether a service has its window (95_wg_play_services.js). */
-  hasService(id){ return typeof WgPlaySvc==='object' && WgPlaySvc.has(id); },
+  hasService(id){ return id==='Companion Share'? typeof WgMenus==='object' && !!WgMenus.share : typeof WgPlaySvc==='object' && WgPlaySvc.has(id); },
+  /** Companion Share: the dialogue closes and the companion's things open as a container (95_wg_play_menus.js `share`).
+   *  Play's guess that the dialogue closes first (TODO.md). */
+  async companionShare(){
+    const w=this.who; if(!w || !w.A || typeof WgMenus!=='object' || !WgMenus.share) return false;
+    this.close();
+    return WgMenus.share(w.t, w.name);
+  },
   draw(){
     if(typeof document!=='object') return;
     this.styles();
@@ -816,7 +850,7 @@ const WgTalk={
     txt.scrollTop=txt.scrollHeight;
     el.querySelectorAll('[data-tt]').forEach(a=>a.onclick=()=>this.topic(a.dataset.tt));
     el.querySelectorAll('[data-tc]').forEach(a=>a.onclick=()=>this.choose(+a.dataset.tc, +a.dataset.ti));
-    el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(this.hasService(a.dataset.ts)) WgPlaySvc.show(a.dataset.ts); else if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
+    el.querySelectorAll('[data-ts]').forEach(a=>a.onclick=()=>{ if(a.dataset.ts==='Companion Share' && this.hasService(a.dataset.ts)) this.companionShare(); else if(this.hasService(a.dataset.ts)) WgPlaySvc.show(a.dataset.ts); else if(typeof WgPlay==='object') WgPlay.say(a.textContent+' comes in a later phase of Play'); });
     el.querySelector('#wgTalkBye').onclick=()=>this.goodbye();
     el.querySelector('#wgTalkAll').onchange=e=>{ try{ localStorage.setItem('wgTalkAllTopics', e.target.checked? '1' : '0'); }catch(_){} this.draw(); };
   },

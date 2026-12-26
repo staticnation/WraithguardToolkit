@@ -418,6 +418,9 @@ const WgMenus={
 #wgMenus,.wg-dlg-back{position:absolute;inset:0;z-index:310}
 :is(#wgMenus,.wg-dlg-back):is(body>*){position:fixed;top:var(--top-h,40px)}
 #wgMenus[hidden],.wg-dlg-back[hidden]{display:none}
+#wgMenus.pin-only,#wgMenus.pin-only *{pointer-events:none}
+.wg-pin{position:absolute;right:4px;top:2px;z-index:2;font:inherit;font-size:11px;line-height:1;padding:1px 4px;background:transparent;color:inherit;border:1px solid currentColor;opacity:.55;cursor:pointer}
+.wg-pin.on{opacity:1}
 .wg-dlg-back{display:flex;align-items:center;justify-content:center;gap:8px;z-index:320}
 .wg-win{user-select:none;-webkit-user-select:none;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:var(--gm-background,#000);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
@@ -589,7 +592,27 @@ const WgMenus={
     const cv=wgEl('canvas', {'data-el':'MenuInventory_CharacterImage', role:'img', 'aria-label':A.name||'', style:'flex:1;min-height:0;display:block'}), path=this.figurePath(A);
     if(path && typeof App==='object' && App.R && App.R.thumbBegin && typeof loadMeshes==='function') this.figureMesh(path);
     cv._draw=()=>this.drawFigure(cv);
+    // A click on what the figure wears takes it off (`ui_MenuInventory_clickCharacterImage` 0x5cb740, r63_paper_doll 7).
+    cv.addEventListener('click', e=>{ if(this.figureClick(cv, e.clientX, e.clientY)) e.preventDefault(); });
     return cv;
+  },
+  /** The item worn under a point of the figure's canvas (client coordinates), or null: the engine tags each part the figure
+   *  wears with its item (`npc::assemble`, `DrawPart::item`), and the renderer finds the part drawn nearest there
+   *  (06_gl.js `thumbPick`, the same framing as `drawFigure`'s). */
+  figureItemAt(cv, x, y){
+    const f=this._figure; if(!f || f.R!==App.R || !f.R.thumbPick || !cv.getBoundingClientRect) return null;
+    const r=cv.getBoundingClientRect(), H=cv.height|0, w=cv.width|0; if(!(r.width>0 && r.height>0 && H>16)) return null;
+    const px=(x-r.left)*w/r.width+((H-w)>>1), py=(y-r.top)*H/r.height;
+    const part=f.R.thumbPick(f.h, Math.PI/2, H, {el:0}, f.parts, px, py);
+    return part && part.item? String(part.item).toLowerCase() : null;
+  },
+  /** A click on the figure: the worn item there comes off. The game puts it on the cursor too, with its Down sound; here it
+   *  goes back into the pack (TODO.md "Inventory figure"). */
+  figureClick(cv, x, y){
+    const id=this.figureItemAt(cv, x, y), A=this.player(); if(!id || !A || !A.equipped || !A.equipped.has(id)) return false;
+    if(!this.unequip(id)) return false;
+    this.draw();
+    return true;
   },
   async figureMesh(path){
     const R=App.R, F=this._figure;
@@ -602,7 +625,7 @@ const WgMenus={
     const h=m && !m.err && m.parts && m.parts.length? R.thumbBegin(m.parts) : null; if(!h) return;
     this.dropFigure();
     Object.assign(h, this.figureFrame(m.parts));
-    this._figure={h, R, path};
+    this._figure={h, R, path, parts:m.parts};
     const live=this._el && this._el.querySelector('[data-el="MenuInventory_CharacterImage"]'); if(live && live._draw) live._draw();
   },
   /** What the figure's picture holds ({c, rz, rxy}): all of the parts as they are drawn, in a box half as wide as it is tall. */
@@ -972,6 +995,18 @@ const WgMenus={
     this.drawContainer();
     return true;
   },
+  /** Companion Share (the dialogue's service when the speaker's script has `companion` above 0,
+   *  cs-ghidra/dialogue_and_journal.md 6; its window cs-ghidra/ui_menus_and_video.md 8.1): the companion's things as a
+   *  container, nothing a theft, with the companion's weight bar and the profit, the value of what you took less what you
+   *  gave. Play's guesses until read (TODO.md): the profit's sum, and that what the companion wears is offered. */
+  async share(t, name){
+    const S=WgScripts, C=t && S.actorOf(t, true); if(!C) return false;
+    await this.load();
+    if(!C.items) C.items=new Map();
+    this._cont={C, name:name||this.nameOf(t.id||C.id, ''), body:false, owner:'', o:{key:t.key, refKey:t.key, id:t.id}, worth:0, share:true, profit:0};
+    this.drawContainer();
+    return true;
+  },
   rand(){ return Math.random(); },
   /** One roll of a leveled list (`levi` items, `levc` creatures) for a player of `level`: none by its chance; of the
    *  entries up to the level only the highest, unless the list takes all (LEVI flag 2, LEVC flag 1). An id that is no
@@ -1015,6 +1050,7 @@ const WgMenus={
     // Theft from a container is one crime of the whole worth, seen or not as the menu closes (`game_checkForTheftWitnesses`
     // 0x5b7c50); each thing is marked at once.
     if(take && c.owner){ this.stole(to_id, c.o||{}, c.owner); c.worth=(c.worth||0)+(+this.item(id).v||0)*count; }
+    if(c.share) c.profit+=(take? 1 : -1)*(+this.item(id).v||0)*count;
     this.applyGear(A);
     return true;
   },
@@ -1042,7 +1078,9 @@ const WgMenus={
     const mine=this.win('MenuInventory', this.readied(A), size, {fill:true}), its=this.win('MenuContents', c.name, size, {fill:true});
     wgSet(mine.body, wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_EncumbranceBar', A), wgEl('span', null, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
       pane(A.items, false, 'MenuInventory_scrollpane'));
-    wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, pane(c.C.items, true, 'MenuContents_scrollpane'),
+    const share=c.share? wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_CompanionEncumbrance', c.C),
+      wgEl('span', {'data-el':'MenuContents_Profit'}, W('sProfitValue', 'Profit')+': '+Math.round(c.profit||0))) : null;
+    wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, share, pane(c.C.items, true, 'MenuContents_scrollpane'),
       wgEl('div', {class:'gm-end'}, rid, c.pick? null : all, close));
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
     const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
@@ -1054,8 +1092,9 @@ const WgMenus={
   _dragEnd:-Infinity,   // when the last drag ended: the click after it is not a click
   justDragged(){ return performance.now()-this._dragEnd<300; },
   /** A tile made draggable: a press that moves 6 px picks `it` up (`from` the player's pack or the open container); let go
-   *  over the other pane, the figure or the world, it goes there (`letGo`). A press that does not move stays a click. */
-  draggable(c, it, from){
+   *  over the other pane, the figure or the world, it goes there (`letGo`). A press that does not move stays a click.
+   *  `drop(el, shift)`: another window's own rule for where it is let go (the barter window's panes), in place of `letGo`. */
+  draggable(c, it, from, drop){
     c.addEventListener('pointerdown', e=>{
       if(e.button!==0 || e.ctrlKey) return;
       const x0=e.clientX, y0=e.clientY;
@@ -1067,6 +1106,7 @@ const WgMenus={
         window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true);
         if(!this._drag) return;
         const under=document.elementFromPoint? document.elementFromPoint(ev.clientX, ev.clientY) : null;
+        if(drop){ const d=this._drag; this._drag=null; this._dragEnd=performance.now(); if(d && d.ghost) d.ghost.remove(); drop(under, ev.shiftKey); return; }
         this.letGo(this.targetOf(under), ev.shiftKey);
       };
       window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
@@ -1277,6 +1317,14 @@ const WgMenus={
     el.addEventListener('pointerdown', ()=>this.toFront(key, el), true);
     const title=el.querySelector('.mt');
     title.dataset.move='1';
+    // The pin: the window stays up outside Menu Mode.
+    if(!box && this.WINDOWS.some(([w])=>w===key)){
+      const on=this.pinned().has(key), b=wgEl('button', {class:'wg-pin'+(on? ' on' : ''), 'data-pin':key, title:on? 'Pinned: stays up outside Menu Mode' : 'Pin: keep it up outside Menu Mode', 'aria-pressed':on? 'true' : 'false'}, on? 'Pinned' : 'Pin');
+      b.addEventListener('pointerdown', e=>e.stopPropagation());
+      b.onclick=e=>{ e.stopPropagation(); this.pin(key); this.draw(); };
+      el.style.position=el.style.position||'absolute';
+      el.appendChild(b);
+    }
     title.addEventListener('pointerdown', e=>drag(e, ''));
     title.addEventListener('dblclick', ()=>{ delete this.rects()[key]; this.keepRects(); this.place(live(), first); const on=live(); if(on._sized) on._sized(); });
     return el;
@@ -1303,9 +1351,32 @@ const WgMenus={
     if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>requestAnimationFrame(seen)); else seen();
     return true;
   },
+  /* ---- pinned windows ([MenuStates]' docked 0, cs-ghidra/archive/r58_menus.md 2): shown outside Menu Mode too ---- */
+
+  /** The windows pinned (by key: 'stats', 'map', 'inventory', 'magic'), kept in the browser. */
+  pinned(){
+    if(!this._pins){ let l=[]; try{ l=JSON.parse(localStorage.getItem('wgPlayPinned')||'[]'); }catch(_){} this._pins=new Set((Array.isArray(l)? l : []).filter(k=>this.WINDOWS.some(([w])=>w===k))); }
+    return this._pins;
+  },
+  /** A window pinned or let go; true when it is now pinned. */
+  pin(key, on){
+    const s=this.pinned(); if(on==null) on=!s.has(key);
+    if(on) s.add(key); else s.delete(key);
+    try{ localStorage.setItem('wgPlayPinned', JSON.stringify([...s])); }catch(_){}
+    if(!this.open) this.draw();
+    return on;
+  },
+  /** Outside Menu Mode the pinned windows are drawn again once a second (Play's tick), as what they show changes. */
+  pinTick(){
+    if(this.open || !this.pinned().size || !(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started)) return;
+    const now=performance.now(); if(now-(this._pinAt||0)<1000) return;
+    this._pinAt=now; this.draw();
+  },
   close(){
     this.open=false; this.hideTip(); this._figureAsk=''; this.dropFigure();
     if(this._el) this._el.hidden=true;
+    // The pinned ones stay up, and take no clicks until Menu Mode is back (Play's choice; the game's are the same windows).
+    if(this.pinned().size && !this._ending) this.draw();
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgPlaySvc==='object' && WgPlaySvc.toolId) WgPlaySvc.hide();
   },
@@ -1315,15 +1386,17 @@ const WgMenus={
   tooSoon(e){ return this.open && !!e && e.timeStamp<this._seenAt+250; },
   toggle(){ if(this.blocked()) return Promise.resolve(this.open); if(this.open){ this.close(); return Promise.resolve(false); } return this.show(); },
   draw(){
-    if(!this.open) return;
+    const pins=this.open? null : this.pinned();
+    if(!this.open && (!pins.size || this._ending || !(typeof WgPlay==='object' && WgPlay.on) || this.blocked() || (typeof WgTalk==='object' && WgTalk.open))){ if(!this.open && this._el) this._el.hidden=true; return; }
     let root=this._el;
     if(!root){ root=this._el=wgEl('div', {id:'wgMenus'}); this.view().appendChild(root); }
     root.hidden=false;
+    root.classList.toggle('pin-only', !this.open);
     // Each pane's scroll kept over a redraw.
     const panes=()=>[...root.querySelectorAll('.wg-win')].flatMap(w=>[...w.querySelectorAll('.body, [data-keep]')].map((p, i)=>[w.dataset.el+' '+i, p]));
     const at=new Map(panes().map(([k, p])=>[k, [p.scrollLeft, p.scrollTop]]));
     // A window a Lua mod draws itself is left to it (95_wg_play_lua.js).
-    const wins=this.WINDOWS.filter(([k])=>this.allowed[k] && !(typeof WgPlayLua==='object' && WgPlayLua.covers(k))).map(([k, first])=>this.movable(k, this[k](), first));
+    const wins=this.WINDOWS.filter(([k])=>this.allowed[k] && (!pins || pins.has(k)) && !(typeof WgPlayLua==='object' && WgPlayLua.covers(k))).map(([k, first])=>this.movable(k, this[k](), first));
     wgSet(root, wins);
     for(const [k, p] of panes()){ const t=at.get(k); if(t){ p.scrollLeft=t[0]; p.scrollTop=t[1]; } }
     for(const w of wins) if(w._sized) w._sized();
@@ -1365,7 +1438,8 @@ const WgMenus={
     if(this._cm) window.removeEventListener('contextmenu', this._cm, true);
     if(this._key) window.removeEventListener('keydown', this._key, true);
     this._md=this._cm=this._key=null;
-    this.close();
+    this._ending=true;
+    try{ this.close(); }finally{ this._ending=false; }
     if(typeof WgPlayRest==='object') WgPlayRest.end();
     if(this._cont) this.closeContainer();   // what was taken is still filed
     this._msg=null; this.undialog();

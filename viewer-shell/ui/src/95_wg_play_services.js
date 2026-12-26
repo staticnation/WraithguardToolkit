@@ -460,8 +460,26 @@ const WgPlaySvc={
     const el=M? M.tile('MenuBarter_Thing', it, attrs, P, ()=>['Price: '+this.price(this.stackWorth(side, key, n), side==='buy'), 'Click moves one, Shift+click all'])
       : wgEl('div', Object.assign({class:'wg-cell'}, attrs), it.name+(n>1? ' ('+n+')' : ''));
     if(table) el.classList.add('deal'); else if(!open) el.classList.add('off');
-    el.onclick=e=>{ if(M) M.hideTip(); this.pick(side, key, (table? -1 : 1)*(e && e.shiftKey? 1e9 : 1)); };
+    el.onclick=e=>{ if(M && M.justDragged && M.justDragged()) return; if(M) M.hideTip(); this.pick(side, key, (table? -1 : 1)*(e && e.shiftKey? 1e9 : 1)); };
+    // Dragged to the other pane: onto the table, or off it, a stack asking how many (`askCount`) unless Shift is held.
+    if(M && M.draggable && (table || open)) M.draggable(el, it, 'barter', (under, all)=>this.dropTile(side, key, n, table, under, all, it));
     return el;
+  },
+  /** Which barter pane an element lies in: 'mine' the player's, 'theirs' the merchant's, else null. */
+  paneOf(el){
+    if(!el || !el.closest) return null;
+    if(el.closest('[data-el=MenuBarter_scrollpane]')) return 'theirs';
+    if(el.closest('[data-el=MenuInventory_scrollpane]')) return 'mine';
+    return null;
+  },
+  /** A barter tile let go over `under`: into the other pane it goes on the table (or back off it), `n` of it at most. */
+  async dropTile(side, key, n, table, under, all, it){
+    const at=(side==='sell')!==!!table? 'mine' : 'theirs', to=this.paneOf(under);
+    if(!to || to===at) return false;
+    const M=typeof WgMenus==='object'? WgMenus : null;
+    const k=n>1 && !all && M && M.askCount? await M.askCount(Object.assign({}, it, {count:n}), table? this.word('sTake', 'Take') : this.word('sOffer', 'Offer')) : n;
+    if(!(k>0)) return false;
+    return this.pick(side, key, (table? -1 : 1)*k);
   },
   /** The two windows: the player's goods at the left, the merchant's at the right with what the trade comes to. What is
    *  on the table stands in the other one's pane until the offer is taken. */

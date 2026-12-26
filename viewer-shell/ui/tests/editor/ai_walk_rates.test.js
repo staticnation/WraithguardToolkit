@@ -204,20 +204,21 @@ module.exports = async (t) => {
       log.push({ pace: A._pace, settle: A._settle, x: A.t.p[0], done });
       if (done) break;
     }
-    return { A, log, speed, near, dt };
+    // A walk to a point ends by the game's arrival, 64 units short (`WgAI.arrived`, cs-ghidra/animation_and_nif.md 9.4).
+    return { A, log, speed, near, reach: Math.max(near, 64), dt };
   };
   {
     const r = walk(true), ease = B.EASE.sineOut;
     t.ok(Math.abs(r.log[7].pace / r.speed - ease(8 / 60 / 0.25)) < 0.02, 'blending: after 8 frames the pace is the blend\'s sineOut of the time gone (' + (r.log[7].pace / r.speed).toFixed(3) + ' against ' + ease(8 / 60 / 0.25).toFixed(3) + ', not the plain ramp\'s 0.667)');
     t.ok(r.log[20].pace === r.speed, 'and the full pace once the blend is over');
     const at = r.log.findIndex(l => l.settle);
-    const left = 600 - r.near - r.log[at].x;
-    t.ok(at > 0 && left <= 0.5 * r.speed * 0.25 + 1 && left > 0.5 * r.speed * 0.25 - 2 * r.speed * r.dt - 1, 'it begins to come to rest ' + left.toFixed(1) + ' units (about half the pace times the blend) before the point, less its arrival distance');
+    const left = 600 - r.reach - r.log[at].x;
+    t.ok(at > 0 && left <= 0.5 * r.speed * 0.25 + 1 && left > 0.7 * 0.5 * r.speed * 0.25 - 2 * r.speed * r.dt - 1, 'it begins to come to rest ' + left.toFixed(1) + ' units (about half the pace times the blend) before the point, less its arrival distance');
     const after = r.log.slice(at);
     t.ok(after.every((l, i) => i === 0 || l.pace <= after[i - 1].pace + 1e-9), 'its pace only falls from there');
     const secs = (r.log.length - at) * r.dt;
     t.ok(r.log[r.log.length - 1].done && secs > 0.12 && secs < 0.4, 'and it arrives within about the blend\'s length: ' + secs.toFixed(2) + ' s');
-    t.ok(600 - r.log[r.log.length - 1].x <= r.near + 1e-6 && r.A._pace === 0 && !r.A._settle, 'at the point, at rest, and no longer settling');
+    t.ok(600 - r.log[r.log.length - 1].x <= r.reach + 1e-6 && r.A._pace === 0 && !r.A._settle, 'at the point, at rest, and no longer settling');
   }
   {
     // The speed scale slows the step itself, not the pace the rate is made from: 0.7 of it from 320 units out.

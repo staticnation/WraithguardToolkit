@@ -66,11 +66,31 @@ const NO_DURATION: [&str; 13] = [
     "CureCorprus", "CurePoison", "CureParalyzation", "Vampirism",
 ];
 
-/// An effect's bits: the load order's MGEF record when `lookup` has it, else the Construction Set's own table
-/// (the lists above and `NOT_CONSTANT`). Without the records the touch and target bits are not known (the table's
-/// are not read out), so every effect counts as castable by touch and at a target, and only Chameleon, the one
-/// effect the game's own MGEF records give 0x2000, is capped.
+/// An effect's number (0-142) by the name a record has it by (`sEffect` + the name, as the game's settings), or
+/// `None` for a name the game does not have.
+fn effect_id(name: &str) -> Option<i32> {
+    let name = name.replace(' ', "");
+    let is = |id: &&[u8]| id.strip_prefix(b"sEffect").is_some_and(|n| n.eq_ignore_ascii_case(name.as_bytes()));
+    crate::mwscript::data::EFFECT_IDS.iter().position(is).and_then(|i| i32::try_from(i).ok())
+}
+
+/// An effect's bits. The Construction Set takes them from its own table in memory (0x673a60), not from the file's
+/// MGEF record, whose flags are only spellmaking, enchanting and the dark light (`cs-ghidra/records_and_files.md`
+/// 10.1, `ordercore::effects`): so the table by the effect's number answers (0x8 no magnitude, 0x4 no duration,
+/// 0x40, 0x80 and 0x100 cast on Self, Touch and Target, 0x2000 capped at 100). Only a name the game has no number for
+/// goes to the load order's MGEF record (`lookup`), else the lists above and `NOT_CONSTANT`, castable by touch and at
+/// a target, and capped only as Chameleon.
 fn effect_bits(name: &str, lookup: Option<EffectLookup>) -> EffectBits {
+    if let Some(f) = effect_id(name).map(ordercore::effects::flags).filter(|f| *f != 0) {
+        return EffectBits {
+            no_magnitude: f & 0x8 != 0,
+            no_duration: f & 0x4 != 0,
+            cast_self: f & 0x40 != 0,
+            cast_touch: f & 0x80 != 0,
+            cast_target: f & 0x100 != 0,
+            capped: f & 0x2000 != 0,
+        };
+    }
     lookup.and_then(|f| f(name)).unwrap_or(EffectBits {
         no_magnitude: NO_MAGNITUDE.contains(&name),
         no_duration: NO_DURATION.contains(&name),
@@ -2444,11 +2464,14 @@ mod world_tests {
     #[test]
     fn a_spells_range_must_be_one_the_effect_allows_and_a_capped_effect_stops_at_100() {
         let mgef = |id: &str, flags: &str| json!({"type": "MagicEffect", "effect_id": id, "data": {"flags": flags}});
+        // The records' flags say otherwise for Chameleon and Sanctuary: the Construction Set's table answers
+        // (cs-ghidra/records_and_files.md 10.1), where Mark is Self only and Detect Animal too.
         let base = vec![
             mgef("FireDamage", "CAN_CAST_SELF | CAN_CAST_TOUCH | CAN_CAST_TARGET"),
             mgef("Chameleon", "CAN_CAST_SELF | UNKNOWN_CHAMELEON"),
             mgef("Charm", "CAN_CAST_TOUCH | CAN_CAST_TARGET"),
             mgef("Sanctuary", "CAN_CAST_SELF | CAN_CAST_TOUCH"),
+            mgef("Mark", "CAN_CAST_SELF | CAN_CAST_TOUCH | CAN_CAST_TARGET"),
         ];
         let ed = Editor::new(plugin_session(vec![("Base.esm", vec![], base)]).0, PatchQueue::new(), None);
         let bits = ed.effect_bits_of_order();
@@ -2456,13 +2479,14 @@ mod world_tests {
         let found = |spell: &Value| messages(&record_checks("SPEL", "s", "Spell", spell, None, None, Some(&lookup)));
         // Allowed ranges: nothing. Charm on Self, Chameleon on Touch, Sanctuary at a Target: each changed.
         assert!(found(&spell_of("Spell", vec![fx("FireDamage", "OnSelf", 5, 5, 1), fx("FireDamage", "OnTouch", 5, 5, 1), fx("FireDamage", "OnTarget", 5, 5, 1), fx("Charm", "OnTouch", 5, 5, 1), fx("Charm", "OnTarget", 5, 5, 1)])).is_empty());
-        let said = found(&spell_of("Spell", vec![fx("Charm", "OnSelf", 5, 5, 1), fx("Chameleon", "OnTouch", 5, 5, 1), fx("Sanctuary", "OnTarget", 5, 5, 1)]));
+        assert!(found(&spell_of("Spell", vec![fx("Chameleon", "OnTouch", 5, 5, 1), fx("Sanctuary", "OnTarget", 5, 5, 1)])).is_empty());
+        let said = found(&spell_of("Spell", vec![fx("Charm", "OnSelf", 5, 5, 1), fx("Mark", "OnTouch", 1, 1, 1), fx("DetectAnimal", "OnTarget", 5, 5, 1)]));
         assert_eq!(
             said,
             vec![
                 "Charm cannot be cast on Self: the Construction Set changes the range when it loads the plugin".to_string(),
-                "Chameleon cannot be cast by Touch: the Construction Set changes the range when it loads the plugin".to_string(),
-                "Sanctuary cannot be cast at a Target: the Construction Set changes the range when it loads the plugin".to_string(),
+                "Mark cannot be cast by Touch: the Construction Set changes the range when it loads the plugin".to_string(),
+                "DetectAnimal cannot be cast at a Target: the Construction Set changes the range when it loads the plugin".to_string(),
             ]
         );
         // The same on a power; an ability's range is Self whatever the effect allows (so one warning, not two).
@@ -2482,7 +2506,7 @@ mod world_tests {
     }
 
     #[test]
-    fn the_effect_flags_come_from_the_load_orders_mgef_records_when_it_has_them() {
+    fn the_effect_flags_come_from_the_construction_sets_table_not_the_mgef_records() {
         let mgef = |id: &str, flags: &str| json!({"type": "MagicEffect", "effect_id": id, "data": {"flags": flags}});
         let base = vec![
             mgef("Jump", "NO_MAGNITUDE | NO_DURATION | CAN_CAST_SELF"),
@@ -2493,18 +2517,20 @@ mod world_tests {
         let ed = Editor::new(plugin_session(vec![("Base.esm", vec![], base)]).0, PatchQueue::new(), None);
         let bits = ed.effect_bits_of_order();
         let lookup = |n: &str| bits.get(n).copied();
-        // Jump is no magnitude and no duration here, though the table has it as neither; Charm is castable on self here.
+        // The Construction Set forces by its own table in memory (0x673a60), not the file's MGEF flags
+        // (cs-ghidra/records_and_files.md 10.1): Jump keeps its magnitude and duration though the record says neither,
+        // and Recall's duration is forced though the record leaves it.
         let potion = json!({"name": "P", "effects": [fx("Jump", "OnSelf", 2, 2, 20), fx("Recall", "OnSelf", 1, 1, 5)]});
         let found = messages(&record_checks("ALCH", "p", "Alchemy", &potion, None, None, Some(&lookup)));
-        assert_eq!(found.len(), 2, "{found:?}");
-        assert!(found[0].starts_with("Jump has no magnitude") && found[1].starts_with("Jump has no duration"), "{found:?}");
-        // Constant: Charm is on the old list but the MGEF says it can be cast on self; FortifyHealth is not castable on self per the MGEF.
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("Recall has no duration"), "{found:?}");
+        // Constant: Charm cannot be one whatever its record says; FortifyHealth and Shield can, whatever FortifyHealth's says.
         let ench = json!({"data": {"enchant_type": "ConstantEffect"}, "effects": [fx("Charm", "OnSelf", 1, 1, 1), fx("FortifyHealth", "OnSelf", 1, 1, 1), fx("Shield", "OnSelf", 1, 1, 1)]});
-        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, Some(&lookup)));
-        assert_eq!(found, vec!["FortifyHealth cannot be a constant effect: the Construction Set removes it on load (\"Enchanting 'e' effect 1 has invalid forced Self range.\")".to_string()]);
-        // Without the records, the old list answers.
-        let found = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None));
-        assert!(found[0].starts_with("Charm cannot be a constant effect"), "{found:?}");
+        let with = messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, Some(&lookup)));
+        assert_eq!(with.len(), 1, "{with:?}");
+        assert!(with[0].starts_with("Charm cannot be a constant effect"), "{with:?}");
+        // The same without the records.
+        assert_eq!(messages(&record_checks("ENCH", "e", "Enchanting", &ench, None, None, None)), with);
     }
 
     #[test]

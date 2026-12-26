@@ -178,6 +178,10 @@ const WgPad={
   },
 
   apply(p,dt){
+    // Play in the world (95_wg_play.js `padOwns`): the pad is the game's joystick, by the game's joystick bindings.
+    const P=typeof WgPlay==='object'? WgPlay : null;
+    if(P && P.padOwns && P.padOwns()){ this.edges(p); this._inPlay=true; P.pad(p,dt,this.LOOK); return; }
+    if(this._inPlay){ this._inPlay=false; if(P && P.padRelease) P.padRelease(); }
     const down=this.edges(p);
     // A menu, a dialog or a panel with the focus in it: the pad is its keyboard first.
     this.nav(p,down);

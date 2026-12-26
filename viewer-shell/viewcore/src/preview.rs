@@ -451,7 +451,7 @@ pub fn mesh_bytes_all(
        NoSorter shape with mode 0, for its tree order alone (the game draws it at once where the
        walk reaches it: cs-ghidra/archive/r37.md 4); four bytes of zero on nearly every mesh. Appended
        after the billboards, so a reader that stops there never sees it and a payload that ends
-       there reads as no groups. Last in the payload. */
+       there reads as no groups. Then the face windows (below). */
     let no_sorter = |p: &crate::nif::DrawPart| p.alpha_flags & 1 != 0 && p.alpha_flags & 0x2000 != 0;
     let sorts: Vec<(usize, &crate::nif::DrawPart)> =
         parts.iter().enumerate().filter(|(_, p)| p.sort_mode == 1 || p.sort_mode == 2 || no_sorter(p)).collect();
@@ -461,6 +461,29 @@ pub fn mesh_bytes_all(
         o.push(p.sort_mode);
         put_u32(&mut o, p.sort_group);
         put_u32(&mut o, p.sort_order);
+    }
+    /* Play 2026-12-26: the face windows of the morphs - a count, then per entry the part's index and four floats, the
+       file's Blink Start, Blink Stop, Talk Start and Talk Stop text keys (NaN for one it lacks). Only the morphs with one
+       of them (a head's); after the sort groups, so a reader that stops there reads none. Then the parts' items. */
+    let faces: Vec<(usize, [f32; 4])> = parts
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| p.morph.as_ref().filter(|m| m.marks.iter().any(|v| !v.is_nan())).map(|m| (i, m.marks)))
+        .collect();
+    put_u32(&mut o, faces.len() as u32);
+    for (i, k) in faces {
+        put_u32(&mut o, i as u32);
+        for v in k {
+            put_f32(&mut o, v);
+        }
+    }
+    /* Play 2026-12-26: the item of each part a figure wears - a count, then per entry the part's index and the item's id
+       (`DrawPart::item`, set by `npc::assemble`), for the inventory figure's click. Only the parts with one. Last. */
+    let items: Vec<(usize, &crate::nif::DrawPart)> = parts.iter().enumerate().filter(|(_, p)| !p.item.is_empty()).collect();
+    put_u32(&mut o, items.len() as u32);
+    for (i, p) in items {
+        put_u32(&mut o, i as u32);
+        put_str(&mut o, &p.item);
     }
     o
 }
@@ -670,9 +693,10 @@ mod sort_group_tests {
         DrawPart { name: name.to_string(), sort_mode: mode, sort_group: group, sort_order: order, ..Default::default() }
     }
 
-    /// The sort section is last: a count, then 13 bytes an entry.
+    /// The sort section is last but the face windows' and the items' counts (nought each here): a count, then 13 bytes an entry.
     fn sort_tail(b: &[u8], n: usize) -> Vec<(u32, u8, u32, u32)> {
-        let at = b.len() - 4 - n * 13;
+        assert_eq!(&b[b.len() - 8..], &[0; 8], "no face windows, no items");
+        let at = b.len() - 8 - 4 - n * 13;
         assert_eq!(u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize, n);
         (0..n)
             .map(|k| {
@@ -704,7 +728,41 @@ mod sort_group_tests {
     #[test]
     fn a_mesh_with_no_sort_node_ends_in_a_count_of_nought() {
         let b = mesh_bytes(&[part("a", 0, u32::MAX, 0)], None);
-        assert_eq!(&b[b.len() - 4..], &[0, 0, 0, 0]);
+        assert_eq!(&b[b.len() - 12..], &[0; 12], "no sort groups, no face windows, no items");
+    }
+
+    /// Play 2026-12-26: a head's blink and talk windows and the items a figure wears end the payload.
+    #[test]
+    fn a_head_s_face_windows_and_a_figure_s_items_end_the_payload() {
+        let tri = |name: &str| DrawPart {
+            pos: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            nrm: vec![0.0; 9],
+            uv: vec![0.0; 6],
+            idx: vec![0, 1, 2],
+            ..part(name, 0, u32::MAX, 0)
+        };
+        let mut head = tri("head");
+        head.morph = Some(crate::nif::MorphAnim {
+            flags: 8,
+            stop: 1.0,
+            targets: vec![crate::nif::MorphTarget { keys: vec![(0.0, 0.0), (1.0, 1.0)], offsets: vec![0.0; 9] }],
+            marks: crate::nif::face_marks(&[(0.1, "Talk Start".into()), (0.4, "Talk Stop\r\nBlink Start".into()), (0.6, "blink stop".into())]),
+            ..Default::default()
+        });
+        let mut shirt = tri("shirt");
+        shirt.item = "common_shirt_01".into();
+        let b = mesh_bytes(&[tri("skin"), head, shirt], None);
+        // Items: a count, then the part's index and its id (u16 length, bytes).
+        let id = b"common_shirt_01";
+        let items = &b[b.len() - (4 + 4 + 2 + id.len())..];
+        assert_eq!((u32::from_le_bytes(items[0..4].try_into().unwrap()), u32::from_le_bytes(items[4..8].try_into().unwrap())), (1, 2));
+        assert_eq!(&items[10..], id);
+        // Face windows: a count, then the part's index and Blink Start, Blink Stop, Talk Start, Talk Stop.
+        let at = b.len() - items.len() - (4 + 20);
+        let u = |a: usize| u32::from_le_bytes(b[a..a + 4].try_into().unwrap());
+        let f = |a: usize| f32::from_le_bytes(b[a..a + 4].try_into().unwrap());
+        assert_eq!((u(at), u(at + 4)), (1, 1));
+        assert_eq!([f(at + 8), f(at + 12), f(at + 16), f(at + 20)], [0.4, 0.6, 0.1, 0.4]);
     }
 
     /// The payload the page's test (`ui/tests/editor/sort_adjust.test.js`) decodes: three small

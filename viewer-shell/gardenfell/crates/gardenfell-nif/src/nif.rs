@@ -677,6 +677,31 @@ pub struct MorphAnim {
     pub start: f32,
     pub stop: f32,
     pub targets: Vec<MorphTarget>,
+    /// The file's own "Blink Start", "Blink Stop", "Talk Start" and "Talk Stop" text keys, in that order (a head mesh
+    /// carries them: the game blinks and talks inside those windows of the morph's timeline, `setHead` 0x4704b0,
+    /// cs-ghidra/archive/r47 3). NaN for one the file does not have.
+    pub marks: [f32; 4],
+}
+
+/// The blink and talk windows a file's text keys mark (see [`MorphAnim::marks`]). Case-insensitive, one marker a line.
+pub fn face_marks(keys: &[(f32, String)]) -> [f32; 4] {
+    let mut out = [f32::NAN; 4];
+    for (t, k) in keys {
+        for l in k.lines() {
+            let l = l.trim().to_ascii_lowercase();
+            let at = match l.as_str() {
+                "blink start" => 0,
+                "blink stop" => 1,
+                "talk start" => 2,
+                "talk stop" => 3,
+                _ => continue,
+            };
+            if out[at].is_nan() {
+                out[at] = *t;
+            }
+        }
+    }
+    out
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2325,6 +2350,9 @@ pub fn parse_with_kf(buf: &[u8], kf: Option<&KfSequence>) -> Option<MeshGeom> {
 #[derive(Default, Clone)]
 pub struct DrawPart {
     pub name: String,
+    /// The item that put the part on a figure (an NPC's or the player's, `viewcore::npc::assemble`): an armour piece's,
+    /// garment's, weapon's or light's record id; empty for anything else.
+    pub item: String,
     /// World-space-agnostic, in the mesh's own space, already transformed by the
     /// node chain above it.
     pub pos: Vec<f32>,
@@ -2512,6 +2540,7 @@ pub fn draw_from_geom(g: &MeshGeom, name: &str) -> Vec<DrawPart> {
     }
     vec![DrawPart {
         name: name.to_string(),
+        item: String::new(),
         pos,
         nrm,
         uv,
@@ -2730,6 +2759,8 @@ fn vis_of(rec: &Records, parent: &[i32], shape: i32) -> Vec<AlphaAnim> {
 
 fn draw_parts(rec: &Records) -> Vec<DrawPart> {
     let ident = [1., 0., 0., 0., 1., 0., 0., 0., 1., 0., 0., 0.];
+    // Every text key of the file, for a morph's blink and talk windows (`face_marks`).
+    let file_keys: Vec<(f32, String)> = rec.textkeys.iter().flatten().flatten().cloned().collect();
     // Round 18ag: the parent of every node, so a bone's chain can be built upward.
     let parent = parents_of(rec);
 
@@ -3355,7 +3386,10 @@ fn draw_parts(rec: &Records) -> Vec<DrawPart> {
             and is left out; morph 0 is the base pose and is never a target. */
             if let Some((c, md)) = morph_of(idx) {
                 if c.flags & 8 != 0 {
-                    part.morph = morph_anim(c, md, nv, &m, s);
+                    part.morph = morph_anim(c, md, nv, &m, s).map(|mut a| {
+                        a.marks = face_marks(&file_keys);
+                        a
+                    });
                 }
             }
             // A skinned shape is already in the mesh's space (`skin_records`), so no
@@ -3422,6 +3456,7 @@ fn morph_anim(c: &MorphCtrl, md: &MorphData, nv: usize, m: &[f32; 12], s: f32) -
         start: c.start,
         stop: c.stop,
         targets,
+        marks: [f32::NAN; 4],
     })
 }
 

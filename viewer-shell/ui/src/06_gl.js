@@ -5941,6 +5941,42 @@ class Renderer{
     return {w:size,h:size,data:flip};
   }
 
+  /** The view and projection `thumbDraw` frames `h` with (`angle`, `opts.el`), as one matrix. */
+  thumbVP(h,angle,opts){
+    const flat=Math.min(1,h.rz/Math.max(1,h.rxy));
+    const el=opts && opts.el!=null? opts.el : 0.36+0.36*(1-flat), az=angle||0;
+    const FOV_T=Math.tan(15*Math.PI/180);
+    const R=Math.max(h.rxy, h.rxy*Math.sin(el)+h.rz*Math.cos(el));
+    const d=Math.max(1,R/FOV_T)*1.14;
+    const eye=[h.c[0]+d*Math.cos(el)*Math.cos(az), h.c[1]+d*Math.cos(el)*Math.sin(az), h.c[2]+d*Math.sin(el)];
+    const V=M4.lookAt(eye,h.c,[0,0,1]);
+    const P=M4.persp(30*Math.PI/180, 1, Math.max(0.05,d*0.02), d*4+(h.rxy+h.rz)*4);
+    return M4.mul(P,V);
+  }
+  /** Wraithguard: the part of `parts` (as given to `thumbBegin`) drawn nearest at pixel (x, y) of `thumbDraw`'s `size` square,
+   *  top-down, or null. Worked on the CPU over the parts' own triangles, as they are drawn in the portrait (a portrait poses
+   *  nothing), so it needs no second draw. The inventory figure's click (95_wg_play_menus.js `figureClick`). */
+  thumbPick(h,angle,size,opts,parts,x,y){
+    if(!h || !parts) return null;
+    const VP=this.thumbVP(h,angle,opts), X=x/size*2-1, Y=1-y/size*2;
+    const pr=(v,k)=>{ const a=v[k], b=v[k+1], c=v[k+2], w=VP[3]*a+VP[7]*b+VP[11]*c+VP[15];
+      if(!(w>1e-6)) return null;
+      return [(VP[0]*a+VP[4]*b+VP[8]*c+VP[12])/w, (VP[1]*a+VP[5]*b+VP[9]*c+VP[13])/w, (VP[2]*a+VP[6]*b+VP[10]*c+VP[14])/w]; };
+    let best=null, bz=Infinity;
+    for(const p of parts){
+      const v=p && p.pos, ix=p && p.idx; if(!v || !ix) continue;
+      for(let i=0;i+2<ix.length;i+=3){
+        const A=pr(v,ix[i]*3), B=pr(v,ix[i+1]*3), C=pr(v,ix[i+2]*3); if(!A || !B || !C) continue;
+        const d=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]); if(Math.abs(d)<1e-12) continue;
+        const l1=((B[1]-C[1])*(X-C[0])+(C[0]-B[0])*(Y-C[1]))/d, l2=((C[1]-A[1])*(X-C[0])+(A[0]-C[0])*(Y-C[1]))/d, l3=1-l1-l2;
+        if(l1<0 || l2<0 || l3<0) continue;
+        const z=l1*A[2]+l2*B[2]+l3*C[2];
+        if(z<bz){ bz=z; best=p; }
+      }
+    }
+    return best;
+  }
+
   /** Gives back what `thumbBegin` bought. */
   thumbEnd(h){
     if(!h) return;

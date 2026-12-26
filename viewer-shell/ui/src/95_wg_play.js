@@ -54,6 +54,60 @@ const WgPlay={
     prevSpell:[0,0x0c], pov:[0,0x0f], menu:[1,1], journal:[0,0x24], rest:[0,0x14], quickMenu:[0,0x3b],
     quick1:[0,2], quick2:[0,3], quick3:[0,4], quick4:[0,5], quick5:[0,6], quick6:[0,7], quick7:[0,8], quick8:[0,9], quick9:[0,10], quick10:[0,11],
     quickSave:[0,0x3f], quickLoad:[0,0x43]},
+  /** The game's joystick defaults, slot 2 (`resetControls`, cs-ghidra/ui_menus_and_video.md 13.1): action -> joystick button. */
+  JOY_DEFAULTS:{use:1, activate:0, readyItem:2, readyMagic:3, sneak:4, run:5, jump:6, pov:9, journal:7, rest:8},
+  /** A DirectInput joystick button as the browser's standard pad numbers it. Guess (TODO.md "Play's controls"): an XInput pad
+   *  through DirectInput gives A B X Y LB RB Back Start LS RS as 0-9 with the triggers on an axis, the standard layout 0-5,
+   *  then 8 9 10 11 (its 6 and 7 are the triggers). */
+  JOY_STD:[0, 1, 2, 3, 4, 5, 8, 9, 10, 11],
+  joyStd(b){ return b<0? -1 : b<this.JOY_STD.length? this.JOY_STD[b] : b+2; },
+  /** The joystick buttons in force, action -> the game's button number: the defaults, then the registry's slot 2 where it is a
+   *  joystick's (device 2; any other there leaves the action without a button), then the player's changes (`wgPlayJoy`). */
+  joymap(over){
+    const m={};
+    for(const [name, id] of this.ACTIONS){
+      m[id]=this.JOY_DEFAULTS[id]!=null? this.JOY_DEFAULTS[id] : -1;
+      const dw=this._regKeys && this._regKeys[name]; if(dw==null) continue;
+      const s=this.unpack(dw).slot2;
+      m[id]=s.dev===2? s.code : -1;
+    }
+    if(over===undefined){ try{ over=JSON.parse(localStorage.getItem('wgPlayJoy')||'{}'); }catch(_){ over={}; } }
+    for(const [id, v] of Object.entries(over||{})) if(id in m && Number.isFinite(+v)) m[id]=+v|0;
+    return m;
+  },
+  /** Whether the pad drives the player now (49_wg_gamepad.js asks every frame): in the world, no menu up. Menus keep the pad's
+   *  own page navigation. */
+  padOwns(){
+    return !!(this.on && this.session && this.session.started && !this._going && !this.loadingScreen()
+      && !(typeof WgTalk==='object' && WgTalk.open) && !(typeof WgMenus==='object' && WgMenus.holds()));
+  },
+  _padHeld:new Set(),
+  /** One action pressed or let go from the pad: as its keyboard key would be (a key event the page's own listeners take),
+   *  Use through the fight and Menu Mode through the menus when they are on the mouse. */
+  padAct(id, down){
+    if(down===this._padHeld.has(id)) return;
+    if(down) this._padHeld.add(id); else this._padHeld.delete(id);
+    const code=this.codeOf(id);
+    if(code){ window.dispatchEvent(new KeyboardEvent(down? 'keydown' : 'keyup', {key:code, code, bubbles:true, cancelable:true})); return; }
+    if(id==='use' && typeof WgPlayFight==='object'){ if(down) WgPlayFight.press(); else WgPlayFight.release(); return; }
+    if(id==='menu' && down && typeof WgMenus==='object' && WgMenus.toggle) WgMenus.toggle();
+  },
+  /** Everything the pad holds let go (a menu opened, Play left, the pad gone). */
+  padRelease(){ for(const id of [...this._padHeld]) this.padAct(id, false); },
+  /** A frame of the pad in the world (49_wg_gamepad.js `apply`): its buttons by the joystick bindings (`joymap`), the left stick
+   *  the four move actions, the right stick the look. The game reads a joystick's axes too; how it scales them is not read
+   *  (TODO.md "Play's controls"): pushed past half is the key held, and the look is the pad's own rate. */
+  pad(p, dt, look){
+    const map=this.joymap(), btn=i=>{ const b=p.buttons && p.buttons[i]; return !!b && (typeof b==='object'? (b.pressed || b.value>0.5) : +b>0.5); };
+    const ax=p.axes||[], lx=+ax[0]||0, ly=+ax[1]||0, rx=+ax[2]||0, ry=+ax[3]||0;
+    const want=new Map();
+    for(const [, id] of this.ACTIONS){ const b=map[id]; if(b>=0) want.set(id, (want.get(id)||false) || btn(this.joyStd(b))); }
+    const stick={forward:ly<-0.5, back:ly>0.5, left:lx<-0.5, right:lx>0.5};
+    for(const [id, on] of Object.entries(stick)) want.set(id, (want.get(id)||false) || on);
+    for(const [id, on] of want) this.padAct(id, on);
+    const R=typeof App==='object' && App.R;
+    if(R && R.turn && dt>0 && (rx || ry)){ const k=(look||2.6)*dt, dz=v=>Math.abs(v)<0.16? 0 : v; R.turn(-dz(rx)*k, dz(ry)*k, true); }
+  },
   /** DirectInput scan code -> the browser's KeyboardEvent.code. */
   SCAN:(()=>{
     const m={0x01:'Escape', 0x0c:'Minus', 0x0d:'Equal', 0x0e:'Backspace', 0x0f:'Tab', 0x1a:'BracketLeft', 0x1b:'BracketRight', 0x1c:'Enter',
@@ -874,7 +928,7 @@ const WgPlay={
     if(typeof WgPlaySplash==='object') WgPlaySplash.forget();
     this.restoreSession();
     if(this.session && this.session.started && this.session.plan){ this.resume(); }
-    else { await this.logos(); if(this.on) this.card(); }
+    else { await this.logos(); if(this.on && !(typeof WgPlayOptions==='object' && WgPlayOptions.title && WgPlayOptions.title())) this.card(); }
   },
   /* ---- the Preview as it was -------------------------------------------------------------- */
 
@@ -929,6 +983,7 @@ const WgPlay={
     if(!this.on) return;
     this.on=false;
     this._left=true;
+    if(typeof WgPlayOptions==='object' && WgPlayOptions.closeTitle) WgPlayOptions.closeTitle();
     this._gen=(this._gen||0)+1;
     document.body.classList.remove('wgPlayMode');
     this.syncChrome();   // the Preview's interface back
@@ -1296,7 +1351,31 @@ const WgPlay={
     R.dirty=true;
     return true;
   },
+  /* ---- the idle camera (vanity mode; cs-ghidra/player_and_progress.md 2.2 step 11 and 7.4) -------------------------- */
+
+  /** After fVanityDelay (30 s) with nothing pressed the camera swings slowly round the player, 0.05 radians a second, at the
+   *  swing's distance (140; 75 to 500 by the wheel); any key, button, mouse move or wheel ends it. Not while a script has
+   *  turned vanity off (DisableVanityMode), a window is up or the player is down. Play's guesses until read (TODO.md): the
+   *  distance it starts at, which way it turns, and that the mouse moving counts as input. */
+  VANITY:{delay:30, turn:0.05},
+  _idleT:0, _vanity:false,
+  /** Something pressed or moved: the idle clock starts again, and the idle camera ends. */
+  active(){ this._idleT=0; if(this._vanity) this.vanityEnd(); },
+  vanityDelay(){ const M=typeof WgMenus==='object' && WgMenus.gm? WgMenus : null, v=M? +M.gm('fVanityDelay', this.VANITY.delay) : this.VANITY.delay; return v>0? v : this.VANITY.delay; },
+  /** `dt` seconds of the idle clock (`tick`): past the delay the idle camera begins, and turns while it runs. */
+  vanityStep(dt){
+    const R=typeof App==='object' && App.R;
+    if(!this.on || !R || !R.cam || !this.session || !this.session.started) return;
+    const off=(typeof WgChargen==='object' && WgChargen.off && WgChargen.off.has('vanity')) || !this.inWorld() || this._pov || (this._swing && !this._vanity)
+      || (typeof WgScripts==='object' && WgScripts.controlsOff);
+    if(off){ this._idleT=0; if(this._vanity) this.vanityEnd(); return; }
+    if(this._vanity){ R.cam.az+=this.VANITY.turn*dt; this.camStep(); R.dirty=true; return; }
+    this._idleT+=dt;
+    if(this._idleT>=this.vanityDelay() && this.swingStart()) this._vanity=true;
+  },
+  vanityEnd(){ this._vanity=false; this._idleT=0; if(this._swing) this.swingEnd(); },
   swingEnd(){
+    this._vanity=false;
     const R=typeof App==='object' && App.R, s=this._swing; this._swing=null;
     if(this._wheel){ window.removeEventListener('wheel', this._wheel, {capture:true}); this._wheel=null; }
     if(!R || !s) return;
@@ -1410,6 +1489,9 @@ const WgPlay={
     this._lookLock=()=>{ if(!document.pointerLockElement && this.wantsLook() && !(App.R && App.R.onCursor)) this.letGo(); };
     window.addEventListener('pointerdown', this._lookDown, true); window.addEventListener('keydown', this._lookEsc);
     window.addEventListener('blur', this._lookBlur); document.addEventListener('pointerlockchange', this._lookLock);
+    // Any input ends the idle camera and starts its clock again (`active`).
+    this._idle=()=>this.active();
+    for(const n of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.addEventListener(n, this._idle, true);
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
       if(acts.includes('alwaysRun') && !e.repeat){ this._alwaysRun=this._held.alwaysRun=!this._held.alwaysRun; }
@@ -1422,7 +1504,7 @@ const WgPlay={
       if(typeof WgPlaySave==='object' && (acts.includes('quickSave') || acts.includes('quickLoad'))) WgPlaySave.key(acts, e); };
     this._ku=e=>{ const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=false; if(acts.includes('pov')) this.povUp(); };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
-    this._timer=setInterval(()=>this.tick(), 100);
+    this._timer=setInterval(()=>{ this.tick(); this.vanityStep(0.1); }, 100);
     this.compassLoop();
     if(typeof WgPlayFight==='object') WgPlayFight.begin();
     if(typeof WgMenus==='object') WgMenus.begin();
@@ -1442,6 +1524,8 @@ const WgPlay={
     if(this._kd) window.removeEventListener('keydown', this._kd);
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
+    if(this._idle){ for(const n of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.removeEventListener(n, this._idle, true); this._idle=null; }
+    if(this._vanity) this.vanityEnd();
     if(typeof WgMenus==='object') WgMenus.end();
     if(typeof WgQuick==='object') WgQuick.end();
     if(typeof WgPlayOptions==='object') WgPlayOptions.end();
@@ -1451,6 +1535,7 @@ const WgPlay={
   /** Play's hold on the walking body let go. */
   stop(){
     this.unlisten();
+    this.padRelease();
     // A door caught mid-swing ends its swing.
     if(this._swingRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._swingRaf);
     this._swingRaf=0; this._asides.clear(); this._npcAsked.clear();
@@ -1480,6 +1565,7 @@ const WgPlay={
   },
   tick(){
     this.syncLook();
+    if(typeof WgMenus==='object' && WgMenus.pinTick) WgMenus.pinTick();
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.tick();
     // Controls off or a menu up: what was held when it began stops too.
     const fly=App.R && App.R.fly;
@@ -1663,13 +1749,13 @@ const WgPlay={
     'Dialogue: the game\'s window, picks, result scripts, Choice and the arrest (cs-ghidra/archive/r52_dialogue.md). Companion share and text macros that need a faction\'s rank names come later. The player\'s skills other than the form\'s three start at 30.',
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left; a filled soul gem at its value x the soul), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
-    'Videos: the logos play when Play opens (there is no main menu yet) and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
+    'Videos: the logos play when Play opens, then the first main menu comes up with the Morrowind logo behind it and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves: the game cannot load them and Play cannot write an .ess yet. The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
-    'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). Joystick bindings, the view\'s sway and the idle orbit camera are not there.',
+    'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). A game controller is the game\'s joystick: its buttons by the game\'s joystick bindings (the registry\'s on Windows), the left stick moves and the right stick looks. The view\'s sway and the idle orbit camera are not there.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
-    'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods (off at first). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
+    'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods, with one box for all of them (all on at first, as in the game; the Preview keeps its own switches). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));
   },

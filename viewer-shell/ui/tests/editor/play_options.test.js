@@ -26,7 +26,7 @@ module.exports = async (t) => {
       parse(src){ const line=src.split('\\n')[1].trim(), m=/^(?:(\\w+)->)?(\\w+)/.exec(line); return {body:[{k:'call', line:2, ref:m[1]? m[1].toLowerCase() : null, fn:m[2].toLowerCase(), args:[], raw:line}]}; },
       fn(e, ctx){ this._asked={name:e.name, ref:e.ref, self:ctx.self}; return 12.5; },
       block(list, ctx){ this._ran={fn:list[0].fn, self:ctx.self}; this.log.push({script:ctx.run.script, kind:'do', text:'Enable ('+((ctx.self&&ctx.self.id)||'?')+')'}); return false; }};
-    var WgPlayFight={_d:0, _panel:null, difficulty(){ return this._d; }, setDifficulty(v){ this._d=Math.round(v); }, stuck(){ return false; }, begin(){}};
+    var WgPlayFight={_d:0, _panel:null, _best:false, difficulty(){ return this._d; }, setDifficulty(v){ this._d=Math.round(v); }, bestAttack(){ return this._best; }, setBestAttack(v){ this._best=!!v; }, stuck(){ return false; }, begin(){}};
     var WgTalk={_subs:false, open:false, subtitles(){ return !!this._subs; }, allTopics(){ return localStorage.getItem('wgTalkAllTopics')==='1'; }};`);
   w.HTMLCanvasElement.prototype.getContext = () => null;
   const P = w.WgPlay, M = w.WgMenus, O = w.WgPlayOptions;
@@ -65,6 +65,8 @@ module.exports = async (t) => {
   t.ok(O.set('master', 140) && O.values().master === 100, 'kept to 0..100');
   t.ok(O.set('difficulty', -250) && w.WgPlayFight.difficulty() === -100, 'the fight\'s difficulty, kept to -100..100');
   t.ok(O.set('alwaysRun', true) && P._alwaysRun && P._held.alwaysRun, 'Always Run, as its key turns it');
+  t.ok(!O.values().bestAttack && O.set('bestAttack', true) && w.WgPlayFight.bestAttack() && O.values().bestAttack, 'Always Use Best Attack, the fight\'s');
+  O.set('bestAttack', false);
   t.ok(O.set('subtitles', true) && w.WgTalk.subtitles(), 'Subtitles for the session');
   t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
   t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
@@ -121,6 +123,24 @@ module.exports = async (t) => {
   M.open = true; const e1 = key('Escape'); M.open = false;
   t.ok(!O.mainShown() || e1.defaultPrevented, 'an Esc a window took opens no main menu');
   O.closeMain();
+  // The first main menu, after the logos: menu_morrowind.tga behind its buttons.
+  { const wasOn = P.on, wasArt = P.art, wasCard = P.card, wasLeave = P.leave; P.on = true;
+    const asked = []; P.art = f => { asked.push(f); return f.endsWith('.tga') ? 'data:image/png;base64,AA' : null; };
+    let carded = 0, out = 0; P.card = () => { carded++; }; P.leave = () => { out++; };
+    t.ok(O.title() === true && O.titleShown() && O.title() === false, 'the first main menu opens once');
+    const tb = k => d.querySelector('#wgPlayTitle [data-main=' + k + ']');
+    t.ok([...d.querySelectorAll('#wgPlayTitle [data-main]')].map(b => b.dataset.main).join() === 'new,load,start,credits,exit', 'its buttons');
+    await new Promise(r => setTimeout(r, 0));
+    const im = d.querySelector('#wgPlayTitle img');
+    t.ok(asked[0] === 'textures/menu_morrowind.tga' && im.src.startsWith('data:image/png') && im.style.display === 'block', 'the menu logo behind it: ' + asked.join());
+    t.ok(tb('new').disabled && tb('credits').disabled === false, 'New off without character creation');
+    tb('start').click();
+    t.ok(carded === 1 && !O.titleShown(), 'Start shows the start form');
+    O.title(); tb('exit').click();
+    t.ok(out === 1 && !O.titleShown(), 'Exit leaves Play');
+    O.title(); O.begin();
+    t.ok(!O.titleShown(), 'a game starting shuts it');
+    P.on = wasOn; P.art = wasArt; P.card = wasCard; P.leave = wasLeave; }
   w.WgVideo._cur = {}; key('Escape'); t.ok(!O.mainShown(), 'no main menu over a video'); w.WgVideo._cur = null;
 
   // ---- the console
@@ -133,8 +153,16 @@ module.exports = async (t) => {
   t.ok(d.querySelector('[data-el=MenuConsole_selected]').textContent === 'Fargoth', 'the picked object is named at the top');
   out = O.run('Enable');
   t.ok(w.WgScripts._ran.fn === 'enable' && w.WgScripts._ran.self.key === 'r1' && out.some(l => l.text === 'Enable (Fargoth)'), 'a line runs with the picked object as its reference, and its log line is shown');
-  out = O.run('tfow');
+  out = O.run('tcb');
   t.ok(out.length === 1 && /console command Play does not run yet/.test(out[0].text) && out[0].kind === 'error', 'a console-only command Play lacks says it is not run');
+  // FixMe: out of what holds the player to the nearest free spot (a ring of 64 out, 16 ways; Play's guess, TODO.md).
+  { const R = w.App.R, keep = {}; for (const k of ['_eye', '_floorAt', '_blocked', '_moveEye', 'walkSt']) keep[k] = R[k];
+    let eye = [0, 0, 116];
+    Object.assign(R, { _eye: () => eye.slice(), _floorAt: () => 0, _blocked: (e) => Math.hypot(e[0], e[1]) < 100, _moveEye(d) { eye = eye.map((x, i) => x + d[i]); }, walkSt: {} });
+    const wasWalk = w.WALK; w.WALK = { eye: 116, step: 34, radius: 29 };
+    out = O.run('fixme');
+    t.ok(Math.round(Math.hypot(eye[0], eye[1])) === 128 && eye[2] === 116 && /FixMe: moved 128 units/.test(out[0].text), 'FixMe moves the player to the first free ring: ' + J([eye, out]));
+    Object.assign(R, keep); w.WALK = wasWalk; }
   // ---- the console-only commands Play runs
   t.ok(J(O.words('player->coe -2, 3')) === J(['coe', '-2', '3']) && J(O.words('COC "Balmora, Caius Cosades\' House"')) === J(['coc', "Balmora, Caius Cosades' House"]),
     'the words of a line: the ref taken off, a quoted name whole, commas dropped');

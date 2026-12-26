@@ -1124,6 +1124,23 @@ function decodeMesh(ab,rec){
       if(x0<=x1) g.mid=[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2];
     }
   }
+  /* Play 2026-12-26: the face windows of the morphs - per entry the part and four floats, the head mesh's Blink Start, Blink
+     Stop, Talk Start and Talk Stop text keys (NaN for one it lacks): `WgBlink` blinks and talks inside them. */
+  if(o+4<=dv.byteLength){
+    const nf=dv.getUint32(o,true); o+=4;
+    for(let i=0;i<nf && o+20<=dv.byteLength;i++){
+      const pi=dv.getUint32(o,true), k=[0,1,2,3].map(j=>dv.getFloat32(o+4+j*4,true)); o+=20;
+      const p=rec.parts[pi]; if(p && p.morph) p.morph.face=k;
+    }
+  }
+  /* Play 2026-12-26: the item each part of a figure is worn for (`npc::assemble`): the inventory figure's click. */
+  if(o+4<=dv.byteLength){
+    const ni=dv.getUint32(o,true); o+=4;
+    for(let i=0;i<ni && o+6<=dv.byteLength;i++){
+      const pi=dv.getUint32(o,true); o+=4;
+      const id=str(), p=rec.parts[pi]; if(p && id) p.item=id;
+    }
+  }
   rec.tris=rec.parts.reduce((a,p)=>a+p.idx.length/3,0);
   /* The bounds of what is *drawn*, which is not `rec.aabb` above — that one is the
      collision shape's, and for a mesh with no collision at all it is null.

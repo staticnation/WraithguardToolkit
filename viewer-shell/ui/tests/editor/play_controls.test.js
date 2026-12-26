@@ -99,6 +99,22 @@ module.exports = async (t) => {
   t.ok(P._swing.dist === 75, 'and in to 75');
   camR.cam.az = 2.5; P.povUp();
   t.ok(!P._swing && camR.walkAz === null && camR.cam.az === 1 && camR.cam.el === 0.2 && J(thirds[3]) === '[false,0]', 'let go: back to the first person, looking where it did');
+  // ---- the idle camera (vanity): after fVanityDelay (30 s) of nothing, the swing turns slowly round the player.
+  { const inWorld = P.inWorld; P.inWorld = () => true;
+    P.active();
+    for (let i = 0; i < 299; i++) P.vanityStep(0.1);
+    t.ok(!P._vanity && !P._swing, 'not before 30 s');
+    P.vanityStep(0.1);
+    t.ok(P._vanity && P._swing && P._swing.first, 'at 30 s idle the camera swings out');
+    const az = camR.cam.az; P.vanityStep(1);
+    t.ok(Math.abs(camR.cam.az - az - 0.05) < 1e-9, 'turning 0.05 radians a second: ' + (camR.cam.az - az));
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyZ' }));
+    if (P._idle) P._idle(); else P.active();
+    t.ok(!P._vanity && !P._swing && camR.cam.az === az, 'any input ends it, the view back where it was');
+    w.WgChargen = { off: new Set(['vanity']) };
+    for (let i = 0; i < 400; i++) P.vanityStep(0.1);
+    t.ok(!P._vanity, 'DisableVanityMode keeps it off');
+    delete w.WgChargen; P.inWorld = inWorld; }
   P.third = third;
 
   // ---- Next and Previous Weapon: the weapons carried by name, no arrows, wrapping round

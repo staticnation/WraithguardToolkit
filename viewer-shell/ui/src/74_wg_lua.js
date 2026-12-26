@@ -191,7 +191,9 @@ const WgLua={
   /** Turn scripts on or off (`paths`, or `@builtins`); a running Lua starts again without them. */
   setOff(paths, off){
     for(const p of [].concat(paths)){ const k=this.key(p); if(off) this.on.delete(k); else this.on.add(k); }
-    try{ localStorage.setItem('wgLuaOn', JSON.stringify([...this.on])); }catch(_){ }
+    // While Play runs, these are Play's own switches (95_wg_play_lua.js `keepOn`), kept apart from the Preview's.
+    if(this.keepOn) this.keepOn(this.on);
+    else try{ localStorage.setItem('wgLuaOn', JSON.stringify([...this.on])); }catch(_){ }
     if(this.running){
       clearTimeout(this._restartT);
       this._restartT=setTimeout(()=>{ if(this.running) this.start().then(()=>{ if(typeof WgScripts==='object') WgScripts.drawLive(); }); }, 400);

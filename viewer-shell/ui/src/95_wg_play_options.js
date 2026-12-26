@@ -83,6 +83,7 @@ const WgPlayOptions={
     for(const k of this.OWN_SOUND) out[k]=this.ownVolume(k);
     out.difficulty=F? F.difficulty() : 0;
     out.alwaysRun=!!(P && P._alwaysRun);
+    out.bestAttack=!!(F && F.bestAttack && F.bestAttack());
     out.subtitles=!!(T && T.subtitles && T.subtitles());
     out.allTopics=!!(T && T.allTopics && T.allTopics());
     out.videos=!!(P && P.videosOn && P.videosOn());
@@ -94,6 +95,7 @@ const WgPlayOptions={
     if(this.SOUND.some(x=>x[0]===k)) return this.setVolume(k, v);
     if(this.OWN_SOUND.includes(k)) return this.setOwnVolume(k, v);
     if(k==='difficulty'){ if(!F) return false; F.setDifficulty(Math.max(-100, Math.min(100, +v||0))); return true; }
+    if(k==='bestAttack'){ if(!F || !F.setBestAttack) return false; F.setBestAttack(!!v); return true; }
     if(k==='alwaysRun'){ if(!P) return false; P._alwaysRun=!!v; if(P._held) P._held.alwaysRun=!!v; return true; }
     if(k==='subtitles'){ if(!T) return false; T._subs=!!v; return true; }
     if(k==='allTopics'){ try{ localStorage.setItem('wgTalkAllTopics', v? '1' : '0'); }catch(_){ return false; } return true; }
@@ -124,6 +126,7 @@ const WgPlayOptions={
       wgEl('div', {class:'wg-head', style:'margin:8px 0 2px'}, W('sPrefs', 'Preferences')),
       slider('difficulty', W('sDifficulty', 'Difficulty'), -100, 100),
       check('alwaysRun', W('sAlwaysRun', 'Always Run')),
+      check('bestAttack', W('sBestAttack', 'Always Use Best Attack'), 'A weapon swings its strongest attack whatever the movement held'),
       check('subtitles', W('sSubtitles', 'Subtitles'), 'Morrowind.ini\'s [General] Subtitles, for this session (the file is only read)'),
       wgEl('div', {class:'wg-head', style:'margin:8px 0 2px'}, 'Wraithguard'),
       check('allTopics', 'All topics in dialogue', 'Not the game\'s rule: the game lists only the topics the player has learned'),
@@ -193,6 +196,65 @@ const WgPlayOptions={
     if(was && typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     return was;
   },
+  /* ---- the first main menu, before a game (`ui_mainMenu` 0x5fc540) ------------------------------- */
+
+  /** Its buttons: the game's with no game going (Return and Save have nothing to act on), then Wraithguard's Start, the
+   *  start form. Which buttons the game shows with no game is a guess (TODO.md "Play's menus"). */
+  TITLE:[['new', 'New'], ['load', 'Load'], ['start', 'Start'], ['credits', 'Credits'], ['exit', 'Exit']],
+  _title:null,          // the first main menu's element while it is up
+  titleShown(){ return !!(this._title && this._title.isConnected); },
+  /** Why a first-menu button cannot be used now, or ''. */
+  titleOff(k){
+    if(k==='load' && typeof WgPlaySave!=='object') return 'Play keeps no saves here';
+    if(k==='new' && !(typeof WgChargen==='object' && WgChargen.newGame)) return 'A new game needs character creation, which is not loaded';
+    if(k==='credits' && typeof WgVideo!=='object') return 'The videos are not loaded';
+    return '';
+  },
+  /** The game's main menu as it first opens, after the logos: the static `Textures\menu_morrowind.tga` fills the window
+   *  behind the buttons (cs-ghidra/ui_menus_and_video.md 12.5, settled). Black when the install has none. True when up. */
+  title(){
+    const P=typeof WgPlay==='object'? WgPlay : null;
+    if(!P || !P.on || this.titleShown()) return false;
+    const back=wgEl('div', {id:'wgPlayTitle', 'data-el':'MenuOptions', style:'position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:flex-end;justify-content:center'});
+    const img=wgEl('img', {alt:'', style:'position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:none'});
+    back.appendChild(img);
+    if(P.art) (async()=>{
+      for(const f of ['textures/menu_morrowind.tga', 'textures/menu_morrowind.dds']){
+        const u=await Promise.resolve(P.art(f)).catch(()=>null);
+        if(u){ if(back.isConnected){ img.src=u; img.style.display='block'; } return; }
+      }
+    })();
+    const col=wgEl('div', {style:'position:relative;display:flex;flex-direction:column;gap:4px;min-width:180px;margin-bottom:12vh'});
+    for(const [k, w] of this.TITLE){
+      const off=this.titleOff(k);
+      const b=wgEl('button', {'data-el':'MenuOptions_'+k, 'data-main':k, title:off, style:'min-height:2em'}, w);
+      if(off) b.disabled=true;
+      b.onclick=()=>this.titlePick(k);
+      if(k!=='start') this.mainArt(b, k);
+      col.appendChild(b);
+    }
+    back.appendChild(col);
+    document.body.appendChild(back);
+    this._title=back;
+    return true;
+  },
+  closeTitle(){ const was=this.titleShown(); if(this._title) this._title.remove(); this._title=null; return was; },
+  /** A first-menu button pressed. */
+  titlePick(k){
+    const P=typeof WgPlay==='object'? WgPlay : null;
+    if(this.titleOff(k) || !P) return false;
+    if(k==='credits'){
+      // Over the menu; it stays when they end (cs-ghidra/ui_menus_and_video.md 12.5).
+      Promise.resolve(WgVideo.list? WgVideo.list().catch(()=>null) : null).then(info=>WgVideo.play(WgVideo.nameOf('credits', info), {esc:true, pauseMusic:false}));
+      return true;
+    }
+    this.closeTitle();
+    if(k==='new') return WgChargen.newGame();
+    if(k==='load') return WgPlaySave.loadMenu(()=>this.title());
+    if(k==='start') return P.card();
+    if(k==='exit') return P.leave();
+    return false;
+  },
   /** A question over the main menu with the game's Yes and No; `yes` runs on Yes. */
   ask(text, yes){
     const M=WgMenus, W=(k, d)=>this.word(k, d);
@@ -247,6 +309,11 @@ const WgPlayOptions={
     tm(){ return this.toggleMenus(); }, togglemenus(){ return this.toggleMenus(); },
     sv(){ return this.showVars(); }, showvars(){ return this.showVars(); },
     help(){ this.print('Console commands Play runs: '+[...new Set(Object.keys(this.COMMANDS).filter(k=>k.length<=4))].join(', ')+'. Any script line runs too.'); return true; },
+    tfow(){ return this.fog(); }, togglefogofwar(){ return this.fog(); },
+    fillmap(){ return this.fillMap(); },
+    fixme(){ return this.fixMe(); },
+    savegame(a){ return this.saveGame(a.join(' ')); },
+    loadgame(a){ return this.loadGame(a.join(' ')); },
     qqq(){ this.print('Leaving Play.'); setTimeout(()=>{ if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); }, 0); return true; },
     quitgame(){ return this.COMMANDS.qqq.call(this); },
   },
@@ -337,6 +404,62 @@ const WgPlayOptions={
   },
   /** ResetActors: every actor of the cells loaded back where its reference stands in the plugins, its fight and its walk
    *  dropped (the dead stay dead). Those a script sent to another cell stay there (a guess, TODO.md). */
+  /** ToggleFogOfWar: the maps show all of every square they have, explored or not (for the session). */
+  fog(){
+    const W=typeof WgPlayMap==='object'? WgPlayMap : null; if(!W || !W.toggleFog){ this.print('No map to show.', 'error'); return true; }
+    this.print('Fog of war -> '+(W.toggleFog()? 'Off' : 'On'));
+    return true;
+  },
+  /** FillMap: every outside square counted as explored, kept with the map and its saves. */
+  fillMap(){
+    const W=typeof WgPlayMap==='object'? WgPlayMap : null; if(!W || !W.fillAll){ this.print('No map to fill.', 'error'); return true; }
+    W.fillAll(); this.print('FillMap: the world map is explored');
+    return true;
+  },
+  /** FixMe: the player moved out of what holds it, to the nearest place round it where it can stand and step away (rings
+   *  of 64 units out to 512, 16 ways each, a floor under it within 128 units up or down). Play's guess until read
+   *  (TODO.md: the game's own FixMe handler). */
+  fixMe(){
+    const R=typeof App==='object' && App.R, P=this.playing(); if(!P) return true;
+    if(!R || !R._floorAt || !R._blocked || !R._eye || typeof WALK!=='object'){ this.print('No view to walk in.', 'error'); return true; }
+    const e=R._eye(), feet=e[2]-WALK.eye, at=this.freeSpot(R, e, feet);
+    if(!at){ this.print('FixMe: nowhere free within 512 units.', 'error'); return true; }
+    R._moveEye([at[0]-e[0], at[1]-e[1], at[2]+WALK.eye-e[2]]);
+    if(R.walkSt){ R.walkSt.vz=0; R.walkSt.mom=null; R.walkSt.ground=true; }
+    R.dirty=true;
+    this.print('FixMe: moved '+Math.round(Math.hypot(at[0]-e[0], at[1]-e[1]))+' units');
+    return true;
+  },
+  /** The nearest spot round `e` (the eye; `feet` its feet) the body can stand on and step away from: [x, y, floor]. */
+  freeSpot(R, e, feet){
+    for(let r=64; r<=512; r+=64) for(let k=0; k<16; k++){
+      const a=k*Math.PI/8, x=e[0]+r*Math.cos(a), y=e[1]+r*Math.sin(a);
+      const f=R._floorAt(x, y, feet+128);
+      if(f==null || Math.abs(f-feet)>128+WALK.step) continue;
+      const eye=[x, y, f+WALK.eye];
+      if([[16, 0], [-16, 0], [0, 16], [0, -16]].every(([dx, dy])=>!R._blocked(eye, f, dx, dy))) return [x, y, f];
+    }
+    return null;
+  },
+  /** SaveGame "name": Play's save under that name (a new slot each time). */
+  async saveGame(name){
+    const V=typeof WgPlaySave==='object'? WgPlaySave : null; if(!V){ this.print('Saves are not here.', 'error'); return true; }
+    const why=V.whyNot && V.whyNot(); if(why){ this.print(String(why), 'error'); return true; }
+    const ok=await V.save(null, String(name||'').trim()||undefined);
+    this.print(ok? 'Saved'+(name? ' as '+name : '') : 'The game was not saved.', ok? undefined : 'error');
+    return true;
+  },
+  /** LoadGame "name": the newest of Play's saves with that name (case ignored). */
+  async loadGame(name){
+    const V=typeof WgPlaySave==='object'? WgPlaySave : null; if(!V){ this.print('Saves are not here.', 'error'); return true; }
+    const q=String(name||'').trim().toLowerCase(); if(!q){ this.print('LoadGame needs a save\'s name.', 'error'); return true; }
+    const m=(await V.list()).find(x=>String(x.name||'').toLowerCase()===q);
+    if(!m){ this.print('No save named '+name+'.', 'error'); return true; }
+    this.closeConsole();
+    const rec=await V.get(m.slot);
+    if(!rec || !(await V.load(rec))) this.print('That save would not load.', 'error');
+    return true;
+  },
   resetActors(){
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !S.actors){ this.print('The scripts are not running.', 'error'); return true; }
     let n=0;
@@ -491,7 +614,7 @@ const WgPlayOptions={
   },
   end(){
     if(this._kd){ window.removeEventListener('keydown', this._kd); this._kd=null; }
-    this.closeConsole(); this.close(); this.closeMain();
+    this.closeConsole(); this.close(); this.closeMain(); this.closeTitle();
     this._sel=null;
   },
 };

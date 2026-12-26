@@ -153,6 +153,21 @@ module.exports = async (t) => {
 
   M.close();
   t.ok(!M.holds() && d.getElementById('wgMenus').hidden, 'closed');
+  // ---- a pinned window stays up outside Menu Mode and takes no clicks; Menu Mode back, all of them again.
+  { const wasPlay = w.WgPlay; w.WgPlay = { on: true, session: { started: true } };
+    await M.show();
+    const pinB = d.querySelector('[data-pin="stats"]');
+    t.ok(pinB && pinB.textContent === 'Pin', 'each window has its pin');
+    pinB.click();
+    t.ok(M.pinned().has('stats') && d.querySelector('[data-pin="stats"]').classList.contains('on'), 'pinned, and it says so');
+    M.close();
+    const root = d.getElementById('wgMenus');
+    t.ok(!M.holds() && !root.hidden && root.classList.contains('pin-only') && root.querySelector('[data-win="stats"]') && !root.querySelector('[data-win="inventory"]'), 'closed: only the pinned window stays, the world not held');
+    await M.show();
+    t.ok(!root.classList.contains('pin-only') && root.querySelector('[data-win="inventory"]'), 'Menu Mode again: every window');
+    M.pin('stats', false); M.close();
+    t.ok(root.hidden && !M.pinned().size, 'let go: nothing stays');
+    w.WgPlay = wasPlay; }
   // ---- MessageBox with buttons, and without: its time by its length, three at once
   w.WgPlay = { on: true, say: (x) => said.push(x), isLocked: () => false };
   const picked = [], msg = { text: 'Sure?', buttons: ['Yes', 'No'] };
@@ -184,12 +199,21 @@ module.exports = async (t) => {
   // The crosshair's tooltip: names, never ids once the records are read.
   M.D.names = { chest: 'Barrel', lever: 'Lever', rock: '' };
   t.ok(JSON.stringify([M.tipFor({ id: 'chest', refKey: 'c1' }), M.tipFor({ id: 'Lever', refKey: 'l' }), M.tipFor({ id: 'rock', refKey: 'r' }), M.tipFor({ id: 'wall', refKey: 'w' })]) === '[["Barrel"],["Lever"],null,null]', 'the tooltip says names');
+  const pane0 = (n) => d.querySelector('[data-el="' + n + '"]');
   await M.container({ id: 'chest', refKey: 'c1' });
   for (const n of ['MenuContents', 'MenuContents_scrollpane', 'MenuContents_Thing', 'MenuContents_takeallbutton', 'MenuContents_closebutton', 'MenuContents_EncumbranceBar']) t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
   t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && !crimes.length, 'taken; the theft waits for the menu to close: ' + J(crimes));
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
   t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && !crimes.length, 'put back');
+  // ---- Companion Share: a companion's things as a container, no theft, its weight bar and the profit.
+  { const kept = M._cont, v = +M.item('sword').v || 0;
+    t.ok(await M.share({ key: 'c1', id: 'chest' }, 'Mia') === true && M._cont.share && !M._cont.owner && pane0('MenuContents_CompanionEncumbrance') && /Profit: 0/.test(pane0('MenuContents_Profit').textContent), 'opens with the companion\'s weight and a profit of 0');
+    d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
+    t.ok(A.items.get('sword') === 1 && M._cont.profit === v && !M._cont.worth && new RegExp('Profit: ' + v).test(pane0('MenuContents_Profit').textContent), 'taking is no theft, and the profit is its value: ' + M._cont.profit);
+    d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
+    t.ok(M._cont.profit === 0 && chest.items.get('sword') === 1, 'giving it back takes the profit back');
+    M._cont = kept; M.drawContainer(); }
   // ---- drag and drop: where a let-go lands, and a stack asking how many.
   const pane = (n) => d.querySelector('[data-el="' + n + '"]');
   t.ok(M.targetOf(pane('MenuContents_scrollpane')) === 'cont' && M.targetOf(pane('MenuInventory_scrollpane')) === 'pack' && M.targetOf(pane('MenuContents_closebutton')) === null

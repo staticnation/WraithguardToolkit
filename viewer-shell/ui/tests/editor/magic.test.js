@@ -59,15 +59,72 @@ module.exports = async (t) => {
   t.ok(M.chameleon(B) === 50 && !M.unseen(B) && Math.abs(M.alpha(B) - 0.5) < 1e-9, 'Chameleon 50: counted, still seen, alpha 0.5: ' + M.chameleon(B));
   rolls = [0]; cast('cham30', B);
   t.ok(M.chameleon(B) === 80 && M.unseen(B), 'and 30 more from another spell: 80, over 74 unseen');
+  t.ok(Math.abs(M.alpha(B) - 0.25) < 1e-9, 'a model never fades below 0.25 (the sum held at 75): ' + M.alpha(B));
   M.frame(S, 4); t.ok(M.chameleon(B) === 80, 'still on after 4 s');
   M.frame(S, 1); t.ok(M.chameleon(B) === 0 && !M.has(B, 40), 'both end at 5 s, the counter back to 0');
   spell('invis', 0, [39, -1, 1, 0, 3, 0, 0]); rolls = [0]; cast('invis', B);
   t.ok(M.invisible(B) && M.unseen(B) && M.alpha(B) === 0.05, 'Invisibility (NoMagnitude): on, unseen, alpha 0.05');
   ctx.WgAI._pCham = 40; ctx.WgAI._pInvis = false;
   t.ok(M.chameleon(P) === 40 && !M.invisible(P), 'the player\'s test switch counts as Chameleon 40');
+  ctx.WgAI._pCham = 5;
+  t.ok(Math.abs(M.alpha(P) - 0.75) < 1e-9, 'the player shows 0.75 from its first point of Chameleon: ' + M.alpha(P));
+  ctx.WgAI._pCham = 40;
   spell('sanct', 0, [42, -1, 0, 0, 10, 25, 25]); rolls = [0]; cast('sanct', P);
   t.ok(M.sanctuary(P) === 25, 'Sanctuary 25 on the player');
   ctx.WgAI._pCham = 0;
+
+  // ---- Area in a fight (cs-ghidra/magic.md 3.4, combat.md 15): every other living actor within area x 22.1 units of the
+  // impact, the caster and the one hit left out, each with its own entry.
+  spell('chamTouchArea', 0, [40, -1, 1, 33, 5, 30, 30]);   // Touch Chameleon 30, area 33 feet (729 units)
+  rolls = [0, 0, 0, 0, 0, 0];
+  C.castLands(S, A, B, tb, 'chamTouchArea');
+  t.ok(M.chameleon(B) === 30 && M.chameleon(R) === 30 && M.chameleon(A) === 0, 'Touch: the one in reach and the rat 707 units from it, not the caster: ' + [M.chameleon(B), M.chameleon(R), M.chameleon(A)]);
+  M.frame(S, 6);
+  // A bolt that meets the ground: no one hit, its area still lands around the point.
+  spell('chamBolt', 0, [40, -1, 2, 10, 5, 20, 20]);   // Target, area 10 feet (221 units)
+  C.pending.set(9001, { k: 'chamBolt', A, fx: S.spellDefs.get('chamBolt').effects });
+  rolls = [0, 0, 0, 0];
+  C.boltMiss(S, { cast: 9001, p: [480, 0, 0] }, { ground: true });
+  t.ok(M.chameleon(R) === 20 && M.chameleon(B) === 0 && !C.pending.has(9001), 'a bolt on the ground: its area reaches the rat by the point only: ' + [M.chameleon(R), M.chameleon(B)]);
+  M.frame(S, 6);
+  // An enchanted arrow that lands on the ground: its on-strike enchantment goes off there, area and all.
+  S.itemEnch = S.itemEnch || new ctx.Map(); S.itemEnch.set('calm arrow', 'ench:calm');
+  S.spellDefs.set('ench:calm', { type: 1, cost: 5, charge: 50, effects: [[42, -1, 2, 10, 5, 15, 15]] });
+  rolls = [0, 0, 0, 0];
+  t.ok(C.shotAt(S, A, [0, 480, 0], 'calm arrow') && M.sanctuary(B) === 15 && M.sanctuary(R) === 0, 'an arrow on the ground: Sanctuary 15 on the khajiit near where it landed: ' + [M.sanctuary(B), M.sanctuary(R)]);
+  M.frame(S, 6);
+
+  // ---- Fortify and Drain for a time (cs-ghidra/magic.md 5.4-5.5): put on once, taken back exactly at the end.
+  {
+    spell('fortInt', 0, [79, 1, 0, 0, 5, 20, 20]); spell('drainHp', 0, [18, -1, 1, 0, 5, 10, 10]); spell('fortBlade', 0, [83, -1, 0, 0, 5, 15, 15, 5]);
+    const st = S.statsOf(A), int0 = st.attr[1], blade0 = st.skill[5], hp0 = R.hp;
+    rolls = [0, 0, 0, 0, 0, 0];
+    C.effects(S, A, A, S.spellDefs.get('fortInt').effects, 'fortInt');
+    C.effects(S, A, A, S.spellDefs.get('fortBlade').effects, 'fortBlade');
+    C.effects(S, A, R, S.spellDefs.get('drainHp').effects, 'drainHp');
+    t.ok(S.statsOf(A).attr[1] === int0 + 20 && S.statsOf(A).skill[5] === blade0 + 15 && Math.abs(R.hp - (hp0 - 10)) < 1e-9, 'on: Intelligence +20, Long Blade +15, the rat\'s health -10: ' + [S.statsOf(A).attr[1], S.statsOf(A).skill[5], R.hp]);
+    for (const X of [A, R]) C.dotsFrame(S, X, 4);
+    t.ok(S.statsOf(A).attr[1] === int0 + 20 && Math.abs(R.hp - (hp0 - 10)) < 1e-9, 'still on at 4 s, not applied again');
+    for (const X of [A, R]) C.dotsFrame(S, X, 1.5);
+    t.ok(S.statsOf(A).attr[1] === int0 && S.statsOf(A).skill[5] === blade0 && Math.abs(R.hp - hp0) < 1e-9, 'off at the end, exactly as it was: ' + [S.statsOf(A).attr[1], S.statsOf(A).skill[5], R.hp]);
+  }
+
+  // ---- A script's Cast of Burden meets Spell Absorption, not Reflect (cs-ghidra/magic.md 4.1).
+  {
+    S.spellEffects.set('heavy', { others: 0, list: [[7, 20, 20, 30, 1, 0]] });   // Burden 20 on Touch, 30 s
+    S.spellDefs.set('heavy', { kind: 0, cost: 7, flags: 0, effects: [] });
+    const wardsWas = R.dots; R.dots = [{ ward: true, left: 10, e: 68, mag: 100 }];
+    const b0 = R.move.burdenMod || 0;
+    S.castSpell(ta, tc, 'heavy');
+    t.ok((R.move.burdenMod || 0) === b0 + 20, 'Reflect is not asked for a script\'s Cast: the Burden lands: ' + R.move.burdenMod);
+    S.castSpell(ta, tc, 'heavy');   // the same again replaces it
+    R.dots = wardsWas;
+    const bWas = B.dots; B.dots = [{ ward: true, left: 10, e: 67, mag: 100 }]; B.mp = 1;
+    const b1 = B.move.burdenMod || 0;
+    const said = S.castSpell(ta, tb, 'heavy');
+    t.ok((B.move.burdenMod || 0) === b1 && B.mp === 8 && /absorbed/.test(said), 'Spell Absorption takes it and pays the spell\'s cost: ' + [B.move.burdenMod, B.mp, said]);
+    B.dots = bWas;
+  }
 
   // ---- a recast of the same spell by the same caster replaces it (cs-ghidra/archive/r30.md 2).
   spell('sanct_more', 0, [42, -1, 1, 0, 10, 10, 10]); rolls = [0]; cast('sanct_more', B); rolls = [0]; cast('sanct_more', B);

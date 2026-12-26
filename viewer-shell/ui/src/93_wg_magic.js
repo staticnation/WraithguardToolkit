@@ -113,11 +113,16 @@ const WgMagic={
   paralyzed(A){ return this.mag(A, 'paralyze')>0; },
   silenced(A){ return this.mag(A, 'silence')>0; },
   /** The model's opacity the game gives it (0x542030; not drawn by the Preview): invisible 0.25 for the player, 0.05 for
-   *  another actor (cs-ghidra/archive/r52_followups.md 4), 1 once the Invisibility is gone; else 1 - Chameleon / 100 (medium
-   *  confidence: the low-magnitude ladder was not read), at least 0. */
+   *  another actor (cs-ghidra/archive/r52_followups.md 4), 1 once the Invisibility is gone; else Chameleon (`chameleon`
+   *  0x460be0, cs-ghidra/magic.md 8): its sum held at most 75, and the player's at least 25, then 1 - sum / 100, so a
+   *  model never goes below 0.25 and the player shows 0.75 or less from its first point; with no Chameleon, 1. */
   alpha(A){
-    if(this.invisible(A)) return A && A.key==='player'? 0.25 : 0.05;
-    return Math.max(0, Math.min(1, 1-this.chameleon(A)/100));
+    if(this.invisible(A)) return A && (A.key==='player' || A.player)? 0.25 : 0.05;
+    const v=this.chameleon(A);
+    if(!(v>0)) return 1;
+    let n=Math.min(75, v);
+    if(A && (A.key==='player' || A.player)) n=Math.max(25, n);
+    return 1-n/100;
   },
   /** Whether effect `e` is running on it (one kept here, or a health, magicka, fatigue, resist or weakness one). */
   has(A, e){ return !!A && (((A._mg||[]).some(x=>x.e===e)) || ((A.dots||[]).some(x=>x.e===e))); },

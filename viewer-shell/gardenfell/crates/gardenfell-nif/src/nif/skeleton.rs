@@ -291,6 +291,15 @@ pub fn prepend_transform(p: &mut DrawPart, m: &[f32; 12], s: f32) {
             v.copy_from_slice(&[q[0] / l, q[1] / l, q[2] / l]);
         }
     }
+    // A morph's offsets are differences of positions: turned and scaled with them, never moved (a head's face).
+    if let Some(mo) = p.morph.as_mut() {
+        for t in mo.targets.iter_mut() {
+            for v in t.offsets.chunks_exact_mut(3) {
+                let q = rotate(m, [v[0], v[1], v[2]]);
+                v.copy_from_slice(&[q[0] * s, q[1] * s, q[2] * s]);
+            }
+        }
+    }
 }
 
 /// The identity transform, as `Skeleton::bone` takes a skin-to-bone one.

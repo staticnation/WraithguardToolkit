@@ -2529,6 +2529,40 @@ print(#table.concat(out, '\n'), table.concat(out, '\n'))
         assert!(b.contains("key 18 true") && b.contains("fight mwt_guard PlayerSaveGame"), "{b}");
     }
 
+    /// MWSE's report-only events in Play (Static 2026-12-26, `luaplay.lua` `MW_BUILD`): the status lists the ones a
+    /// running MWSE mod registered, the page's `mw` events reach them with MWSE's fields, and a quest's change and a menu
+    /// opening and closing are told from the frame itself.
+    #[test]
+    fn play_tells_mwse_mods_what_happened() {
+        let main = r#"
+            event.register('damaged', function(e) mwse.log('damaged %s %d %s', e.reference.id, e.damage, e.attackerReference.id) end)
+            event.register('skillRaised', function(e) mwse.log('raised %d %d %s', e.skill, e.level, e.source) end)
+            event.register('exerciseSkill', function(e) mwse.log('exercise %d %.1f', e.skill, e.progress) end)
+            event.register('crimeWitnessed', function(e) mwse.log('crime %s %s %d', e.type, e.witnessReference.id, e.value) end)
+            event.register('journal', function(e) mwse.log('journal %s %d %s', e.topic.id, e.index, tostring(e.new)) end)
+            event.register('menuEnter', function(e) mwse.log('menu in') end)
+            event.register('menuExit', function(e) mwse.log('menu out') end)
+        "#;
+        let mut state = crate::luacheck::scene();
+        state["journal"] = serde_json::json!({"old": 5});
+        let start = serde_json::json!({"scripts": [], "sources": {"mwse/mods/wg/p/main.lua": main}, "mwse": ["mwse/mods/wg/p/main.lua"], "weathers": ["Clear"]});
+        let mut r = runner();
+        let a: serde_json::Value = serde_json::from_str(&r.call("__wg_start", &with_state(&start.to_string(), Some(&state))).unwrap()).unwrap();
+        let wants: Vec<&str> = a["status"]["play"]["mwse"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
+        assert_eq!(wants, ["exerciseSkill", "skillRaised", "damaged", "crimeWitnessed", "journal", "menuEnter", "menuExit"], "{a}");
+        let b = step(&mut r, serde_json::json!({"dt": 0.05, "journal": {"old": 5, "new": 10}, "play": {"modes": ["Interface"], "events": [
+            {"e": "mw", "n": "damaged", "key": "k2", "by": "player", "hp": 7},
+            {"e": "mw", "n": "skillRaised", "i": 8, "source": "trainer", "level": 31},
+            {"e": "mw", "n": "exerciseSkill", "i": 20, "p": 1.5},
+            {"e": "mw", "n": "crimeWitnessed", "key": "k2", "type": "Theft", "value": 40},
+            {"e": "mw", "n": "lockPick", "key": "k1", "tool": "pick"}]}}));
+        let c = step(&mut r, serde_json::json!({"dt": 0.05, "play": {"modes": []}}));
+        let all = format!("{b}{c}");
+        for want in ["journal new 10 true", "menu in", "damaged wg_check_npc 7 PlayerSaveGame", "raised 8 31 training", "exercise 20 1.5", "crime theft wg_check_npc 40", "menu out"] {
+            assert!(all.contains(want), "{want}: {all}");
+        }
+    }
+
     /// An error as the corpus keeps it: a script's line numbers left out (`file.lua:N:`), so an
     /// edit to a mod's file that moves its lines is not a change.
     fn corpus_error(t: &str) -> String {

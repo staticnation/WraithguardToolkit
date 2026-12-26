@@ -11,13 +11,25 @@ not kept here, unless it is the only way an item gets closed.
 Where each part stands and what is open: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 2. `cs-ghidra/r50_*`, `r52_*`
 and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 
+**Not bodies, and objects not loaded** (stack 60+, `73_wg_scripts.js` `isBody`, `call`, `bindScene`)
+- Guess: Static's invisible walls in character creation (2026-12-26) came from trigger activators kept in `WgScripts.actors`
+  and stood as an actor's cylinder (`71_wg_walk.js` `actorAt`). Not confirmed with the load order: if walls remain, check the
+  trigger meshes' collision (`gardenfell-nif` `nif.rs` collision walk: NC, MRK, hidden shapes) against the game's.
+- Guess: an Enable or Disable of an id with no loaded reference acts on the first reference of that id found when a scene with
+  it is bound. Read in Ghidra which reference the game binds `ref->` to when several are placed, and whether it is bound
+  across unloaded cells at compile or at run time (script_runtime.md; OPEN.md "script interpreter").
+
 **Player body** (`95_wg_play_body.js`, `cs-ghidra/archive/r62_first_person.md`)
 - Both bodies play the fight's clips but have not been seen on the real install yet.
 - The arrow on the bow, the camera's own sway with the first-person clip, a carried torch's light and flame, werewolf
   and vampire bodies, the shine of an enchantment.
 - Inventory figure: a first version stands in the inventory with what it wears; left (`cs-ghidra/archive/r63_paper_doll.md`, how in
-  its section 8): the game's pose, camera and light, a skeleton's own background shapes, click to take off, drag on to
-  wear; and its test.
+  its section 8): the game's pose, camera and light, a skeleton's own background shapes; and its test. (Drag on to wear is in:
+  `letGo`'s 'figure'.)
+- Inventory figure, click to take off (stack 76): in. Left: the game puts the item on the cursor with its Down sound
+  (`ui_MenuInventory_clickCharacterImage` 0x5cb740); here it goes back into the pack and makes no sound, and hovering the
+  figure shows no tooltip. The pick is worked on the CPU from the portrait's framing (`06_gl.js` `thumbPick`), not read
+  from a second draw as the game does (`setupCharacterImageRT` 0x430130).
 - The player has no head before the race menu has run, in the world and in the picture.
 
 **Leveled spawns** (`cs-ghidra/archive/r65_leveled_spawns.md`)
@@ -32,8 +44,13 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   seen on the real install. Watch an NPC with a travel package or an escort walk through a door that opens toward it, and
   one walking into a door that stands open. Play's guesses are under "Guesses to confirm or correct in Ghidra (doors)" below.
 - Mark and Recall: a Morrowind save's own mark is not read; the flash on arriving by an Intervention (`VFX_Summon_end`).
-- Joystick bindings are not read; the view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1);
-  the idle orbit camera after `fVanityDelay` (`cs-ghidra/archive/r45_magic.md` 4.11). The controls' guesses are under
+- The view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1).
+- Guesses (joystick, stack 76, `95_wg_play.js` `JOY_STD`, `pad`): a DirectInput joystick button N is taken as the
+  standard pad's (0-5 as they are, 6 and 7 as Back and Start, 8 and 9 the sticks' clicks). The game's joystick is on
+  whenever a pad is connected (the game tests slot 2 only when its joystick flag, this+0x18f0, is set: read where that
+  flag comes from, the registry or the Options window). The sticks: pushed past half holds a move action, and the right
+  stick looks at the pad's own rate. Read in Ghidra how the game reads a joystick's axes (the player controller 0x568910).
+  The controls' guesses are under
   "Guesses to confirm or correct in Ghidra (Play's controls)" below.
 
 **HUD, menus and videos**
@@ -41,17 +58,17 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   `95_wg_play.js` `HAND_ICON`), a guess: read the slot's bare-hands path in the HUD builder (0x5f4cde). An enchanted item on a HUD slot stands on the inventory's magic glow
   (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
   an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
-- The maps (`95_wg_play_map.js`): what a save has explored; pinning a window. The Mark on the world map (`worldMarkAt`)
+- The maps (`95_wg_play_map.js`): what a save has explored. Pinned windows (`95_wg_play_menus.js` `pin`, 2026-12-26) are
+  Play's own list: Morrowind.ini's [MenuStates] `docked` 0 is not read to pin them, and a map pinned outside Menu Mode
+  is drawn again once a second, not live. The Mark on the world map (`worldMarkAt`)
   stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
   keep each room's way out with the mark to show it from anywhere.
-- Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`): the barter window's tiles are not draggable yet (click
-  still moves them). An item dragged from a container to the world is taken (a theft when owned) and dropped at the
+- Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`; the barter window's `dropTile`, 2026-12-26). An item dragged from a container to the world is taken (a theft when owned) and dropped at the
   player's feet: a guess, read whether the game allows it and whether it goes through the pack.
 - Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
   bolts in flight are not kept (they start again on a load). Options: the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`
-  `CONSOLE_ONLY`): tcb, twf, tb, tfh, tfow, tg, tkm, tmg, tw, twa, ts, tst, tcg, tct, fixme, sva, ssg, fillmap,
-  filljournal, bc, tpg, savegame, loadgame.
+  `CONSOLE_ONLY`): tcb, twf, tb, tfh, tg, tkm, tmg, tw, twa, ts, tst, tcg, tct, sva, ssg, filljournal, bc, tpg.
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
 
@@ -60,10 +77,6 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   gem's soul (barter values lights and gems as new); a save's own conditions; a copy a Lua mod splits off or puts in
   the world comes as new.
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
-- Constant effect warnings (`editcore/src/verify.rs` `effect_bits_of_order`): with MGEF records in the load order, the cast
-  bits (Self, Touch, Target, no magnitude, no duration) are read from the record's own flags, where the game does not keep
-  them (`ordercore/src/effects.rs`: only spellmaking, enchanting and the dark light are the record's). Probably false
-  "cannot be a constant effect" warnings. Take the bits from `ordercore::effects::flags` by the effect's index instead.
 
 **Fight, magic and crime**
 - Stolen goods offered to an enchanting service; which prison's chest holds the confiscated ones
@@ -73,14 +86,20 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - Alchemy's numbers are Play's guesses after OpenMW (`95_wg_play_craft.js`); each is under "Guesses to confirm or correct
   in Ghidra (Alchemy)" below.
 - The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
-- Timed Fortify and Drain effects of spells and items (but Absorb's and Strength's), and the vitals an attribute raised
-  by worn things would raise.
+- Timed Fortify and Drain (`92_wg_combat.js` `onceOn`, 2026-12-26) change the current value only, as the game's spells
+  do; left: the vitals an attribute raised by worn things would raise. Guesses until read (0x519850's clamp flags, open
+  in cs-ghidra/magic.md 5.4): an attribute or skill drained stops at 0, and a Drain Health, Magicka or Fatigue has no floor.
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
-- The "always use best attack" option.
-- Stunted Magicka in jail's recovery.
 
 **Dialogue, factions and services**
-- The Companion Share window.
+- The speaker facing the player (`95_wg_play_talk.js` `face`, 2026-12-26): guesses until read. Play turns the speaker at
+  `WgAI.turnTo`'s pace (15 degrees each 30 ms, at most a second) while the world is held, and not one that is down, dead or
+  paralyzed; the camera stays where it is. Read in Morrowind.exe how the actor turns when dialogue opens (the AI's turn
+  before a greeting, near `MACT::greeting` 0x529260) and whether the camera moves at all.
+- Companion Share (`95_wg_play_menus.js` `share`, `95_wg_play_talk.js` `companionShare`, 2026-12-26): guesses until read in
+  the Contents menu's companion mode (`ui_showContentsMenu`): the profit is the value of what was taken less what was
+  given, the dialogue closes as it opens, what the companion wears is offered, and nothing sets the script's profit
+  variable for a mercenary's script.
 - Spellmaking's and Enchanting's guesses after OpenMW (`95_wg_play_craft.js`) are under "Guesses to confirm or correct in
   Ghidra (Spellmaking and Enchanting)" below; a Morrowind save's own made spells, enchantments and filled gems are not read.
 - Whether intimidate or taunt start combat on the spot.
@@ -89,8 +108,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - Guild commands: check in the game how one without an ID picks the faction (ours: the speaker's), the expulsion
   message, and RaiseRank and LowerRank on NPCs.
 - The player's skills beyond the start form's three start at 30.
-- Voice: the Intruder and Thief triggers, a head under water, voice x master volume; the head does not move its mouth
-  (the engine does not send its Talk Start and Talk Stop keys).
+- Voice: the Intruder and Thief triggers, a head under water, voice x master volume. The mouth moves (stack 76); NPC
+  heads in the world got their face morph for the first time there, so check on the install that heads look right.
 - The topics a save knows are not read (each game starts with none); whether a new game's start adds any is unread
   (`cs-ghidra/archive/r52_dialogue.md` 6).
 - Guesses in Play's faction conditions to confirm or correct in Ghidra (`editcore/src/dialogue_game.rs`; the filter's
@@ -156,6 +175,13 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A fighter whose hidden target went unnoticed (`73_wg_scripts.js` `hiddenPick`, `actorStep`) stands the step out. Read
     what `aiActorCombat` 0x559120 does when `selectAttackableHostile` 0x549fb0 finds no target (`cs-ghidra/archive/r52_misc.md` 4).
 - **Guesses to confirm or correct in Ghidra (Play's controls).** Each is in the code until its read:
+  - The idle camera (`95_wg_play.js` `vanityStep`, after fVanityDelay with nothing pressed): it starts at the swing's 140
+    units, turns the way the azimuth grows, and a mouse move counts as input. Read 0x542530(controller, 1) for the start
+    distance and the turn's sign, and the idle timer +0x688's reset in `playerGameInputHandler` 0x568910 for what counts.
+  - Always Use Best Attack (`95_wg_play_fight.js` `attackType`, Options): the kind with the highest most damage, chop before
+    slash before thrust on a tie, hands left to the movement. Read where the registry's "Use Best Attack" byte is tested in
+    `playerGameInputHandler` 0x568910 (near the attack direction at 0x569bf1): most or average damage, the tie order, and
+    whether it changes a hand-to-hand swing.
   - Next and Previous Weapon and Spell's order (`95_wg_play_quick.js` `weapons`, `magicList`, `cycleWeapon`, `cycleSpell`) is
     OpenMW's: the weapons carried by name without arrows and bolts, the magic window's list, both wrapping round, a spell
     chosen but not readied. Read `PlayerNextWeapon` 0x56c090, `PlayerPrevWeapon` 0x56c2a0, `PlayerNextSpell` 0x56c4e0 and
@@ -178,6 +204,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.
 - **Guesses to confirm or correct in Ghidra (Play's menus).** Each is in the code until its read:
+  - The first main menu (`95_wg_play_options.js` `title`, 2026-12-26): Play shows New, Load, Credits and Exit with no game
+    going (no Return, Save or Options), plus Wraithguard's Start; that `menu_morrowind.tga` is stretched to the window, the
+    buttons sit low and centered, and Credits keeps the menu up after. Read `ui_mainMenu` 0x5fc540 for which buttons it
+    shows before a game, their layout over the splash, and whether the splash is also shown when Esc opens the menu in a
+    game (Play shows it only before one).
   - The HUD's active-effects row (`95_wg_play.js` `drawEffects`, CSS `.fx`): left of the local map box, one 16 x 16 icon an
     effect in force, as OpenMW places it. Read `ui_buildMultiMenu2` 0x5f3180 for the effects part: its place, the icon size,
     whether it is one icon a spell or an effect, and its order.
@@ -210,7 +241,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (`TES3File::save` callers, from the Save button's click handler). The death panel's Load game, and the start card's,
     are Wraithguard's own.
   - Play's console commands (`95_wg_play_options.js` `COMMANDS`), all after OpenMW's console, the game's own handlers
-    unread: coc in a room stands the player 96 units in from the room's first door that leads out, facing in (OpenMW
+    unread: FixMe moves the player to the nearest spot round it where it can stand and step away (rings of 64 units out to
+    512, 16 ways each; read the game's FixMe handler for its distance and direction); FillMap counts only the outside as
+    explored and is kept with the map; ToggleFogOfWar shows whole squares the map has a picture of, for the session;
+    SaveGame and LoadGame take Play's own saves by name (the game's take a file name); coc in a room stands the player 96 units in from the room's first door that leads out, facing in (OpenMW
     goes to the door marker of a door elsewhere that leads in, `findInteriorPosition`; read what the game's
     CenterOnCell picks); coc with an exterior's name takes the first square of that name in the cell list; coe and coc
     outside stand on the land at the square's middle and keep the facing; tgm keeps health, magicka and fatigue full and
@@ -348,6 +382,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Lua API
 
+- **MWSE in Play, report-only events** (`95_wg_play_lua.js` `mw`, `viewcore/src/luaplay.lua` `MW_BUILD`): guesses to check
+  against MWSE itself, not the exe: `damaged`'s `source` ('attack' with an attacker, else 'script'); `menuEnter` has no
+  `menu` element (Play's menus are HTML); `equip` is sent for a drunk potion after it is drunk; `skillRaised`'s source
+  'jail' for a prison day (MWSE's list has no such value); `crimeWitnessed`'s `type` is Play's crime name lowercased.
+  Left: the player's numbers on `tes3mobilePlayer` from Play's sheet; events that block or change an action.
 - **OpenMW**, what the calls still answer from the Preview's own state, not the game's: a reference's key and trap as
   the plugin places them (the Lua side has only what a script set), the journal's entry text (the INFO is not read), the
   disposition terms beyond the base (the player's race, Personality, faction), and `menu`'s saves (the Preview plays
@@ -426,7 +465,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Animation against the game (`cs-ghidra/archive/r44_anim.md`, ranked at its end)
 
-- From `cs-ghidra/archive/r52_anim.md`: `WgAI.arrived` (the game's arrival test) is not wired into 73_wg_scripts.js `go`. The draw (Equip Start to Stop) still plays at 1: which rate
+- From `cs-ghidra/archive/r52_anim.md`: `WgAI.arrived` (the game's arrival test) ends a walk to a fixed point in
+  73_wg_scripts.js `go` (travel, wander, flee, the post, an escort's goal; not a follower or a fighter). Guesses until read
+  in `onWalkToTarget` 0x53ed30: the test's "rate" is taken as the speed scale (controller +0x34), and which walks use it
+  (Play applies it to a point sent within 64 only). The draw (Equip Start to Stop) still plays at 1: which rate
   the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
 - Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
   by nothing read.
@@ -434,9 +476,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   which the Preview does not pose: r52_anim 5 has the split. The order of the head's two turns is M (the Preview's
   kept).
 - Text keys: `anim.rs` `released_at` and `bad_notes` are not used yet by playback or Verify; a creature attack's
-  release keys were not read. The blink: +0x300 / +0x304 are the head mesh's "Blink Start" / "Blink Stop" text keys and
-  +0x2f8 / +0x2fc "Talk Start" / "Talk Stop" (r47 3, `setHead` 0x4704b0): `WgBlink` should read those keys from the
-  head mesh; the lip-sync level (+0x2ec) driving the talk morph is not modeled.
+  release keys were not read. The blink and talk windows are the head mesh's text keys now (`WgBlink`, stack 76). Guess:
+  the clock while speaking is (Talk Stop - Talk Start) x the level, as cs-ghidra/animation_and_nif.md 11 reads it, not
+  Talk Start plus that: check in 0x470780 whether Talk Start is added (it matters only for a head whose Talk Start is
+  not 0). The mouth after the voice stays where its last level left it until the next blink, as read.
 
 ## Cells against the game (`cs-ghidra/archive/r44_cells.md`, ranked at its end)
 
@@ -450,8 +493,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   alchemy's Create button and on a recharge (`cs-ghidra/archive/r52_followups.md` 4: Play has neither window), and Levitate
   refused while levitation is disabled (the Preview has no DisableLevitation switch). A script's `Cast`/`ExplodeSpell` still
   works out only Burden, Feather and Fortify/Drain Strength (`spell_effects` sends no others).
-- Reflect and Spell Absorption do not turn away Burden, Feather and the Strength effects (`73_wg_scripts.js`
-  `castSpell`; `cs-ghidra/archive/r58_open.md` 3). Chameleon's alpha limits, 0.25 and the player's 0.75 (7).
 - Formulas read and not in the Preview (`cs-ghidra/archive/r52_magic.md`; Light and Night Eye: `cs-ghidra/archive/r46_todo.md` 6): Vampirism
   (the vampire flag and the head swapped to the race and sex's `B_V_..._head_01`: the Preview and Play keep no vampire
   state, and Play's body would need the head swap). Corprus's worsening and its cure wait on the disease's Damage
@@ -507,9 +548,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
-- AI, wander (`cs-ghidra/archive/r58_open.md` 10): six path failures in a row drop the grid for that actor; the Preview keeps trying.
-- An arrow with a cast-on-strike enchantment should also go off where it meets the water, area and all
-  (`cs-ghidra/archive/r58_open.md` 16).
+- AI, wander: six path failures in a row now drop the grid for that wander (`73_wg_scripts.js` wander case, `77_wg_ai.js`
+  `wanderPoint`, `cs-ghidra/ai_and_actors.md` 3.1). A guess until read: what counts as a failure. Play counts a leg given
+  up against a wall (0.75 s blocked) and a point the grid has no way to (`route`'s `failed`), and an arrival resets the
+  count. Read in `AIPackageWander::updateMovement` 0x533f10 / the walk 0x5333b0 where the failure counter is raised and
+  cleared, and what the pathfinder returns on no path.
 - OpenMW Lua: run the Scripts again and see which of fresh-loot, MRF, PerfectPlacement, steelfist, SBMR,
   BetterArmorTraining, UIToolkit tooltips and go-home still fail, and where (the camera, input and console built-ins
   may change some of their errors). The mods are not in the repo: add their folders to

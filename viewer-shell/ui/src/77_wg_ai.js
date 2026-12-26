@@ -785,7 +785,7 @@ const WgAI={
       const scaleOf=t=>{ const m=S.moved.get(t.key), r=S.refOf(t); return (m && m.scale!=null? m.scale : (r && r.scale)) || 1; };
       const others=[];
       for(const B of S.actors.values()){
-        if(B===A || !B.t || B.key==='player' || !this.headCan(B) || this.hiddenFrom(B)) continue;
+        if(B===A || !B.t || B.key==='player' || (S.isBody && !S.isBody(B)) || !this.headCan(B) || this.hiddenFrom(B)) continue;
         others.push({pos:S.posOf(B.t), scale:scaleOf(B.t), key:B.key});
       }
       if(!this.playerUnseen()) others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
@@ -1035,7 +1035,7 @@ const WgAI={
       if(d<need && Math.abs(p[2]-q[2])<128){ if(d<1e-3) p[0]+=need; else { p[0]+=dx/d*(need-d); p[1]+=dy/d*(need-d); } }
     }
     for(const B of S.actors.values()){
-      if(B.key===key || B.key==='player' || B.dead || S.disabled.has(B.key)) continue;
+      if(B.key===key || B.key==='player' || B.dead || S.disabled.has(B.key) || (S.isBody && !S.isBody(B))) continue;
       const q=S.posOf(B.t), dx=p[0]-q[0], dy=p[1]-q[1], d=Math.hypot(dx, dy);
       if(d<this.ROOM && Math.abs(p[2]-q[2])<128){
         if(d<1e-3){ p[0]+=this.ROOM; continue; }
@@ -1115,7 +1115,8 @@ const WgAI={
         if(c<(g.has(j)? g.get(j) : Infinity)){ g.set(j, c); came.set(j, i); push(c+h(j), j); }
       }
     }
-    if(!found) return [to];
+    // No way through the grid: straight at it, marked a path failure (a wanderer counts them: `wanderPoint`).
+    if(!found){ const r=[to]; r.failed=true; return r; }
     const path=[];
     for(let i=b; i!==undefined; i=came.get(i)) path.unshift(P[i].slice());
     // The first point is skipped when the second is nearer from here (it is behind), and
@@ -1126,11 +1127,13 @@ const WgAI={
   },
   /** Where a wanderer at `pos` goes next (`AIPackageWander` 0x533d00, cs-ghidra/archive/r58_open.md 10). `range` or more from
    *  `home`: back to it. Else any point of its cell's path grid, with no test of range or height (the walk itself stops
-   *  at `range`: `strayed`); with no grid, 128 + rand % (range - 128) off home on x and on y, either way on each. */
-  wanderPoint(home, range, pos){
+   *  at `range`: `strayed`); with no grid, 128 + rand % (range - 128) off home on x and on y, either way on each.
+   *  `noGrid`: six path failures in a row dropped the grid for this wander, which then goes as without one
+   *  (cs-ghidra/ai_and_actors.md 3.1). */
+  wanderPoint(home, range, pos, noGrid){
     const at=pos||home;
     if(this.strayed(at, home, range)) return home.slice();
-    const G=this.grid;
+    const G=noGrid? null : this.grid;
     if(G){
       const spec=Math.floor(at[0]/8192)+','+Math.floor(at[1]/8192);
       let c=G.pts.filter((q, i)=>G.cell[i]===spec);

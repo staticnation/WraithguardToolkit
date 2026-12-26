@@ -160,6 +160,12 @@ module.exports = async (t) => {
   const m = V.merchant();
   t.ok(m.stock.get('club') === 1 && !m.stock.has('list') && m.stock.get('dart') === 3 && m.gold === 100, 'the leveled list picked for the level: ' + J([...m.stock]));
   t.ok(V.pick('sell', 'shoe', 1) === false, 'clothing refused by this merchant');
+  // Dragged between the panes: onto the table and back off it; let go in its own pane, nothing.
+  { const mine = d.querySelector('[data-el=MenuInventory_scrollpane]'), theirs = d.querySelector('[data-el=MenuBarter_scrollpane]');
+    t.ok(mine && theirs && (await V.dropTile('buy', 'club', 1, false, theirs, true, { id: 'club' })) === false && !V.deal.buy.size, 'let go where it came from: nothing');
+    t.ok((await V.dropTile('buy', 'club', 1, false, mine, true, { id: 'club' })) === true && V.deal.buy.get('club') === 1, 'a merchant\'s thing dragged to your side goes on the table');
+    t.ok((await V.dropTile('buy', 'club', 1, true, d.querySelector('[data-el=MenuBarter_scrollpane]'), true, { id: 'club' })) === true && !V.deal.buy.size, 'and dragged back, off it');
+    t.ok(V.paneOf(d.body) === null, 'outside both panes: no pane'); }
   V.pick('buy', 'dart', 3); V.pick('sell', 'cup', 1);
   const asked2 = V.total();
   t.ok(asked2 === V.price(20, false) - V.price(30, true), 'a stack priced as one: ' + asked2);

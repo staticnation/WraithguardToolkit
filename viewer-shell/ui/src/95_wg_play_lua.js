@@ -13,7 +13,9 @@
      skill's raise by a trainer, a book or a sentence (OpenMW's I.SkillProgression), a blow on
      someone a mod watches (I.Combat);
    - the session: what the scripts save is kept in the browser with Play's own session.
-   Each mod is on or off in the Lua mods panel (the same switches as the Scripts panel's).
+   Each mod is on or off in the Lua mods panel. Play keeps its own switches, apart from the Preview's: every Lua mod of
+   the load order and OpenMW's own scripts run at first, as in the game (MWSE's few calls are off), and a tick box at the
+   panel's top turns them all on or off (Static 2026-12-25). While Play runs, the Scripts panel's switches are Play's.
    A menu open or a script's pause holds the world, and the scripts run on.
 
    Other modules' functions are put behind this one's at the end of the file (`hook`), so
@@ -40,17 +42,41 @@ const WgPlayLua={
 
   /* ---- starting, saving, stopping ------------------------------------------------------------ */
 
+  /* Play's own Lua switches: the keys turned off (`WgLua.key`), kept in the browser; none at first but MWSE's. */
+  OFF:'wgPlayLuaOff',
+  offs(){
+    if(!this._offs){ let v=null; try{ v=JSON.parse(localStorage.getItem(this.OFF)||'null'); }catch(_){}
+      this._offs=new Set(Array.isArray(v)? v.map(String) : ['@mwse']); }
+    return this._offs;
+  },
+  keepOffs(){ try{ localStorage.setItem(this.OFF, JSON.stringify([...this.offs()])); }catch(_){} },
+  isOff(p){ return this.offs().has(WgLua.key(p)); },
+  /** Every switch Play knows: OpenMW's own scripts, MWSE's, and each script of the load order. */
+  async known(){
+    let list=[]; try{ list=await WgLua.scriptList(); }catch(_){}
+    return this._known=['@builtins', '@mwse', ...list.map(r=>r.path)].map(p=>WgLua.key(p));
+  },
+  /** Play's switches as WgLua's while Play runs (its `keepOn` writes them back here, not to the Preview's). */
+  keepOn(on){ const o=this.offs(); for(const k of this._known||[]) if(on.has(k)) o.delete(k); else o.add(k); this.keepOffs(); },
+  /** Turn scripts on or off in Play: WgLua's while Play runs (which starts the Lua again), else only Play's list. */
+  setOff(paths, off){
+    if(this.live && WgLua.keepOn){ WgLua.setOff(paths, off); return; }
+    const o=this.offs(); for(const p of [].concat(paths)){ const k=WgLua.key(p); if(off) o.add(k); else o.delete(k); }
+    this.keepOffs();
+  },
   /** Play holds the screen: the Lua (again) with its player, and with what its scripts saved. */
   async begin(){
     const S=this.S(); if(!S) return false;
-    if(!this.live) this._preview=WgLua.running;   // the Preview's own run, started again on leave
+    if(!this.live){ this._preview=WgLua.running; this._previewOn=new Set(WgLua.on); }   // the Preview's own run and switches, back on leave
+    { const known=await this.known(), o=this.offs(); WgLua.on=new Set(known.filter(k=>!o.has(k))); WgLua.keepOn=on=>this.keepOn(on); }
     this.reset(); this.live=true; this.listen();
     const n=this._run=(this._run|0)+1;
     for(let i=0; i<200 && n===this._run && !(S._globalsRead && this.player()); i++) await new Promise(r=>setTimeout(r, 50));
     if(typeof WgMenus==='object') await WgMenus.load();
     if(n!==this._run || !WgPlay.on) return false;
     if(WgLua.running) await WgLua.stop();       // the Preview's own run, without a player
-    if(!WgLua.on.size) return false;
+    // OpenMW's own scripts alone are no reason to start it: Play's own camera, controls and windows stand in for them.
+    if(![...WgLua.on].some(k=>k!=='@builtins' && k!=='@mwse')) return false;
     await WgLua.start();
     return WgLua.running;
   },
@@ -125,6 +151,7 @@ const WgPlayLua={
     if(n!==this._run) return;           // entered again meanwhile
     this.reset(); this.live=false;
     await WgLua.stop();
+    WgLua.keepOn=null; if(this._previewOn){ WgLua.on=this._previewOn; this._previewOn=null; }
     const S=this.S(), again=this._preview; this._preview=false;
     if(again && S && S.on && n===this._run) await S.startLua();
   },
@@ -475,9 +502,23 @@ const WgPlayLua={
     WgLua.activate(key);
     return true;
   },
-  /** A skill used: OpenMW's I.SkillProgression counts it when its scripts run, else Play. */
+  /** One of MWSE's report-only events (`luaplay.lua` `MW_BUILD`): what Play did, told to the MWSE mods that registered
+   *  for it (the status's `mwse` list) after it happened, so nothing in it can block or change the action (PLAY_LUA.md). */
+  mw(name, o){
+    const st=this.st();
+    if(!st || !this.running() || !(st.mwse||[]).includes(name)) return;
+    this.event(Object.assign({e:'mw', n:name}, o));
+  },
+  /** The player's skill `i` as it stands (a raise's new level). */
+  skillNow(i){ const S=this.S(), P=S && S.actors && S.actors.get('player'); return P && P.pcSkills? +P.pcSkills[i]||0 : undefined; },
+  /** A skill used: OpenMW's I.SkillProgression counts it when its scripts run, else Play. MWSE's exerciseSkill hears
+   *  it either way, with the progress the use is worth (the record's use value x `times`). */
   used(go, skill, action, times){
     const st=this.st();
+    if(skill>=0 && skill<27 && typeof WgPlayFight==='object' && WgPlayFight.skillRec){
+      const r=WgPlayFight.skillRec(skill), u=r && r.use;
+      this.mw('exerciseSkill', {i:skill, p:(u? +u[action|0]||0 : 1)*(times==null? 1 : +times)});
+    }
     if(!this.answering() || !st.skill || !(skill>=0 && skill<27)) return go();
     this.event({e:'skill', i:skill, use:action|0, scale:times==null? undefined : +times});
   },
@@ -487,8 +528,15 @@ const WgPlayLua={
    *  skillLevelUp with its handlers, whose default handler sets the skill and the level's counters and says so; else
    *  Play's own (`go`). Null when the scripts took it. */
   raised(go, skill, source){
-    if(!(skill>=0 && skill<27) || !this.raises()) return go();
+    if(!(skill>=0 && skill<27) || !this.raises()){
+      // MWSE's skillRaised: from Play's counter (`skillUse`, with this source), or here when the raise went round it.
+      const was=this.skillNow(skill); this._raiseSrc=source; this._mwRaised=false;
+      let r; try{ r=go(); }finally{ this._raiseSrc=null; }
+      if(!this._mwRaised && this.skillNow(skill)>was) this.mw('skillRaised', {i:skill, source, level:this.skillNow(skill)});
+      return r;
+    }
     this.event({e:'raise', i:skill, source});
+    this.mw('skillRaised', {i:skill, source});
     return null;
   },
   /** A blow while `go` works it out: the health it takes from someone a mod's hit handler watches goes through that first. */
@@ -645,7 +693,7 @@ const WgPlayLua={
   async modList(){
     const list=await WgLua.scriptList(), by=new Map();
     for(const r of list) for(const f of r.files.length? r.files : ['Other scripts']){ if(!by.has(f)) by.set(f, []); by.get(f).push(r.path); }
-    const row=(key, name, paths)=>({key, name, paths, on:paths.filter(p=>!WgLua.isOff(p)).length, errors:paths.reduce((n, p)=>n+(WgLua.errs.get(WgLua.key(p))||0), 0)});
+    const row=(key, name, paths)=>({key, name, paths, on:paths.filter(p=>!this.isOff(p)).length, errors:paths.reduce((n, p)=>n+(WgLua.errs.get(WgLua.key(p))||0), 0)});
     return [...by].map(([f, ps])=>row(f, f.replace(/\.(omwscripts|omwaddon|omwgame|esp|esm)$/i, ''), ps)).sort((a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'}));
   },
   async panel(){
@@ -672,22 +720,26 @@ const WgPlayLua={
     };
     const set=async(paths, on)=>{
       let add=paths, more=[];
-      if(on){ const [all]=await WgLua.withNeeds(paths); more=all.filter(p=>!paths.includes(p) && WgLua.isOff(p)); add=all; }
-      WgLua.setOff(add, !on);
+      if(on){ const [all]=await WgLua.withNeeds(paths); more=all.filter(p=>!paths.includes(p) && this.isOff(p)); add=all; }
+      this.setOff(add, !on);
       if(more.length) WgLua.say('', 'do', 'turned on with it: '+more.map(p=>p==='@builtins'? 'OpenMW\'s own scripts' : p).join(', '));
       this.restart();
       if(el.isConnected) this.drawPanel(el);
     };
-    const one=(key, label, title)=>row(label, WgLua.isOff(key)? 'off' : 'on', title, on=>set([key], on));
-    wgSet(el, head,
+    const one=(key, label, title)=>row(label, this.isOff(key)? 'off' : 'on', title, on=>set([key], on));
+    // One tick box for all of them (OpenMW's own scripts and every mod; MWSE's stays its own): ticked when all are on.
+    const every=['@builtins', ...mods.flatMap(m=>m.paths)], onN=every.filter(p=>!this.isOff(p)).length;
+    const all=row(wgEl('b', null, 'All'), onN===every.length? 'on' : onN? 'some' : 'off', 'Turn every Lua mod and OpenMW\'s own scripts on or off', on=>set(every, on));
+    all.dataset.el='wgPlayModsAll';
+    wgSet(el, head, all,
       one('@builtins', 'OpenMW\'s own scripts', 'OpenMW\'s built-in Lua, read from your install: most mods need them'),
       mods.map(m=>row(wgEl('span', null, m.name, m.errors? wgEl('span', {class:'hint'}, ' '+m.errors+(m.errors===1? ' error' : ' errors')) : null), m.on===m.paths.length? 'on' : m.on? 'some' : 'off', m.paths.join('\n'), on=>set(m.paths, on))),
       mods.length? null : wgEl('div', {class:'hint'}, 'This load order has no Lua mods.'),
       one('@mwse', 'MWSE mods (a small part of MWSE only)', 'Play has no MWSE: only events, timers and the simplest tes3 calls answer, so most MWSE mods will not work'),
-      wgEl('div', {class:'hint', style:'margin-top:6px'}, 'Mods start turned off. A change starts the Lua again with what the mods have saved. What a script says is in the Scripts panel.'));
+      wgEl('div', {class:'hint', style:'margin-top:6px'}, 'In Play every Lua mod of the load order runs at first, as in the game; the Preview keeps its own switches. A change starts the Lua again with what the mods have saved. What a script says is in the Scripts panel.'));
   },
   /** The switches changed while Play runs (`WgLua.setOff` starts a running Lua again by itself). */
-  restart(){ if(this.live && !WgLua.running && WgLua.on.size) this.begin(); },
+  restart(){ if(this.live && !WgLua.running) this.begin(); },
   button(){
     const p=document.getElementById('btnPlay'); let b=document.getElementById('btnPlayMods');
     if(!WgPlay.on || !p){ if(b) b.remove(); const el=document.getElementById('wgPlayMods'); if(el) el.remove(); return; }
@@ -737,6 +789,12 @@ const WgPlayLua={
     this.hook(WgPlay, 'keyHook', (go, e)=>{ const k=go(); return k && T.ctl && T.ctl.move && T.running()? null : k; });
     if(typeof WgPlayFight==='object'){
       this.hook(WgPlayFight, 'used', (go, i, a, n)=>T.used(go, i, a, n));
+      // MWSE's report-only events from the player's fight and tools (`mw`).
+      this.hook(WgPlayFight, 'skillUse', (go, i)=>{ const r=go(); if(r===true){ T._mwRaised=true; T.mw('skillRaised', {i, source:T._raiseSrc||'progress', level:T.skillNow(i)}); } return r; });
+      this.hook(WgPlayFight, 'useTool', (go, o)=>{
+        const A=WgPlayFight.player(), t=A && WgPlayFight.tool && WgPlayFight.tool(A), key=o && (o.refKey||o.key);
+        return Promise.resolve(go()).then(ok=>{ if(ok && t && t.r) T.mw(t.r.t==='LOCK'? 'lockPick' : 'trapDisarm', {key, tool:t.id}); return ok; });
+      });
       for(const n of ['press', 'toggle', 'toggleMagic']) this.hook(WgPlayFight, n, go=>T.over.combat && T.running() && !T._mine? false : go());
     }
     if(typeof WgMenus==='object'){
@@ -762,7 +820,28 @@ const WgPlayLua={
       this.hook(WgCombat, 'resolve', (go, S, A, D, sw)=>sw && sw.shot? go() : T.blow(A, D, {miss:!!(sw && sw.inReach && !sw.lands && !sw.blocked), about:about(A, sw, 'melee')}, go));
       this.hook(WgCombat, 'arrowLands', (go, S, a, end)=>T.blow(a.shooter, end && end.hit, {miss:false, about:about(a.shooter, null, 'ranged')}, go));
       this.hook(WgCombat, 'drink', (go, S, A, k)=>{ const r=go(); if(A && T.live) T.event({e:'consume', key:A.key, id:k}); return r; });
+      this.hook(WgCombat, 'drink', (go, S, A, k)=>{ const r=go(); if(A) T.mw('equip', {key:A.key, id:k}); return r; });
+      this.hook(WgCombat, 'resolve', (go, S, A, D, sw)=>{ if(A) T.mw('attack', {key:A.key, target:D && D.key}); return go(); });
+      this.hook(WgCombat, 'castLands', (go, S, A, fa, foe, k)=>{ const r=go(); if(A) T.mw('spellCasted', {key:A.key, k, target:fa && fa.key}); return r; });
     }
+    if(typeof WgScripts==='object'){
+      // Health actually taken (a blow held for an OpenMW hit handler is told when it lands): MWSE's damaged, then death.
+      this.hook(WgScripts, 'hurt', (go, D, n, by)=>{
+        const was=D && D.dead, hp=D? +D.hp : 0, r=go();
+        if(D){ const lost=hp-(+D.hp); if(lost>0) T.mw('damaged', {key:D.key, by:by && by.key, hp:lost}); if(D.dead && !was) T.mw('death', {key:D.key, by:by && by.key}); }
+        return r;
+      });
+      this.hook(WgScripts, 'crimeSeen', (go, B, ev)=>{ const r=go(); if(r && B) T.mw('crimeWitnessed', {key:B.key, type:ev && ev.type, value:ev && ev.value, victim:ev && ev.victim && ev.victim.key}); return r; });
+    }
+    if(typeof WgMenus==='object'){
+      this.hook(WgMenus, 'equip', (go, id)=>{ const r=go(); if(r) T.mw('equipped', {key:'player', id:typeof WgCopies==='object'? WgCopies.split(id)[0] : String(id)}); return r; });
+      this.hook(WgMenus, 'unequip', (go, id)=>{ const r=go(); if(r) T.mw('unequipped', {key:'player', id:String(id)}); return r; });
+    }
+    if(typeof WgPlaySvc==='object') this.hook(WgPlaySvc, 'makeOffer', (go, offer)=>{
+      const asked=WgPlaySvc.total? WgPlaySvc.total() : 0, A=WgPlaySvc.who && WgPlaySvc.who.A, r=go();
+      T.mw('barterOffer', {key:A && A.key, success:!!r, value:asked, offer:offer==null? asked : Math.trunc(offer)});
+      return r;
+    });
     if(typeof WgScripts==='object'){
       this.hook(WgScripts, 'hurt', (go, D, n, by)=>{ if(T.god && T.live && D && D.key==='player' && n>0) return; if(T._blow && T.held(D, n, by)) return; const was=D && D.dead, r=go(); if(D && D.dead && !was && T.live) T.event({e:'died', key:D.key}); return r; });
     }

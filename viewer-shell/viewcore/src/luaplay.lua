@@ -1088,6 +1088,40 @@ function EVENT.hit(e)
   -- With OpenMW's combat scripts off nothing else answers it: the blow lands as it was.
   if e.id and not (ifaceLocal[e.key] or {}).Combat then emit({ k = 'plHit', key = e.key, by = e.by, hit = true, hp = e.hp or 0, fp = e.fp or 0, mp = 0, id = e.id }) end
 end
+---------------------------------------------------------------- MWSE's report-only events (Static 2026-12-26)
+-- What Play did, told after it happened to the MWSE mods that registered for it (the page sends only those the status
+-- lists): nothing in them can block or change the action (PLAY_LUA.md). The names and fields are MWSE's own.
+local MWSE_PLAY = { 'exerciseSkill', 'skillRaised', 'equip', 'equipped', 'unequipped', 'attack', 'damaged', 'death',
+  'spellCasted', 'crimeWitnessed', 'barterOffer', 'lockPick', 'trapDisarm', 'journal', 'menuEnter', 'menuExit' }
+local MW_SOURCE = { trainer = 'training', book = 'book', progress = 'progress', jail = 'jail' }
+local function mwMob(k) if k == nil then return nil end local r = mwse_ref(k) return r and r.mobile end
+local function mwObj(id) if id == nil then return nil end return MW.object(id) or mwse_partial('tes3object', { id = id, name = id }) end
+local MW_BUILD = {
+  exerciseSkill = function(e) return { skill = e.i, progress = tonumber(e.p) or 0 } end,
+  skillRaised = function(e) return { skill = e.i, level = e.level, source = MW_SOURCE[e.source] or e.source } end,
+  equip = function(e) return { reference = mwse_ref(e.key), item = mwObj(e.id) } end,
+  equipped = function(e) return { reference = mwse_ref(e.key), actor = mwse_ref(e.key).object, mobile = mwMob(e.key), item = mwObj(e.id) } end,
+  unequipped = function(e) return { reference = mwse_ref(e.key), actor = mwse_ref(e.key).object, mobile = mwMob(e.key), item = mwObj(e.id) } end,
+  attack = function(e) return { reference = mwse_ref(e.key), mobile = mwMob(e.key), targetReference = e.target and mwse_ref(e.target) or nil, targetMobile = mwMob(e.target) } end,
+  damaged = function(e) return { reference = mwse_ref(e.key), mobile = mwMob(e.key), damage = tonumber(e.hp) or 0, attackerReference = e.by and mwse_ref(e.by) or nil,
+    attacker = mwMob(e.by), source = e.by and 'attack' or 'script', killingBlow = false } end,
+  death = function(e) return { reference = mwse_ref(e.key), mobile = mwMob(e.key), killer = mwMob(e.by) } end,
+  spellCasted = function(e) return { caster = mwse_ref(e.key), target = e.target and mwse_ref(e.target) or nil, source = mwObj(e.k) } end,
+  crimeWitnessed = function(e) return { type = string.lower(tostring(e.type or '')), witnessReference = mwse_ref(e.key), witness = mwMob(e.key), value = tonumber(e.value) or 0,
+    victimReference = e.victim and mwse_ref(e.victim) or nil, victimMobile = mwMob(e.victim), position = mwse_ref('player').position } end,
+  barterOffer = function(e) return { mobile = mwMob(e.key), success = e.success == true, value = tonumber(e.value) or 0, offer = tonumber(e.offer) or 0 } end,
+  lockPick = function(e) return { reference = mwse_ref(e.key), picker = mwMob('player'), tool = mwObj(e.tool), lockPresent = true } end,
+  trapDisarm = function(e) return { reference = mwse_ref(e.key), disarmer = mwMob('player'), tool = mwObj(e.tool), trapPresent = true } end,
+}
+function EVENT.mw(e) local b = MW_BUILD[e.n] if b then mwse_fire(e.n, b(e)) end end
+-- The names a running MWSE mod registered that Play can tell (the status's `mwse`, read by 95_wg_play_lua.js `mw`).
+local function mwseWants()
+  local out = json.array()
+  for _, n in ipairs(MWSE_PLAY) do
+    for _, h in ipairs(mwse_ev[n] or {}) do if not h.inst.dead then out[#out + 1] = n break end end
+  end
+  return out
+end
 local seenQuests
 local function playMerge(a)
   local p = a.play
@@ -1105,8 +1139,13 @@ local function playMerge(a)
   if p.timescale and tonumber(p.timescale) then S.gameScale = tonumber(p.timescale) end
   if first then S.play.modes = modes or {} S.play.first = true
   elseif modes and not same(modes, S.play.modes or {}) then
+    local was = #(S.play.modes or {}) > 0
     S.play.modes = modes
     modeChanged(false, p.target and handle(p.target) or nil)
+    -- MWSE: a menu opened over the world, or the last one closed.
+    local now = #modes > 0
+    if now and not was then mwse_fire('menuEnter', { menuMode = true, menu = nil })
+    elseif was and not now then mwse_fire('menuExit', { menuMode = false }) end
   end
 end
 do
@@ -1119,7 +1158,14 @@ do
     local first = seenQuests == nil
     seenQuests = seenQuests or {}
     for id, v in pairs(a.journal or {}) do
-      if seenQuests[id] ~= v then seenQuests[id] = v if not first and S.play.started then toPlayer('onQuestUpdate', id, v) end end
+      if seenQuests[id] ~= v then
+        local fresh = seenQuests[id] == nil
+        seenQuests[id] = v
+        if not first and S.play.started then
+          toPlayer('onQuestUpdate', id, v)
+          mwse_fire('journal', { topic = mwObj(id), index = v, new = fresh, info = nil })
+        end
+      end
     end
   end
 end
@@ -1228,7 +1274,8 @@ do
       local handlers = hasScript('scripts/omw/playerskillhandlers.lua', 'player')
       skill, raise = skill and handlers, raise and handlers
       for _, i in ipairs(scripts) do if not i.dead then act = true break end end
-      s.play = { paused = tags, skill = skill, raise = raise, hit = hit, activate = act, ui = (ifaceLocal.player or {}).UI ~= nil, scale = S.simScale }
+      s.play = { paused = tags, skill = skill, raise = raise, hit = hit, activate = act, ui = (ifaceLocal.player or {}).UI ~= nil, scale = S.simScale,
+        mwse = mwseWants() }
     end
     return s
   end

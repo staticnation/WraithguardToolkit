@@ -29,6 +29,13 @@ module.exports = async (t) => {
   t.ok(P.wanted().some(q => q.key === '0,0'), 'once more when the scene was built again');
   t.ok(P.blobs({ key: '1,0', x: 1, y: 0, u: 8192, v: 0 }).length === 2, 'a neighbor counts the blobs that reach over');
   t.ok(P.shown(100, 260) && !P.shown(9000, 100), 'uncovered where a picture and a blob are');
+  // The console's ToggleFogOfWar and FillMap: a square shows whole, explored or not.
+  { const t0 = P.tiles.get('0,0'); t0.mask.fill(0);
+    t.ok(!P.shown(7000, 7000) && P.toggleFog() === true && t0.mask.every(x => x === 255) && P.shown(7000, 7000), 'ToggleFogOfWar shows the whole square');
+    t.ok(P.toggleFog() === false && !P.noFog, 'and back');
+    t0.mask.fill(0); P.fillAll();
+    t.ok(t0.mask.every(x => x === 255) && P.save().all === true, 'FillMap: the outside explored, and kept with the map');
+    P.put({ all: false }); t.ok(!P.allSeen, 'a map kept without it has the fog again'); }
 
   // ---- the window: a door under the pointer, the world's names
   P.mode = 'local';

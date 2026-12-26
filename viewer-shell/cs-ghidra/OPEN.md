@@ -107,6 +107,9 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| Play 2026-12-26 (stack 76) | `animateLipsync` 0x470780 while speaking: is the clock (Talk Stop - Talk Start) x level, or Talk Start plus that? | M | 18_cellpreview.js `WgBlink.time` | L |
+| Play 2026-12-26 (stack 76) | The joystick: where its on flag (this+0x18f0) comes from, how its axes move and turn the player (0x568910), and how DirectInput numbers an XInput pad's buttons. | L | 95_wg_play.js `JOY_STD`, `pad` | M |
+| Play 2026-12-26 (stack 60+) | `ref->Enable` / `ref->Disable` on an id placed only in cells not loaded (CharGenClassNPC on the ship and dock): which reference does the game bind when several are placed, and is it found across unloaded cells? Play keeps the call by id and does it on the first reference when that cell loads. | L | 73_wg_scripts.js `call`, `bindScene` (`_idOff`) | M |
 | r12 row 17 | A killed script (size field +0x3C set to 0) stays dead for the session; is it revived when the data is re-read (a save load), or only by a restart? | M | 73_wg_scripts.js dead-script map (Reset clears it) | |
 | r12 row 18; r10 §5 | An out-of-range local index (more locals than an old save holds) logs "Trying to access / set ..." and then reads or writes anyway: confirmed only from the strings and branches, not run. | M | Editor: a warning when a script's local count changes (needs the save) | |
 | r12 row 5 | `set` of an overflowing value to a long gives 0x80000000 through ftol: the exact edge value was not confirmed. | M | 73_wg_scripts.js `fit()` | |
@@ -170,6 +173,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r58_open 10; Play 2026-12-26 | What counts as one of the wander's six path failures (where 0x533f10 / 0x5333b0 raise and clear the counter; what the pathfinder returns on no path). Play counts a leg given up against a wall and a point the grid has no way to, and an arrival resets it (TODO.md) | open | 73_wg_scripts.js wander, 77_wg_ai.js `wanderPoint` | L |
 | r8 intro | Morrowind.esm overrides of the AI GMSTs (e.g. fAIFleeHealthMult, fAIFleeFleeMult) were not checked; the notes give exe defaults | M | 77_wg_ai.js (reads the load order's GMSTs) | |
 | r8 §1; r39_down §1 | Meaning of the actor short +0x36c that must be 0 for a greeting (reset by PushActivePackage, set to iGreetDuration on a swim knockout) | L | 77_wg_ai.js `greet` | |
 | r16 §1a; U5 | Disposition of an NPC record with no NPDT block (the constructor's value, not traced) | L | 77_wg_ai.js disposition (term not used) | L |
@@ -255,7 +259,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r39_spells §2.1; r45_magic §2 row 48 | Sign of the Sound accumulator (+0x33c) in the cast chance: does the Sound handler store a positive or negative value? | M | 92_wg_combat.js | L |
 | r39_spells §2.1 | The player test flag `[0x7c67dc+0x2e4]+0x24 & 4` that makes every cast chance 100 (unnamed) | open |  |  |
 | r39_spells §4; r39_spells §6 | The ESM's values of fFatigueSpellBase and fFatigueSpellMult (the shipped game may charge no spell fatigue) | unread | Preview charges no spell fatigue |  |
-| r30 §3 | The area test in 0x5702b0: 3D squared distance to the body centre (z + height/2)? (decompile garbled) | M | 73_wg_scripts.js `areaActors` | L |
+| r30 §3 | The area test in 0x5702b0: 3D squared distance to the body centre (z + height/2)? (decompile garbled) | M | 73_wg_scripts.js `areaActors` (feet position; fights' area too since 2026-12-26: 92_wg_combat.js `area`) | L |
 | r58_open §24 | The weapon's part in the reach of an actor's Touch | M | 95_wg_play_fight.js `castStep` | L |
 | r39_spells §3; r40_combat §1.6 | Clamp flags of 0x519850 per effect kind (Damage floor 0; Drain/Restore cap, no floor; Fortify no cap), so the Restore heal clamp | M-H | 92_wg_combat.js | L |
 | r39_spells §3; r40_combat §5 | The health-damage reaction 0x5577f0: exact steps (death, knock-out, hostility toward the caster) | M |  |  |
@@ -346,6 +350,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r52_anim 2; Play 2026-12-26 | The "rate" in `onWalkToTarget` 0x53ed30's arrival (max(64, speed x frame time x rate)): the speed scale +0x34 or the animation rate +0x4d8? And which callers use the test (Play: walks to a fixed point only, TODO.md) | open | 73_wg_scripts.js `go`, 77_wg_ai.js `arrived` | L |
 | r19 §5; r24 §4 | Do any per-class NIF block loaders compare against a version loaded from the stream (the immediate-compare scan cannot see that)? | M-H | gardenfell-nif | L |
 | r6 §1 | A failed NIF load: is the mesh always skipped (not partly loaded) at every caller? Checked on 0x4083d0 only. | M | | |
 | r6 §1 | CS NIF header and version logic (0x5ae080): same as the game's? Strings match; logic not decompiled. | M | | |

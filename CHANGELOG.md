@@ -1,5 +1,120 @@
 # Changelog
 
+## 5.0.11
+
+### Added
+
+- **Play: the main menu with the Morrowind logo behind it** (`95_wg_play_options.js` `title`). When Play opens, after
+  the logos, the game's first main menu now comes up with the install's `menu_morrowind` picture filling the window
+  behind its buttons, as the game shows it (`cs-ghidra/ui_menus_and_video.md` 12.5). New, Load, Credits and Exit work as
+  they do in a game, and Start opens Play's start form. Which buttons the game shows here is a guess until read
+  (TODO.md). Test: `play_options`.
+- **Play: the speaker faces you** (`95_wg_play_talk.js` `face`). The person you talk to now turns to face you while the
+  dialogue is open, at the AI's own turning pace. The camera stays where it is. Both are Play's guesses until read
+  (TODO.md). Test: `play_talk`.
+- **Fights and Play: Fortify and Drain for a time** (`92_wg_combat.js` `onceOn`). A spell, potion or enchantment that
+  fortifies or drains an attribute, a skill, health, magicka or fatigue for a time now works: it is rolled once, put on,
+  and taken back exactly when it ends, as the game's do (`cs-ghidra/magic.md` 5.4-5.5). A spell changes the current value
+  only, not the most. Test: `magic`.
+- **Play: people's mouths move when they speak** (`18_cellpreview.js` `WgBlink`, `10_preview.js`; viewcore `npc.rs`,
+  `preview.rs`; gardenfell-nif `face_marks`). An NPC's head now keeps its face animation, and the engine sends the head
+  mesh's Blink Start, Blink Stop, Talk Start and Talk Stop marks. While a voice line plays, the mouth opens with the
+  voice's loudness and the eyes don't blink, as the game does it (`cs-ghidra/animation_and_nif.md` 11); blinks use the
+  head's own blink window. Tests: `play_rust_round`; viewcore `a_head_s_face_windows_and_a_figure_s_items_end_the_payload`.
+- **Play: click the inventory figure to take something off** (`95_wg_play_menus.js` `figureClick`, `06_gl.js`
+  `thumbPick`; viewcore `npc.rs` tags each worn part with its item). Clicking a piece of gear on the figure in the
+  inventory takes it off. Tests: `play_rust_round`; viewcore `the_first_person_wears_its_own_chest_and_hands_and_no_head_or_legs`.
+- **Play: a game controller works as the game's joystick** (`95_wg_play.js` `joymap`, `pad`; `49_wg_gamepad.js`). In
+  the world, a controller's buttons do what the game's joystick bindings say (the game's defaults: A activates, B uses,
+  X readies a weapon, Y readies magic, and so on; your own from the registry on Windows). The left stick moves and the
+  right stick looks. In menus the controller works the page as before. Test: `play_rust_round`.
+- **MCP: `gui_state` reports Play** (`mcp/src/server.rs` `GuiPlayState`, `94_wg_mcp.js` `playState`). On the Play page
+  it now gives the player's name, race, class, level, position, health, magicka and fatigue, the menus that are open
+  (character creation's too) and who the dialogue window is talking to. Tests: mcp `host`, `play_rust_round`.
+- **Play: Companion Share** (`95_wg_play_menus.js` `share`, `95_wg_play_talk.js`). A companion whose script sets
+  `companion` now offers Companion Share in dialogue: it opens the companion's things as a container you can take from
+  and give to, with no theft, the companion's weight bar and the profit. How the game counts the profit is a guess
+  until read (TODO.md). Test: `play_menus`.
+- **Play: pinned windows** (`95_wg_play_menus.js` `pin`, `pinTick`). Each of Menu Mode's four windows (stats, map,
+  inventory, magic) has a Pin in its title bar. A pinned window stays up when Menu Mode closes, as the game's pinned
+  windows do, kept fresh once a second and taking no clicks until Menu Mode is back. The pins are kept in the browser.
+  Test: `play_menus`.
+- **Play: drag and drop in the barter window** (`95_wg_play_services.js` `dropTile`). Things in the barter window can
+  now be dragged between your side and the merchant's, onto the table and back off it, as in the game; a stack asks
+  how many unless Shift is held. A click still moves one. Test: `play_services`.
+- **Play: the idle camera** (`95_wg_play.js` `vanityStep`). After 30 seconds (the game's fVanityDelay) with nothing
+  pressed, the camera swings out and turns slowly round you, as the game's vanity mode does; any key, click, mouse move
+  or wheel brings it back. A script's DisableVanityMode keeps it off. Where it starts and which way it turns are guesses
+  until read (TODO.md). Test: `play_controls`.
+- **Play: MWSE mods hear what happens** (`95_wg_play_lua.js` `mw`, `viewcore/src/luaplay.lua`). MWSE mods running in
+  Play now get MWSE's own events for what Play does, after it happens: skills used and raised, a potion drunk, gear put
+  on and taken off, attacks, damage and deaths, spells cast, crimes witnessed, barter offers, lock picking and trap
+  disarming, journal updates, and menus opening and closing. They report only: a mod cannot block or change the action
+  with them yet. Only the events some running mod registered are sent. Needs the program rebuilt (the Lua side is built
+  in). Tests: `play_lua`; viewcore `play_tells_mwse_mods_what_happened`.
+- **Play: more console commands** (`95_wg_play_options.js`, `95_wg_play_map.js`). The console now runs FixMe (moves
+  you to the nearest spot nearby where you can stand and walk away, for when you are stuck in a wall or a rock),
+  ToggleFogOfWar (the maps show whole squares, for the session), FillMap (the world map explored, kept with the map and
+  your saves), and SaveGame and LoadGame by a save's name. FixMe's distance is a guess until read (TODO.md). Tests:
+  `play_options`, `play_map`.
+- **Play: Always Use Best Attack** (`95_wg_play_fight.js` `attackType`, `95_wg_play_options.js`). Options has the game's
+  Always Use Best Attack: with it on, a weapon swings its strongest kind of attack whatever movement you hold. Which
+  attack counts as strongest (the highest most damage, chop first on a tie) is a guess until read (TODO.md). Tests:
+  `play_fight`, `play_options`.
+- **Play runs your Lua mods from the start, with one box for all of them** (`95_wg_play_lua.js`, `74_wg_lua.js`).
+  Play now runs every OpenMW Lua mod of the load order and OpenMW's own scripts at first, as the game does, instead of
+  starting with them off. Its switches are its own: the Preview keeps its own list, still off at first, and gets it back
+  when you leave Play. The Lua mods window has an All tick box at the top that turns every mod on or off, and shows
+  partly ticked when only some are on. MWSE's few calls stay off until you turn them on. Test: `play_lua`.
+
+### Fixed
+
+- **Verify: no false "cannot be a constant effect" warnings** (`editcore/src/verify.rs` `effect_bits`). With MGEF
+  records in the load order, Verify read an effect's no magnitude, no duration, cast range and cap bits from the record,
+  where the Construction Set keeps them in its own table and the record holds only spellmaking, enchanting and the dark
+  light. It now takes them from that table by the effect's number (`ordercore::effects`, which matches the CS's lists in
+  `cs-ghidra/records_and_files.md` 10.1), so an effect a mod's MGEF flags differently is judged as the CS will load it.
+  Tests: editcore `verify` (`the_effect_flags_come_from_the_construction_sets_table_not_the_mgef_records`).
+- **AI: actors stop where the game's do** (`73_wg_scripts.js` `go`, `77_wg_ai.js` `arrived`). A walk to a point (a
+  travel package, a wander, a flight, the walk back to a post, an escort's goal) now ends by the game's arrival test:
+  |dx| + |dy| within max(64, speed x frame time x rate), so actors stop up to 64 units short as in the game, not at the
+  Preview's own 16 to 64 units, and slow to rest there (`onWalkToTarget` 0x53ed30, `cs-ghidra/animation_and_nif.md`
+  9.4). Which rate the test reads is a guess (TODO.md). Tests: `ai_routes`, `ai_walk_rates`.
+- **Magic: a script's Cast meets Spell Absorption** (`73_wg_scripts.js` `castSpell`, `92_wg_combat.js` `absorbs`). A
+  script's Cast or ExplodeSpell of Burden, Feather or Strength went past the target's Spell Absorption. Each Absorption
+  now rolls for it and, when one takes it, the target gets the spell's cost in magicka; Reflect is not asked, as the game
+  does not for a script's Cast (`cs-ghidra/magic.md` 4.1). Test: `magic`.
+- **Fights: spells and enchanted arrows have their area** (`92_wg_combat.js` `area`, `boltMiss`, `shotAt`). A fight's
+  spell with an area now reaches every other living actor within area x 22.1 units of the impact, as the game's Touch and
+  Target impacts do, the caster and the one hit left out, each with its own roll. A bolt that meets a wall, the land or
+  the water goes off there, and an arrow's on-strike enchantment goes off where it lands on the ground or in the water,
+  area and all (`cs-ghidra/magic.md` 3.3-3.4, `cs-ghidra/combat.md` 15). Test: `magic`.
+- **Play: containers and activators are no longer treated as people** (`73_wg_scripts.js` `isBody`, `actorsFrame`,
+  `startPlay`; `71_wg_walk.js` `actorAt`; `77_wg_ai.js`; `92_wg_combat.js`). Play keeps some state for any object a
+  script touches, such as a group it plays or an item count asked of it. That state sat with the people's, so such
+  objects were treated as people: they stood as invisible walls the size of a person, were dropped onto the floor, played
+  idles and footsteps, were pushed out of people's way, and stopped arrows. Character creation's trigger boxes and
+  animated containers (OpenMW Graphic Herbalism's plants) showed it most. Now only the player, NPCs and creatures walk,
+  settle, block, are pushed and are hit, and a group played on an animated object makes no actor of it. Test:
+  `play_not_bodies`.
+- **Play: a script's Enable or Disable of an object in a cell that isn't loaded** (`73_wg_scripts.js` `call`,
+  `bindScene`; kept in saves). CharGenClassNPC hides the prison ship and the dock from inside the Census Office. Those
+  objects weren't loaded there, so Play dropped the call, and the ship and dock were still there outside. The call is now
+  kept by id and done on that object once its cell loads. Test: `play_not_bodies`.
+- **AI: a wanderer gives up its path grid after six failed walks** (`73_wg_scripts.js`, `77_wg_ai.js` `wanderPoint`).
+  As in the game, six path failures in a row drop the grid for that wander, which then picks its spots as an actor with
+  no grid does instead of trying the same blocked way again (`cs-ghidra/ai_and_actors.md` 3.1). Test: `ai_routes`.
+- **Magic: each actor an area reaches rolls its own magnitude** (`73_wg_scripts.js` `castSpell`). A script's Cast or a
+  bolt with an area rolled one magnitude for everyone it reached; the game gives each its own entry and roll
+  (`cs-ghidra/magic.md` 3.4). Tests: `ai_r27`, `scripts_bolt`.
+- **Magic: Chameleon's fade has the game's limits** (`93_wg_magic.js` `alpha`). The model's opacity holds the Chameleon
+  sum at 75, so nothing fades below 0.25, and the player shows 0.75 or less from the first point (`chameleon` 0x460be0,
+  `cs-ghidra/magic.md` 8). The fade is still not drawn. Test: `magic`.
+- **Play: jail's recovery and Stunted Magicka** (`95_wg_play_talk.js` `serve`). A sentence now gives you the days of
+  sleeping recovery the game gives (hour by hour, by your Endurance and Intelligence), so Stunted Magicka keeps your
+  magicka where it was; the other actors get their health and fatigue back, and their magicka unless Stunted
+  (`cs-ghidra/crime_and_stealth.md` 9.3). Test: `play_talk`.
+
 ## 5.0.10
 
 ### Added

@@ -408,8 +408,15 @@ const WgPlayFight={
     }
     if(c.t>=T.stop-T.start) st.cast=null;
   },
-  /** The attack's kind from the movement held (0x569bf1). */
-  attackType(){
+  /** The attack's kind from the movement held (0x569bf1); with the Options' Always Use Best Attack (the registry's "Use
+   *  Best Attack", cs-ghidra/ui_menus_and_video.md 13.2) a weapon's kind with the highest most damage instead. Play's
+   *  guess until read (TODO.md): the most damage compared, chop before slash before thrust on a tie, no change for hands. */
+  attackType(w){
+    if(w && w.attack && this.bestAttack()){
+      let best='chop', top=-Infinity;
+      for(const [k, i] of [['chop', 1], ['slash', 3], ['thrust', 5]]){ const v=+w.attack[i]||0; if(v>top){ top=v; best=k; } }
+      return best;
+    }
     const h=this.held;
     if(h.has('forward') || h.has('back')) return 'thrust';
     if(h.has('left') || h.has('right')) return 'slash';
@@ -426,7 +433,7 @@ const WgPlayFight={
     if(this.tool(A)){ const h=WgPlay.target && WgPlay.target(); if(h && h.obj) this.useTool(h.obj); return true; }
     const w=C.weapon(A), shot=!!(w && (w.kind===9 || w.kind===10 || w.kind===11));
     if(shot && !C.shoots(A)){ this.say('No ammunition readied'); return true; }
-    const sw={type:shot? 'shoot' : this.attackType(), shot, phase:'wind', t:0, s:1};
+    const sw={type:shot? 'shoot' : this.attackType(w), shot, phase:'wind', t:0, s:1};
     if(!w){
       const h=+A.fight.skills[26]||0;
       Object.assign(sw, {lo:Math.trunc(0.5*h), hi:Math.trunc(h), fist:true});
@@ -550,6 +557,9 @@ const WgPlayFight={
   /** The slider, -100 to 100 (the game's own range), 0 by default. */
   difficulty(){ let v=0; try{ v=+localStorage.getItem('wgPlayDifficulty')||0; }catch(_){} return Math.max(-100, Math.min(100, Math.round(v))); },
   setDifficulty(v){ try{ localStorage.setItem('wgPlayDifficulty', String(Math.round(+v||0))); }catch(_){} },
+  /** Options' Always Use Best Attack (off at first, as a clean registry has it). */
+  bestAttack(){ try{ return localStorage.getItem('wgPlayBestAttack')==='1'; }catch(_){ return false; } },
+  setBestAttack(on){ try{ localStorage.setItem('wgPlayBestAttack', on? '1' : '0'); }catch(_){} },
   /** Physical damage after it (`applyHealthDamage` 0x557cf0): with d the slider over 100 and f fDifficultyMult, a blow at
    *  the player x (1 + (d <= 0 ? d / f : f x d)), one by the player x (1 + (d <= 0 ? -f x d : -d / f)). */
   scaled(A, D, hp){

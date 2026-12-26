@@ -1,0 +1,96 @@
+/* Play 2026-12-26 (Static's "1-8", items 4 to 7, page side): the talking mouth (src/18_cellpreview.js `WgBlink` on the head mesh's
+   Blink and Talk text keys, `animateLipsync` 0x470780: cs-ghidra/animation_and_nif.md 11), the joystick bindings (src/95_wg_play.js
+   `joymap`, `pad`; the game's slot 2, cs-ghidra/ui_menus_and_video.md 13.1), the inventory figure's click (src/06_gl.js `thumbPick`)
+   and the gui_state part of Play (src/94_wg_mcp.js `playState`). */
+'use strict';
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+const { page } = require('./harness');
+
+const SRC = path.join(__dirname, '..', '..', 'src');
+const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
+const pickConst = (src, name) => { const i = src.search(new RegExp('^const ' + name + '=', 'm')); const j = src.slice(i).search(/^\};$/m); return src.slice(i, i + j + 2).replace(/^const /, 'var '); };
+
+module.exports = async (t) => {
+  const J = JSON.stringify;
+
+  // ---- the talking mouth
+  {
+    const ctx = { Math, Number, Object, JSON, WgTalk: { lv: -1, lipLevel(k) { return k === 'k1' ? this.lv : -1; } } };
+    vm.createContext(ctx);
+    vm.runInContext(pickConst(read('18_cellpreview.js'), 'WgBlink'), ctx);
+    const B = ctx.WgBlink;
+    const c = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 2, face: [1.0, 1.25, 0.0, 0.8], targets: [] }, () => 0, 'k1');
+    t.ok(c.blink.key === 'k1', 'the face morph knows whose voice moves it');
+    t.ok(B.time(c, 0) === 1.0 && B.time(c, 1.9) === 1.0, 'held open at the head\'s Blink Start, not the controller\'s start');
+    t.ok(Math.abs(B.time(c, 2.1) - 1.1) < 1e-9, 'the blink runs from Blink Start');
+    t.ok(B.time(c, 2.3) === 1.0, 'and ends at Blink Stop (1.25), back to the open eye');
+    ctx.WgTalk.lv = 0.5;
+    t.ok(Math.abs(B.time(c, 10) - 0.4) < 1e-9, 'speaking: (Talk Stop - Talk Start) x the level: ' + B.time(c, 10));
+    t.ok(c.blink.from === null && c.blink.until >= 10.1, 'no blink while it speaks: one due waits 0.1 s');
+    ctx.WgTalk.lv = 2;
+    t.ok(Math.abs(B.time(c, 10.05) - 0.8) < 1e-9, 'the level is at most 1');
+    ctx.WgTalk.lv = -1;
+    t.ok(B.time(c, 10.06) === 1.0, 'silent again: the open eye');
+    const other = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3, targets: [] }, () => 0, 'k2');
+    t.ok(B.time(other, 1) === 0, 'a head with no text keys keeps the controller\'s window and is not moved by another\'s voice');
+  }
+
+  // ---- the figure's pick: the nearest part under the pixel, framed as the portrait is
+  {
+    const gl = read('06_gl.js');
+    const ctx = { Math, Float32Array, Infinity };
+    vm.createContext(ctx);
+    vm.runInContext(pickConst(gl, 'M4'), ctx);
+    const body = m => { const i = gl.indexOf('  ' + m + '('), s = gl.indexOf('{', i); let d = 0, k = s; for (; k < gl.length; k++) { if (gl[k] === '{') d++; else if (gl[k] === '}' && !--d) break; } return gl.slice(i + 2, k + 1); };
+    const R = vm.runInContext('({' + body('thumbVP') + ',' + body('thumbPick') + '})', ctx);
+    // Two squares facing the eye (which looks along -X from +X at el 0, angle 0): the near one in front, x 10, the far one x -10.
+    const sq = (x, item) => ({ item, pos: [x, -50, -50, x, 50, -50, x, 50, 50, x, -50, 50], idx: [0, 1, 2, 0, 2, 3] });
+    const near = sq(10, 'cuirass'), far = sq(-10, 'shirt'), h = { c: [0, 0, 0], rz: 100, rxy: 100 };
+    t.ok(R.thumbPick(h, 0, 200, { el: 0 }, [far, near], 100, 100) === near, 'the part nearest the eye under the middle pixel');
+    t.ok(R.thumbPick(h, 0, 200, { el: 0 }, [far, near], 2, 2) === null, 'nothing in the corner');
+  }
+
+  // ---- the joystick bindings and the pad in the world
+  {
+    const { w } = page({ modules: ['src/04_dom.js', 'src/95_wg_play.js'], html: '<div id="vpwrap"></div>', engine: () => ({}) });
+    const P = w.WgPlay;
+    P._regKeys = null;
+    const m = P.joymap({});
+    t.ok(m.activate === 0 && m.use === 1 && m.readyItem === 2 && m.readyMagic === 3 && m.sneak === 4 && m.run === 5 && m.jump === 6 && m.journal === 7 && m.rest === 8 && m.pov === 9 && m.forward === -1,
+      'the game\'s joystick defaults: ' + J(m));
+    // The registry: slot 2 a joystick's button (device 2) or none; Jump moved to button 3, Rest bound to a key there (no button).
+    P._regKeys = { Jump: P.pack({ dev: 0, code: 0x12 }, { dev: 2, code: 3 }), Rest: P.pack({ dev: 0, code: 0x14 }, { dev: 0, code: 0x15 }) };
+    const r = P.joymap({});
+    t.ok(r.jump === 3 && r.rest === -1 && r.activate === 0, 'the registry\'s joystick buttons: ' + J(r));
+    P._regKeys = null;
+    t.ok(P.joyStd(0) === 0 && P.joyStd(6) === 8 && P.joyStd(7) === 9 && P.joyStd(9) === 11, 'DirectInput buttons to the standard pad\'s');
+    const got = [];
+    for (const n of ['keydown', 'keyup']) w.addEventListener(n, e => got.push(n + ' ' + e.code));
+    const pad = (pressed, axes) => ({ buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })), axes: axes || [0, 0, 0, 0] });
+    P.pad(pad([0]), 0.016);
+    t.ok(J(got) === J(['keydown Space']), 'button 0 is Activate: its key pressed: ' + J(got));
+    P.pad(pad([], [0, -0.9, 0, 0]), 0.016);
+    t.ok(J(got.slice(1)) === J(['keyup Space', 'keydown KeyW']), 'let go; the stick forward is Forward\'s key: ' + J(got));
+    P.padRelease();
+    t.ok(got[got.length - 1] === 'keyup KeyW' && !P._padHeld.size, 'everything let go when the pad stops driving');
+    t.ok(!P.padOwns(), 'with no game under way the pad keeps its own modes');
+  }
+
+  // ---- gui_state's Play part
+  {
+    const src = read('94_wg_mcp.js'), i = src.indexOf('  playState(){'), s = src.indexOf('{', i);
+    let d = 0, k = s; for (; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && !--d) break; }
+    const A = { name: 'Nerevar', race: 'dark elf', cls: 'Warrior', level: 2, hp: 40, mp: 10.25, fp: 100, max: [50, 10.25, 100] };
+    const ctx = { Math, Number, String, Object, Map, Array,
+      WgPlay: { session: { started: true } }, WgScripts: { actors: new Map([['player', A]]), posOf: () => [1.04, -2, 3] },
+      WgMenus: { open: true, _dlg: [{ name: 'MenuContents' }] }, WgTalk: { open: true, who: { id: 'socucius ergalla', name: 'Socucius Ergalla' } }, WgChargen: { menu: 'choice' } };
+    vm.createContext(ctx);
+    const M = vm.runInContext('({cellNow(){ return "int:Census Office"; },' + src.slice(i + 2, k + 1) + '})', ctx);
+    const st = M.playState();
+    t.ok(st.started && st.cell === 'int:Census Office' && J(st.player.position) === '[1,-2,3]' && J(st.player.health) === '[40,50]' && st.player.class === 'Warrior',
+      'the player as gui_state reports it: ' + J(st.player));
+    t.ok(J(st.menus) === J(['MenuInventory', 'MenuContents', 'chargen:choice', 'MenuDialog']) && st.speaker.name === 'Socucius Ergalla', 'the menus up and the one spoken to: ' + J(st));
+  }
+};

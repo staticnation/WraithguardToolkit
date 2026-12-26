@@ -322,7 +322,7 @@ const WgWalk={
     if(typeof WgScripts==='object' && WgScripts.on){
       const o=(App._scene && App._scene.origin)||[0,0];
       for(const A of WgScripts.actors.values()){
-        if(A.key==='player' || A.dead || WgScripts.disabled.has(A.key)) continue;
+        if(A.key==='player' || A.dead || WgScripts.disabled.has(A.key) || (WgScripts.isBody && !WgScripts.isBody(A))) continue;   // a container's or activator's state is no body
         const q=WgScripts.posOf(A.t), qx=q[0]-o[0], qy=q[1]-o[1];
         if(feet+WALK.eye<q[2] || feet>q[2]+128) continue;
         if(in_(qx, qy, 30+r)) return true;

@@ -582,6 +582,7 @@ const WgScripts={
     }
     return this._firstIx.get(ref) || null;
   },
+  _idOff:new Map(),   // ref id -> true (Disable) or false (Enable) given while no reference of it was loaded (`call`, `bindScene`)
   _instV:0, _bound:new Map(),   // name -> the object a script last found under it
   target(ref, ctx){
     if(!ref) return ctx.self;
@@ -678,6 +679,11 @@ const WgScripts={
   /** The actor state of an NPC or creature reference, or the player; nothing for any other object (the game's
    *  actor-only functions do nothing there and answer 0: cs-ghidra/archive/r12.md row 22, cs-ghidra/archive/r10.md 5). */
   actorOnly(t){ return t && (t.player || this.isActorRef(t))? this.actorOf(t) : null; },
+  /** Whether an entry of `actors` is a body that walks, settles, blocks and is hit: the player, an NPC or a creature. A
+   *  container's or an activator's state is kept there too (its items, a PlayGroup's group, a GetHealth asked of it), and
+   *  it is none of those (Static 2026-12-26: chargen's trigger boxes stood as invisible walls, animated containers sank and
+   *  played footsteps, activators moved like actors). */
+  isBody(A){ return !!A && (A.key==='player' || A.tag==='NPC_' || A.tag==='CREA'); },
   /** A log line said once a script (`k` tells which). */
   once(script, k, kind, text){ const w=k+'|'+script; if(this._logged.has(w)) return; this._logged.add(w); this.say(script, kind, text); },
   /** A ...VP form's pitch operand as a playback rate (none, or 0 and below: the normal pitch). */
@@ -923,6 +929,12 @@ const WgScripts={
     const fam=this.FAMILY[fn]; if(fam && fam.op!=='get'){ if(this.famSet(fam, t, this.num(a[0]))) did(s.raw); return; }
     // Choice, Goodbye and the disposition in Play's dialogue window (95_wg_play_talk.js).
     if(typeof WgTalk==='object' && WgTalk.CMDS[fn] && WgTalk.command(fn, a, t, ctx, did)) return;
+    if((fn==='enable' || fn==='disable') && !t && s.ref && s.ref!=='player'){
+      /* A reference of a cell not loaded: the game binds `ref->` to any placed reference, loaded or not (CharGenClassNPC
+         disables the ship and dock objects from inside the Census Office, cs-ghidra/player_and_progress.md 12.1 row 5).
+         Kept by id and put on its first reference when a scene holding it is bound (`bindScene`). */
+      this._idOff.set(s.ref, fn==='disable'); did((fn==='enable'? 'Enable ' : 'Disable ')+s.ref+' (not loaded: kept for when its cell is)'); return;
+    }
     switch(fn){
       case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
       case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
@@ -1452,6 +1464,8 @@ const WgScripts={
     for(const A of this.actors.values()){
       // The player has no AI: Play's fight takes its step (its tick, swing and death, 95_wg_play_fight.js).
       if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); if(this.god) this.godFill(A); continue; }
+      // A container's or an activator's state (a PlayGroup, an item count): no AI, no settling, no walk or idle (`isBody`).
+      if(!this.isBody(A)) continue;
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
       let pace=W? W.speeds(A) : {walk, run};
@@ -2220,11 +2234,18 @@ const WgScripts={
         // stays and rolls again). No timer between them.
         if(!ai.goal){
           if((W? W.wanderTick(A, ai) : 'walk')!=='walk' || !ai.range){ A._state='waiting'; break; }
-          ai.goal=W? W.wanderPoint(ai.home, ai.range, this.posOf(A.t)) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
+          ai.goal=W? W.wanderPoint(ai.home, ai.range, this.posOf(A.t), ai.fails>=6) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
           ai.homing=ai.goal.every((x, i)=>x===ai.home[i]);
         }
         A._state='walking';
-        if(this.go(A, ai.goal, walk, 32, dt, false)) ai.goal=null;
+        A._legFailed=false;
+        if(this.go(A, ai.goal, walk, 32, dt, false)){
+          // Six path failures in a row drop the grid for this wander (cs-ghidra/ai_and_actors.md 3.1). Play's guess
+          // (TODO.md): a failure is a leg given up against a wall or a point the grid has no way to.
+          if(!(ai.fails>=6)) ai.fails=A._legFailed? (ai.fails||0)+1 : 0;   // dropped for good
+          if(ai.fails===6) this.say(A.id, 'do', A.id+' gives up its path grid after six failed walks');
+          ai.goal=null;
+        }
         // Out to its distance and it stops there, wherever the point was (cs-ghidra/archive/r58_open.md 10); not on the way home.
         else if(!ai.homing && W && W.strayed(this.posOf(A.t), ai.home, ai.range, W.flying && W.flying(A))){
           ai.goal=null; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false;
@@ -2276,6 +2297,7 @@ const WgScripts={
     A._routeAge=(A._routeAge||0)+dt;
     if(!R || Math.hypot(R.to[0]-dest[0], R.to[1]-dest[1])>(moving? 150 : 1) || (moving && A._routeAge>2)){
       R=A._route={to:dest.slice(), pts:W? W.route(this.posOf(A.t), dest) : [dest.slice()]};
+      R.failed=!!R.pts.failed;
       A._routeAge=0;
     }
     if(moving) R.pts[R.pts.length-1]=dest.slice();
@@ -2298,29 +2320,42 @@ const WgScripts={
        multiplies its speed by it (`movementPhysics` 0x53e270), as the walk's rate does. `_pace` stays unscaled, the
        rate applying the scale itself (`WgAI.loop`). */
     const at=this.posOf(A.t), sc=W && W.walkScale? W.walkScale(A, Math.hypot(R.to[0]-at[0], R.to[1]-at[1]), !!A._running) : 1;
+    // The game's arrival (below) ends a walk to a point 64 units short of it, so the body comes to rest there.
+    const gameArrival=!moving && near<=64 && !!(W && W.arrived);
     if(fd.out){
       const p=at; let rem=Math.hypot(R.pts[0][0]-p[0], R.pts[0][1]-p[1]);
       for(let i=1;i<R.pts.length;i++) rem+=Math.hypot(R.pts[i][0]-R.pts[i-1][0], R.pts[i][1]-R.pts[i-1][1]);
-      rem=Math.max(0, rem-near)/sc;   // in the unscaled pace's units
+      rem=Math.max(0, rem-(gameArrival? 64 : near))/sc;   // in the unscaled pace's units
       if(rem<=0.5*speed*fd.out.dur){ A._settle=true; sp=Math.max(Math.min(12, sp), Math.min(sp, Math.sqrt(2*speed*rem/fd.out.dur))); }
     }
     A._pace=sp; A._grp=grp;
     for(let n=0;n<64;n++){
       const last=R.pts.length===1;
+      // The walk to a point ends by the game's arrival (`onWalkToTarget` 0x53ed30, `WgAI.arrived`;
+      // cs-ghidra/animation_and_nif.md 9.4): |dx| + |dy| within max(64, speed x frame time x rate), the rate taken as the
+      // speed scale `sc` (a guess, TODO.md). Only for a fixed point it was sent to within 64 (travel, wander, flee, its
+      // post, an escort's goal); a follower or a fighter keeps its own distance. A creature's own rule (less half its
+      // bound height) the Preview has not got.
+      if(last && gameArrival){
+        const p=this.posOf(A.t);
+        if(W.arrived(R.pts[0][0]-p[0], R.pts[0][1]-p[1], sp, dt, sc)){
+          A._legFailed=!!R.failed; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true;
+        }
+      }
       // A corner is taken early (a turn begun a stride before the point), not walked into.
       const st=this.stepTo(A.t, R.pts[0], sp*sc*dt, last? near : Math.max(48, sp*sc*0.6));
       if(st==='blocked'){
         // Held by a wall or an object: a moment, then this leg is given up - a wanderer
         // picks somewhere else, anything else plans its way again.
         A._blockedT=(A._blockedT||0)+dt;
-        if(A._blockedT>0.75){ A._blockedT=0; A._route=null; return true; }
+        if(A._blockedT>0.75){ A._blockedT=0; A._route=null; A._legFailed=true; return true; }
         return false;
       }
       A._blockedT=0;
       // Waiting for a door it opened, or out of a moving one's way: it stands, the leg kept.
       if(st==='door'){ A._moved=false; A._moving=false; return false; }
       if(!st){ A._moved=true; A._moving=true; return false; }
-      if(last){ A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
+      if(last){ A._legFailed=!!R.failed; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
       R.pts.shift();
     }
     return false;
@@ -2577,7 +2612,9 @@ const WgScripts={
     // `fixedAt`: the AI's looping walk begins at 0, so an actor's walk is one request whenever it starts.
     p.at=p.fixedAt!=null? p.fixedAt : Math.round((((R && R._uvSecs)||0))*1000)/1000; p.t0=performance.now();
     for(let i=0;i<4;i++) if((p.mask>>i)&1) st.slots[i]=p;
-    const A=this.actorOf(this.inst.get(key) || {key, id:''}, true); if(A) A.anim={group:p.group, loops:p.loops};
+    // An actor's group noted for its AI; an animated activator or container is made no actor for it (`isBody`).
+    const t=this.inst.get(key) || {key, id:''}, A=this.actors.get(key) || (t.id && !this.isActorRef(t)? null : this.actorOf(t, true));
+    if(A) A.anim={group:p.group, loops:p.loops};
     this.redraw(p, key);
     const model=this.modelOfKey(key);
     if(!model) return;
@@ -3070,7 +3107,7 @@ const WgScripts={
    *  ("resisted"). Feather and Fortify Strength are never resisted. The game's Willpower and Luck saving throw adds under
    *  one point to the resist for these effects (they have a magnitude), so it is left out. Area (cs-ghidra/archive/r30.md 3): a Touch or Target
    *  effect with an area also lands on every other living actor whose position is within area x 22.1 units (3D) of
-   *  the one it hit, the caster never among them (`areaActors`); the same rolled magnitude. Self effects have none. A
+   *  the one it hit, the caster never among them (`areaActors`); each rolls its own magnitude. Self effects have none. A
    *  duration under 1 second lasts nothing and is not applied. `phase` splits a Cast that launches a bolt
    *  (`launchBolt`): 'now' is what the cast itself lands (Self and Touch, at the release), 'bolt' what the bolt
    *  lands when it hits (the Target-range effects, on whoever it hit); left out, all of it at once. `cast` is the
@@ -3095,11 +3132,19 @@ const WgScripts={
       if(!pt && (!A || !A.move)){ lost=true; continue; }
       // The unpatched game's roll (cs-ghidra/archive/r33.md): rand() in 0..32767, min + trunc(rand / 32767 x (max - min)), so the top
       // value needs the one top draw in 32768 (the Morrowind Code Patch's fix 20 adds 1 to the span).
-      // With fix 20 switched on, every value from low to high is equally likely.
-      const draw=Math.min(32767, Math.floor(this.rng()*32768)), span=Math.max(low, high)-low;
-      const m=this.patched(20)? low+Math.trunc(draw/32768*(span+1)) : low+Math.trunc(draw/32767*span);
+      // With fix 20 switched on, every value from low to high is equally likely. Each actor it reaches has its own entry,
+      // so its own roll (cs-ghidra/magic.md 3.4, r39_spells 3).
+      const span=Math.max(low, high)-low, fix20=this.patched(20);
+      const roll=()=>{ const draw=Math.min(32767, Math.floor(this.rng()*32768)); return fix20? low+Math.trunc(draw/32768*(span+1)) : low+Math.trunc(draw/32767*span); };
       const onto=(pt? [] : [A]).concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
+      const me=this.actorOf(caster), WC=typeof WgCombat==='object' && WgCombat.absorbs? WgCombat : null;
       for(const B of onto){
+        // Another actor's Spell Absorption takes it first (Reflect is not asked for a script's Cast; cs-ghidra/magic.md 4.1).
+        if(WC && B!==me && WC.absorbs(this, B, k)){
+          let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
+          r.parts.push(({7:'Burden', 8:'Feather', 79:'Fortify Strength', 17:'Drain Strength'})[e]+' absorbed'); continue;
+        }
+        const m=roll();
         let r=mine.get(B); if(!r){ r={b:0, st:0, left:0, parts:[]}; mine.set(B, r); }
         // Burden and Drain Strength: resisted by Resist Magicka (cs-ghidra/archive/r31.md); Feather and Fortify: never.
         // A script's SetResistMagicka / ModResistMagicka count as well (the same slot, `famSet`).
@@ -3318,6 +3363,8 @@ const WgScripts={
     }else{
       const where=end.wall? 'hit '+(end.wall.key? 'an object ('+end.wall.key+')' : 'the land')+' after '+Math.round(b.travelled)+' units' : end.water? 'hit the water' : end.ground? 'hit the ground' : 'flew '+Math.round(b.travelled)+' units and was dropped (the game flies on until it hits)';
       const what=(end.wall || end.ground)? this.castSpell(b.caster, {point:b.p.slice()}, b.k, 'bolt', b.cast) : '';
+      // A fight's bolt: its health, magicka and fatigue effects' area around the point too (92_wg_combat.js `boltMiss`).
+      if(typeof WgCombat==='object' && WgCombat.boltMiss) WgCombat.boltMiss(this, b, end);
       this.say(b.script, 'do', 'Cast '+b.k+': the bolt '+where+' without hitting '+(end.wall||end.ground? named+' or anyone' : 'anyone')+
         (what? '; its area: '+what : '; its Target effects landed on no one'));
     }
@@ -3713,6 +3760,13 @@ const WgScripts={
     const refs=[];
     for(const c of sc.cells||[]) for(const r of c.refs||[]) if(r && r.id && !r.gc) refs.push([c, r]);
     this._instV++;
+    // An Enable or Disable a script gave while its reference's cell was not loaded (`call`): on its first reference now.
+    for(const [id, off] of this._idOff){
+      const r=this.refById(id); if(!r || !r.key) continue;
+      this._idOff.delete(id);
+      if(off && !this.disabled.has(r.key)){ this._seeded.delete(r.key); this.disabled.add(r.key); this._dirtyScene=true; }
+      else if(!off && this.disabled.delete(r.key)) this._dirtyScene=true;
+    }
     for(const [c, r] of refs){
       const id=String(r.id).toLowerCase(), s=this.objScript.get(id);
       if(!s || this.inst.has(r.key)) continue;
@@ -3842,7 +3896,7 @@ const WgScripts={
     }
     if(rebuild) App._scene=null;
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.forget();
-    this.disabled.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); this._idOff.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this._cellNow.clear(); this._homeRef.clear(); this._onSeen=null; this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

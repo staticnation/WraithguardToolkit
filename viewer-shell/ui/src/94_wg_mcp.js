@@ -192,7 +192,28 @@ const WgMcp={
       setup: this.cfg() || null,
       title: String(document.title||''),
       loading: !!(bz && bz.offsetParent!==null) || !!(typeof App==='object' && App && App._cellBusy),
+      play: page==='play'? this.playState() : null,
     };
+  },
+  /** Play's own state for `gui_state` (PLAY_PLAN 5): the player (name, race, class, level, where, health, magicka, fatigue),
+   *  the menus up (the inventory menus, the modal windows by the game's names, character creation's), the one spoken to
+   *  and whether a game is under way. Names come from the load order: data. */
+  playState(){
+    const P=typeof WgPlay==='object'? WgPlay : null, S=typeof WgScripts==='object'? WgScripts : null;
+    const M=typeof WgMenus==='object'? WgMenus : null, T=typeof WgTalk==='object'? WgTalk : null, C=typeof WgChargen==='object'? WgChargen : null;
+    const A=S && S.actors? S.actors.get('player') : null;
+    const n=v=>Number.isFinite(+v)? Math.round(+v*10)/10 : null;
+    let pos=null;
+    try{ if(S && S.posOf){ const q=S.posOf({player:true}); if(q) pos=[n(q[0]), n(q[1]), n(q[2])]; } }catch(_){ }
+    const player=A? {name:String(A.name||''), race:String(A.race||''), class:String(A.cls||''), level:A.level|0,
+      position:pos, health:[n(A.hp), n(A.max && A.max[0])], magicka:[n(A.mp), n(A.max && A.max[1])], fatigue:[n(A.fp), n(A.max && A.max[2])]} : null;
+    const menus=[];
+    if(M && M.open) menus.push('MenuInventory');
+    if(M && M._dlg) for(const d of M._dlg) if(d && d.name && !menus.includes(d.name)) menus.push(String(d.name));
+    if(C && C.menu) menus.push('chargen:'+C.menu);
+    if(T && T.open) menus.push('MenuDialog');
+    const who=T && T.open && T.who? {id:String(T.who.id||''), name:String(T.who.name||T.who.id||'')} : null;
+    return {started:!!(P && P.session && P.session.started), cell:this.cellNow(), player, menus, speaker:who};
   },
   async navigate(a){
     if(typeof WgPalette!=='object') throw new Error('this window has no navigation');

@@ -115,10 +115,14 @@ enumerations. 101 of the types are NetImmerse's (`ni...`): the scene graph itsel
 `combatStarted`, `combatStopped`, `enterFrame`, `simulate` and `uiActivated` (for the HUD's MenuMulti only), and a mod's
 own `event.trigger`.
 
-**What Play already does and MWSE would only need told** (a small job each, the same hooks as OpenMW's above): the
-player's attributes, skills and level (`tes3mobilePlayer`), equipping, consuming, `skillRaised` and `exerciseSkill`,
-`damage` and `damaged`, `attack`, `spellCasted`, `journal`, `crimeWitnessed`, `menuEnter` and `menuExit`, mouse
-events, `barterOffer`, `lockPick`, `trapDisarm`, `death`.
+**In Play since 2026-12-26 (Static's ask), report-only** (`95_wg_play_lua.js` `mw`, `luaplay.lua` `MW_BUILD`): what
+Play did, told after it happened to the MWSE mods that registered for it, with MWSE's field names: `exerciseSkill`,
+`skillRaised` (sources `progress`, `training`, `book`, `jail`), `equip` (a potion drunk), `equipped` and `unequipped`
+(the player's, from the inventory), `attack`, `damaged` and `death`, `spellCasted`, `crimeWitnessed` (each witness that
+reacts), `barterOffer`, `lockPick`, `trapDisarm`, `journal`, `menuEnter` and `menuExit`. The page sends only the names
+the status lists as registered. Nothing in them can block or change the action (`e.block`, a changed `e.damage`).
+Left of the small ones: the player's attributes, skills and level on `tes3mobilePlayer` from Play's sheet; the
+unequip of an NPC and the equip of what a script wears.
 
 **What is missing.**
 1. *Answers that change what happens.* Most of the useful events let a mod alter or block the action (`e.damage`,
@@ -133,7 +137,7 @@ events, `barterOffer`, `lockPick`, `trapDisarm`, `death`.
    cannot run.
 
 **A rough order,** each useful alone:
-1. The player and the plain "it happened" events (above). Small, since Play's hooks for OpenMW Lua exist.
+1. The player and the plain "it happened" events (above): in, but for the player's numbers on its mobile.
 2. Events that change or block one action: damage, activate, equip, skills, crime, barter offers. Medium.
 3. `tes3ui` for a mod's own windows (`createMenu`, blocks, labels, buttons, sliders) and the Mod Config Menu, drawn by
    the shell the OpenMW windows use. Large.

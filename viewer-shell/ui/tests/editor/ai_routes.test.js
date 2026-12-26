@@ -82,6 +82,9 @@ module.exports = async (t) => {
     const G = W.grid; W.grid = null;
     const p = W.wanderPoint([0, 0, 0], 500); W.grid = G;
     t.ok(Math.abs(p[0]) >= 128 && Math.abs(p[0]) < 500 && Math.abs(p[1]) >= 128 && Math.abs(p[1]) < 500, 'no grid: 128 to the distance off home on each axis: ' + p);
+    // Six path failures in a row drop the grid (cs-ghidra/ai_and_actors.md 3.1): the wander then goes as without one.
+    const q = W.wanderPoint([100, 100, 0], 500, null, true);
+    t.ok(Math.abs(q[0] - 100) >= 128 && Math.abs(q[0] - 100) < 500 && q[2] === 0 && !G.pts.some(g => g.join() === q.join()), 'grid dropped: an offset off home, no grid point: ' + q);
   }
   t.ok(W.pickIdle([0, 0, 0, 0, 0, 0, 0, 0]) === null, 'no chances, no idle');
   { const q = [0.5, 0.1, 0.7, 0, 0, 0, 0, 0]; const seq = () => q.shift() ?? 0.99;
@@ -330,5 +333,6 @@ module.exports = async (t) => {
   S.combatEnd(G2); S.place(guard, { pos: [1300, 1000, 0] });
   for (let i = 0; i < 2000 && G2._back; i++) S.actorStep(G2, 0.1, 150, 300, W);
   const home = S.posOf(guard);
-  t.ok(!G2._back && !G2._post && Math.abs(home[0] - 1000) <= 17 && Math.abs(S.rotOf(guard)[2] - 1) < 1e-6, 'walked back and turned: ' + JSON.stringify([home, S.rotOf(guard)[2]]));
+  // Back within the game's arrival of its spot: |dx| + |dy| <= 64 (cs-ghidra/animation_and_nif.md 9.4).
+  t.ok(!G2._back && !G2._post && Math.abs(home[0] - 1000) + Math.abs(home[1] - 1000) <= 64 && Math.abs(S.rotOf(guard)[2] - 1) < 1e-6, 'walked back and turned: ' + JSON.stringify([home, S.rotOf(guard)[2]]));
 };

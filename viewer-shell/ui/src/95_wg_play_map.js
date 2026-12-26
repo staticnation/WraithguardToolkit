@@ -156,6 +156,13 @@ const WgPlayMap={
    *  0x42fc60 lays the blobs on a target of that size). */
   uncover(t){
     const m=this._mask||(this._mask=this.canvas(64)), g=m.getContext('2d'); if(!g || !t.pic) return;
+    // The console's ToggleFogOfWar (every square whole, the session) and FillMap (the outside, kept).
+    if(this.noFog || (this.allSeen && !t.inside)){
+      t.mask=new Uint8Array(4096).fill(255);
+      if(!t.view) t.view=this.canvas(this.SIZE);
+      const w=t.view.getContext('2d'); if(w){ w.globalCompositeOperation='copy'; w.drawImage(t.pic, 0, 0); w.globalCompositeOperation='source-over'; }
+      return;
+    }
     const n=this.BLOB[t.inside? 'int' : 'ext']*4, dot=this.blob();
     g.globalCompositeOperation='source-over'; g.clearRect(0, 0, 64, 64); g.globalCompositeOperation='lighter';
     for(const [x, y] of this.blobs(t)) if(x>-3 && x<19 && y>-3 && y<19) g.drawImage(dot, x*4-n/2, 64-y*4-n/2, n, n);
@@ -507,15 +514,20 @@ const WgPlayMap={
     }
   },
   leave(){ if(this._dirty) this.keep(); if(this._click){ window.removeEventListener('pointerdown', this._click, true); this._click=null; } this._last=null; this._cv=null; },
+  /** ToggleFogOfWar: on and off; true when the fog is now off. */
+  toggleFog(){ this.noFog=!this.noFog; for(const t of this.tiles.values()) this.uncover(t); this._hudAt=null; this.repaint(); return this.noFog; },
+  /** FillMap: the whole outside counted as explored, kept. */
+  fillAll(){ this.allSeen=true; for(const t of this.tiles.values()) this.uncover(t); this._hudAt=null; this.repaint(); this.keep(); },
   /** Another character: nothing is explored. */
   forget(){
+    this.allSeen=false;
     for(const m of [this.tiles, this.seen, this.rooms, this.marked, this.notes, this.small]) m.clear();
     this._base=null; this._last=null; this._hudAt=null; this._place=null; this._loaded=true; this.keep();
   },
   /** What is explored, as plain data: the browser's copy (`keep`) and a save's (95_wg_play_save.js). */
   save(){
     const hex=a=>[...a].map(x=>x.toString(16).padStart(4, '0')).join(''), b64=a=>{ let s=''; for(let i=0; i<a.length; i+=4) s+=String.fromCharCode(a[i], a[i+1], a[i+2]); return btoa(s); };
-    return {seen:[...this.seen].map(([k, s])=>[k, hex(s)]), rooms:[...this.rooms], marked:[...this.marked], notes:[...this.notes], small:[...this.small].slice(-1200).map(([k, p])=>[k, b64(p)])};
+    return {all:!!this.allSeen, seen:[...this.seen].map(([k, s])=>[k, hex(s)]), rooms:[...this.rooms], marked:[...this.marked], notes:[...this.notes], small:[...this.small].slice(-1200).map(([k, p])=>[k, b64(p)])};
   },
   keep(){
     this._dirty=0;
@@ -532,6 +544,7 @@ const WgPlayMap={
   },
   put(v){
     try{
+      this.allSeen=!!v.all;
       for(const [k, s] of v.seen||[]) if(/^[0-9a-f]{64}$/.test(s)) this.seen.set(String(k), Uint16Array.from(s.match(/.{4}/g), x=>parseInt(x, 16)));
       for(const [k, r] of v.rooms||[]) if(r && [r.u, r.v, r.n].every(Number.isFinite)) this.rooms.set(String(k), {u:r.u, v:r.v, n:r.n});
       for(const k of v.marked||[]) this.marked.add(String(k));
