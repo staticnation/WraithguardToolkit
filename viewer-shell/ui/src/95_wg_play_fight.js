@@ -886,9 +886,13 @@ const WgPlayFight={
 
   /* ---- lockpicks and probes ------------------------------------------------------------------ */
 
-  /** The lockpick or probe to hand: {id, r}, or null. */
+  /** The lockpick or probe to hand: {id, r}, or null. Only one the player still carries: an id left in `equipped` with none
+   *  of it in the inventory (a save's list, a script's RemoveItem) takes no Use (code audit 2026-12-27). */
   tool(A){
-    for(const id of (A && A.equipped)||[]){ const r=this.itemRec(id); if(r && (r.t==='LOCK' || r.t==='PROB')) return {id, r}; }
+    for(const id of (A && A.equipped)||[]){
+      if(A.items && !(Math.abs(A.items.get(id)|0)>0)) continue;
+      const r=this.itemRec(id); if(r && (r.t==='LOCK' || r.t==='PROB')) return {id, r};
+    }
     return null;
   },
   /** One use off it; the last one breaks it. */

@@ -57,4 +57,10 @@ module.exports = async (t) => {
   asks[0].answer(answer);
   await late;
   t.ok(S.inst.has('k1') && S.inst.has('k2'), 'the late one binds the scene when it lands: ' + J([...S.inst.keys()]));
+
+  // ---- one missed any other way is bound by the once-a-second check, and said (`bindMissed`, Static 2026-12-27).
+  const said = []; S.say = (a, k, m) => said.push([k, m]);
+  S.inst.delete('k1');
+  t.ok(S.bindMissed() === 1 && S.inst.has('k1') && said.some(([k, m]) => k === 'warn' && /bound late: .*socucius ergalla \(CharGenClassNPC\)/.test(m)), 'a scripted reference left unbound is bound, and said: ' + J(said));
+  t.ok(S.bindMissed() === 0, 'and nothing more when every one is bound');
 };

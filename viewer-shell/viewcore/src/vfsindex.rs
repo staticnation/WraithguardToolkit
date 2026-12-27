@@ -73,7 +73,7 @@ pub fn overlay(dirs: &[(String, PathBuf)], cache: Option<&Path>) -> (Vfs, Stats)
     let keyed: Vec<(String, String, PathBuf)> =
         dirs.iter().map(|(l, d)| (d.to_string_lossy().to_string(), l.clone(), d.clone())).collect();
     let got: Vec<(Root, Option<Saved>, bool)> = crate::pool::par_map(&keyed, |_, (key, label, dir)| {
-        if let Some(s) = saved.get(key).filter(|s| fresh(s)) {
+        if let Some(s) = saved.get(key).filter(|s| sound(s, dir) && fresh(s)) {
             let index: HashMap<String, PathBuf> =
                 s.files.iter().map(|(k, rel)| (k.clone(), join(dir, rel))).collect();
             return (Root::from_index(label.clone(), dir.clone(), index), None, true);
@@ -139,6 +139,20 @@ pub fn overlay(dirs: &[(String, PathBuf)], cache: Option<&Path>) -> (Vfs, Stats)
 /// Every folder the walk read still has the time it had.
 fn fresh(s: &Saved) -> bool {
     !s.dirs.is_empty() && s.dirs.iter().all(|(d, sec, ns)| stamp(Path::new(d)) == Some((*sec, *ns)))
+}
+
+/// What the walk could have written (code audit 2026-12-27): every folder under the root, and
+/// every file's parts plain names, so no `..`, root or drive in an edited cache file puts a key
+/// on a file outside the root. One that is not is walked again, as a changed one is.
+fn sound(s: &Saved, dir: &Path) -> bool {
+    use std::path::Component;
+    s.dirs.iter().all(|(d, ..)| Path::new(d).starts_with(dir))
+        && s.files.iter().all(|(_, rel)| {
+            rel.split('/').all(|part| {
+                let mut c = Path::new(part).components();
+                matches!((c.next(), c.next()), (Some(Component::Normal(n)), None) if n == part)
+            })
+        })
 }
 
 /// A file's path under its root, '/' between the parts; None if it is not under it (the
@@ -392,5 +406,19 @@ mod tests {
             },
         );
         assert_eq!(decode(&encode(&saved)), Some(saved));
+    }
+
+    /// An edited cache file cannot point a key outside its root (code audit 2026-12-27).
+    #[test]
+    fn a_cache_entry_outside_the_root_is_walked_again() {
+        let dir = Path::new("/data/files");
+        let saved = |d: &str, rel: &str| Saved { dirs: vec![(d.to_string(), 1, 0)], files: vec![("k".into(), rel.into())] };
+        assert!(sound(&saved("/data/files/meshes", "meshes/a.nif"), dir));
+        for rel in ["../x.nif", "meshes/../../x", "/etc/passwd", "a//b", "./a", ""] {
+            assert!(!sound(&saved("/data/files", rel), dir), "taken: {rel}");
+        }
+        assert!(!sound(&saved("/elsewhere", "a.nif"), dir), "a folder outside the root");
+        #[cfg(windows)]
+        assert!(!sound(&saved("/data/files", "C:\\x"), dir));
     }
 }

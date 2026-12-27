@@ -11,6 +11,12 @@ not kept here, unless it is the only way an item gets closed.
 Where each part stands and what is open: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 2. `cs-ghidra/r50_*`, `r52_*`
 and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 
+**The census agent's class menu** (Static 2026-12-27, `73_wg_scripts.js` `bindMissed`, `95_wg_play_menus.js` `unscripted`)
+- Not confirmed on Static's load order: walking up to Socucius did nothing and Activate gave plain dialogue, so CharGenClassNPC
+  was not taking the activation. With its instance bound the chain works (`play_activate_scripted`, a stand-in script); patch 79
+  starts a missed reference and says in the Log why an activation was not taken. Run the census office again and read the
+  Log's "bound late" or "is not running" line; run the test against the real CharGenClassNPC text.
+
 **Not bodies, and objects not loaded** (stack 60+, `73_wg_scripts.js` `isBody`, `call`, `bindScene`)
 - Guess: Static's invisible walls in character creation (2026-12-26) came from trigger activators kept in `WgScripts.actors`
   and stood as an actor's cylinder (`71_wg_walk.js` `actorAt`). Not confirmed with the load order: if walls remain, check the
@@ -65,7 +71,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   keep each room's way out with the mark to show it from anywhere.
 - Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`; the barter window's `dropTile`, 2026-12-26). An item dragged from a container to the world is taken (a theft when owned) and dropped at the
   player's feet: a guess, read whether the game allows it and whether it goes through the pack.
-- Saves (`95_wg_play_save.js`): writing a Morrowind `.ess` (Play's saves are its own format); a picture of the view in
+- Saves (`95_wg_play_save.js`): the Morrowind `.ess` export's later steps (world changes, the journal, the rest: "Play's
+  .ess export" below); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
   bolts in flight are not kept (they start again on a load). Options: the console's own window place. The console-only commands Play does not run yet (`95_wg_play_options.js`
   `CONSOLE_ONLY`): tcb, twf, tb, tfh, tg, tkm, tmg, tw, twa, ts, tst, tcg, tct, sva, ssg, filljournal, bc, tpg.
@@ -228,6 +235,27 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     for the layout and the pictures' names, the New and Exit buttons' click handlers (beside
     `ui_MenuOptions_CreditsButton_onClick` 0x5fd740) for the GMSTs of their questions, the MenuPrefs OK handler for where
     it goes back to, and the main loop's Esc test for what Esc does with the main menu up.
+  - Play's .ess export (`toolscore/src/save_ess_write.rs`, `95_wg_play_save.js` `essSnapshot`; stack 79, step 1 of the
+    plan: the player and the globals). Guesses to read in Morrowind.exe, the save loader first (the reader beside the
+    player record's writer `FUN_00566770` 0x566770):
+    - The loader's minimum: which records and `PCDT` subrecords it needs. The export writes `PNAM` (zero but the flag
+      word), `CNAM`, `BNAM` and `FNAM`, and leaves out `SNAM` (360, the position at +12), `NAM9`, `ENAM`, `LNAM`, `AADT`,
+      `KNAM`, `ANIS`, `WERE`, `DNAM` and `MNAM`; the header's `SCRD` and `SCRS`; the reference's `STPR`, `ACSC`, `ACSL`
+      and `ND3D`. Read whether a missing one is an error, a default or a crash, and whether it accepts a save that names
+      no other cell.
+    - The record order: written GLOB, NPC_ (player), REFR (PlayerSaveGame), NPCC, PCDT, CELL (an interior), GAME. Read
+      whether the loader needs the game's order.
+    - Actor layouts in a save: `ACDT` (144 bytes; only +40..+64 vitals, +72 weight, +80 attributes are known, the rest
+      written 0), `CHRD` (base written as the current), `NPDT` of the player's `NPC_` (the plugin layout, disposition 50,
+      gold 0) and of `NPCC` (8 bytes, 0), the player's `NPC_` `FLAG` (0x18 and 0x1 for female, as our reader's test save).
+    - `PCDT`: `PNAM` past the flag word (a byte at +4, 27 floats at +8, ...; written 0, so skill progress starts at 0),
+      the flag word's other bits (only 0x400, the bounty suspended, written), and `FNAM`'s flags (0x1 joined written).
+    - The header's `GMDT`: the three floats after the hour (written 0) and whether the "day" float is the days passed.
+      `GAME`'s `GMDT` past the cell's name (96 bytes, written 0: weather?).
+    - How a changed reference points back to its plugin (`FRMR`'s master index), and whether `MNAM` marks save records:
+      for step 2 (world changes). The player's `FRMR` is written 0.
+    - A custom class (Play's class creation) needs its own `CLAS` record in the save: not written yet, so a custom
+      class's id goes in `CNAM` with no record.
   - Play's saves (`95_wg_play_save.js`; Static 2026-12-24). The save and load lists (`saveMenu`, `loadMenu`: a name box
     over a list, Save or Overwrite, Delete asking once, Load, Cancel back to the main menu; their GMST words `sSaveGame`,
     `sLoadGame`, `sSave`, `sLoad`, `sOverwrite`, `sDelete`, `sCancel`) are guesses after OpenMW's: read `ui_init_MenuSave`
@@ -379,6 +407,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   order page after a successful MOMW (non-plain) sort.
 - **The Lua worker** has no memory limit of its own: with LuaJIT's compiler on, a compiled loop runs until the
   15 s deadline or the 2 GB cap; on macOS the cap does not hold mmap.
+- **Lua sandbox, shared tables** (code audit 2026-12-27): `rawset` is refused on guarded tables, but `openmw.types` and
+  `openmw.util` are still one table for every script, so a plain write (`types.Actor.stats = nil`) changes them for all
+  (OpenMW refuses it). Needs proxies cached so `obj.type == types.NPC` still holds (`luarun.lua` `TYPES`, `packages`).
+- **Lua JSON reader** (code audit 2026-12-27): text after the value is now refused. A guess for MWSE mods: check MWSE's
+  own `json.decode` (dkjson) and `json.loadfile` on a config file with trailing text, and whether a bad file raises or
+  answers nil; Play raises, and `loadConfig` falls back to the defaults.
 
 ## Lua API
 
@@ -548,6 +582,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 
+- MWScript `Lock 0`: Play locks at 100 (`73_wg_scripts.js` lock case, `lv||100`; Lua's `Lockable.unlock` goes to
+  `unlockRef` instead, `74_wg_lua.js` `lock`). A guess: read in Ghidra what the Lock opcode does with an argument of 0
+  (lock at 100, at the level it had, or leave it unlocked).
+- RemoveItem of an actor's last equipped item takes it off (`73_wg_scripts.js` removeitem; code audit 2026-12-27). A
+  guess on the order: read in Ghidra whether the game's RemoveItem unequips before the count reaches 0 or only at 0, and
+  whether it plays the unequip.
 - AI, wander: six path failures in a row now drop the grid for that wander (`73_wg_scripts.js` wander case, `77_wg_ai.js`
   `wanderPoint`, `cs-ghidra/ai_and_actors.md` 3.1). A guess until read: what counts as a failure. Play counts a leg given
   up against a wall (0.75 s blocked) and a point the grid has no way to (`route`'s `failed`), and an arrival resets the

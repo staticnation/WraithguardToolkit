@@ -334,6 +334,10 @@ module.exports = async (t) => {
   P.items.set('pick', 1); P.equipped.add('pick'); P._tools = null;
   t.ok(await F.useTool(chest) === false && P.items.get('pick') === 1 && crimes.length === 2, 'an open lock takes no pick, and no crime');
   P.items.delete('pick'); P.equipped.delete('pick');
+  // A pick left in `equipped` with none carried (a save's list, a script's RemoveItem) takes no Use (code audit 2026-12-27).
+  P.equipped.add('pick');
+  t.ok(!F.tool(P) && await F.useTool(chest) === false, 'a pick in the equipped list but not in the inventory is not to hand');
+  P.equipped.delete('pick');
   P.items.set('probe', 1); P.equipped.add('probe');
   const trapped = { id: 'chest', refKey: 'c2', lock: lk({ trap: 'spark' }) }; rolls = [0.0];
   await F.useTool(trapped);

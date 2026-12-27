@@ -16,6 +16,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| tes3 SAVES.md; stack 79 | The save loader's minimum and layouts for Play's `.ess` export: which records and `PCDT` subrecords it needs (SNAM, NAM9, ENAM, LNAM, AADT, KNAM, ANIS, WERE left out), the record order, `ACDT` past the vitals, `PNAM` past the flag word, the header `GMDT`'s three unknown floats and day, `GAME`'s `GMDT` past the cell, the player `NPC_`'s `FLAG`; for step 2, how a changed reference's `FRMR` names its plugin and whether `MNAM` marks save records. Read the loader beside the player record's writer 0x566770 (TODO.md "Play's .ess export") | L | toolscore/src/save_ess_write.rs, ui/src/95_wg_play_save.js `essSnapshot` | H |
 | r41_cs 2; PLAN 13 | Does anything in the CS call 0x547bb0 (setDisabled, flag 0x800) other than the loader 0x5369f0, and is any caller reached from a dialog (the reference dialog 0x41ef80 first)? None would mean the CS cannot set ZNAM. (The second PLAN 13 check, whether the game reads a plugin's ZNAM, is answered: yes, r65_leveled_spawns 7.) | M | ui/src/17_cell.js `hideStartsDisabled`, ui/src/02_body.html `#p_startdis`, editcore/src/verify.rs `save_flag` | M |
 | r2_load_prefs 1 | Which reference counts as first for an NPC placed twice (expected: the first instantiated, by cell load order) | M | places.rs | L |
 | r25 R25-9 | The persistent flag's default for a new NPC_ (dialog init path not found) | M | places.rs | L |

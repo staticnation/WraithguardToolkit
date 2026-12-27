@@ -12,7 +12,8 @@
      health, magicka and fatigue, its AI package and its fight), the leveled spawns, the doors' angles, the potions and spells
      made, the books read, the topics known, the explored map, the merchants' gold and stock, the traps disarmed, character
      creation's switches, the Mark, the quick keys, the hour and the weather, where the player stands and the camera, and
-     what OpenMW Lua mods saved (`onSave`). Writing a Morrowind `.ess` is later work (PLAY_PLAN.md).
+     what OpenMW Lua mods saved (`onSave`). The load list also exports a save as a Morrowind `.ess` (`exportEss`: the
+     player and the globals so far; the world's changes are later steps, PLAY_PLAN.md).
    - A clean restart (`wipe`): every window shut, every timer, loop and listener of Play stopped, the Scripts' world reset, the
      Lua stopped, and every part's own session state forgotten. New Game and Load go through it, so a bug can be left
      behind without restarting the program.
@@ -499,16 +500,17 @@ const WgPlaySave={
     let pick=null;
     const go=this.btn('MenuLoad_load', this.word('sLoad', 'Load'), async()=>{ if(!pick) return; go.disabled=true; const rec=await this.get(pick.slot); if(!rec){ go.disabled=false; return; } this.close(); await this.load(rec); }, {disabled:''});
     const out=this.btn('MenuLoad_export', 'Export…', async()=>{ if(pick) await this.exportSlot(pick.slot); }, {disabled:'', title:'Write the picked save to a file (Wraithguard\'s own format)'});
+    const ess=this.btn('MenuLoad_ess', 'Export as Morrowind save…', async()=>{ if(pick) await this.exportEss(pick.slot); }, {disabled:'', title:'Write the picked save as a Morrowind .ess: the player and the globals, loading you where you stand'});
     const inn=this.btn('MenuLoad_import', 'Import…', async()=>{ if(await this.importFile()) draw(await this.list()); }, {title:'Add a save from a file written by Export'});
     const rows=wgEl('div', {'data-el':'MenuLoad_list', style:'max-height:50vh;overflow:auto;margin:6px 0'});
-    const draw=l=>{ pick=null; go.disabled=true; out.disabled=true;
-      wgSet(rows, l.length? l.map(m=>this.row(m, (x, r)=>{ pick=x; go.disabled=false; out.disabled=false; for(const e of rows.children) e.style.background=''; r.style.background='var(--sel,rgba(255,255,255,.12))'; },
+    const draw=l=>{ pick=null; go.disabled=true; out.disabled=true; ess.disabled=true;
+      wgSet(rows, l.length? l.map(m=>this.row(m, (x, r)=>{ pick=x; go.disabled=false; out.disabled=false; ess.disabled=false; for(const e of rows.children) e.style.background=''; r.style.background='var(--sel,rgba(255,255,255,.12))'; },
         async x=>{ await this.remove(x.slot); draw(await this.list()); })) : wgEl('div', {class:'hint'}, 'No saves yet.')); };
     draw(await this.list());
     rows.ondblclick=()=>{ if(pick) go.click(); };
     this._cancel=typeof cancel==='function'? cancel : null;
     const back=this.btn('MenuLoad_cancel', this.word('sCancel', 'Cancel'), ()=>this.cancel());
-    M.dialog('MenuLoad', this.word('sLoadGame', 'Load Game'), [rows, wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end'}, inn, out, back, go)], 'min-width:380px;max-width:min(92vw,560px);max-height:86vh');
+    M.dialog('MenuLoad', this.word('sLoadGame', 'Load Game'), [rows, wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap'}, inn, out, ess, back, go)], 'min-width:380px;max-width:min(92vw,560px);max-height:86vh');
     return true;
   },
   /** The load list's Cancel (and Esc): back to the main menu, or to what opened it. */
@@ -539,6 +541,62 @@ const WgPlaySave={
       };
       document.body.appendChild(i); i.click();
     });
+  },
+
+  /* ---- Export as Morrowind save (PLAY_PLAN.md P5, the .ess plan's step 1: the player and the globals) ---------- */
+
+  /** What `play_write_ess` (toolscore::save_ess_write) writes from a save of ours: the masters (the load order's .esm and .esp),
+   *  the player (name, race, class, birthsign, sex, level, attributes, skills, health, magicka, fatigue, spells, what it carries
+   *  and wears, factions, bounty), where it stands, the globals (GameHour, Day, Month and Year as Play's clock has them) and the
+   *  hour and day for the header. World changes, the journal, kills and the rest are later steps (PLAY_PLAN.md). Null for a
+   *  record that is not a save. Attributes and skills are written as base and current alike (Play keeps one value). */
+  essSnapshot(rec){
+    if(!this.valid(rec)) return null;
+    const g=this.decode(rec.state)||{}, sc=g.scripts||{}, st=sc.state||{}, A=(sc.actors instanceof Map && sc.actors.get('player'))||{};
+    const sess=(g.play && g.play.session)||{}, plan=sess.plan||{}, form=sess.form||{};
+    const arr=v=>v instanceof Set? [...v] : Array.isArray(v)? v : v instanceof Map? [...v.keys()] : [];
+    const n=(v, d)=>Number.isFinite(+v)? +v : d;
+    const max=Array.isArray(A.max)? A.max : [];
+    const vital=(cur, i)=>[n(cur, n(max[i], 0)), n(max[i], n(cur, 0))];
+    const factions=A.factions instanceof Map? [...A.factions] : A.factions && typeof A.factions==='object'? Object.entries(A.factions) : [];
+    const hour=g.time && g.time.hour!=null? +g.time.hour : null;
+    // The globals, the clock's four as Play has the date and the hour.
+    const globals=new Map();
+    if(st.globals instanceof Map) for(const x of st.globals.values()) if(x && x.name) globals.set(String(x.name).toLowerCase(), [String(x.name), String(x.kind||'f').charAt(0).toLowerCase(), n(x.v, 0)]);
+    const clock=(name, kind, v)=>{ if(v==null || !Number.isFinite(+v)) return; const k=name.toLowerCase(), was=globals.get(k); globals.set(k, [was? was[0] : name, was? was[1] : kind, +v]); };
+    clock('GameHour', 'f', hour); clock('Day', 's', st.day); clock('Month', 's', st.month); clock('Year', 's', st.year);
+    const days=globals.get('dayspassed');
+    const w=rec.where||{}, plugins=(typeof GameData==='object' && GameData.plugins)||[];
+    return {
+      masters:plugins.map(p=>String((p && p.name)||p||'')).filter(x=>/\.(esm|esp)$/i.test(x)).map(x=>[x, 0]),
+      player:{
+        name:String(A.name||form.name||''), race:String(A.race||form.race||''), class:String((A.classDef && A.classDef.id)||A.cls||form.cls||''),
+        sign:String(A.sign||''), female:(A.sex||form.sex)==='f', level:n(A.level, 0)||n(st.pcLevel, 0)||1,
+        attributes:(Array.isArray(A.attr)? A.attr : plan.attr||[]).slice(0, 8).map(x=>n(x, 0)),
+        skills:(Array.isArray(A.pcSkills)? A.pcSkills : plan.pcSkills||[]).slice(0, 27).map(x=>n(x, 0)),
+        health:vital(A.hp, 0), magicka:vital(A.mp, 1), fatigue:vital(A.fp, 2),
+        spells:arr(A.spells).map(String),
+        items:A.items instanceof Map? [...A.items].filter(([, c])=>+c>0).map(([id, c])=>[String(id), Math.round(+c)]) : [],
+        equipped:arr(A.equipped).map(String),
+        factions:factions.map(([id, r])=>[String(id), n(r, 0)]),
+        bounty:n(st.pcBounty, 0), suspended:!!st.pcBountySuspended},
+      place:{cell:String(w.name||''), interior:!!w.interior, pos:(w.pos||[0, 0, 0]).map(x=>n(x, 0)), rot:[0, 0, n(w.rot, 0)]},
+      globals:[...globals.values()],
+      hour, day:days? days[2] : n(st.day, 0)};
+  },
+  /** One save written as a Morrowind `.ess` to a file the person picks. The path, or null. */
+  async exportEss(slot){
+    const rec=await this.get(slot), snap=this.essSnapshot(rec);
+    if(!snap || typeof Engine!=='object' || !Engine.pick || !Engine.call) return null;
+    const safe=String(rec.meta && rec.meta.name || 'save').replace(/[^\w .,-]+/g, '_').slice(0, 60)||'save';
+    try{
+      const path=await Engine.pick('save', {defaultPath:safe+'.ess', filters:[{name:'Morrowind save', extensions:['ess']}]});
+      if(!path) return null;
+      const cfg=(typeof window==='object' && window.__WG_VIEW__ && window.__WG_VIEW__.cfg)||'';
+      await Engine.call('play_write_ess', {path, cfg, snapshot:JSON.stringify(snap)});
+      if(typeof toast==='function') toast('Written as a Morrowind save: the player and the globals (the world\'s changes come later)', 'ok', 6000);
+      return path;
+    }catch(e){ if(typeof toast==='function') toast('The Morrowind save was not written: '+String((e && e.message)||e), 'err', 6000); return null; }
   },
 
   /* ---- Play's hooks: the keys (95_wg_play.js `begin`) ---------------------------------------------- */

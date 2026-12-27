@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Play: Export as Morrowind save** (`95_wg_play_save.js` `essSnapshot`, `exportEss`; toolscore `save_ess_write`;
+  the program's `play_write_ess`). The load list has an "Export as Morrowind save…" button: the picked save is written as
+  a Morrowind `.ess` with the player and the globals, so the game can load you where you stand. It holds the masters
+  (the load order's .esm and .esp, with their sizes), the header's health, hour, cell, day and name, every global with
+  GameHour, Day, Month and Year from Play's clock, the player's record (name, race, class, sex, level, attributes,
+  skills, spells), its reference (health, magicka, fatigue, attributes, skills, position and heading), what it carries
+  and wears, the birthsign, factions and bounty, and the cell. World changes, the journal, kills, stolen items, active
+  spells and the rest are later steps; Play's own saves stay the main format. Several layouts are guesses until read
+  (TODO.md "Play's .ess export"), so the real test is loading it in Morrowind. Needs the program rebuilt. Tests:
+  `save_ess_write` (each file read back by our own reader, byte for byte through the tes3 fork), the program's
+  `only_what_the_person_chose_is_written`, page `play_save_ess`.
 - **Play: the main menu with the Morrowind logo behind it** (`95_wg_play_options.js` `title`). When Play opens, after
   the logos, the game's first main menu now comes up with the install's `menu_morrowind` picture filling the window
   behind its buttons, as the game shows it (`cs-ghidra/ui_menus_and_video.md` 12.5). New, Load, Credits and Exit work as
@@ -67,8 +78,49 @@
   when you leave Play. The Lua mods window has an All tick box at the top that turns every mod on or off, and shows
   partly ticked when only some are on. MWSE's few calls stay off until you turn them on. Test: `play_lua`.
 
+### Changed
+
+- **Docs catch up with Play** (README.md, PLAY_PLAN.md, PLAY_LUA.md, viewer-shell/mcp/README.md; reviewed against
+  stacks 56 to 79). The README has a Play section (Setup's Play mode, the main menu, the controls and a controller, the
+  game's menus and console, saves and the Morrowind save export, Lua and MWSE mods) and a line in Setup for its switch.
+  PLAY_LUA.md says Lua mods run in Play from the start with one box for all, that MWSE mods get Play's report-only
+  events, and what 77 and 78 changed for mods (strict JSON, locks). PLAY_PLAN.md no longer says MWSE mods wait for the
+  Preview or that controllers are left out. The MCP readme's `gui_state` names what it reports on the Play page.
+
 ### Fixed
 
+- **Play: a scripted reference the scene missed is started, and an activation says why it was not taken**
+  (`73_wg_scripts.js` `bindMissed`, `95_wg_play_menus.js` `activate`, `unscripted`). A scripted reference whose script was
+  known but which had no running instance never ran its script, so an NPC whose script takes the Activate key gave plain
+  dialogue instead. Play now starts such a reference once a second and before an activation, and says so in the Log.
+  When an activated object's script can't take the activation (not read, didn't parse, stopped), the Log says why the
+  default action happened. Tests: `play_activate_scripted`, `play_scripts_late`.
+- **Play: a door a script unlocked opens for the Lua too** (`74_wg_lua.js` `delta`). Between scene builds, Play told the
+  Lua only what scripts had moved, placed or switched on and off, not a lock a script changed. So after the Census
+  Office's script unlocked its door, the tooltip said Unlocked while OpenMW Lua and MWSE mods still saw it locked, and a
+  mod that handles locked doors refused to let you open it. A changed lock is now sent the next frame. Test:
+  `play_lua_locks`.
+- **Lua: the worker no longer runs scripts without its memory cap** (`viewcore/src/luaproc.rs` `serve`, `cap_memory`;
+  code audit 2026-12-27). The Lua worker set its own memory limit and went on whether or not the system took it. Now a
+  refused limit stops the worker before any script runs, and the program says why. A tighter limit already set on the
+  program (`ulimit -v` on Linux) counts as the cap. Test: `luaproc` `a_lower_hard_limit_counts_as_the_cap`.
+- **Lua: the JSON reader refuses what is not JSON** (`viewcore/src/luarun.lua` `json.decode`; code audit 2026-12-27).
+  It used to skip the `:` and `,` between members without looking, take a missing closing bracket, ignore text after the
+  value, take any letter after a backslash, and read a `\u` surrogate pair as two broken characters. A mod's config file
+  that is not JSON (MWSE `loadConfig`, `json.loadfile`) was then taken in part; now it is refused and the mod gets its
+  defaults. A pair of surrogates is now one character, and a null in an array still keeps its place. Test: `luarun`
+  `json_reader_is_strict`.
+- **Lua: `rawset` no longer gets past a guarded write** (`viewcore/src/luarun.lua` `sandbox`; code audit 2026-12-27).
+  OpenMW's read-only libraries and the objects scripts share refuse a plain write, but `rawset` went straight past that,
+  so one script could change them for every other. Those are now refused; a script's own tables work as before. Test:
+  `luarun` `rawset_does_not_get_past_a_guarded_write`.
+- **The file index cache keeps every file under its folder** (`viewcore/src/vfsindex.rs` `sound`; code audit
+  2026-12-27). An edited cache file could name a file outside the Data Files folder (`..`, a root or a drive). Such an
+  entry is now walked again as if its folder had changed. Test: `vfsindex` `a_cache_entry_outside_the_root_is_walked_again`.
+- **Play: Use is not taken by a lockpick you no longer carry** (`95_wg_play_fight.js` `tool`, `73_wg_scripts.js`
+  RemoveItem; code audit 2026-12-27). A script's RemoveItem of your last lockpick or probe left it on the equipped list,
+  so Use still tried to pick the lock under the crosshair. RemoveItem of the last one now takes it off, and only a pick or
+  probe you still carry takes Use. Tests: `play_fight`, `scripts_r22`.
 - **Verify: no false "cannot be a constant effect" warnings** (`editcore/src/verify.rs` `effect_bits`). With MGEF
   records in the load order, Verify read an effect's no magnitude, no duration, cast range and cap bits from the record,
   where the Construction Set keeps them in its own table and the record holds only spellmaking, enchanting and the dark

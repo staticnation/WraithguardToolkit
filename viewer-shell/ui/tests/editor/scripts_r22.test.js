@@ -49,6 +49,10 @@ module.exports = async (t) => {
   run('ri2'); t.ok(items() === 5, 'RemoveItem 3: ' + items());
   learn('ri3', 'RemoveItem "gold" 99');
   run('ri3'); t.ok(items() === 0, 'RemoveItem past the count empties the stack: ' + items());
+  // The last one removed is no longer worn (code audit 2026-12-27: a lockpick left in `equipped` took the player's Use).
+  A.items.set('pick', 1); A.equipped = new Set(['pick']);
+  learn('ri4', 'RemoveItem "pick" 1');
+  run('ri4'); t.ok(!A.items.has('pick') && !A.equipped.has('pick'), 'RemoveItem of the last one unequips it: ' + JSON.stringify([...A.equipped]));
 
   // 2. GetSquareRoot in an expression: a local >= 0 works; negative, literal, global kill the script.
   learn('sq1', 'float r\nfloat x\nset x to 16\nset r to GetSquareRoot x');

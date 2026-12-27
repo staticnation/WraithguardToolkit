@@ -395,6 +395,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
         )?),
         "tools_rename_master" => Reply::Json(t::tools_rename_master(s(a, "path"), s(a, "old"), s(a, "newPath"))?),
         "tools_save_check" => Reply::Json(t::tools_save_check(s(a, "cfg"), strs(a, "saves"), u(a, "details"), strs(a, "mods"), b(a, "all"), strs(a, "dump"))?),
+        "play_write_ess" => Reply::Json(t::play_write_ess(s(a, "path"), s(a, "cfg"), s(a, "snapshot"))?),
         "tools_journal" => Reply::Json(t::tools_journal(s(a, "cfg"))?),
         "tools_tes3cmd_find" => Reply::Text(t::tools_tes3cmd_find(s(a, "cfg"), s(a, "explicit"))),
         "tools_locate" => Reply::Json(t::tools_locate(s(a, "cfg"), strs(a, "names"))?),

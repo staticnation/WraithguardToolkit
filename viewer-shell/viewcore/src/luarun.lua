@@ -468,24 +468,35 @@ do
   local function utf8(n)
     if n < 0x80 then return string.char(n) end
     if n < 0x800 then return string.char(0xC0 + floor(n / 64), 0x80 + n % 64) end
-    return string.char(0xE0 + floor(n / 4096), 0x80 + floor(n / 64) % 64, 0x80 + n % 64)
+    if n < 0x10000 then return string.char(0xE0 + floor(n / 4096), 0x80 + floor(n / 64) % 64, 0x80 + n % 64) end
+    return string.char(0xF0 + floor(n / 262144), 0x80 + floor(n / 4096) % 64, 0x80 + floor(n / 64) % 64, 0x80 + n % 64)
   end
   -- The host's own reader (Static 2026-11-24, "cut the OpenMW Lua round-trip latency"): the C
   -- string functions taken before the scripts' safe ones replace them (`string.find` with a
   -- repeating pattern on a long string runs a matcher in Lua, to keep a mod's pattern from running
   -- past the time limit; these patterns are fixed and linear, and on a frame of 300 actors that
   -- matcher was 90 of a step's 98 ms), and bytes compared rather than one-character strings made.
+  -- Strict (code audit 2026-12-27): the ':' and ',' between members, the closing bracket, the
+  -- escapes (a \u pair of surrogates is one character; a lone one, a bad hex digit or an unknown
+  -- escape is refused), the numbers' own form, and nothing but white space after the value.
+  -- A mod's config file that is not JSON was taken in part before; now it is refused.
   local find, sub, byte = RAW_FIND, RAW_SUB, RAW_BYTE
-  local ESC = { b = '\b', f = '\f', n = '\n', r = '\r', t = '\t' }
+  local ESC = { b = '\b', f = '\f', n = '\n', r = '\r', t = '\t', ['"'] = '"', ['\\'] = '\\', ['/'] = '/' }
   json.decode = function(s)
     local i, n = 1, #s
+    local function bad(what) error('JSON: ' .. what .. ' at ' .. i) end
     local function ws() i = find(s, '[^ \t\r\n]', i) or n + 1 end
+    local function hex4(at)
+      local h = sub(s, at, at + 3)
+      if not find(h, '^%x%x%x%x$') then i = at bad('bad \\u escape') end
+      return tonumber(h, 16)
+    end
     local val
     local function strv()
       local out, j = nil, i + 1
       while true do
         local k = find(s, '["\\]', j)
-        if not k then error('JSON: unterminated string') end
+        if not k then bad('unterminated string') end
         local piece = sub(s, j, k - 1)
         if byte(s, k) == 34 then
           i = k + 1
@@ -495,10 +506,39 @@ do
         out = out or {}
         out[#out + 1] = piece
         local e = sub(s, k + 1, k + 1)
-        if e == 'u' then out[#out + 1] = utf8(tonumber(sub(s, k + 2, k + 5), 16)) j = k + 6
-        elseif e == '' then error('JSON: unterminated string')
-        else out[#out + 1] = ESC[e] or e j = k + 2 end
+        if e == 'u' then
+          local c = hex4(k + 2) j = k + 6
+          if c >= 0xD800 and c <= 0xDBFF then
+            -- A high surrogate takes the low one after it: one character past U+FFFF.
+            if sub(s, j, j + 1) ~= '\\u' then i = k bad('lone surrogate') end
+            local lo = hex4(j + 2)
+            if lo < 0xDC00 or lo > 0xDFFF then i = k bad('lone surrogate') end
+            c = 0x10000 + (c - 0xD800) * 1024 + (lo - 0xDC00) j = j + 6
+          elseif c >= 0xDC00 and c <= 0xDFFF then i = k bad('lone surrogate') end
+          out[#out + 1] = utf8(c)
+        elseif e == '' then bad('unterminated string')
+        elseif ESC[e] then out[#out + 1] = ESC[e] j = k + 2
+        else i = k bad('bad escape \\' .. e) end
       end
+    end
+    -- A number as JSON writes one: -? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [-+]? [0-9]+)?
+    local function digits(p) return find(s, '[^0-9]', p) or n + 1 end
+    local function num()
+      local a, p = i, i
+      if byte(s, p) == 45 then p = p + 1 end
+      local c = byte(s, p)
+      if c == 48 then p = p + 1
+      elseif c and c >= 49 and c <= 57 then p = digits(p)
+      else bad(c and ('unexpected ' .. sub(s, i, i)) or 'unexpected end') end
+      if byte(s, p) == 46 then local q = digits(p + 1) if q == p + 1 then i = p bad('bad number') end p = q end
+      c = byte(s, p)
+      if c == 101 or c == 69 then
+        p = p + 1 c = byte(s, p)
+        if c == 43 or c == 45 then p = p + 1 end
+        local q = digits(p) if q == p then i = p bad('bad number') end p = q
+      end
+      i = p
+      return tonumber(sub(s, a, p - 1))
     end
     val = function(inArray)
       ws()
@@ -507,10 +547,15 @@ do
         local t = {} i = i + 1 ws()
         if byte(s, i) == 125 then i = i + 1 return t end
         while true do
-          ws() local k = strv() ws() i = i + 1
+          if byte(s, i) ~= 34 then bad('expected a key') end
+          local k = strv() ws()
+          if byte(s, i) ~= 58 then bad("expected ':'") end
+          i = i + 1
           t[k] = val(false) ws()
-          local d = byte(s, i) i = i + 1
-          if d == 125 then return t end
+          local d = byte(s, i)
+          if d == 125 then i = i + 1 return t end
+          if d ~= 44 then bad("expected ',' or '}'") end
+          i = i + 1 ws()
         end
       elseif c == 91 then
         local t = json.array() i = i + 1 ws()
@@ -520,21 +565,21 @@ do
           len = len + 1
           rawset(t, len, val(true))
           ws()
-          local d = byte(s, i) i = i + 1
-          if d == 93 then return t end
+          local d = byte(s, i)
+          if d == 93 then i = i + 1 return t end
+          if d ~= 44 then bad("expected ',' or ']'") end
+          i = i + 1
         end
       elseif c == 34 then return strv()
       elseif c == 116 and sub(s, i, i + 3) == 'true' then i = i + 4 return true
       elseif c == 102 and sub(s, i, i + 4) == 'false' then i = i + 5 return false
       elseif c == 110 and sub(s, i, i + 3) == 'null' then i = i + 4 return inArray and NULL or nil
-      else
-        local a, b = find(s, '^-?%d+%.?%d*[eE]?[-+]?%d*', i)
-        if not a then error('JSON: unexpected ' .. sub(s, i, i) .. ' at ' .. i) end
-        i = b + 1
-        return tonumber(sub(s, a, b))
-      end
+      else return num() end
     end
-    return val()
+    local v = val()
+    ws()
+    if i <= n then bad('unexpected ' .. sub(s, i, i)) end
+    return v
   end
 end
 
@@ -2920,6 +2965,17 @@ local function sandbox(inst)
       scriptMetas[mt] = true
     end
     return setmetatable(t, mt)
+  end
+  -- `rawset` past a write the host guards (code audit 2026-12-27): an object handle, a box, a
+  -- read-only library - each with its own `__newindex` - is shared by every script, and a raw
+  -- write there changed it for all of them (`rawset(obj, '__key', ...)`, a library's function
+  -- put in under the read-only proxy). Those are refused, with the error a guarded write gives;
+  -- a script's own tables, and the host's plain ones (a decoded JSON array), are as Lua's.
+  env.rawset = function(t, k, v)
+    if roBacking[t] then error('cannot rawset a protected table', 2) end
+    local mt = getmetatable(t)
+    if type(mt) == 'table' and not scriptMetas[mt] and rawget(mt, '__newindex') ~= nil then error('cannot rawset a protected table', 2) end
+    return rawset(t, k, v)
   end
   -- The guard's error is not the script's to catch: once it has been raised, every pcall,
   -- xpcall and coroutine resume raises it again on the way out, so no loop can swallow it.

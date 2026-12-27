@@ -25,6 +25,7 @@ pub mod mergemaster;
 pub mod recdiff;
 pub mod save;
 pub mod save_ess;
+pub mod save_ess_write;
 pub mod settings;
 pub mod setup;
 pub mod tes3cmd;

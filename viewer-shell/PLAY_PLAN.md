@@ -35,7 +35,11 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
   Static 2026-12-24): the main menu's Save and Load, QuickSave on F5 and QuickLoad on F9, keep and bring back the whole
   session in Wraithguard's own format (`wraithguard-play-save`, JSON in the browser's IndexedDB; Export and Import to a
   `.wgsave` file). New Game, Load and the death panel's buttons end the game in hand cleanly first (`wipe`). Play does not
-  write a Morrowind `.ess` yet (later work: the format is the game's, and what Play keeps is not yet all of it).
+  can also export a save as a Morrowind `.ess` (the load list's "Export as Morrowind save", stack 79, step 1 of the
+  plan Static said go to on 2026-12-26: the player and the globals, loading you where you stand; `toolscore/src/save_ess_write.rs`).
+  Step 2 is the world's changes (changed and disabled references, containers, the dead), step 3 the rest (the journal's
+  info ids, kills, stolen items, active spells, script locals, made potions and spells, the map). Its layout guesses are
+  TODO.md "Play's .ess export"; the real test is loading one in Morrowind.
 
 **Which rules.** The app serves both games' data. Play keeps this split:
 
@@ -51,8 +55,8 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
 
 A "Rules: Morrowind / OpenMW" setting per area exists only for land blending so far.
 
-**Out of scope:** writing Morrowind `.ess` saves for now (a written save is a file someone could load into the game, and
-Play's state is not the game's whole state; Play's own saves are in); multiplayer; controllers beyond `49_wg_gamepad.js`; the main menu's options screens; frame timing
+**Out of scope:** an `.ess` as Play's main save format (Static 2026-12-26: the export is a copy for the game, Play's own
+saves stay the main format, since an `.ess` has no place for Lua mods' data); multiplayer; controllers beyond the game's joystick bindings (stack 76) and `49_wg_gamepad.js` in menus; the main menu's options screens; frame timing
 and the fixed-function look.
 
 ## 2. Static's decisions
@@ -76,7 +80,8 @@ From 2026-12-21 unless dated otherwise.
 - **Keys:** the game's own key names and bindings. They are in the Windows registry, not in Morrowind.ini (r50_ui 5),
   and Play reads the rebound ones there (2026-12-22).
 - **Voice:** greetings, Hello, Idle, Hit, Attack and Flee lines, and script `Say`, with lip sync.
-- **Mods:** OpenMW Lua mods run in Play, each on or off. MWSE mods the same way, once the Preview can run them.
+- **Mods:** OpenMW Lua mods run in Play, each on or off. MWSE mods have a switch too, with the Preview's events and
+  Play's report-only ones (2026-12-26, stack 63).
   (2026-12-25: Play runs every Lua mod of the load order at first, as the game does, with its own switches apart from the
   Preview's, which stay off at first; one tick box selects or clears them all.)
 - **Video:** the game's own videos from the install, decoded by the app's own Bink 1 decoder in plain Rust (std only,

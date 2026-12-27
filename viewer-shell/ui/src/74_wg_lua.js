@@ -102,7 +102,7 @@ const WgLua={
     if(!got.answer){ if(this.note) this.say('', 'skip', this.note); return; }
     this.running=true; this._all=true;
     this.errs.clear(); this.cost.clear();
-    this.sent.clear(); this._sentG.clear(); this._sentA.clear(); this._sentL.clear(); this._sentJ.clear(); this._sentP=''; this._sentAn='';
+    this.sent.clear(); this._sentG.clear(); this._sentA.clear(); this._sentL.clear(); this._sentJ.clear(); this._lockSeen=null; this._sentP=''; this._sentAn='';
     // OpenMW's playlists choose the music while its built-ins run.
     if(this.resources && typeof WgSound==='object') WgSound.place.scriptMusic=true;
     this.say('', 'do', 'OpenMW Lua on '+this.backend+(this.note? ' - '+this.note : '')+(off.length? ' ('+off.length+' off - Lua mods start turned off; turn them on in Which scripts run)' : ''));
@@ -230,6 +230,12 @@ const WgLua={
     if(R && R.pickables!==this._picksOf){ this._picksOf=R.pickables; this._picks=new Map((R.pickables||[]).filter(o=>o.refKey).map(o=>[o.refKey, o])); this._all=true; }
     out.origin=(App._scene && App._scene.origin)||[0,0];
     const objects={}, seen=new Set();
+    // The locks MWScript (or a spell, a key, a pick) changed since the last frame: their objects again, so the scripts'
+    // Lockable reads what the tooltip and the door do (Static 2026-12-27: the Census Office door a script unlocked stayed
+    // locked to the Lua, and a lockpicking mod refused its activation with "no lockpicks").
+    const seenLock=this._lockSeen||(this._lockSeen=new Map()), lockKeys=[];
+    for(const [k, v] of S.locks) if(seenLock.get(k)!==v){ seenLock.set(k, v); lockKeys.push(k); }
+    for(const k of [...seenLock.keys()]) if(!S.locks.has(k)){ seenLock.delete(k); lockKeys.push(k); }
     const one=(key, r, cell)=>{
       seen.add(key);
       const d=this.desc(key, r, cell), sig=JSON.stringify(d);
@@ -245,7 +251,7 @@ const WgLua={
       this._all=false;
     }else{
       // Between scene builds only what the scripts move, place or switch can change.
-      const keys=new Set([...S.moved.keys(), ...S.disabled, ...S.placed.map(p=>p.key), ...(this._wasOff||[])]);
+      const keys=new Set([...S.moved.keys(), ...S.disabled, ...S.placed.map(p=>p.key), ...(this._wasOff||[]), ...lockKeys]);
       for(const k of keys){
         if(this.isVfx(k)) continue;   // the scripts' effects are the page's, not objects of the scene
         const p=S.placed.find(q=>q.key===k);

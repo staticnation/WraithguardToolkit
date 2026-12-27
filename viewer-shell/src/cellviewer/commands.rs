@@ -7288,6 +7288,16 @@ mod granted_tests {
         assert!(esp.exists() && bak.exists());
         assert_eq!(tools_backups_delete(vec![s(&bak)]), Ok(1));
 
+        // Play's .ess export (`play_write_ess`): only to a file chosen in the dialog, read back as a save.
+        let ess = root.join("Quicksave.ess");
+        let snap = r#"{"masters":[["Morrowind.esm",5]],"player":{"name":"Nerevar","level":3},"place":{"cell":"Balmora","pos":[1,2,3]},"globals":[["DaysPassed","s",4]]}"#;
+        assert!(play_write_ess(s(&ess), String::new(), snap.into()).is_err() && !ess.exists());
+        granted::file(&ess);
+        assert!(play_write_ess(s(&ess), String::new(), snap.into()).unwrap().contains("\"bytes\""));
+        let g = toolscore::save::game_state(&std::fs::read(&ess).unwrap()).unwrap();
+        assert_eq!((g.name.as_str(), g.globals.len()), ("Nerevar", 1));
+        assert!(play_write_ess(s(&ess), String::new(), "not json".into()).is_err());
+
         granted::clear();
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -7589,6 +7599,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
             tools_rename_master,
             tools_merge_master,
             tools_save_check,
+            play_write_ess,
             tools_journal,
             tools_tes3cmd_find,
             tools_locate,

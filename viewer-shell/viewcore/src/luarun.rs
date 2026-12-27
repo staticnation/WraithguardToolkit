@@ -1154,6 +1154,31 @@ mod tests {
         println!("plain mlua decode {ms:.2} ms");
     }
 
+    /// The prelude's JSON reader is strict (code audit 2026-12-27): what is not JSON is refused, a
+    /// surrogate pair is one character, and a null in an array still keeps its place.
+    #[test]
+    fn json_reader_is_strict() {
+        let src = PRELUDE;
+        let i = src.find("local json = {}").unwrap();
+        let j = i + src[i..].find("------------------------------------------------------------------------- the scene").unwrap();
+        let lua = mlua::Lua::new();
+        let setup = "floor = math.floor huge = math.huge RAW_FIND, RAW_SUB, RAW_BYTE = string.find, string.sub, string.byte\n";
+        lua.load(format!("{setup}{}", src[i..j].replace("local json = {}", "json = {}"))).exec().unwrap();
+        let ok: mlua::Function = lua.load("return function(s) return (pcall(json.decode, s)) end").eval().unwrap();
+        for good in [r#" [ 1 , -0.5e+3 , true, false ] "#, "{}", "[]", r#""\/\"\\\b\f\n\r\t""#, "0", "-0", "12.5E-2", r#"{"a" : {"b":[[]]}}"#] {
+            assert!(ok.call::<bool>(good).unwrap(), "refused: {good}");
+        }
+        for bad in [r#"{"a" 1}"#, r#"{"a":1 "b":2}"#, "[1 2]", "[1,]", r#"{"a":1,}"#, "1 2", r#""\ud800""#, r#""\udc00x""#, r#""\ud800\u0041""#, r#""\x""#,
+            r#""\u12g4""#, "01", "1.", "1e", "-", "{1:2}", "", "[1]x", "[1", r#"{"a":1"#, "tru", "nul", r#""abc"#] {
+            assert!(!ok.call::<bool>(bad).unwrap(), "taken: {bad}");
+        }
+        let check: mlua::Function = lua.load(r#"return function()
+            local t = json.decode('{"a":[1,null,3],"b":"x\\u00e9\\ud83d\\ude00"}')
+            return #t.a == 3 and t.a[2] ~= nil and t.a[3] == 3 and t.b == 'x\195\169\240\159\152\128'
+        end"#).eval().unwrap();
+        assert!(check.call::<bool>(()).unwrap(), "a pair of surrogates is one character, and the null keeps its place");
+    }
+
     /// A Play session's Lua (`luaplay.lua`): `scripts` (path, flag, text) with a player in it, and
     /// what `extra` adds to the state.
     fn playing(scripts: &[(&str, &str, &str)], extra: serde_json::Value) -> (Runner, serde_json::Value) {
@@ -2928,6 +2953,16 @@ print(#table.concat(out, '\n'), table.concat(out, '\n'))
             print(getmetatable(v), pcall(setmetatable, v, {}), getmetatable(own) ~= nil, own.x, getmetatable('').__index == string)";
         let (_r, a, _) = started(&[("scripts/t/m.lua", script)], 0.5, 262_144);
         assert!(a.contains(r#""text":"false false true 7 true""#), "{a}");
+    }
+
+    /// `rawset` does not get past a write the host guards (code audit 2026-12-27): a read-only
+    /// library (and an object handle, a box) refuses it; a script's own tables take it.
+    #[test]
+    fn rawset_does_not_get_past_a_guarded_write() {
+        let script = "local own = setmetatable({}, { __newindex = function() error('own') end })\n\
+            print((pcall(rawset, table, 'size', 1)), table.size == nil, (pcall(rawset, string, 'format', 1)), type(string.format), rawset({}, 'a', 1).a, rawset(own, 'b', 2).b)";
+        let (_r, a, _) = started(&[("scripts/t/m.lua", script)], 0.5, 262_144);
+        assert!(a.contains(r#""text":"false true false function 1 2""#), "{a}");
     }
 
     /// One script cannot change the libraries another uses, by the copy or through the string metatable.

@@ -69,7 +69,9 @@ pub const MEMORY_CAP_MB: u64 = 2048;
 /// The worker's own memory capped at `mb`: the address space on Linux (`RLIMIT_AS`), the data
 /// segment elsewhere on Unix (`RLIMIT_DATA`; macOS does not hold mmap to it, so there the
 /// worker's deadline is what stops a runaway), and the process's committed memory on Windows
-/// (a Job object it puts itself in). False when the system refused.
+/// (a Job object it puts itself in). False when the system refused. On Unix a hard limit already
+/// at or under `mb` (a `ulimit -v` the program was started under) is kept: the process may not
+/// raise it, and it caps the worker tighter than asked.
 pub fn cap_memory(mb: u64) -> bool {
     let bytes = mb.saturating_mul(1024 * 1024);
     #[cfg(unix)]
@@ -78,7 +80,12 @@ pub fn cap_memory(mb: u64) -> bool {
         let what = libc::RLIMIT_AS;
         #[cfg(not(target_os = "linux"))]
         let what = libc::RLIMIT_DATA;
-        let lim = libc::rlimit { rlim_cur: bytes as libc::rlim_t, rlim_max: bytes as libc::rlim_t };
+        let want = bytes as libc::rlim_t;
+        let mut now = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+        // SAFETY: getrlimit writes this process's limit into the struct it is given.
+        let read = unsafe { libc::getrlimit(what, &mut now) == 0 };
+        let to = if read && now.rlim_max != libc::RLIM_INFINITY && now.rlim_max <= want { now.rlim_max } else { want };
+        let lim = libc::rlimit { rlim_cur: to, rlim_max: to };
         // SAFETY: setrlimit reads the struct it is given and changes only this process's limit.
         unsafe { libc::setrlimit(what, &lim) == 0 }
     }
@@ -107,11 +114,17 @@ pub fn cap_memory(mb: u64) -> bool {
     }
 }
 
+/// What the worker answers `new` with when its memory could not be capped.
+fn uncapped(mb: u64) -> String {
+    format!("the Lua worker's memory could not be capped at {mb} MB (the system refused), so it runs no scripts")
+}
+
 /// The worker: the Lua, answering the program until its input ends. Returns the exit code.
 pub fn serve() -> i32 {
-    // Capped before any Lua runs (`MEMORY_CAP_MB`).
+    // Capped before any Lua runs (`MEMORY_CAP_MB`). A cap the system refused leaves the worker
+    // without its limit, so it starts no Lua: the program is told why (code audit 2026-12-27).
     let mb = std::env::var("WG_LUA_WORKER_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(MEMORY_CAP_MB);
-    cap_memory(mb);
+    let capped = cap_memory(mb);
     // A record the scripts ask for, asked of the program in the middle of the call.
     if let Ok(mut g) = luarun::RECORD_ASK.lock() {
         *g = Some(Box::new(|kinds: &str, id: &str| {
@@ -130,6 +143,7 @@ pub fn serve() -> i32 {
         let Some(m) = read_msg(&mut std::io::stdin().lock()) else { return 0 };
         let s = |k: &str| m.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
         let answer = match s("t").as_str() {
+            "new" if !capped => Err(uncapped(mb)),
             "new" => {
                 let jit = m.get("jit").and_then(|v| v.as_str()).map(Path::new);
                 Runner::new(jit, m.get("force54").and_then(|v| v.as_bool()).unwrap_or(false)).map(|r| {
@@ -319,6 +333,20 @@ mod tests {
             jit.is_none(),
             limit,
         )
+    }
+
+    /// A hard limit under the cap, set before the worker starts (`ulimit -v`), is kept: the worker
+    /// cannot raise it, and still runs (it is capped, tighter). The cap's result is no longer
+    /// passed over (code audit 2026-12-27): a refused one answers `new` with `uncapped`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_lower_hard_limit_counts_as_the_cap() {
+        let exe = std::env::current_exe().unwrap();
+        let script = r#"ulimit -v 1900000 && exec "$0" --exact luaproc::tests::as_worker --include-ignored --nocapture --test-threads=1"#;
+        let p = Proc::start(Path::new("/bin/sh"), &["-c", script, &exe.to_string_lossy()], &[("WG_LUA_WORKER_TEST", "1")], None, true, Duration::from_secs(30));
+        let p = p.unwrap_or_else(|e| panic!("the worker under a lower hard limit: {e}"));
+        assert!(p.backend.contains("Lua"), "{}", p.backend);
+        assert!(uncapped(2048).contains("2048 MB"));
     }
 
     #[test]

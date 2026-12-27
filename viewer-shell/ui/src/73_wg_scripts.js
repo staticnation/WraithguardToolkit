@@ -1125,7 +1125,8 @@ const WgScripts={
         let add=Math.abs(n);
         if(fn==='additem' && n===0){ add=1; this.say(ctx.run.script, 'warn', 'Count of 0 not allowed on items'); }
         const was=A.items.get(id)||0, now=fn==='additem'? was+add : Math.max(0, was-Math.max(0, n));
-        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); }
+        // The last one gone is no longer worn either (a lockpick left in `equipped` took the player's Use: code audit 2026-12-27).
+        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); if(A.equipped && A.equipped.delete(id)) A._gearSig=null; }
         did((fn==='additem'? 'AddItem ' : fn==='drop'? 'Drop ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
         if(fn==='drop' && was>0){ const p=this.posOf(t); this.placed.push({id:String(a[0]), pos:[p[0]+40, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++this._placeN), cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0}); this._dirtyScene=true; }
         this.drawState(); return;
@@ -3800,6 +3801,22 @@ const WgScripts={
     this.drawState(); this.drawWhich();
     if(typeof WgAI==='object') WgAI.load();
   },
+  /** The scene's scripted references with no instance, though their object's script is known: bound now, and said once
+   *  each. A gathering that bound the scene before the answer for them landed (or any other way of missing them) left
+   *  their scripts never running: Static 2026-12-27, Socucius Ergalla gave plain dialogue in a new game and walking up to
+   *  him did nothing. Checked once a second (`loopRun`) and before an activation (95_wg_play_menus.js `activate`). */
+  bindMissed(){
+    const sc=App._scene; if(!sc || !this.on || !this.objScript.size) return 0;
+    const miss=[];
+    for(const c of sc.cells||[]) for(const r of c.refs||[]) if(r && r.key && r.id && !r.gc && !this.inst.has(r.key) && this.objScript.has(String(r.id).toLowerCase())) miss.push(r);
+    if(!miss.length) return 0;
+    this.bindScene();
+    const late=miss.filter(r=>this.inst.has(r.key));
+    this._lateSaid=this._lateSaid||new Set();
+    const fresh=late.filter(r=>!this._lateSaid.has(r.key)); for(const r of fresh) this._lateSaid.add(r.key);
+    if(fresh.length) this.say('', 'warn', 'bound late: the scripts of '+fresh.slice(0, 8).map(r=>String(r.id).toLowerCase()+' ('+this.objScript.get(String(r.id).toLowerCase())+')').join(', ')+(fresh.length>8? ' and '+(fresh.length-8)+' more' : '')+' had not been started');
+    return late.length;
+  },
   loopRun(){
     cancelAnimationFrame(this._raf);
     const step=now=>{
@@ -3807,6 +3824,7 @@ const WgScripts={
       this._raf=requestAnimationFrame(step);
       const dt=Math.min(0.2, Math.max(0, (now-(this._last||now))/1000)); this._last=now;
       if(App._scene!==this._sceneSeen && App._scene && performance.now()-this._lastRebuild>300) this.gather().then(()=>{ if(typeof WgLua==='object') WgLua.gather(); });
+      this._missT=(this._missT||0)+dt; if(this._missT>1){ this._missT=0; if(App._scene===this._sceneSeen) this.bindMissed(); }
       // The world stands while a video holds the window (96_wg_video.js; cs-ghidra/archive/r50_play_research.md 1.3).
       if(!this.paused && dt>0 && !(typeof WgVideo==='object' && WgVideo.covers())) this.frame(dt);
       this._uiT=(this._uiT||0)+dt; if(this._uiT>0.5){ this._uiT=0; this.drawLive(); this.drawBadges(); }

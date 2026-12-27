@@ -912,9 +912,24 @@ const WgMenus={
   /** The Activate key on an object: true when the menus took it. */
   activate(o){
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !o || this.holds()) return false;
-    const key=o.refKey||o.key, inst=S.inst && S.inst.get(key);
+    const key=o.refKey||o.key;
+    // Its script known but not started (73_wg_scripts.js `bindMissed`): started now, so its OnActivate takes this activation.
+    if(key && S.inst && !S.inst.has(key) && S.bindMissed) S.bindMissed();
+    const inst=S.inst && S.inst.get(key);
     if(inst && this.scripted(inst)){ inst._activate=true; this._asked=Object.assign({}, o, {key}); return true; }
+    this.unscripted(S, o, key, inst);
     return this.open_(o);
+  },
+  /** Why an activated object whose record has a script takes the default action instead, in the Log once each (Static
+   *  2026-12-27: the census agent's dialogue opened in place of his script's class menu, and nothing said why). */
+  unscripted(S, o, key, inst){
+    const id=String(o.id||'').toLowerCase(), name=(inst && inst.script) || (S.objScript && S.objScript.get(id)); if(!name || !S.say) return;
+    const sc=S.parsed && S.parsed.get(String(name).toLowerCase()), dead=S.dead && S.dead.get(String(name).toLowerCase());
+    const why=!inst? 'its reference is not among the scene\'s scripted ones' : !sc? 'the script has not been read' : sc.error? 'the script did not parse: '+sc.error
+      : dead? 'the script stopped: '+dead : 'its script does not ask OnActivate';
+    if(why==='its script does not ask OnActivate') return;
+    const k=key+'|'+why; this._unSaid=this._unSaid||new Set(); if(this._unSaid.has(k)) return; this._unSaid.add(k);
+    S.say(name, 'warn', id+' activated: its script '+name+' is not running ('+why+'), so the default action happens');
   },
   /** The default activation (also a script's `Activate` on itself): the container, the body or the item taken. */
   open_(o){

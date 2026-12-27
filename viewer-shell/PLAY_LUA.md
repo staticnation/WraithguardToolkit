@@ -12,6 +12,11 @@ and `95_wg_play_services.js`).
 
 The order is by how many kinds of mod stop without it. That is a judgment, not a count: no mod was counted for it.
 
+Every Lua mod of the load order runs in Play from the start, as the game runs them, with Play's own switches (apart from
+the Preview's, which start off) and one box that turns them all on or off (2026-12-25, stack 56). A lock a script
+changes reaches the mods' `types.Lockable` the next frame (stack 78), and the prelude's JSON reader refuses what is not
+JSON (stack 77), so a broken config file gives a mod its defaults.
+
 State: **in** works in Play; **part** works with the difference named; **left** is open.
 
 ## 1. The player's own numbers (HUD, leveling, perks, needs and combat mods)
@@ -102,8 +107,9 @@ Play's player too. Not yet in the program on a real load order.
 
 ## MWSE mods: what running them would take
 
-Not built for Play. The Lua mods panel has an MWSE switch, but it runs MWSE mods only as the Preview does (events,
-timers, the simplest `tes3` calls), with nothing of Play's player behind them. This is for Static to decide.
+Partly built for Play. The Lua mods panel has an MWSE switch: MWSE mods get what the Preview answers (events, timers,
+the simplest `tes3` calls) and, since 2026-12-26, Play's report-only events (below), still with little of Play's player
+on `tes3mobilePlayer`. The rest is for Static to decide.
 
 **The size.** MWSE's autocomplete definitions (`viewcore/src/lua_api/mwse.json`) document 410 types with 2702 fields
 and 1436 calls (223 of them in `tes3`, 54 in `tes3ui`, 40 in `mwscript`, 29 in `mge`), 191 events and 75

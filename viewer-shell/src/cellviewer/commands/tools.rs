@@ -143,6 +143,36 @@ pub(super) fn tools_rename_master(path: String, old: String, new_path: String) -
     Ok(serde_json::json!({"renamed": r.renamed, "remaining": r.remaining_masters, "backup": backup}).to_string())
 }
 
+/// Wraithguard: Play's "Export as Morrowind save" (`toolscore::save_ess_write`, PLAY_PLAN.md P5):
+/// the page's snapshot of a Play save (`95_wg_play_save.js` `essSnapshot`, JSON) written as an `.ess`
+/// at `path`, a file the person chose in the save dialog. The masters' sizes, where the page sent
+/// none, are the files' own in the setup `cfg` names (a master not found keeps 0). Answers
+/// `{path, bytes}`.
+#[tauri::command(async)]
+pub(super) fn play_write_ess(path: String, cfg: String, snapshot: String) -> Result<String, String> {
+    let mut snap: serde_json::Value = serde_json::from_str(&snapshot).map_err(|e| format!("the save to export: {e}"))?;
+    let setup = if cfg.is_empty() { None } else { cf_setup(&cfg).ok() };
+    if let (Some(setup), Some(masters)) = (setup, snap.get_mut("masters").and_then(|m| m.as_array_mut())) {
+        let names: Vec<String> = masters.iter().filter_map(|m| m.get(0).and_then(|n| n.as_str()).map(String::from)).collect();
+        let found: std::collections::HashMap<String, u64> = setup
+            .locate(&names)
+            .into_iter()
+            .filter_map(|(n, p)| Some((n.to_ascii_lowercase(), std::fs::metadata(p?).ok()?.len())))
+            .collect();
+        for m in masters.iter_mut() {
+            let known = m.get(1).and_then(|s| s.as_u64()).unwrap_or(0);
+            let size = m.get(0).and_then(|n| n.as_str()).and_then(|n| found.get(&n.to_ascii_lowercase())).copied();
+            if let (0, Some(size), Some(row)) = (known, size, m.as_array_mut()) {
+                row.truncate(1);
+                row.push(serde_json::json!(size));
+            }
+        }
+    }
+    let bytes = toolscore::save_ess_write::write(&snap)?;
+    write_path_whole(&path, &bytes)?;
+    Ok(serde_json::json!({"path": path, "bytes": bytes.len()}).to_string())
+}
+
 /// Wraithguard: Save Check (`toolscore::save`): each save's content files against the load
 /// order the cfg names, and `openmw-save-stats`' report - one save, or two compared (older
 /// first). `details`: the largest mods detailed; `mods`: those mods instead; `all`: the tables

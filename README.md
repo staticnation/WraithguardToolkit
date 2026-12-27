@@ -41,6 +41,7 @@ program.
   - [Conflicts](#conflicts)
   - [Editor](#editor)
   - [Land](#land)
+  - [Play (experimental)](#play-experimental)
   - [Tools](#tools)
   - [Help, Report and Settings](#help-report-and-settings)
 - [The command line](#the-command-line)
@@ -115,6 +116,9 @@ its plugins in the profile's `Morrowind.ini` (the game folder's when the profile
 own INI files) and their order in `loadorder.txt`; Wraithguard reads and writes those, and OpenMW
 Player rebuilds its `openmw.cfg` from them each time OpenMW is run from MO2. So choose the MO2
 install, not an `openmw.cfg`, to sort a list MO2 manages: a cfg MO2 regenerates is overwritten.
+
+Setup's **Experimental** group has **Play mode**, which shows the Play tab (off by default; see
+[Play](#play-experimental)).
 
 Setup is always one click away in the top bar. It also opens by itself after a start that
 never finished loading, so a broken install can't lock you out; **Restart** starts the
@@ -506,6 +510,31 @@ patch a moment after each stroke. With **Preview first** on, strokes wait for **
   before this** takes that one and every one after it back, as a new change to the patch.
 - Painting where a square has no land makes flat land at the sea floor first, as the
   Construction Set would.
+
+### Play (experimental)
+
+A tab beside Editor, shown once Setup's **Play mode** is on, where the Cell Preview becomes a game
+you walk around in with the game's controls, menus, dialogue, AI and scripts. It reads your own
+install (meshes, textures, fonts, menu art, sounds, voices and videos) and writes nothing to any
+plugin. [PLAY_PLAN.md](viewer-shell/PLAY_PLAN.md) says what it does and what is still open.
+
+- **Starting.** The logos, then the game's main menu with the install's Morrowind logo behind it:
+  **New** for character creation, **Load** for a save, **Start** for Play's start form (a cell, a
+  spot, a character from a preset or a save).
+- **Controls.** The game's key bindings (your rebound ones from the registry on Windows), and a
+  game controller as the game's joystick. **Esc** opens the main menu, and **Shift+Esc** gives the
+  mouse back and shows the Preview's own controls.
+- **The game.** Inventory, stats, magic, map and the other menus, with drag and drop, pinned
+  windows, barter, Companion Share, alchemy, spellmaking and enchanting; fights, spells, locks,
+  crime, jail, rest and level-up; dialogue with voices and moving mouths; the console with the
+  usual commands (`coc`, `tgm`, `tcl`, `FixMe`, `FillMap`, `SaveGame` and more).
+- **Saves.** Named saves, QuickSave (F5) and QuickLoad (F9), kept by the program in Wraithguard's own
+  format, with Export and Import to a `.wgsave` file. **Export as Morrowind save** writes a save as
+  an `.ess` with the player and the globals, so the game can load you where you stand (the world's
+  changes are not in it yet).
+- **Mods.** Every OpenMW Lua mod of the load order runs from the start, each with its own switch
+  and one box for all of them ([PLAY_LUA.md](viewer-shell/PLAY_LUA.md)). MWSE mods have a switch
+  too and are told what happened (skills, fights, spells, crime, locks, the journal, menus).
 
 ### Tools
 
