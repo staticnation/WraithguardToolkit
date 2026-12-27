@@ -34,7 +34,7 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
   kept in the browser with the page, while you switch between Play and the other pages. Saves (`95_wg_play_save.js`,
   Static 2026-12-24): the main menu's Save and Load, QuickSave on F5 and QuickLoad on F9, keep and bring back the whole
   session in Wraithguard's own format (`wraithguard-play-save`, JSON in the browser's IndexedDB; Export and Import to a
-  `.wgsave` file). New Game, Load and the death panel's buttons end the game in hand cleanly first (`wipe`). Play does not
+  `.wgsave` file). New Game, Load and the death panel's buttons end the game in hand cleanly first (`wipe`). Play
   can also export a save as a Morrowind `.ess` (the load list's "Export as Morrowind save", stack 79, step 1 of the
   plan Static said go to on 2026-12-26: the player and the globals, loading you where you stand; `toolscore/src/save_ess_write.rs`).
   Step 2 is the world's changes (changed and disabled references, containers, the dead), step 3 the rest (the journal's
