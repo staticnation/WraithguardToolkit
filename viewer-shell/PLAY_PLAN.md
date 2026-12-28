@@ -158,7 +158,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
   spell's Touch and Target area reaches the other actors around the impact, a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
-  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). Items used from the pack (`95_wg_play_items.js`): a potion drunk
+  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame (magic 8.11;
+  Code Patch switch 112). Items used from the pack (`95_wg_play_items.js`): a potion drunk
   as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
   Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
   the closing roll against being caught (0x52afd0, cs-ghidra/crime_and_stealth.md 4.3); caught is the Pickpocket crime, known to

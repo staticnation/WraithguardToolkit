@@ -837,6 +837,9 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   duration nothing comes off unless magnitude x frame time reaches 1. Under 1 the piece is taken off at condition 0 and
   the effect ends. The Code Patch's fix 112 takes magnitude x duration off at once. [corrected; Play 2026-12-28 over
   r45_magic §2, r40_combat §1.3]
+- App: `92_wg_combat.js` `disintegrate`, `disintegrateStep` (Code Patch switch 112). Not read, and guessed there (TODO.md
+  "Disintegrate"): one with no duration, the armor order after the shield, a roll each frame. [open (M); Ghidra findings
+  2026-12-28]
 
 ### 8.12 Corprus, Vampirism, Sun Damage, Stunted Magicka, Extra Spell
 - Corprus (132, 0x464490): resisted by Resist Corprus. It keeps an hour count on the spell instance (game hours, 1 per

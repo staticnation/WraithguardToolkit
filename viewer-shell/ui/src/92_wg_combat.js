@@ -1086,6 +1086,40 @@ const WgCombat={
     S.say(D.id, 'do', D.id+'\'s armor ('+['helmet', 'cuirass', 'left pauldron', 'right pauldron', 'greaves', 'boots', 'left gauntlet', 'right gauntlet', 'shield'][p.slot]+') breaks');
   },
 
+  /** Disintegrate Weapon (37) and Armor (38) landing (cs-ghidra/magic.md 8.11; 0x460780, 0x4608c0): on NPCs and the
+   *  player only, never resisted (resist slot 0). Unpatched, one with a duration takes, each frame, its magnitude x the
+   *  frame's seconds cut to a whole number (`dotsFrame`, `disintegrateStep`), so at usual frame rates a small one takes
+   *  nothing; it ends at once when there is nothing to take it from. The Code Patch's fix 112: magnitude x duration (1
+   *  with none) at once, a weapon as new too. */
+  disintegrate(S, A, D, e, lo, hi, dur, k){
+    if(this.creature(D)) return;
+    if(typeof WgCodePatch==='object' && WgCodePatch.on(112)){ this.disintegrateStep(S, D, e, this.roll(lo, hi)*(dur>=1? dur : 1), true); return; }
+    // Guess (TODO.md "Disintegrate"): one with no duration takes its magnitude whole, cut to a whole number, once.
+    if(!(dur>=1)){ this.disintegrateStep(S, D, e, this.roll(lo, hi)); return; }
+    if(!this.disintegrateStep(S, D, e, 0)) return;
+    (D.dots=D.dots||[]).push({dis:true, lo, hi, mag:lo, left:dur, dur, by:A, e, spell:!!k, k});
+  },
+  /** One part of a Disintegrate on `D`'s piece: `amount` cut to a whole number comes off its condition. The weapon's is
+   *  the one worn, and unpatched only one worn down already (the game takes a copy that drops an as-new item's data,
+   *  `canonicalCopy` 0x465420, and with no data the effect ends); the armor's is the worn piece itself, the shield first.
+   *  Under 1 the piece is taken off at condition 0. False: the effect ends (nothing to take it from, or the piece gone). */
+  disintegrateStep(S, D, e, amount, patched){
+    const n=Math.trunc(+amount||0), gr=D.fight && D.fight.gear;
+    if(e===37){
+      const w=gr && this.weapon(D);
+      if(!w || gr.cond==null || !(w.health>0)) return false;
+      if(!patched && gr.cond>=w.health) return false;
+      if(n>0) this.wear(S, D, n);
+      return gr.cond!=null && !!gr.weapon;
+    }
+    // Guess (TODO.md "Disintegrate"): after the shield, the first piece of the worn list.
+    const list=(D.fight && D.fight.armor)||[], p=list.find(x=>x.slot===8) || list[0];
+    if(!p) return false;
+    if(n>0) p.cond-=n;
+    if(p.cond<1){ p.cond=0; this.breakPiece(S, D, p); return false; }
+    return true;
+  },
+
   /* ---- bows, crossbows and thrown weapons (r39.md 2) ---- */
   arrows:[],
   /** The release of a shot: the swing's fatigue, the ammunition spent, the damage fixed now (the bow's chop range plus its
@@ -1493,6 +1527,8 @@ const WgCombat={
       // The effects kept on the actor (counters, Charm, Command, summons, bound items) and the list removals (Dispel,
       // the cures, Remove Curse): 93_wg_magic.js (cs-ghidra/archive/r45_magic.md 2, 3).
       if(typeof WgMagic==='object' && WgMagic.handles(e)){ WgMagic.land(S, A, D, e, lo, hi, dur, k); continue; }
+      // Disintegrate Weapon and Armor (37, 38): a worn piece's condition, never resisted (`disintegrate`).
+      if(e===37 || e===38){ this.disintegrate(S, A, D, e, lo, hi, dur, k); continue; }
       // Fortify and Drain of an attribute, a skill, health, magicka or fatigue for a time (79, 17, 83, 21, 80-82, 18-20): put
       // on once, rolled once, and taken back exactly at the end (AppliedOnce, cs-ghidra/magic.md 5.4-5.5). A spell's changes
       // the current value only, not the most (0x519850: the +4 modifier is an ability's); a Fortify has no cap.
@@ -1677,6 +1713,12 @@ const WgCombat={
       // A Resist or Weakness: in the slot while it runs, taken back exactly at its end; an Absorb Attribute or Skill
       // given back at its end.
       if(x.slot!=null || x.fam || x.ward || x.once){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      // Disintegrate: each frame's part cut to a whole number before it comes off; it ends with nothing to take it from.
+      if(x.dis){
+        const go=t>0 && !A.dead && this.disintegrateStep(S, A, x.e, (x.mag=this.roll(x.lo, x.hi))*t);
+        if(!go || x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);
+        continue;
+      }
       if(t>0 && !A.dead){
         x.mag=this.roll(x.lo, x.hi);
         const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t*(x.sun? this.sunNow() : 1);

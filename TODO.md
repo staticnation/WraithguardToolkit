@@ -172,8 +172,16 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   knock-down or a head under water (`cs-ghidra/code_patch.md` 5.2).
 - **Unpatched behaviour read with the single-fix exes and not in Play yet** (`cs-ghidra/code_patch.md`): a blight storm can give
   the player a blight disease (0x44efb0: Disease Chance x transition x frame time, while the transition is at or under the
-  disease's threshold; 5.2); Disintegrate Weapon and Armor (0x460780, 0x4608c0; 4); an armor hit at full volume when the
-  armor took twice what was left (0x54d906; 8.3); a merchant dressing again after a sale (0x5a720e; 7).
+  disease's threshold; 5.2); an armor hit at full volume when the armor took twice what was left (0x54d906; 8.3); a
+  merchant dressing again after a sale (0x5a720e; 7).
+- **Guesses to confirm or correct in Ghidra (Disintegrate)** (`92_wg_combat.js` `disintegrate`, `disintegrateStep`;
+  `cs-ghidra/magic.md` 8.11). Each is in the code until its read:
+  - One with no duration takes its magnitude whole, cut to a whole number, once: read what the updater 0x518460 hands
+    0x460780 / 0x4608c0 for an effect with no duration.
+  - After the shield, the armor piece taken is the first of the worn list: read the order 0x4608c0 walks the worn slots in
+    (0x460926-0x460a6f).
+  - Its magnitude is rolled again each frame, as a damage over time is: read whether effects 37 and 38 carry the
+    AppliedOnce flag (0x747d88).
 - **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
   (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as

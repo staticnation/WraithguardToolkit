@@ -22,6 +22,7 @@ const WgCodePatch={
     [73,  'mcp_race_speed', 'Racial variation in speed', 'An NPC\'s walk and run speed no longer carry its race\'s weight (unpatched: a heavier race covers more ground).'],
     [95,  'mcp_stopsound',  'Voiceover script functions', 'StopSound stops only the sound named (unpatched: every sound and voice on the object).'],
     [96,  'mcp_reach',      'Weapon reach issues', 'A weapon\'s reach under 1 counts as it is, and bare hands always have their own reach (unpatched: under 1 counts as 1, and so do your bare hands while a spell is chosen).'],
+    [112, 'mcp_disintegrate','Disintegrate', 'Disintegrate Weapon and Armor take magnitude x duration off the piece at once, a weapon as new too (unpatched: a whole number each frame, so a small one takes nothing at usual frame rates, and a weapon as new is never touched).'],
     [119, 'mcp_crea_voice', 'Creature voiceover', 'Creatures say Attack voice lines made for them as they enter a fight and swing (unpatched: only NPCs do).'],
     [132, 'mcp_playgroup',  'Improved animation support', 'PlayGroup and LoopGroup play on the whole body (unpatched: an NPC\'s lower body only).'],
     [134, 'mcp_npc_minor',  'NPC minor behavior fixes', 'A fleeing actor stands once fFleeDistance from its foe, whatever the foe fights with, and an AIActivate package ends once it has activated (unpatched: it stands just out of the foe\'s melee reach and never from a bow or a spell, and AIActivate never ends).'],

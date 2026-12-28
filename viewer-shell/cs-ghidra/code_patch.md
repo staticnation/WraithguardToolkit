@@ -417,9 +417,8 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   cannot be disintegrated (the armor's handler takes the worn piece itself, the shield first); (b) the change of each
   frame (magnitude x frame time) is cut to a whole number before it is taken off (0x519110), so with a duration
   nothing comes off unless magnitude x frame time reaches 1. At condition under 1 the item is taken off and the effect
-  ends. Patched: magnitude x duration (1 if 0) comes off at once, whatever the item's state. App: neither the Preview
-  nor Play wears gear with these effects, which is what the unpatched game shows at usual frame rates. [settled; Play
-  2026-12-28]
+  ends. Patched: magnitude x duration (1 if 0) comes off at once, whatever the item's state. App: `92_wg_combat.js`
+  `disintegrate`, both ways (switch 112). [settled; Play 2026-12-28]
 - **Fix 8, calm spells** (0x461800 and 0x4619e0, which call StopCombat 0x558720): unpatched, each frame the calm
   effect calls StopCombat(actor, 1) unconditionally; patched, through 0x7365e0, only when the handler's counter equals
   the effect's own +0xc. [settled for the unpatched game; open (L) for what the counter counts; Play 2026-12-28,

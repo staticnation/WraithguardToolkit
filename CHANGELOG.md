@@ -102,6 +102,15 @@
 
 ### Fixed
 
+- **Fights and Play: Disintegrate Weapon and Armor** (`92_wg_combat.js` `disintegrate`; Code Patch switch 112). The two
+  effects did nothing; they now wear a worn piece down as the unpatched game does (`cs-ghidra/magic.md` 8.11): each frame
+  takes its magnitude x the frame's seconds cut to a whole number, so a small one takes nothing at usual frame rates;
+  a weapon as new is never touched, armor loses the shield first, a piece under 1 is taken off and the effect ends, and
+  creatures are not touched. With the Code Patch's fix 112 switched on, magnitude x duration comes off at once.
+  Test: `disintegrate`.
+- **CI: Clippy on Rust 1.101** (toolscore `save_ess_write.rs`). Rust 1.101's new `chunks_exact_to_as_chunks` lint failed
+  the CI job on the quick keys' 40-byte slots of the `.ess` export; they are now taken as fixed-size chunks. Same bytes
+  written. Checked: `cargo clippy --all-targets -D warnings` on every crate CI checks, with Rust 1.101.
 - **Play: windows you have undocked in Morrowind stay pinned** (`95_wg_play_menus.js` `pinned`). A window that Morrowind.ini
   has undocked ([MenuStates]) now stays up in Play from the start, until you pin or let go of one here. Test: `play_look`.
 - **Preview: snow without its lines in Morrowind.ini** (`25_sky.js` `SNOW_DEFAULTS`). A setup whose ini has no snow numbers now

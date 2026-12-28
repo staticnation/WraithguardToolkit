@@ -494,6 +494,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | Play 2026-12-28 | The numbers of the 14 fixes that have none (code_patch.md 10.2, "-") | unread | | L |
 | Play 2026-12-28 | Fix 32: how a Water Walking caster who rises out of the water lands with the old fall height (+0x22c, 0x5295d0) | M | not in Play | L |
 | Play 2026-12-28 | What fixes 27, 29, 39, 131 and 187 change on screen | L | | L |
+| Ghidra findings 2026-12-28 | Disintegrate (magic.md 8.11): one with no duration (0x518460 -> 0x460780 / 0x4608c0), the armor order after the shield (0x460926-0x460a6f), whether 37 and 38 are rolled each frame (AppliedOnce, 0x747d88) | M | `92_wg_combat.js` `disintegrate` | L |
 | Play 2026-12-28 | Fix 193: the seed a container's leveled lists are rolled with unpatched (0x4a428a, `[ref+0x10]`): the reference's number, so that its things are the same at every respawn? | M | `95_wg_play_rest.js` `respawn` rolls anew | L |
 
 ## The Ghidra project: names and maps ([ghidra_project_names.md](ghidra_project_names.md))

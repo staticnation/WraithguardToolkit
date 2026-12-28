@@ -393,7 +393,7 @@ pub fn write(snap: &Value) -> Result<Vec<u8>, String> {
         }
         // The ten quick keys: the kind (1 an item, 2 magic, an enchanted item's too), the id, no item data.
         let mut keys = vec![0u8; 400];
-        for (i, slot) in keys.chunks_exact_mut(40).enumerate() {
+        for (i, slot) in keys.as_chunks_mut::<40>().0.iter_mut().enumerate() {
             slot[36..40].copy_from_slice(&u32::MAX.to_le_bytes());
             let q = list(p, "quick").get(i);
             let (Some(kind), Some(id)) = (q.and_then(|q| q.get(0)).and_then(Value::as_u64), q.and_then(|q| q.get(1)).and_then(Value::as_str)) else { continue };
