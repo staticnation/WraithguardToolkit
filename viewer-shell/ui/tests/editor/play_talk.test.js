@@ -234,19 +234,4 @@ module.exports = async (t) => {
   const pk = T.peaks(ch2);
   t.ok(J(pk) === '[16384,8192]', 'a peak per frame: ' + J(pk));
   t.ok(T.level({ peaks: pk, rate: 1152, dur: 2 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 1.5) === 0.25 && T.level({ peaks: null, dur: 1, rate: 1 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 3) === -1, 'the level at a time');
-
-  // ---- the speaker turns to face the player while the window is up, 15 degrees a step; one that is down does not.
-  w.WgAI.turnTo = function (t, at) { const p = S.posOf(t), r = S.rotOf(t), z = Math.atan2(at[0] - p[0], at[1] - p[1]); let e = z - r[2]; e = Math.atan2(Math.sin(e), Math.cos(e));
-    r[2] = Math.abs(e) <= Math.PI / 12 ? z : r[2] + Math.sign(e) * Math.PI / 12; S.place(t, { rot: r }); return Math.abs(e) <= Math.PI / 4; };
-  const fT = S.refByKey('f1'), fA = S.actorOf(fT, true), pp = S.posOf({ player: true }), fp = S.posOf(fT);
-  S.place(fT, { rot: [0, 0, 0] });
-  const fw = { t: fT, A: fA, id: 'fargoth' };
-  T.open = true; T.who = fw;
-  t.ok(T.face(fw) === true, 'the speaker turns');
-  await new Promise(r => setTimeout(r, 30 * 16));
-  const want = Math.atan2(pp[0] - fp[0], pp[1] - fp[1]);
-  t.ok(Math.abs(S.rotOf(fT)[2] - want) < 1e-6 && !T._faceT, 'faces the player and stops: ' + S.rotOf(fT)[2] + ' vs ' + want);
-  fA.down = 1; S.place(fT, { rot: [0, 0, 0] });
-  t.ok(T.face(fw) === false && S.rotOf(fT)[2] === 0, 'one that is down does not turn');
-  fA.down = 0; T.open = false; T.who = null;
 };

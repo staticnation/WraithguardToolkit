@@ -16,7 +16,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| tes3 SAVES.md; stack 79 | The save loader's minimum and layouts for Play's `.ess` export: which records and `PCDT` subrecords it needs (SNAM, NAM9, ENAM, LNAM, AADT, KNAM, ANIS, WERE left out), the record order, `ACDT` past the vitals, `PNAM` past the flag word, the header `GMDT`'s three unknown floats and day, `GAME`'s `GMDT` past the cell, the player `NPC_`'s `FLAG`; for step 2, how a changed reference's `FRMR` names its plugin and whether `MNAM` marks save records. Read the loader beside the player record's writer 0x566770 (TODO.md "Play's .ess export") | L | toolscore/src/save_ess_write.rs, ui/src/95_wg_play_save.js `essSnapshot` | H |
 | r41_cs 2; PLAN 13 | Does anything in the CS call 0x547bb0 (setDisabled, flag 0x800) other than the loader 0x5369f0, and is any caller reached from a dialog (the reference dialog 0x41ef80 first)? None would mean the CS cannot set ZNAM. (The second PLAN 13 check, whether the game reads a plugin's ZNAM, is answered: yes, r65_leveled_spawns 7.) | M | ui/src/17_cell.js `hideStartsDisabled`, ui/src/02_body.html `#p_startdis`, editcore/src/verify.rs `save_flag` | M |
 | r2_load_prefs 1 | Which reference counts as first for an NPC placed twice (expected: the first instantiated, by cell load order) | M | places.rs | L |
 | r25 R25-9 | The persistent flag's default for a new NPC_ (dialog init path not found) | M | places.rs | L |
@@ -76,8 +75,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r44_cells Differences 1 | Do real mods omit LTEX for the land they edit (so the Preview's load-order fallback shows)? | H (code) | gardenfell-world world.rs `ltex_for` | L |
 | r65_leveled_spawns §6 | The caller of `isLocationMarker` 0x4f1030 (vtable slot asked before 3D is made) | M |  | L |
 | r67_teleports §4 | A left cell's references keep their variables and their scripts go on when it loads again | M |  | L |
-| r52_misc §14; r67_teleports §3 | What sets door flags 0x400 / 0x800 (likely the collision jam in `VsMovingActivators` 0x551af0) | M |  | L |
-| r67_teleports §3 | Direction in which a non-player touched by a moving door leaf steps aside | M |  | L |
 | r52_misc §9 | Does the AI ever ask an NPC to use a load door? | unread | 95_wg_play.js | L |
 | r52_misc §9 | `sWerewolfRefusal` for containers and other things (not read in full) | M | 95_wg_play.js | L |
 | r56_land_blend §6 | When the CS redoes the neighbours' texture blending while painting | M |  | L |
@@ -100,7 +97,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r11 row 31 | int slots truncate (`2.5` reads 2, `1e3` 1, `0x10` 0, `5abc` 5); float slots read `1e3` as 1000 but no hex. | M-H | check.rs `cs_slots` (`literal_cut`) | L |
 | r1_compiler §Q3; q4_q5_script_runtime §Q4b | A variable in a pure number (atof / atoi) slot reads as 0 with no message: inferred from atof / atoi, not run in the CS. | I | check.rs `cs_slots`, `cs_refuses` | L |
 | r1_compiler §Q1, §Legend | Signatures of 0x1030, 0x1031, 0x1060, 0x1061 (outside the case lists, inferred Set/Mod `val`), and the AI functions' trailing reset word (only measured, not parsed). | I | data.rs AI flags | L |
-| r22 §5 | Do 0x13A-0x141 (ToggleFogOfWar .. OutputObjCounts) take the same emit-opcode-only path as the other console words? | M | data.rs console group | L |
 | r11 row 1; r15 §3 | CR-only script text: does a `;` comment really swallow everything up to the next LF (the rest of the file)? | M | check.rs lone-CR and comment warnings | L |
 | r15 Ranked differences | PositionCell given a region name compiles and the game silently does nothing (stated, not shown read). | open | check.rs (needs cell and region lists; not done) | L |
 
@@ -109,8 +105,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | Play 2026-12-26 (stack 76) | `animateLipsync` 0x470780 while speaking: is the clock (Talk Stop - Talk Start) x level, or Talk Start plus that? | M | 18_cellpreview.js `WgBlink.time` | L |
-| Play 2026-12-26 (stack 76) | The joystick: where its on flag (this+0x18f0) comes from, how its axes move and turn the player (0x568910), and how DirectInput numbers an XInput pad's buttons. | L | 95_wg_play.js `JOY_STD`, `pad` | M |
-| Play 2026-12-26 (stack 60+) | `ref->Enable` / `ref->Disable` on an id placed only in cells not loaded (CharGenClassNPC on the ship and dock): which reference does the game bind when several are placed, and is it found across unloaded cells? Play keeps the call by id and does it on the first reference when that cell loads. | L | 73_wg_scripts.js `call`, `bindScene` (`_idOff`) | M |
 | r12 row 17 | A killed script (size field +0x3C set to 0) stays dead for the session; is it revived when the data is re-read (a save load), or only by a restart? | M | 73_wg_scripts.js dead-script map (Reset clears it) | |
 | r12 row 18; r10 §5 | An out-of-range local index (more locals than an old save holds) logs "Trying to access / set ..." and then reads or writes anyway: confirmed only from the strings and branches, not run. | M | Editor: a warning when a script's local count changes (needs the save) | |
 | r12 row 5 | `set` of an overflowing value to a long gives 0x80000000 through ftol: the exact edge value was not confirmed. | M | 73_wg_scripts.js `fit()` | |
@@ -146,7 +140,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r46_todo §2 | PlaceAtMe: does the copy take all three of the anchor's rotation floats (anchor+0x2c)? | M | 73_wg_scripts.js `placeatme` (keeps the heading only) | |
 | r46_todo §2; r43_script §2.5 | The placed ref's script instance (0x4e7050) is created at placement; does its script first run on the next script pass? | M | 73_wg_scripts.js `placeatme` | |
 | r43_script §3 | ShowRestMenu: the bed and setting conditions under which it prints "not allowed" instead (0x56f810). | M | | |
-| r52_misc §6 | Are the world controller's teleport and levitation switches (+0xe0, +0xe1) saved in the .ess and reset by a new game (`resetStateOnLoadGame` 0x40e8a0)? | L | 73_wg_scripts.js, 93_wg_magic.js | M |
 | r43_script §3 | SetPCVisionBonus writes through 0x56b830 (the Mod form's setter): call site read only. | M | | |
 | r43_script §3 | ClearInfoActor (0x4b2170): it clears the actor stored on the current info line; callee not decoded. | M | | |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
@@ -168,13 +161,11 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r52_dialogue §6 | The player's topic list at a new game | unread | | |
 | r52_dialogue §4, §6 | The Intruder voice line's caller | L | | |
 | r52_dialogue §5 | Lip sync reads levels as mono: does a stereo voice file index at half speed? | M | | |
-| r40_mcp_a | /Morrowind.exe Code Patch fix 84: what the patched Service Refusal test (0x4b1242, 0x745a30) does with the service type choice | M | | |
 
 ## NPC and creature AI ([ai_and_actors.md](ai_and_actors.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r58_open 10; Play 2026-12-26 | What counts as one of the wander's six path failures (where 0x533f10 / 0x5333b0 raise and clear the counter; what the pathfinder returns on no path). Play counts a leg given up against a wall and a point the grid has no way to, and an arrival resets it (TODO.md) | open | 73_wg_scripts.js wander, 77_wg_ai.js `wanderPoint` | L |
 | r8 intro | Morrowind.esm overrides of the AI GMSTs (e.g. fAIFleeHealthMult, fAIFleeFleeMult) were not checked; the notes give exe defaults | M | 77_wg_ai.js (reads the load order's GMSTs) | |
 | r8 §1; r39_down §1 | Meaning of the actor short +0x36c that must be 0 for a greeting (reset by PushActivePackage, set to iGreetDuration on a swim knockout) | L | 77_wg_ai.js `greet` | |
 | r16 §1a; U5 | Disposition of an NPC record with no NPDT block (the constructor's value, not traced) | L | 77_wg_ai.js disposition (term not used) | L |
@@ -243,11 +234,9 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r16 §1c; r52_rest_level §2.1 | iWereWolfFightMod in the fight score 0x530a20: added for any NPC (kind 1) against a werewolf (r16) or only for guards (r52_rest_level)? | L | `77_wg_ai.js` `fightScore` | |
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
-| r48_crimes §8.3 | The `.ess` layout used for the bounty-suspended byte and the bounty (`PCDT` `PNAM` first four bytes, bit 0x400; `CNAM` the bounty) checked against a real Morrowind save | M | `toolscore::save_ess`, `dialogue_state_from_save`, `fromSave` | |
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
 | r8 §3; r48_crimes §6 | Which values Morrowind.esm sets for the crime and sneak GMSTs (only the exe defaults were read) | open | `CRIME_GMSTS` (taken from the load order) | L |
 | r16 §1c; r8 §3 | iFightAlarmMult (0x4a0): no code reader found; is it truly unused? | M | | L |
-| Play 2026-12-25 (TODO.md) | Open's trespass: in `open` 0x45fb40, does the alarm at 0x45fdd1 come after the lock-or-trap-data test, or is it raised for any owned door or container? | unread | `95_wg_play_fight.js` `openAt` | |
 
 ## Magic ([magic.md](magic.md))
 
@@ -264,7 +253,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r58_open §24 | The weapon's part in the reach of an actor's Touch | M | 95_wg_play_fight.js `castStep` | L |
 | r39_spells §3; r40_combat §1.6 | Clamp flags of 0x519850 per effect kind (Damage floor 0; Drain/Restore cap, no floor; Fortify no cap), so the Restore heal clamp | M-H | 92_wg_combat.js | L |
 | r39_spells §3; r40_combat §5 | The health-damage reaction 0x5577f0: exact steps (death, knock-out, hostility toward the caster) | M |  |  |
-| r40_combat §1.3; r45_magic §2 rows 37-38 | Disintegrate Armor/Weapon (0x460780, 0x4608c0): the wear code, and that they skip 0x518460 entirely | M |  |  |
 | r45_magic §2 row 4 | Fire/Frost/Lightning Shield: the add after the roll is an integer-style add on the stored word | M |  |  |
 | r45_magic §2 row 84 | Fortify Maximum Magicka (0x4626e0): how it raises the maximum-magicka multiplier (0.01/0.001 scale) | M-L |  |  |
 | r45_magic §2 row 0 | Water Breathing: the drowning timer in the per-frame actor update | unread |  |  |
@@ -276,11 +264,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r45_magic §2 rows 137-142 | Which creatures 138-142 are in the shipped data (wolf, bear, bonewolf, Creature 04/05) | M |  |  |
 | r52_followups §1 | How a worn constant enchantment's source runs before the actor has a mobile | open | 92_wg_combat.js `resist`, `enchApply` |  |
 | r39_spells §2.3; r60_enchanted_items §1-2 | Is the (110 - Enchant) charge scale applied to an NPC's cast-on-strike cost with its own Enchant, or only for the player? | M |  |  |
-| r52_misc §6 | Are the world controller's +0xe0 (teleport) and +0xe1 (levitation) bytes written to the .ess and reset by a new game (`resetStateOnLoadGame` 0x40e8a0)? | L | 73_wg_scripts.js, 93_wg_magic.js | M |
-| Play 2026-12-25 (TODO.md) | Which repair ends Invisibility: the callers of `cancelInvis` 0x52d200 for the repair (0x60e260 or the paid `ui_onRepairService` 0x6155c0) and recharge ones | unread | `95_wg_play_services.js` `useTool` | |
-| Play 2026-12-25 (TODO.md) | Spellmaking and Enchanting (MenuSpellmaking 0x6205d0, MenuEnchantment 0x5c1390, MenuSetValues 0x61a3d0, 0x5c3d90): the effects offered, ranges, value limits, running cost, cast types, one's own roll and what the made record holds; the GMST defaults | unread | `95_wg_play_craft.js` | M |
-| Play 2026-12-25 (TODO.md) | How a constant Damage Attribute or Skill of a disease or blight ticks on the player (0x464bb0's caller for constant effects), and whether a cure gives it back (Corprus's worsening) | unread | `95_wg_play_fight.js` `illApply` | M |
-| Play 2026-12-25 (TODO.md) | Sun Damage: fMagicSunBlockedMult's default (GMST 1495 in the exe's table) and how 0x464bb0 rolls a constant effect's magnitude (Play takes the least) | unread | `93_wg_magic.js` `sunScale`, `95_wg_play_fight.js` `constants` | |
 
 ## The player: movement, cameras, skills and character creation ([player_and_progress.md](player_and_progress.md))
 
@@ -295,11 +278,9 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r47_mwse_ida §7; r39_backlog §S3 | MWSE names MobManager +0x10 terminalVelocity, the clamp reads +0x18: is +0x10 a vector whose z is +0x18? | L | | |
 | r62_first_person §6 | Which animation states the three bytes are that hold off a first / third person switch while above 0x7f | M | | |
 | r52_followups §6 | The third-person offset turning with the look direction (flat combined with swim or fly tilt, 0x542e60) | M | 95_wg_play.js `third` | |
-| r52_rest_level §4.1, §7; r40_mcp_a fix 195 | Who writes a skill's type (+0xc) after character creation; does it stay "misc" until a reload in vanilla? | M | | |
 | r52_rest_level §4.2 | The amount passed per action is the SKIL record's UDAT use value | M | 95_wg_play.js | |
-| r52_rest_level §4.3, §7 | Skill and use value of the exerciseSkill calls not read: 0x52cfb9, 0x59d187, 0x5a6777, 0x5b5971, 0x5c4cb6, 0x5d1ea8, 0x6003b5, 0x600427, 0x60049c, 0x6004cd, 0x60e81c, 0x60ecb2 | M/L | 95_wg_play.js | |
+| r52_rest_level §4.3, §7 | Skill and use value of the exerciseSkill calls not read: 0x52cfb9, 0x5a6777, 0x6003b5, 0x600427, 0x60049c, 0x6004cd, 0x60e81c, 0x60ecb2 | M/L | 95_wg_play.js | |
 | r52_rest_level §4.4, §7 | Skill raises from books | unread | | |
-| r52_rest_level §4.4 | A save stores level progress in one byte (UESP) | M | .ess work | |
 | r52_rest_level §7 | `EnableLevelupMenu`'s own path (0x50b936) | unread | | |
 | r52_rest_level §1, §7 | Which option sets the world controller byte +0xe3 that gates the rest autosave | unread | | |
 | r50_play_research §3.1 | Other writers of CharGenState (`CharGenDisable`, dialogue results) | M | | |
@@ -317,19 +298,13 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r52_services Unread | The enchanting and spell-creation success rolls | unread | | |
-| r52_services Unread | Do intimidate or taunt start combat on the spot? | unread | | |
 | r52_services §3 | Taunt: what `m` is when the roll equals the target exactly (a leftover value) | L | | |
 | r52_services §4 | Service refusal: each service button filters the Service Refusal persuasion dialogue (index 7) first; confirm instruction by instruction | M | | |
 | r52_services §2 | After an offer, disposition changes by `iBarterSuccessDisposition` / `iBarterFailDisposition` as a temporary change undone at Goodbye; confirm | M | | |
-| r52_services §9 | Spellmaking and enchanting price per effect (formula, constant-effect duration, fEnchantmentChanceMult chance); only the running sum read in assembly | M | | |
 | r52_services §10 | The barter on-sale test's vtable +0x9c: is it the weight? | M | | |
 | r52_services §6 | Is the world controller's mobile-actor list (+0x33c) every simulated mobile (who recovers during travel)? | M | | |
-| r40_mcp_a fix 2 | Code Patch Mercantile fix in `determineBarterPrice` 0x52aa50: 0 for a 0-value item, modifiers halved, cap branch removed | M-H | | |
 | r46_classes §2.4 | Inventory, ItemStack and ItemData layouts and method names | M | | |
 | r39_wear | Does `Actor_equipItem` 0x4958b0 refuse a weapon at 0 condition? | L | | |
-| r37 §3; r40_mcp_a fix 66 | How many rings the game lets an actor wear (two read; Code Patch fix 66 adds a third for cast-on-use rings) | M | commands.rs `auto_equip` (one ring) | |
-| r40_mcp_a fix 23 | Unequipping the lower of two identical rings removes both | M | | |
 | r30 §5 | In 0x4958b0, equipping a light removes a weapon unless its animation group is 0x8c or 0x8d (r39_settle §6 reads these as thrown-weapon groups) | M-L | | |
 | r52_followups §1 | How the NPC and creature clone code's auto-equip (and so constant effects) runs before the actor has a mobile | open | | |
 | r39_settle §8 | Does 0x52d010 (end of combat) also drop effects of unequipped constant-effect items? Depends on 0x454a60's own filter | M | | |
@@ -351,7 +326,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r52_anim 2; Play 2026-12-26 | The "rate" in `onWalkToTarget` 0x53ed30's arrival (max(64, speed x frame time x rate)): the speed scale +0x34 or the animation rate +0x4d8? And which callers use the test (Play: walks to a fixed point only, TODO.md) | open | 73_wg_scripts.js `go`, 77_wg_ai.js `arrived` | L |
 | r19 §5; r24 §4 | Do any per-class NIF block loaders compare against a version loaded from the stream (the immediate-compare scan cannot see that)? | M-H | gardenfell-nif | L |
 | r6 §1 | A failed NIF load: is the mesh always skipped (not partly loaded) at every caller? Checked on 0x4083d0 only. | M | | |
 | r6 §1 | CS NIF header and version logic (0x5ae080): same as the game's? Strings match; logic not decompiled. | M | | |
@@ -435,7 +409,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r50_play_research §2.3, §"Unread (topic 2)" | Which caller uses `sLoadingMessage1`; the exact texts per step of a save load | unread | 95_wg_play.js load screen | L |
 | r50_play_research §2.3 | The loading bar centered (0.5, 0.5) when `MenuNotify3` is up: read once | M | 95_wg_play.js load screen | L |
 | r50_ui §3, §8; r52_misc §11 | The activate / item tooltip rows per item type (taken from OpenMW and GMST labels, not read in the exe); the door and container tooltip lines | M | 95_wg_play.js `tipFor`, item tooltip lines (P2) | M |
-| r52_misc §11 | The target's health bar: fNPCHealthBarTime and fNPCHealthBarFade (from OpenMW) | M | 95_wg_play.js HUD | |
 | r52_misc "Tooltip and compass" | The HUD compass turning with the heading in the north-up local map box (not read in the exe) | M | 95_wg_play.js | |
 | r50_ui §3 | The crosshair: `menu_target.nif` loaded in `TES3Game_initialize` and drawn at screen center in the Menu camera scene | M | 95_wg_play.js | |
 | r50_ui §2 | The nesting of the HUD bars' block (`MenuMulti_fillbars_layout`) and how its rows place it | M | 95_wg_play.js HUD | |
@@ -446,15 +419,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
 | r64_maps §5 | Are people left out of the game's map picture? | unread | `06_gl.js` `mapPicture` | |
 | r64_maps §5 | Fog-of-war blob placed at the square's corner: which way up | open | `95_wg_play_map.js` | |
-| Play 2026-12-25 (TODO.md) | The console's commands: the command table (strings "coc", "tgm", "tcl" near MenuConsole's Enter handler) and each handler: where coc stands the player in a room, tgm's spell and cost rules, tcl's speed, ra's heal or revive | unread | `95_wg_play_options.js` `COMMANDS` | M |
-| Play 2026-12-25 (TODO.md) | An item dragged out of a container onto the world: does the game allow it, and is it a take then a drop? | unread | `95_wg_play_menus.js` `letGo` | L |
-| Play 2026-12-25 (TODO.md) | MenuQuantity: its builder, the slider's start, its words and keys, and whether a click on a container's stack asks | unread | `95_wg_play_menus.js` `askCount` | |
-| Play 2026-12-25 (TODO.md) | MenuSave and MenuLoad (`ui_registerID` 0x58df10's callers), QuickSave and QuickLoad (actions 32, 33 near 0x40f0d0), and the checks before a save is written (`sSaveGameDenied`) | unread | `95_wg_play_save.js` | M |
-| Play 2026-12-25 (TODO.md) | A quick key's book while knocked down: whether the game opens it | unread | `95_wg_play_quick.js` `why` | L |
-| Play 2026-12-25 (TODO.md) | MenuAudio: the order, GMST words and defaults of its five sliders, and which sounds Voice and Footsteps scale | unread | `95_wg_play_options.js` `show` | L |
-| Play 2026-12-25 (TODO.md) | The HUD weapon slot's picture for bare hands (Play shows `icons\k\stealth_handtohand.dds`) | unread | `95_wg_play.js` `HAND_ICON` | L |
-| Play 2026-12-25 (TODO.md) | The HUD slot's mark for an enchanted item: its picture and size (Play puts the inventory's `menu_icon_magic` under the icon) | unread | `95_wg_play.js` `drawSlots` | L |
-| Play 2026-12-25 (TODO.md) | The Mark spell's map marker: its texture and size, and whether the world map shows it | unread | `95_wg_play_map.js` `markAt` | L |
 
 ## Sound ([sound.md](sound.md))
 
@@ -469,12 +433,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r10 | What FUN_005f73d0 (called on the player's miss: target health sound/UI) does | unread | | |
 | r52_dialogue §6 | The caller of the Intruder voice line | L | | |
 | r52_dialogue §5 | Lip sync levels are read as mono: does a stereo voice file index at half speed | M | | |
-| r40_mcp_a §D | Code Patch fix 163 (bow sound glitch) in 0x46f4e0: the exact repeat rule before and after | M | | |
-| r40_mcp_a §D | Code Patch fix 7: StreamMusic at full volume cutting the old track (unpatched), 1000 ms fade and music state byte +0x350 (patched), master byte kept | M | | |
-| r40_mcp_a §D | Code Patch fixes 183/116: sea water sound volume (linear vs dB), NearWaterRadius / NearWaterPoints clamps | M-H | | |
-| r40_mcp_a §D | Code Patch fix 113: the item-type Up/Down sound table before and after (axes, thrown, potions) | M | | |
-| r40_mcp_b | FUN_0060ee80 (sound volume/pitch pick, rand % 41 + 60 percent in the patch) and FUN_005620d0 (state-switch damage sounds / 250): what they play | L | | |
-| r40_mcp_c | Code Patch fix 38: `skillraise` given the player reference at 0x56bbe0 | L | | |
 | consolidation (no round read it) | Which music the game picks during play (explore and battle tracks, when it switches) | unread | | |
 | consolidation (no round read it) | How region sounds (REGN SNAM chances) are rolled and played at run time | unread | | |
 
@@ -523,54 +481,27 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r32 "Checked in Ghidra"; r33 | Fix 73: how the race-weight scale of the body and its steps combines with the unpatched walk (the net "heavier races faster" is the patch's word, not traced) | M (reads H) | `77_wg_ai.js` `speeds` | |
-| r40_mcp_a C; r40_mcp_b | AddEnemy 0x530470 (0x530661): is the branch fix 179 (creatures and summons added as enemies) or fix 119 (the Attack voice line), and what else does it gate | M | | |
-| r40_mcp_a C; r40_mcp_b | 0x5357e0: a follow / escort test that now returns 0x527580 (r40_mcp_a) or an encoding-only 2-line setter (r40_mcp_b) | L-M | | |
 | r34 | SetAngle's own change (0x506e55-0x506eca) not compared with the original | unread | `73_wg_scripts.js` SetAngle | |
 | r37 §1; r32 "Open" | GetWeaponType (fix 158): what a lockpick or probe holds at record +0x5c | M | (no GetWeaponType in the Preview) | |
 | r40_mcp_a A; r37 §2 | Fix 141: the per-function token widths and whether the 0x41-0x54 tag mis-scan is what the patch notes call "65 to 84" | M | `check.rs` `game_bugs` | |
 | r58_open §30 | `set` with a Random under 256: is the operator after it lost; a multiple of 256 reads as 0 in a condition (division by zero?) | M | `check.rs` `game_bugs` | L |
 | r40_mcp_a A; r37 §2 | Console 0x5028a0: is the replaced flag-0x400 toggle ToggleCollisionBoxes; what the ToggleWater rewrite does | M | | |
-| r40_mcp_a A | Fix 97 (operand skipper and cursor in 0x4fdb00, 0x4fe910, 0x500510): the fix tie | M | | |
-| r40_mcp_a A, C | Equip (fix 166/180): 0x50b3a6 calls 0x54a168, 0x4658f0's guard skipped: meaning | L | | |
-| r40_mcp_a D; r32 "Open" | PlaceAtPC in third person and Drop (fix 46 with 125/118/160): 0x45d460 / 0x736570, 0x45d7a0, 0x4664c0, 0x466760 | L-M | | |
 | r40_mcp_a A | GetWaterLevel (fix 83): what the patch's call to 0x51d760 changes | M | | |
-| r40_mcp_b; r40_mcp_c | Cave stubs with no callers still unlinked (0x7366e8, 0x736b40, 0x736e00, 0x736e48, 0x736ec0, 0x736ee0, 0x745ae8, 0x745e70, 0x7451c0, 0x745030-0x745550) | open | | |
-| r40_mcp_b/c; r40_mcp_d | About 66 Code Patch functions (menus, tooltips, barter UI, spellmaker, enchanting menu) compared but not read | M/L | `19_wg_codepatch.js` (none of them) | L |
-| r40_mcp_a Z | Changed functions with no fix found: 0x402730, 0x406f40, 0x40f610 (cave 0x736c00), 0x416e10, 0x41b26e, 0x463740, 0x4652c0, 0x4897e0, 0x4e9610 | L | | |
-| r40_mcp_b; r40_mcp_c; r40_mcp_d | Read but unplaced: 0x5590e0, 0x5568f0, 0x557840, 0x550df0, 0x5616a0, 0x56a620, 0x56ae70, 0x56bbe0, 0x57f610, 0x567990, 0x54a120, 0x5a2f00, 0x59e0b1, 0x61be04, 0x5d1ad0, 0x717320, 0x5620d0: which fix each belongs to | M/L | | |
 | r40_mcp_a B; r32 "Open" | Fix 6: the fortify totals (0x78a420) and the 0x749408-kind exception, read at M-H | M-H | (not modeled) | |
 | r40_mcp_a B | Fix 8: the exact calm test (handler value vs effect +0xc) before StopCombat | L (fix H) | | |
-| r40_mcp_a B | Fix 10: reflected Absorb uses the stored original caster (+0x128) | M | | |
-| r40_mcp_a B | Fix 9: Fortify Attribute as ability scaled by duration (0x745f00 / 0x745f50) | L-M | | |
-| r40_mcp_a B | Fix 18: unclamped setter and additive combine, 0x7365d0 / 0x736770 | L | | |
-| r40_mcp_a B; r40_mcp_b | Fixes 21, 25, 37, 79, 194: behaviour read, the fix tie and full effect inferred | M | | |
-| r40_mcp_a B; r40_mcp_c; r40_mcp_d | Fix 124: creature magicka / fatigue skipping the NPC formula; is 0x55a510's change part of it | M-H / L | | |
-| r40_mcp_a B | Fix 74 in 0x4eb160 (0x4eb499): the additive Strength term moved after the multipliers | L | | |
-| r40_mcp_b | Fix 99: Light falloff 10 / r^2 (patched) vs 3 / r (unpatched); fix 99 or 27 | M | Light effect, if the Preview models it | |
 | r37 §3 | Fix 190: does the end-of-combat strip (0x52d010) skip the player | M-L | | |
 | r40_mcp_b; r47_review | Fix 24: the extra magicka restoratives (0x736da0, item kinds 0x51, 0x4c) and the limit used | M | `92_wg_combat.js` | |
-| r40_mcp_a C | Fix 15 (steal from a knocked-out NPC) and fix 149 (both death flags) | M / L-M | | |
-| r40_mcp_a C; r40_mcp_b | Fix 191 (ghost shield; `PickBestShield` +0x30 -> +0x34) and fix 150 (cave 0x736348 in the armor-slot pick) | M / L | | |
-| r40_mcp_a C; r40_mcp_b; r40_mcp_c | Fix 134 / 165: AIActivate start 0x5363f0, light equip 0x52c770, 0x525230's arguments, package event 0x565090 | L-M | | |
-| r40_mcp_a C; r40_mcp_b | Fix 76 (lower-weapon request skipped, 0x745de0) and 0x568910's caves 0x7459a0 / 0x745a10 (71 / 76) | L-M | | |
-| r40_mcp_a C | Fix 195: skill category applied at character creation (0x4012d8, 0x496eb0) | M | | |
-| r40_mcp_a C | Equipment fixes 157 (gloves with bracers), 66 (on-use ring slot), 23 (identical rings), 47 (spell deselection) | M | | |
-| r40_mcp_a C; r40_mcp_b; r39_settle | Service and barter fixes 2, 77, 33, 34, 65, 170, 52, 19 | M / L | | |
-| r40_mcp_a C; r40_mcp_b | Fix 84: per-service refusal (0x745a30 in `TestInfoConditions`; sites 0x5beffa-0x5bf60a) | M | dialogue | |
 | r40_mcp_a D | Fix 1: the MCP save signature (hash of "Hrnchamd"), 0x4e5560's flag and 0x495690's list tweak (fix 1 or 102) | M-H / L | | |
-| r40_mcp_a D; r40_mcp_b; r40_mcp_d | Animation: fix 163 (bow sound), 187 (0x6b5640, 0x6b6f70), 101's number for 0x46fd80, 0x6c1b00, 0x725de0, 0x54d330 | M / L | | |
-| r40_mcp_a D; r40_mcp_b | Sound: fixes 183 / 116, 7, 181, 109, 38, and 0x60ee80 / 0x745b10 | M / L | | |
-| r40_mcp_a D; r40_mcp_b | Rendering and camera: fixes 128, 27, 29, 39, 98, 130 / 133 (0x40f2a0), 89 | M / L | | |
-| r40_mcp_a D; r40_mcp_b; r40_mcp_c | UI: fixes 4 (calendar), 136, 256, 94, 153, 127, 11, 85, 113, 122, 106 / 70, 105, 36 | M / L | calendar, if the Preview shows dates | |
-| r32 "Open" | Fixes 26 (gloss maps) and 35 (reflection on skinned meshes): not read in code | unread | Preview rendering | |
 | r32 "Done" | Fix 189 (land above 32767 units): not read in code | unread | `verify.rs` `land_too_high` | |
-| r40_mcp_a intro | 0x4ad400: rewritten with the same behaviour | M | | |
+| Play 2026-12-28 | The numbers of the 14 fixes that have none (code_patch.md 10.2, "-") | unread | | L |
+| Play 2026-12-28 | Fix 32: how a Water Walking caster who rises out of the water lands with the old fall height (+0x22c, 0x5295d0) | M | not in Play | L |
+| Play 2026-12-28 | What fixes 27, 29, 39, 131 and 187 change on screen | L | | L |
+| Play 2026-12-28 | Fix 193: the seed a container's leveled lists are rolled with unpatched (0x4a428a, `[ref+0x10]`): the reference's number, so that its things are the same at every respawn? | M | `95_wg_play_rest.js` `respawn` rolls anew | L |
 
 ## The Ghidra project: names and maps ([ghidra_project_names.md](ghidra_project_names.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r52_misc §For your Ghidra; r67_teleports §1 | Are the world controller's +0xe0 (teleporting disabled) and +0xe1 (levitation disabled) reset at a new game (`resetStateOnLoadGame` 0x40e8a0) and written to the .ess? | open | 73_wg_scripts.js, 93_wg_magic.js | M |
 | r47_review §Summary, §Still needing | The unpatched game crashes on a path grid with no nodes in flee and wander (MWSE patches the random node pick at 0x549e76 and 0x5339d8): confirm in the Original | M (MWSE patch) | 77_wg_ai.js (skip) | L |
 | r42_cs §0 | The CS Cell View's interior/exterior switch: how it works (the window proc is 0x40efa0, template 175, found by r46_tables; the switch itself is unread) | open | | L |
 | r46_tables §Table B | Dialog calls whose template id is a register (`GUESS_OpenNewObjectDialogForTab`, `OpenObjectEditDialogFromRow`, the render window creator) and object-edit tab pages that share a generic proc: which template each serves | open | | L |

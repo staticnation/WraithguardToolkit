@@ -256,8 +256,11 @@ fn parse(tag: Tag, body: &[u8]) -> Option<(String, Value)> {
             (b"MGEF", b"MEDT") => {
                 o.insert("school".into(), json!(i32at(d, 0)));
                 o.insert("cost".into(), json!(f32at(d, 4)));
-                o.insert("flags".into(), json!(i32at(d, 8)));
+                // The record's own flags are only 0x200, 0x400 and 0x800; the rest the game holds by the effect's id (0x747d88).
+                let own = i32at(d, 8) & 0xe00;
+                o.insert("flags".into(), json!(own | id.parse().map_or(0, |i| ordercore::effects::flags(i) as i32)));
                 o.insert("rgb".into(), json!([i32at(d, 12), i32at(d, 16), i32at(d, 20)]));
+                o.insert("size".into(), json!(f32at(d, 24)));
             }
             (b"RACE", b"RADT") if d.len() >= 140 => {
                 let skills: Vec<[i32; 2]> = (0..7).map(|i| [i32at(d, 8 * i), i32at(d, 8 * i + 4)]).filter(|p| p[0] >= 0).collect();
@@ -555,6 +558,7 @@ mod tests {
             rec(b"NPC_", &[(b"NAME", b"Other\0".to_vec()), (b"FNAM", b"Someone Else\0".to_vec())]),
             rec(b"CONT", &[(b"NAME", b"barrel_01\0".to_vec()), (b"FNAM", b"Barrel\0".to_vec())]),
             rec(b"ACTI", &[(b"NAME", b"rock\0".to_vec())]),
+            rec(b"MGEF", &[(b"INDX", words(&[17])), (b"MEDT", words(&[2, 0, 0x201, 0, 0, 0]))]),
         ]
         .concat();
         let second = rec(b"MISC", &[(b"NAME", b"Gone\0".to_vec()), (b"DELE", words(&[0]))]);
@@ -563,6 +567,8 @@ mod tests {
         assert_eq!((a["t"].as_str(), a["st"].as_i64(), a["w"].as_f64(), a["ar"].as_i64()), (Some("ARMO"), Some(1), Some(30.0), Some(18)));
         assert_eq!(a["id"], "Iron_Cuirass");
         assert!(t["items"].get("gone").is_none());
+        // Drain Attribute: the record's spellmaking bit with the game's own fixed flags; other bits of the record are left.
+        assert_eq!(t["effects"]["17"]["flags"], 0x11d2 | 0x200);
         let c = &t["classes"]["mine"];
         assert_eq!(c["minor"], serde_json::json!([10, 11, 12, 13, 14]));
         assert_eq!(c["major"], serde_json::json!([20, 21, 22, 23, 24]));

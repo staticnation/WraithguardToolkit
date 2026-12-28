@@ -123,7 +123,7 @@ const WgAnimSound={
     const d=await S.rec(s.id); if(!d) return;
     const me=S.posOf({player:true}), pos=S.posOf(at);
     if(Math.hypot(pos[0]-me[0], pos[1]-me[1], pos[2]-me[2])>Math.max(500, d.max||0)) return;   // out of earshot
-    const foot=s.foot && typeof WgWalk==='object'? Math.max(0, WgWalk.st.footVol)/100 : 1;
-    S.playAt(d, d.gain*s.vol*foot, at, key+'|#step');
+    const foot=s.foot && typeof WgWalk==='object'? (WgWalk.footLevel? WgWalk.footLevel() : Math.max(0, WgWalk.st.footVol)/100) : 1;
+    S.playAt(s.foot && typeof WgPlay==='object' && WgPlay.on? Object.assign({}, d, {own:true}) : d, d.gain*s.vol*foot, at, key+'|#step');
   },
 };

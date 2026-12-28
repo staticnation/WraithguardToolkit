@@ -4,16 +4,11 @@
    - A potion clicked in the inventory is drunk as an NPC drinks one in a fight
      (92_wg_combat.js `drink`, mode 9 0x54a120: its effects on the drinker as an alchemy
      source, Invisibility ended, cs-ghidra/archive/r52_followups.md 4). One potion each click.
-   - An ingredient clicked is eaten. `game_eatIngredient` 0x5d1ea8 is NOT read
-     (cs-ghidra/archive/r52_rest_level.md 4.3 names it, L): the roll below is a guess after OpenMW's
-     behaviour, marked on the Fidelity card and in TODO.md's Ghidra list.
-   - Activate on a living NPC while sneaking opens its pockets in the Contents window.
-     Each stack taken and the window's closing roll against being caught; caught, it is a
-     Pickpocket crime with the victim as its witness (cs-ghidra/archive/r48_crimes.md 3, 4: the
-     victim's Fight change x 4, iCrimePickPocket 25) and the window closes. The roll itself
-     (0x52afd0, cs-ghidra/archive/r46_mwse.md `GUESS_RollPickpocketSuccess`) is NOT read: a guess,
-     marked as the ingredient's is. What is taken is marked as stolen from the victim
-     (r61_stolen_goods.md 1, H).
+   - An ingredient clicked is eaten (0x5d1b40, cs-ghidra/player_and_progress.md 15).
+   - Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window
+     (cs-ghidra/crime_and_stealth.md 4.3). Each stack taken and the window's closing roll against being caught (0x52afd0);
+     caught, it is a Pickpocket crime that everyone near sees (the victim's Fight change x 4, iCrimePickPocket 25) and the
+     window closes. What is taken is marked as stolen from the victim (r61_stolen_goods.md 1, H).
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
    ===================================================================================== */
@@ -64,33 +59,33 @@ const WgPlayItems={
     const S=this.S(), A=WgMenus.player(), k=WgCopies.split(id)[0]; if(!S || !A || !(Math.abs(A.items.get(k)|0)>0)) return false;
     if(!this.potionDef(k)) return false;
     WgCombat.drink(S, A, k);
-    this.sound('Drink');   // the load order's sound of that name (which sound the game plays is not read)
+    this.sound('Swallow');   // 0x5cf1a7
     WgMenus.encumber(A);
     return true;
   },
-  /** One ingredient eaten (`game_eatIngredient` 0x5d1ea8: not read). Play's guess, after OpenMW's behaviour: only its first
-   *  effect; a roll of 0 to 99 over x = (Alchemy + 0.2 Intelligence + 0.1 Luck) x the fatigue term has no effect; else
-   *  y = roll / min(x, 100) x 0.25 x x gives the duration (1 for an effect with no duration) and the magnitude
-   *  floor(y x (no duration? 1 : 0.05) / (0.1 x the effect's base cost)), at least 1 (1 for one with no magnitude). The
-   *  ingredient is used up either way; Alchemy's use 1 on success. `roll`: for a test. Answers the effect given, or null. */
+  /** One ingredient eaten (0x5d1b40): only its first effect, and with none there nothing happens at all. A roll of 0 to 99
+   *  over x = (Alchemy + 0.2 Intelligence + 0.1 Luck) x the fatigue term has no effect; else y = roll / min(x, 100) x 0.25 x x
+   *  is the duration (1 for an effect with no duration; it can be 0), and the magnitude y x (no duration? 1 : 0.05) / (0.1 x
+   *  the effect's base cost), at least 1 (1 for one with no magnitude), in an area of 1. The ingredient is used up either
+   *  way; Alchemy's use 1 on success, which ends Invisibility as a potion does. `roll`: for a test. Answers the effect given,
+   *  or null. */
   eat(id, roll){
     const S=this.S(), A=WgMenus.player(), k=WgCopies.split(id)[0]; if(!S || !A || !(Math.abs(A.items.get(k)|0)>0)) return null;
     const r=WgMenus.item(k), ing=r.ingr; if(r.t!=='INGR') return null;
+    const e=ing && ing[0]? +ing[0][0] : -1; if(!(e>=0)) return null;
+    this.sound('Swallow');
     WgCopies.take(A, k, 1, '');
-    this.sound('Swallow');   // the load order's sound of that name (not read in the exe)
-    if(typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(S, A, 'it eats an ingredient');
     if(typeof WgPlayLua==='object' && WgPlayLua.live && WgPlayLua.event) WgPlayLua.event({e:'consume', key:'player', id:k});
     WgMenus.encumber(A);
-    const e=ing && ing[0] && +ing[0][0];
     const x=(this.skill(A, 16)+0.2*this.attr(A, 1)+0.1*this.attr(A, 7))*this.ft(A);
     const n=roll!=null? roll : this.r100();
-    // No effect: Play's own words (the game's message is not read).
-    if(!(e>=0) || n>x){ WgMenus.say((r.n||k)+' has no effect.'); return null; }
+    if(n>x){ WgMenus.say(WgMenus.word('sNotifyMessage50', '%s had no effect.').replace('%s', r.n||k)); return null; }
     const info=this.effectInfo(e)||{flags:0, base:1}, flags=info.flags|0, noDur=!!(flags&0x4), noMag=!!(flags&0x8);
     const y=n/Math.min(x, 100)*0.25*x;
     const dur=noDur? 1 : Math.trunc(y);
-    const mag=noMag? 1 : Math.max(1, Math.floor((noDur? y : 0.05*y)/(0.1*(+info.base||1))));
-    const fx=[e, +ing[2][0], 0, 0, dur, mag, mag, +ing[1][0]];
+    const mag=noMag? 1 : Math.max(1, Math.trunc((noDur? y : 0.05*y)/(0.1*(+info.base||1))));
+    const fx=[e, +ing[2][0], 0, 1, dur, mag, mag, +ing[1][0]];
+    if(typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(S, A, 'it eats an ingredient');
     WgCombat.effects(S, A, A, [fx], null, 'ingredient:'+k);
     if(typeof WgPlayFight==='object') WgPlayFight.used(16, 1);
     return fx;
@@ -98,16 +93,19 @@ const WgPlayItems={
 
   /* ---- pickpocketing ------------------------------------------------------------------------- */
 
-  /** Whether Activate on this pick is a pickpocket: the player sneaking, a living NPC (not knocked down or out) that is not
-   *  in a fight. (Which of these the game asks is not read: the activation's branch into `UI_showContentsMenu` 0x5b4220.) */
+  /** Whether Activate on this pick is a pickpocket (0x4e96f0): a living NPC, the player sneaking or the NPC knocked out. One
+   *  that is in a fight and not knocked out, or whose enemy is the player, has none (`fighting`). */
   canPick(o){
-    const S=this.S(), R=typeof App==='object'? App.R : null; if(!S || !o || !R || !R._sneaking) return null;
+    const S=this.S(), R=typeof App==='object'? App.R : null; if(!S || !o || !R) return null;
     const key=o.refKey||o.key, id=String(o.id||'').toLowerCase(), def=S.actorDefs && S.actorDefs.get(id);
     if(!def || def.tag!=='NPC_') return null;
     const V=(S.inst && S.inst.get(key) && S.actorOf(S.inst.get(key), true)) || S.actorOf({key, id}, true);
-    if(!V || V.dead || V.out || +V.down>0 || V.combat) return null;
+    if(!V || V.dead || !(R._sneaking || V.out) || this.fighting(V)) return null;
     return V;
   },
+  fighting(V){ return !!((V.combat && !V.out) || (V.combat && V.combat.player) || (V.enemies||[]).some(e=>e && e.player)); },
+  /** Knocked down or out, or with fatigue below 0 (0x527580): what is taken from it needs no roll and is a theft. */
+  helpless(V){ return !!(V.out || +V.down>0 || +V.fp<0); },
   /** Activate while sneaking: the victim's pockets in the Contents window. True when it opened. */
   async pickpocket(o){
     const V=this.canPick(o); if(!V) return false;
@@ -118,7 +116,7 @@ const WgPlayItems={
     M.drawContainer();
     return true;
   },
-  /** What the victim wears or holds, which cannot be taken (a guess: not read). */
+  /** What the victim wears or holds, which is not offered (0x633d10); of more than one of the same clothing, one is not. */
   worn(V){
     const out=new Set([...(V.equipped||[])].map(x=>String(x).toLowerCase())), f=V.fight||{};
     if(f.gear && f.gear.weapon) out.add(String(f.gear.weapon).toLowerCase());
@@ -128,50 +126,50 @@ const WgPlayItems={
   },
   /** (Agility x 0.2 + Luck x 0.1 + Sneak + add) x the fatigue term. */
   term(A, add){ return ((add||0)+0.2*this.attr(A, 3)+0.1*this.attr(A, 7)+this.skill(A, 19))*this.ft(A); },
-  /** Caught? Play's guess for 0x52afd0 (not read), after OpenMW's behaviour: t = 2 x the thief's term - the victim's term
-   *  with 10 x fPickPocketMod x the stack's value added; under Sneak / iPickMinChance, caught when a roll of 0 to 99 is over
-   *  trunc(Sneak / iPickMinChance), else when it is over trunc(min(t, iPickMaxChance)). */
+  /** Caught? (0x52afd0, unpatched): t = 2 x the thief's term - the victim's term with 10 x fPickPocketMod x the stack's
+   *  value added; under Sneak / iPickMinChance, caught when a roll of 0 to 99 is over trunc(Sneak / iPickMinChance), else when
+   *  it is over trunc(min(t, iPickMaxChance)). */
   caught(V, value, roll){
-    const A=WgMenus.player(), mod=this.gmst('fPickPocketMod', 0.3), lo=this.gmst('iPickMinChance', 5), hi=this.gmst('iPickMaxChance', 75);
+    const A=WgMenus.player(), mod=this.gmst('fPickPocketMod', 0.5), lo=this.gmst('iPickMinChance', 5), hi=this.gmst('iPickMaxChance', 75);
     const t=2*this.term(A, 0)-this.term(V, 10*mod*(value||0)), floor=this.skill(A, 19)/(lo||1);
     const n=roll!=null? roll : this.r100();
     return t<floor? n>Math.trunc(floor) : n>Math.trunc(Math.min(t, hi));
   },
-  /** The crime: the victim saw it (its Fight change x 4, `crimeSeen`); the window closes, nothing more is taken. */
+  /** The crime: seen by everyone near without a test, the victim too. */
   busted(c){
     const S=this.S(), V=c.pick.victim;
-    WgMenus._cont=null; WgMenus.undialog('MenuContents');
     if(typeof WgPlayFight==='object') WgPlayFight.everyone(S);
     if(S && S.commitCrime) S.commitCrime('Pickpocket', {victim:V.t, known:true});
   },
-  /** A stack moved in the pickpocket window. Taking rolls first (the stack's whole value); putting into the victim's pockets
-   *  does not (a guess). A stack taken is stolen from the victim and practises Sneak (use 1, a guess at the use: 0x5b5971
-   *  is in the window's code, r52_rest_level.md 4.3). */
+  /** A stack moved in the pickpocket window (0x5b4d70). Nothing can be put in (0x5b5d00: silently). Taking rolls first, on the
+   *  worth of the whole stack however many are taken, and practises Sneak (use 1); from one that is down there is no roll and
+   *  no practice, and its worth is a theft, seen or not, as the window closes. */
   move(key, n, take, roll){
-    const M=WgMenus, c=M._cont, A=M.player(); if(!c || !c.pick || !A) return false;
-    const [id]=WgCopies.split(key);
-    if(take){
-      if(this.worn(c.C).has(id)) return false;
-      const count=Math.min(n, Math.abs(c.C.items.get(id)|0)); if(!count) return false;
-      if(this.caught(c.C, (+M.item(id).v||0)*count, roll)){ this.busted(c); return false; }
-    }
-    const got=take? WgCopies.take(c.C, id, n, WgCopies.split(key)[1], true) : WgCopies.take(A, id, n, WgCopies.split(key)[1]);
+    const M=WgMenus, c=M._cont, A=M.player(); if(!c || !c.pick || !A || !take) return false;
+    const [id]=WgCopies.split(key), have=Math.abs(c.C.items.get(id)|0), v=+M.item(id).v||0;
+    const free=have-(this.worn(c.C).has(id)? (M.item(id).t==='CLOT'? 1 : have) : 0);
+    n=Math.min(n, free); if(!(n>0)) return false;
+    const down=this.helpless(c.C);
+    // Caught: that stack stays. The window shuts, which rolls as any closing does (0x595450 calls 0x5b7330), so there can be a
+    // second crime; Take All goes on to the next stack first.
+    if(!down && this.caught(c.C, v*free, roll)){ this.busted(c); if(!c.all) M.closeContainer(); return false; }
+    const got=WgCopies.take(c.C, id, n, WgCopies.split(key)[1], true);
     if(!got.n) return false;
-    const [to_id, each]=take? M.stack(id) : [id, 1];
-    WgCopies.give(take? A : c.C, to_id, got.n*each, got.ds);
-    if(take){
-      if(typeof WgPlayFight==='object' && WgPlayFight.markStolen) WgPlayFight.markStolen(A, to_id, 'n:'+c.pick.id);
-      if(typeof WgPlayFight==='object') WgPlayFight.used(19, 1);
-    }
+    const [to_id, each]=M.stack(id);
+    WgCopies.give(A, to_id, got.n*each, got.ds);
+    if(typeof WgPlayFight==='object' && WgPlayFight.markStolen) WgPlayFight.markStolen(A, to_id, 'n:'+c.pick.id);
+    if(down) c.worth=(c.worth||0)+v*got.n;
+    else if(typeof WgPlayFight==='object') WgPlayFight.used(19, 1);
     M.applyGear(A);
     return true;
   },
-  /** The window closed: one more roll, with no value (a guess, as `caught`). */
+  /** The window closed (0x5b7330): one more roll, with no value, and the theft from one that was down. */
   close(c, roll){
     if(!c || !c.pick) return;
     if(this.caught(c.C, 0, roll)) this.busted(c);
+    if(c.worth>0) WgMenus.theft(c.worth);
   },
 };
 if(typeof WgPlay==='object' && Array.isArray(WgPlay.FIDELITY)) WgPlay.FIDELITY.push(
-  'Items: a potion is drunk as the NPCs drink one. Eating an ingredient (its first effect, the roll on Alchemy, Intelligence and Luck) is a guess after OpenMW: the game\'s own routine is not read yet.',
-  'Pickpocketing: Activate on a person while sneaking. The roll for each stack and the one as the window closes are a guess after OpenMW (fPickPocketMod, iPickMinChance, iPickMaxChance; the game\'s own is not read yet), as are hiding what the victim wears and putting things into its pockets with no roll. Caught, it is the game\'s Pickpocket crime with the victim as its witness.');
+  'Items: a potion is drunk as the NPCs drink one; an ingredient eaten gives its first effect by the game\'s roll on Alchemy, Intelligence and Luck.',
+  'Pickpocketing: Activate on a person while sneaking, or on one knocked out. The roll for each stack and the one as the window closes are the game\'s; caught, everyone near knows. Nothing can be put into its pockets.');

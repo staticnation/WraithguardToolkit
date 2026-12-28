@@ -1,15 +1,15 @@
 /* =====================================================================================
    Wraithguard: Play's quick keys and its Next and Previous keys (PLAY_PLAN.md P1).
 
-   - Next and Previous Weapon, Next and Previous Spell (actions 13 to 16) call the game's own helpers (0x56c090, 0x56c2a0,
-     0x56c4e0, 0x56c690), refused for a werewolf (cs-ghidra/archive/r45_magic.md 4.6). Their order was not read: here it is
-     OpenMW's. The weapons carried by name, arrows and bolts left out; the magic window's list (powers, spells, then the
-     enchanted items, each by name); both wrap round. A weapon is worn (and is in hand if one was drawn); a spell or an
-     item is chosen, and is in hand if magic is readied.
-   - Quick1 to Quick10 (actions 22 to 31) run only with no menu up (the game's input mode -1); with the player busy they
-     wait, four at most (the buffer at 0x7d5598). What one does (0x6085c0) was not read: here OpenMW's rule. An item is
-     worn and a weapon drawn; a book is read; a potion drunk and an ingredient eaten (95_wg_play_items.js). A spell or an enchanted item
-     is chosen and magic readied.
+   - Next and Previous Weapon, Next and Previous Spell (actions 13 to 16; 0x56c090, 0x56c2a0, 0x56c4e0, 0x56c690), refused for a
+     werewolf. The weapons in the order they came into the inventory (no arrows, bolts, lockpicks or probes), one worn out
+     passed over; the magic window's list (powers, spells, then the enchanted items); both wrap round. A weapon is worn (and is
+     in hand if one was drawn); a spell or an item is chosen, and is in hand if magic is readied.
+   - Quick1 to Quick10 (actions 22 to 31; 0x6085c0) run once character creation is over, with no menu up; with the player
+     mid-swing, knocked down or paralyzed they wait, four at most (0x7d5598), and all run once it is free. An item is worn or
+     used as from the inventory, and a weapon (or lockpick) in hand drawn, one already worn too; a spell or an enchanted item
+     is chosen and magic readied. The tenth is always bare hands: the weapon put off and the fists raised. A thing no longer
+     carried is said on the screen; an empty slot does nothing.
    - The Quick Menu key opens the quick keys window: ten slots; a slot asks for an item or magic, or to be cleared. The
      slots are kept with the Play session (`WgPlay.session.quick`); a save's own quick keys are not read.
 
@@ -26,9 +26,10 @@ const WgQuick={
     if(!ok(s.quick)) s.quick=new Array(10).fill(null);
     return s.quick;
   },
-  /** A slot set (or cleared with null). False for no such slot or a thing no slot takes. */
+  /** A slot set (or cleared with null). False for no such slot (the tenth is bare hands, for good) or a thing no slot takes. */
+  HANDS:9,
   set(i, v){
-    if(!(i>=0 && i<10) || (v && !this.valid(v))) return false;
+    if(!(i>=0 && i<this.HANDS) || (v && !this.valid(v))) return false;
     this.slots()[i]=v? Object.assign({}, v, {id:String(v.id).toLowerCase()}) : null;
     return true;
   },
@@ -36,16 +37,17 @@ const WgQuick={
 
   /* ---- the pure parts ---------------------------------------------------------------------- */
 
-  /** The weapons carried that Next and Previous Weapon go through: by name (the inventory's order), arrows and bolts left out. */
+  /** The weapons carried that Next and Previous Weapon go through: in the order they came into the inventory, arrows and bolts
+   *  left out, and those worn out (a condition under 2; one of the kind that is not will do). */
   weapons(A){
     const M=WgMenus, out=[];
     for(const [id, n] of (A && A.items)||[]){
       if(!Math.abs(n|0)) continue;
       const r=M.item(id); if(r.t!=='WEAP' || r.st===12 || r.st===13) continue;
-      out.push({id:String(id).toLowerCase(), name:r.n||String(id)});
+      if(r.health>0 && M.condition && M.condition(A, id, r.health)<2) continue;
+      out.push(String(id).toLowerCase());
     }
-    out.sort((a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'}) || (a.id<b.id? -1 : a.id>b.id? 1 : 0));
-    return out.map(x=>x.id);
+    return out;
   },
   /** What Next and Previous Spell go through: the magic window's rows, as {kind, id}. */
   magicList(A){
@@ -87,7 +89,8 @@ const WgQuick={
     if(no) return this.refused(key, no);
     if(this.werewolf()) return false;
     const M=WgMenus, list=this.weapons(A), hand=M.weaponInHand(A);
-    const cur=hand && M.item(hand).t==='WEAP'? hand : null, next=this.step(list, cur, dir);
+    // From a lockpick or a probe in hand, Next begins at the second (the game's search ends on the first and goes on from it).
+    const cur=hand && M.item(hand).t==='WEAP'? hand : null, next=hand && !cur && dir>0? (list[1]||list[0]||null) : this.step(list, cur, dir);
     if(!next || next===cur) return this.refused(key, list.length? 'it is the only weapon carried' : 'no weapon is carried');
     return M.equip(next);
   },
@@ -97,7 +100,9 @@ const WgQuick={
     if(no) return this.refused(key, no);
     if(this.werewolf()) return false;
     const list=this.magicList(A), cur=A.readyMagic && A.readyMagic.id? A.readyMagic : (A.readySpell? {kind:'spell', id:A.readySpell} : null);
-    const next=this.step(list, cur, dir, (a, b)=>a.kind===b.kind && a.id===b.id);
+    const same=(a, b)=>a.kind===b.kind && a.id===b.id;
+    // With none chosen, or one no longer there, both keys begin at the first.
+    const next=cur && list.some(x=>same(x, cur))? this.step(list, cur, dir, same) : list[0]||null;
     if(!next || (cur && next.kind===cur.kind && next.id===cur.id)) return this.refused(key, list.length? 'it is the only one' : 'the player has no spell, power or enchanted item');
     return !!WgMenus.selectMagic(next.kind, next.id);
   },
@@ -105,43 +110,65 @@ const WgQuick={
   /* ---- the quick keys -------------------------------------------------------------------------- */
 
   _queue:[],
+  /** Whether the keys wait: a swing, a cast or a draw under way, the player knocked down or paralyzed. */
+  busy(A){
+    const st=A && A._cb;
+    return !!((st && (st.swing || st.cast || st.draw || st.away>0)) || (A && (A.out || A.down>0)) || (A && typeof WgMagic==='object' && WgMagic.mag && WgMagic.mag(A, 'paralyze')>0));
+  },
+  /** Whether the quick keys run at all: character creation over (`CharGenState` -1; a game with no such global too), the
+   *  controls on. */
+  live(){
+    const S=typeof WgScripts==='object'? WgScripts : null, g=S && S.state && S.state.globals && S.state.globals.get? S.state.globals.get('chargenstate') : null;
+    return !(S && S.controlsOff) && !(g && +g.v!==-1);
+  },
   /** Quick key `i` (0 to 9) pressed: run now, or kept for when the player is free (four at most). */
   press(i){
-    const v=this.slots()[i]; if(!v) return false;
-    const A=this.player(), st=A && A._cb;
-    if(st && (st.swing || st.cast || st.draw || st.away>0)){ if(this._queue.length<4) this._queue.push(i); return true; }
+    if((!this.slots()[i] && i!==this.HANDS) || !this.live()) return false;
+    const A=this.player(); if(A && A.dead) return false;
+    if(this.werewolf()) return false;
+    if(this.busy(A)){ if(this._queue.length<4) this._queue.push(i); return true; }
     return this.use(i);
   },
-  /** What waits runs once the player is free. */
+  /** What waits runs, all of it, once the player is free. */
   drain(){
-    const A=this.player(), st=A && A._cb;
-    if(!this._queue.length || (st && (st.swing || st.cast || st.draw || st.away>0))) return;
+    if(!this._queue.length || this.busy(this.player())) return;
     if(typeof WgPlay==='object' && WgPlay.inWorld && !WgPlay.inWorld()) return;
-    this.use(this._queue.shift());
+    for(const i of this._queue.splice(0)) this.use(i);
   },
+  /** A slot's thing is no longer carried: said on the screen, as the game does. */
+  gone(id, key){
+    const F=this.F(); if(F && F.say) F.say(F.gmst('sQuickMenu5', 'No longer carried:')+' '+WgMenus.itemName(id));
+    return this.refused(key, 'the player no longer carries '+id);
+  },
+  /** The weapon stance taken, when it is not. */
+  draw(A){ const F=this.F(); if(F && F.state && !F.state(A).drawn) F.toggle(); },
   /** Quick key `i`: its item worn or used, or its magic chosen and readied. */
   use(i){
     const v=this.slots()[i], A=this.player(), M=WgMenus, F=this.F(), key='Quick'+(i+1);
-    if(!v) return false;
+    if(!v && i!==this.HANDS) return false;
     if(!A) return this.refused(key, 'there is no player yet');
+    if(i===this.HANDS){
+      const no=this.why(A, 'fighting'); if(no) return this.refused(key, no);
+      const w=M.weaponInHand(A); if(w && M.unequip) M.unequip(w);
+      this.draw(A); return true;
+    }
     const has=id=>Math.abs((A.items && A.items.get(id))|0)>0;
     if(v.type==='magic'){
       if(v.kind==='spell' && !(A.spells && [...A.spells].some(k=>String(k).toLowerCase()===v.id))) return this.refused(key, 'the player no longer knows '+v.id);
-      if(v.kind==='item' && !has(v.id)) return this.refused(key, 'the player no longer carries '+v.id);
+      if(v.kind==='item' && !has(v.id)) return this.gone(v.id, key);
       const no=this.why(A, 'magic'); if(no) return this.refused(key, no);
-      if(this.werewolf()) return false;
       M.selectMagic(v.kind, v.id);
       const st=F && F.state? F.state(A) : null;
       if(F && st && !st.magic) F.toggleMagic();
       return true;
     }
-    if(!has(v.id)) return this.refused(key, 'the player no longer carries '+v.id);
+    if(!has(v.id)) return this.gone(v.id, key);
     const r=M.item(v.id), slot=M.slotOf(r);
     if(slot){
       const no=this.why(A, 'fighting'); if(no) return this.refused(key, no);
       if(!(A.equipped && A.equipped.has(v.id)) && !M.equip(v.id)) return false;
       // A weapon (or a lockpick or probe) comes to hand.
-      if(slot==='weapon' && F && F.state && !F.state(A).drawn) F.toggle();
+      if(slot==='weapon') this.draw(A);
       return true;
     }
     // A book opens over the world only: not behind a menu, the dialogue or a video, nor for one dead or knocked down.
@@ -159,7 +186,7 @@ const WgQuick={
 
   /* ---- the window ---------------------------------------------------------------------------- */
 
-  /** The window's words: the load order's, else these (the names are OpenMW's for the same window). */
+  /** The window's words: the load order's, else these (the settings are the game's own: 0x6067b0, 0x6076c0). */
   word(k, d){ return typeof WgMenus==='object' && WgMenus.word? WgMenus.word(k, d) : d; },
   NAMES:['MenuQuick', 'MenuQuickAssign', 'MenuQuickPick'],
   shown(){ const M=typeof WgMenus==='object'? WgMenus : null; return !!(M && M._dlg && M._dlg.some(d=>this.NAMES.includes(d.name))); },
@@ -170,8 +197,8 @@ const WgQuick={
     const q=this.slots(), keys=typeof WgPlay==='object'? WgPlay.keymap() : null;
     const rows=q.map((v, i)=>{
       const b=wgEl('button', {'data-el':'MenuQuick_button', 'data-q':i, style:'display:flex;gap:10px;justify-content:flex-start;min-width:240px'},
-        wgEl('b', {style:'min-width:24px'}, keys && WgPlay.label? WgPlay.label(keys['quick'+(i+1)]) : String((i+1)%10)), wgEl('span', null, this.label(v)||'\u2014'));
-      b.onclick=()=>this.assign(i);
+        wgEl('b', {style:'min-width:24px'}, keys && WgPlay.label? WgPlay.label(keys['quick'+(i+1)]) : String((i+1)%10)), wgEl('span', null, i===this.HANDS? this.word('sSkillHandtohand', 'Hand to Hand') : this.label(v)||'\u2014'));
+      if(i===this.HANDS) b.disabled=true; else b.onclick=()=>this.assign(i);
       return b;
     });
     const ok=wgEl('button', {'data-el':'MenuQuick_OkButton'}, this.word('sOK', 'OK'));

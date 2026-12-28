@@ -69,6 +69,6 @@ module.exports = async (t) => {
   t.ok(nm.textContent === 'Ring of Sparks' && !h.querySelector('.mslot-bar').hidden && h.querySelector('.mslot-bar i').style.width === '40%', 'an item: its name and its charge bar');
   A.equipped = new Set();
   P.drawSlots(A);
-  t.ok(nm.textContent === 'Hand to Hand' && h.querySelector('.wslot-bar').hidden, 'bare hands: named, no bar');
+  t.ok(nm.hidden && h.querySelector('.wslot-bar').hidden && h.querySelector('.wslot').title === 'Hand to Hand', 'bare hands: no name over the slots and no bar');
   w.setTimeout = st; w.clearTimeout = ct; delete w.WgCombat;
 };

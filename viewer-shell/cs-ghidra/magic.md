@@ -102,9 +102,9 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
 - Old project names that are wrong: 0x461ec0 `GUESS_ApplyRestoreAttributeEffectB` is Cure Poison (72); 0x462180
   `GUESS_ApplyFortifyAttributeEffect` is Restore Fatigue (77); 0x462530 `GUESS_ApplyAbsorbEffects` is Fortify Fatigue
   (82); `GUESS_ApplyCalmEffectA/B` 0x461800/0x4619e0 are Calm Humanoid/Creature [settled; r45_magic §7].
-- The Code Patch changed bytes in the handler block 0x460720-0x460e70 (90 bytes) and 0x462530-0x462e00 (127), Frost Damage
-  0x45ffe0 (12), Dispel 0x461cc0 (16), Cure Poison 0x461ec0 (8), the summon/bound helpers 0x4664c0/0x466760 (44/25),
-  the updater 0x518460 (21) and 0x516d90 (8); the resist roll 0x517e40, the table 0x7884b0 and the slots each handler
+- The Code Patch changed bytes in Disintegrate 0x460780 / 0x4608c0, Light 0x460ed0, Blind 0x4614f0, Damage / Restore /
+  Fortify Attribute 0x460040 / 0x461f40 / 0x462330, the Absorbs 0x462820-0x462cc0, Dispel 0x461cc0, the Calms, Detect
+  0x4639e0, the summon helpers 0x4664c0 / 0x466760, the updater 0x518460 (21) and 0x516d90 (8) (code_patch.md 4); the resist roll 0x517e40, the table 0x7884b0 and the slots each handler
   passes are unchanged [settled; r45_magic §"intro", r33 §"Checked against the original, and"].
 
 Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r33](archive/r33.md), [r35](archive/r35.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r46_classes](archive/r46_classes.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_harmful](archive/r48_harmful.md), [r52_magic](archive/r52_magic.md), [r54_play_skills](archive/r54_play_skills.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md)
@@ -357,6 +357,11 @@ Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat
 - Only spells of type 0 (spell) or 5 (power), potions, and enchantments that are not constant are clipped
   (0x518e40-0x518eb8). An ability, blight, disease or curse, however started (a script's Cast too), runs until something
   ends it or its actor dies [corrected; r58_open §5 over r30 §1 (M)].
+- So a constant effect (an ability's, disease's, blight's, curse's or a worn item's) with the AppliedOnce flag is rolled
+  once, from its least to its most, as it starts and keeps that; without the flag (Damage Attribute and Skill 22 and 26,
+  Sun Damage 135) it is rolled again every frame x the frame's seconds for as long as it lasts, and one with a duration of
+  0 has already taken one whole roll as it started. At its end only the AppliedOnce ones are reversed: a cure stops a
+  Damage Attribute but gives nothing back. (`spellEffectEvent` 0x518460; flags at 0x747d88.) [settled; Play 2026-12-28]
 
 ### 5.4 The delta (0x519110) and the stat change (0x519850)
 - delta = magnitude x (1 - resist/100) x sign x scale, scale 1 for AppliedOnce, frame seconds for continuous; NoMagnitude
@@ -446,7 +451,8 @@ r48_combat_stats §2].
 - Never resisted (0x1c): 0-6, 8-13, 39-43, 57 Dispel, 58 Soultrap, 59-66, 67/68, 69-73 Cures, 74-78 Restore, 79-84
   Fortify, 90-99 Resist, 100, 102-116 Summons, 117-129 Bound and others; Sun Damage 135 [settled; r40_combat §1.3,
   r52_magic §"Sun Damage (0x464bb0, calcSunDamageScalar 0x440630)"].
-- 37/38 Disintegrate Armor/Weapon do not go through 0x518460 at all (no roll, no resist) [open (M-H); r40_combat §1.3].
+- 37/38 Disintegrate go through 0x518460 with resist slot 0 (none): 8.11. [corrected; Play 2026-12-28 over r40_combat
+  §1.3]
 
 ### 6.4 The resist roll (0x517e40)
 Done once per target entry, at the start (state 4/8); arguments: the active spell, the target's entry, the effect index,
@@ -529,8 +535,8 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 34 | Weakness to Corprus | 0x460660 | 0x11d0 | 2 | subtracts from +0x310 | settled; r45_magic §2 |
 | 35 | Weakness to Poison | 0x4606c0 | 0x11d0 | 2 | subtracts from +0x314 | settled; r45_magic §2 |
 | 36 | Weakness to Normal Weapons | 0x460720 | 0x11d0 | 2 | subtracts from +0x320 | settled; r45_magic §2 |
-| 37 | Disintegrate Armor | 0x460780 | 0x1d0 | none | damages worn armor condition; no updater call | open (M); r45_magic §2, r40_combat §1.3 |
-| 38 | Disintegrate Weapon | 0x4608c0 | 0x1d0 | none | damages the equipped weapon's condition | open (M); r45_magic §2 |
+| 37 | Disintegrate Weapon | 0x460780 | 0x1d0 | none | the readied weapon's condition (8.11) | settled; Play 2026-12-28 |
+| 38 | Disintegrate Armor | 0x4608c0 | 0x1d0 | none | a worn armor piece's condition (8.11) | settled; Play 2026-12-28 |
 | 39 | Invisibility | 0x460d30 | 0x11c8 | - | +0x34c; model alpha 0.25 player / 0.05 others; ends on own actions (8.4) | settled; r45_magic §2, r52_followups §4 |
 | 40 | Chameleon | 0x460be0 | 0x31c0 | - | +0x31c; alpha 1 - N/100, N capped 75, player at least 25 (8.4) | corrected; r58_open §7 over r45_magic §2 |
 | 41 | Light | 0x460ed0 | 0x11c0 | - | attaches/adds a coloured point light, attenuation 3/M (8.5) | settled; r46_todo §6, r52_magic §"Light and Night Eye" |
@@ -539,7 +545,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 44 | Charm | 0x4611f0 | 0x1180 | 2 | NPCs only: disposition modifier via 0x54dc90, total kept <= 100; undone | settled; r45_magic §2 |
 | 45 | Paralyze | 0x461350 | 0x11d8 | 10 | +0x348 counter; state +0xdc 0xe (land) / 0xf (water); player input dead | settled; r45_magic §2 |
 | 46 | Silence | 0x461490 | 0x11d8 | 2 | +0x340; cast chance 0 while non-zero | settled; r45_magic §2, r39_spells §2.1 |
-| 47 | Blind | 0x4614f0 | 0x11d0 | 2 | +0x344 (slot 21), less from attackers' hit roll; player screen blind | corrected; r48_combat_stats §2, r16 §3 over r45_magic §2 (NPC effect unread) |
+| 47 | Blind | 0x4614f0 | 0x11d0 | 2 | +0x344 (slot 21), less from the attacker's hit roll; on the player added with its sign turned (0x4615e8), so a blinded player hits better, and the screen darkens | corrected; Play 2026-12-28 over r48_combat_stats §2, r16 §3 over r45_magic §2 (NPC effect unread) |
 | 48 | Sound | 0x461690 | 0x11d0 | 2 | +0x33c, added into the cast chance sum | settled; r45_magic §2 |
 | 49 | Calm Humanoid | 0x461800 | 0x11180 | 2 | Fight minus magnitude; stops combat each frame (8.6) | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 (M-L) |
 | 50 | Calm Creature | 0x4619e0 | 0x11180 | 2 | as 49, creatures | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
@@ -715,8 +721,9 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   r45_magic §2, r52_followups §4, r42_fight §1.3].
 - Invisibility ends itself while its actor's attack state is swinging down, hitting, casting, or picking/probing.
   `cancelInvis` 0x52d200 removes all Invisibility (not Chameleon) on: activating anything (0x4e96f0), a pick or probe
-  attempt, casting from an enchanted item or drinking a potion (0x514c5e), the alchemy Create button, repair or recharge
-  [settled; r52_followups §4, r60_enchanted_items §1].
+  attempt, casting from an enchanted item or drinking a potion (0x514c5e), the alchemy Create button, the player's own
+  repair or recharge click (0x60e295), and nothing else: not a repair paid for [settled; r52_followups §4, r60_enchanted_items
+  §1; Play 2026-12-28].
 - Chameleon (40, `chameleon` 0x460be0), only while no Invisibility runs: N = the Chameleon sum, at most 75; for the
   player at least 25; alpha = 1 - N/100; at a sum <= 0, 1. A model never goes below 0.25 and the player shows 0.75 or less
   from the first point. Set again only when the sum changes or the model stands opaque [corrected; r58_open §7 over
@@ -784,8 +791,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
 - Open (13, 0x45fb40): the same object kinds, only one that already has lock or trap data. It unlocks when the lock level
   is at most the magnitude, plays "Open Lock", shows sMagicOpenSuccess. It does not touch the trap [corrected;
   r52_followups §3 over r45_magic §2 (compare unread; trap path via 0x4eb0d0)].
-- Open on an owned object the player may not use is a trespass, whether or not it unlocks (details in the crime file)
-  [settled; r52_followups §3].
+- Open on an owned object the player may not use is a trespass, whether or not it unlocks (details in the crime file),
+  raised after the lock-or-trap-data test and before the level's [settled; r52_followups §3; Play 2026-12-28].
 - Doors and containers take only these two from a Touch (3.2) [settled; r30 §1].
 
 ### 8.8 Dispel, the Cures and Remove Curse
@@ -823,8 +830,13 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   animal bucket is shared with NPCs, so 64 detects both [settled; r45_magic §2].
 
 ### 8.11 Disintegrate Armor and Weapon (37, 38)
-- Handlers 0x460780 / 0x4608c0 never call the updater (no roll, no reversal); they damage worn armor / the equipped
-  weapon's condition; the wear code was not read [open (M); r45_magic §2, r40_combat §1.3].
+- 0x460780 is the weapon's handler (effect 37), 0x4608c0 the armor's (38); on NPCs and the player only. Each hands the
+  piece's condition, as a whole number, to the updater 0x518460. The armor's takes the worn piece itself, the shield
+  first (0x460926-0x460a6f). The weapon's takes a copy (`canonicalCopy` 0x465420) that drops the item data of an item that
+  is as new, and with none the effect ends: a weapon never worn down is not touched. Each frame's part (magnitude x frame time) is cut to a whole number before it comes off (0x519110), so with a
+  duration nothing comes off unless magnitude x frame time reaches 1. Under 1 the piece is taken off at condition 0 and
+  the effect ends. The Code Patch's fix 112 takes magnitude x duration off at once. [corrected; Play 2026-12-28 over
+  r45_magic §2, r40_combat §1.3]
 
 ### 8.12 Corprus, Vampirism, Sun Damage, Stunted Magicka, Extra Spell
 - Corprus (132, 0x464490): resisted by Resist Corprus. It keeps an hour count on the spell instance (game hours, 1 per
@@ -839,7 +851,7 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   change (the vampire bonuses are other effects of the disease's spells) [settled; r52_magic §"Vampirism (0x464280)",
   r47_mwse_ida §5].
 - Sun Damage (135, 0x464bb0; `calcSunDamageScalar` 0x440630): health lost per second = magnitude x scale, not resisted;
-  scale = max(glare x day, fMagicSunBlockedMult x day) held to 0..1 (fMagicSunBlockedMult is GMST 1495); 0 in an
+  scale = max(glare x day, fMagicSunBlockedMult x day) held to 0..1 (fMagicSunBlockedMult is GMST 1495, 0.5 in the exe's own table [settled; Play 2026-12-28]); 0 in an
   interior that does not behave like an exterior, and with the sky off. `day` is 1 between sunrise end and sunset, ramps
   0 to 1 over sunrise and 1 to 0 over sunset, 0 at night; `glare` is the weather's Glare View, blended to the next
   weather by transition / its Clouds Maximum Percent (the next weather's value past that) [settled; r52_magic §"Sun

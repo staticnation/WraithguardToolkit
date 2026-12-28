@@ -3,7 +3,7 @@
    New, Save, Load, Options, Credits, Exit) as in the game and Shift+Esc is Play's own, Options goes back to the main menu,
    the settings reach the Preview's sliders, the fight and the talk, the console runs a line with the picked reference,
    Menu Mode does not open under a video, the death panel, a message box or the console, the active-effects row lists
-   what is in force and the target's bar lasts fNPCHealthBarTime then fades over fNPCHealthBarFade. */
+   what is in force and the target's bar lasts fNPCHealthBarTime, fading at its end over fNPCHealthBarFade. */
 'use strict';
 const { page } = require('./harness');
 
@@ -70,7 +70,8 @@ module.exports = async (t) => {
   t.ok(O.set('subtitles', true) && w.WgTalk.subtitles(), 'Subtitles for the session');
   t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
   t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
-  t.ok(O.set('footsteps', 55) && w.WgWalk.st.footVol === 55 && O.values().footsteps === 55 && O.set('footsteps', -5) && w.WgWalk.st.footVol === 0, 'Footsteps: the walking body\'s steps volume, kept to 0..100');
+  t.ok(O.values().footsteps === 65 && O.set('footsteps', 55) && O.values().footsteps === 55 && O.set('footsteps', -5) && O.values().footsteps === 0 && !('footVol' in w.WgWalk.st), 'Footsteps: Play\'s own volume, 65 at first, kept to 0..100, the Preview\'s left alone');
+  t.ok(O.values().restSave && O.values().crosshair && O.set('restSave', false) && !O.quickSaveRest() && O.set('restSave', true), 'Quick save and the crosshair are on at first');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
 
   // ---- Esc: the game's main menu (Static 2026-12-25), Shift+Esc Play's own
@@ -81,7 +82,7 @@ module.exports = async (t) => {
   t.ok(!O.mainShown() && !O.shown(), 'Shift+Esc opens nothing here (it lets the mouse go)');
   key('Escape');
   t.ok(O.mainShown() && !O.shown() && M.holds(), 'Esc opens the main menu, not Options, and the world holds');
-  t.ok(J([...d.querySelectorAll('[data-dlg=MenuOptions] [data-main]')].map(b => b.dataset.main)) === '["return","new","save","load","options","credits","exit"]', 'its buttons are the game\'s');
+  t.ok(J([...d.querySelectorAll('[data-dlg=MenuOptions] [data-main]')].map(b => b.dataset.main)) === '["return","new","save","load","options","exit"]', 'its buttons are the game\'s: no Credits in a game');
   t.ok(btn('save').disabled && btn('load').disabled && !btn('options').disabled && !btn('exit').disabled, 'Save and Load are shown but not usable: Play keeps no saves yet');
   t.ok(M.blocked() === 'main' && !(await M.show()), 'Menu Mode does not open over it');
   key('Escape');
@@ -92,20 +93,30 @@ module.exports = async (t) => {
   key('Escape'); btn('options').click();
   t.ok(O.shown() && !O.mainShown() && M.holds(), 'Options opens from the main menu');
   const box = d.querySelector('[data-dlg=MenuPrefs]');
-  t.ok(box && box.querySelector('[data-opt=difficulty]') && box.querySelector('[data-opt=alwaysRun]').checked, 'its rows show what is set');
+  t.ok(box && box.querySelector('[data-opt=difficulty]') && box.querySelector('[data-opt=bestAttack]').textContent === 'Off' && box.querySelector('[data-opt=subtitles]').textContent === 'On', 'its first page, the game\'s Preferences, shows what is set');
+  t.ok([...box.querySelectorAll('[data-opt]')].map(e => e.dataset.opt).join() === 'difficulty,restSave,bestAttack,subtitles,crosshair', 'in the game\'s order');
+  const df = box.querySelector('[data-opt=difficulty]');
+  df.value = '135'; df.oninput();
+  t.ok(w.WgPlayFight.difficulty() === 50 && df.max === '180' && /\(50\)$/.test(df.previousSibling.textContent), 'the difficulty slider runs 0 to 180 and shows the value: ' + df.previousSibling.textContent);
   t.ok(M.blocked() === 'options' && !(await M.show()), 'Menu Mode does not open over it');
   key('Escape');
   t.ok(!O.shown() && O.mainShown(), 'Esc in Options goes back to the main menu');
   btn('options').click();
-  t.ok([...d.querySelectorAll('[data-dlg=MenuPrefs] input[type=range]')].slice(0, 5).map(e => e.dataset.opt).join() === 'master,voice,effects,footsteps,music', 'Options: the game\'s five sound sliders, in its order');
-  d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_return]').click();
-  t.ok(!O.shown() && O.mainShown(), 'so does its Return');
+  d.querySelector('[data-dlg=MenuPrefs] [data-page=audio]').click();
+  t.ok([...d.querySelectorAll('[data-dlg=MenuPrefs] input[type=range]')].map(e => e.dataset.opt).join() === 'master,voice,effects,footsteps,music', 'Options: the game\'s five sound sliders, in its order');
+  d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_Okbutton]').click();
+  t.ok(!O.shown() && O.mainShown(), 'so does its OK');
+  btn('options').click();
+  t.ok(d.querySelector('[data-dlg=MenuPrefs] [data-opt=master]'), 'the page used last opens first');
+  key('Escape'); O._page = 'prefs';
   // Exit and New ask first.
   let left = 0; P.leave = () => { left++; };
   btn('exit').click();
   t.ok(O.askShown() && !left, 'Exit asks first');
   key('Escape');
-  t.ok(!O.askShown() && O.mainShown() && !left, 'Esc is No: the main menu stays');
+  t.ok(O.askShown() && O.mainShown() && !left, 'Esc does nothing to a question');
+  d.querySelector('[data-el=MenuOptions_ask_no]').click();
+  t.ok(!O.askShown() && O.mainShown() && !left, 'No: the main menu stays');
   btn('exit').click(); d.querySelector('[data-el=MenuOptions_ask_yes]').click();
   t.ok(left === 1 && !O.mainShown() && !O.askShown(), 'Yes leaves Play');
   delete P.leave;
@@ -115,28 +126,39 @@ module.exports = async (t) => {
   btn('new').click(); d.querySelector('[data-el=MenuOptions_ask_yes]').click();
   t.ok(fresh === 1 && !O.mainShown(), 'Yes starts a new game');
   delete w.WgChargen;
-  // Credits: the game's credits video, Esc skipping.
-  const played = []; w.WgVideo.play = async (n, o) => { played.push([n, o.esc]); }; w.WgVideo.nameOf = (slot) => (slot === 'credits' ? 'mw_credits.bik' : '');
-  key('Escape'); btn('credits').click(); await new Promise(r => setTimeout(r, 0));
-  t.ok(J(played) === '[["mw_credits.bik",true]]' && !O.mainShown(), 'Credits plays mw_credits.bik: ' + J(played));
-  delete w.WgVideo.play; delete w.WgVideo.nameOf;
-  M.open = true; const e1 = key('Escape'); M.open = false;
-  t.ok(!O.mainShown() || e1.defaultPrevented, 'an Esc a window took opens no main menu');
-  O.closeMain();
+  M.open = true; key('Escape');
+  t.ok(O.mainShown() && !btn('save') && btn('return'), 'over Menu Mode, Esc opens the main menu, without Save');
+  key('Escape'); t.ok(!O.mainShown() && M.open, 'and Esc again goes back to the windows'); M.open = false;
+  M.dialog('MenuContents', 'Chest', []); key('Escape'); t.ok(O.mainShown() && !!d.querySelector('[data-dlg=MenuContents]'), 'the same over a container, which stays');
+  key('Escape'); M.undialog('MenuContents');
+  M.dialog('MenuRestWait', '', []); key('Escape'); t.ok(!O.mainShown(), 'the rest window turns Esc away'); M.undialog('MenuRestWait');
+  M._cont = { share: true }; M.dialog('MenuContents', 'Mia', []); key('Escape'); t.ok(!O.mainShown(), 'and so do a companion\'s things'); M.undialog('MenuContents'); M._cont = null;
+  w.WgTalk.open = true; key('Escape'); t.ok(!O.mainShown(), 'and a dialogue'); w.WgTalk.open = false;
   // The first main menu, after the logos: menu_morrowind.tga behind its buttons.
   { const wasOn = P.on, wasArt = P.art, wasCard = P.card, wasLeave = P.leave; P.on = true;
     const asked = []; P.art = f => { asked.push(f); return f.endsWith('.tga') ? 'data:image/png;base64,AA' : null; };
     let carded = 0, out = 0; P.card = () => { carded++; }; P.leave = () => { out++; };
     t.ok(O.title() === true && O.titleShown() && O.title() === false, 'the first main menu opens once');
     const tb = k => d.querySelector('#wgPlayTitle [data-main=' + k + ']');
-    t.ok([...d.querySelectorAll('#wgPlayTitle [data-main]')].map(b => b.dataset.main).join() === 'new,load,start,credits,exit', 'its buttons');
+    t.ok([...d.querySelectorAll('#wgPlayTitle [data-main]')].map(b => b.dataset.main).join() === 'new,load,options,start,credits,exit', 'its buttons: the game\'s before a game, and Start');
     await new Promise(r => setTimeout(r, 0));
-    const im = d.querySelector('#wgPlayTitle img');
+    const im = d.querySelector('#wgPlayTitle > img');
+    t.ok(asked.includes('textures/menu_newgame.tga') && asked.includes('textures/menu_newgame_over.tga') && asked.includes('textures/menu_exitgame_pressed.tga') && tb('new').querySelector('img').style.height === '50px', 'the buttons\' pictures by the game\'s names');
     t.ok(asked[0] === 'textures/menu_morrowind.tga' && im.src.startsWith('data:image/png') && im.style.display === 'block', 'the menu logo behind it: ' + asked.join());
     t.ok(tb('new').disabled && tb('credits').disabled === false, 'New off without character creation');
     tb('start').click();
     t.ok(carded === 1 && !O.titleShown(), 'Start shows the start form');
-    O.title(); tb('exit').click();
+    O.title(); tb('options').click();
+    t.ok(O.shown() && O.titleShown(), 'Options opens over the splash');
+    d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_Okbutton]').click();
+    t.ok(!O.shown() && O.titleShown() && tb('options').parentNode.style.visibility === '', 'and goes back to the first menu');
+    const played = []; w.WgVideo.play = async (n, o) => { played.push([n, o.esc]); }; w.WgVideo.nameOf = (slot) => (slot === 'credits' ? 'mw_credits.bik' : '');
+    tb('credits').click(); await new Promise(r => setTimeout(r, 0));
+    t.ok(J(played) === '[["mw_credits.bik",true]]' && O.titleShown(), 'Credits plays mw_credits.bik over it: ' + J(played));
+    delete w.WgVideo.play; delete w.WgVideo.nameOf;
+    tb('exit').click();
+    t.ok(O.askShown() && !out, 'Exit asks here too');
+    d.querySelector('[data-el=MenuOptions_ask_yes]').click();
     t.ok(out === 1 && !O.titleShown(), 'Exit leaves Play');
     O.title(); O.begin();
     t.ok(!O.titleShown(), 'a game starting shuts it');
@@ -148,20 +170,26 @@ module.exports = async (t) => {
   t.ok(O._con && M.holds() && M.blocked() === 'console', 'the key left of 1 opens the console; the world holds and Menu Mode waits');
   t.ok(!O.show() && !O.main(), 'no Options or main menu over the console');
   let out = O.run('player->GetHealth');
-  t.ok(w.WgScripts._asked.name === 'gethealth' && w.WgScripts._asked.ref === 'player' && out.some(l => l.text === 'player->GetHealth >> 12.5'), 'a function that answers prints its value: ' + J(out));
+  t.ok(w.WgScripts._asked.name === 'gethealth' && w.WgScripts._asked.ref === 'player' && out.some(l => l.text === 'GetHealth >> 12.50'), 'a function that answers prints its value: ' + J(out));
   O.pick({ obj: { id: 'Fargoth', refKey: 'r1' } });
   t.ok(d.querySelector('[data-el=MenuConsole_selected]').textContent === 'Fargoth', 'the picked object is named at the top');
   out = O.run('Enable');
   t.ok(w.WgScripts._ran.fn === 'enable' && w.WgScripts._ran.self.key === 'r1' && out.some(l => l.text === 'Enable (Fargoth)'), 'a line runs with the picked object as its reference, and its log line is shown');
+  w.WgScripts.fn = () => 1;
+  t.ok(O.run('GetAttacked').some(l => l.text === 'GetAttacked >> 1'), 'one the game prints whole');
   out = O.run('tcb');
   t.ok(out.length === 1 && /console command Play does not run yet/.test(out[0].text) && out[0].kind === 'error', 'a console-only command Play lacks says it is not run');
-  // FixMe: out of what holds the player to the nearest free spot (a ring of 64 out, 16 ways; Play's guess, TODO.md).
+  // FixMe: out of what holds the player to the nearest free spot (128 units off, ahead first, then right, behind, left; 0x45d490).
   { const R = w.App.R, keep = {}; for (const k of ['_eye', '_floorAt', '_blocked', '_moveEye', 'walkSt']) keep[k] = R[k];
     let eye = [0, 0, 116];
     Object.assign(R, { _eye: () => eye.slice(), _floorAt: () => 0, _blocked: (e) => Math.hypot(e[0], e[1]) < 100, _moveEye(d) { eye = eye.map((x, i) => x + d[i]); }, walkSt: {} });
     const wasWalk = w.WALK; w.WALK = { eye: 116, step: 34, radius: 29 };
     out = O.run('fixme');
-    t.ok(Math.round(Math.hypot(eye[0], eye[1])) === 128 && eye[2] === 116 && /FixMe: moved 128 units/.test(out[0].text), 'FixMe moves the player to the first free ring: ' + J([eye, out]));
+    t.ok(Math.round(eye[0]) === 0 && Math.round(eye[1]) === 128 && eye[2] === 116 && /FixMe: moved 128 units/.test(out[0].text), 'FixMe moves the player 128 units ahead: ' + J([eye, out]));
+    eye = [0, 0, 116]; O.run('fixme');
+    t.ok(Math.round(eye[0]) === 128 && Math.round(eye[1]) === 0, 'the next call to its right: ' + J(eye));
+    eye = [0, 0, 116]; R._blocked = () => true; out = O.run('fixme');
+    t.ok(eye[0] === 0 && /no side is free/.test(out[0].text), 'with no side free nothing moves');
     Object.assign(R, keep); w.WALK = wasWalk; }
   // ---- the console-only commands Play runs
   t.ok(J(O.words('player->coe -2, 3')) === J(['coe', '-2', '3']) && J(O.words('COC "Balmora, Caius Cosades\' House"')) === J(['coc', "Balmora, Caius Cosades' House"]),
@@ -169,14 +197,20 @@ module.exports = async (t) => {
   const wasOn = P.on; P.on = false;
   out = O.run('coc "Balmora"'); P.on = wasOn;
   t.ok(out.length === 1 && /Only in a Play session/.test(out[0].text) && out[0].kind === 'error', 'coc outside a Play session says so: ' + J(out));
-  out = O.run('tgm'); t.ok(w.WgScripts.god === true && out[0].text === 'God mode -> On', 'tgm turns god mode on: ' + J(out));
-  out = O.run('ToggleGodMode'); t.ok(w.WgScripts.god === false && out[0].text === 'God mode -> Off', 'ToggleGodMode turns it off');
+  out = O.run('tgm'); t.ok(w.WgScripts.god === true && out[0].text === 'God Mode -> On', 'tgm turns god mode on: ' + J(out));
+  out = O.run('ToggleGodMode'); t.ok(w.WgScripts.god === false && out[0].text === 'God Mode -> Off', 'ToggleGodMode turns it off');
   out = O.run('tai'); t.ok(w.WgScripts.aiOff === true && out[0].text === 'AI -> Off', 'tai holds the AI: ' + J(out));
   O.run('tai'); t.ok(w.WgScripts.aiOff === false, 'tai again lets it go');
   out = O.run('help'); t.ok(/coc, .*tgm/.test(out[0].text), 'help lists the commands Play runs: ' + J(out));
-  out = O.run('sv'); t.ok(out[0].text === 'Fargoth has no script running.', 'sv on the picked object with no script says so: ' + J(out));
+  w.WgScripts.state = { globals: new Map([['gamehour', { name: 'GameHour', kind: 'f', v: 9.5 }], ['day', { name: 'Day', kind: 's', v: 16 }]]) };
+  w.WgScripts.globalRun = new Map([['main', { script: 'Main', locals: new Map() }]]);
+  out = O.run('sv'); t.ok(out.map(l => l.text).join('|') === '--- Globals|GameHour = 9.5000|Day = 16|--- Global scripts|No variables in script Main', 'sv on an object with no script lists the globals: ' + J(out));
   w.WgScripts.inst.set('r1', { script: 'FargothScript', locals: new Map([['state', { kind: 's', v: 2 }], ['timer', { kind: 'f', v: 0.5 }]]) });
-  out = O.run('sv'); t.ok(out[0].text === 'FargothScript: state = 2, timer = 0.5', 'sv lists its script\'s locals: ' + J(out));
+  out = O.run('sv'); t.ok(out.map(l => l.text).join('|') === 'FargothScript->state = 2|FargothScript->timer = 0.5000', 'sv lists its script\'s locals: ' + J(out));
+  out = O.run('show timer'); t.ok(out[0].text === 'FargothScript->timer = 0.5000', 'show prints one: ' + J(out));
+  w.WgScripts.actors.set('r1', { key: 'r1', id: 'Fargoth', t: { key: 'r1' }, enemies: [{ player: true }, { id: 'rat' }] });
+  out = O.run('st'); t.ok(out.map(l => l.text).join() === 'player,rat', 'st lists whom it fights: ' + J(out));
+  w.WgScripts.actors.delete('r1');
   w.WgScripts.inst.delete('r1');
   // In a session: coc names a room, coe a square; both go through goCell with where to stand.
   const gone = [];
@@ -185,10 +219,10 @@ module.exports = async (t) => {
   P.resolveName = (n) => (n.toLowerCase() === 'balmora, guild of mages' ? 'int:Balmora, Guild of Mages' : n === 'Balmora' ? '-3,-2' : null);
   out = O.run('coc "Balmora, Guild of Mages"');
   t.ok(gone.length === 1 && gone[0].to.kind === 'int' && gone[0].to.name === 'Balmora, Guild of Mages' && gone[0].pre === null && !O._con, 'coc to a room loads it, standing found after the load, the console shut: ' + J(gone));
-  const room = { cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [200, 0, 0] }, { pos: [400, 0, 0], door: { pos: [1, 2, 3] } }] }] };
+  const room = { cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [200, 0, 0] }, { pos: [400, 0, 0], door: { pos: [1, 2, 3] } }, { id: 'DoorMarker', pos: [300, 20, 5] }] }] };
   const inRoom = gone[0].arrive(room);
-  t.ok(Math.round(inRoom.pos[0]) === 304 && inRoom.pos[1] === 0 && Math.abs(inRoom.rot + Math.PI / 2) < 1e-9, 'in the room: 96 units in from the door that leads out, facing in: ' + J(inRoom));
-  t.ok(J(O.inside({ cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [100, 50, 10] }] }] }).pos) === J([50, 25, 5]), 'a room with no door: its middle');
+  t.ok(J(inRoom) === J({ pos: [300, 20, 5], rot: 0 }), 'in the room: at its first DoorMarker, facing north: ' + J(inRoom));
+  t.ok(J(O.inside({ cells: [{ refs: [{ pos: [0, 0, 0] }, { pos: [100, 50, 10] }] }] }).pos) === J([0, 0, 0]), 'a room with none: at its first reference');
   key('Backquote');
   O.run('coe -2 3');
   t.ok(gone.length === 2 && gone[1].to.kind === 'ext' && gone[1].to.x === -2 && gone[1].to.y === 3 && J(gone[1].pre.pos) === J([-12288, 28672, null]), 'coe goes to the middle of that square, on the land: ' + J(gone[1]));
@@ -217,9 +251,9 @@ module.exports = async (t) => {
   const at = P._foe.at;
   let b = P.foeBar(at + 1000);
   t.ok(b && b.frac === 0.25 && b.alpha === 1, 'struck: its health shows in full for fNPCHealthBarTime: ' + J(b));
-  b = P.foeBar(at + 5000);
-  t.ok(b && Math.abs(b.alpha - 0.5) < 1e-9, 'then fades over fNPCHealthBarFade');
-  t.ok(P.foeBar(at + 6000) === null && P._foe === null, 'and is gone');
+  b = P.foeBar(at + 3000);
+  t.ok(b && Math.abs(b.alpha - 0.75) < 1e-9, 'the last fNPCHealthBarFade seconds of it fade to half: ' + J(b));
+  t.ok(P.foeBar(at + 4001) === null && P._foe === null, 'and it is gone at fNPCHealthBarTime');
   P.noteFoe(A); t.ok(P._foe === null, 'the player is no target of its own');
   P.noteFoe(B); B.hp = -3; t.ok(P.foeBar(P._foe.at).frac === 0, 'a dead target\'s bar is empty');
 

@@ -177,10 +177,12 @@ module.exports = async (t) => {
   t.ok(P._cb.drawn === true && !P._cb.draw, 'drawn after the draw');
   F.held.add('forward'); t.ok(F.press() === true && P._cb.swing.type === 'thrust' && P._cb.swing.hi === 8, 'forward: thrust'); P._cb.swing = null; F.held.clear();
   F.held.add('left'); F.press(); t.ok(P._cb.swing.type === 'slash', 'a side: slash'); P._cb.swing = null; F.held.clear();
-  // Always Use Best Attack (the registry's Use Best Attack): the kind with the most damage, whatever is held; chop on a tie.
+  // Always Use Best Attack (the registry's Use Best Attack): the kind with the most damage, least and most together, whatever is held.
   F.setBestAttack(true);
-  F.held.add('left'); t.ok(F.attackType({ attack: [1, 5, 2, 4, 3, 9] }) === 'thrust' && F.attackType({ attack: [1, 7, 2, 7, 3, 7] }) === 'chop', 'best attack: the strongest kind, held or not'); F.held.clear();
+  F.held.add('left'); t.ok(F.attackType({ attack: [1, 5, 2, 4, 3, 9] }) === 'thrust' && F.attackType({ attack: [1, 9, 5, 6, 1, 1] }) === 'slash' && F.attackType({ attack: [1, 7, 1, 7, 1, 7] }) === 'slash', 'best attack: the strongest kind, held or not'); F.held.clear();
+  { const seen = new Set(), r = Math.random; for (const x of [0, 0.5, 0.9]) { Math.random = () => x; seen.add(F.attackType(null)); } Math.random = r; t.ok([...seen].join() === 'slash,chop,thrust', 'and bare hands any of the three: ' + [...seen]); }
   F.setBestAttack(false);
+  F.held.add('forward'); F.held.add('left'); t.ok(F.attackType(null) === 'chop', 'forward and a side together: chop'); F.held.clear();
   F.press(); t.ok(P._cb.swing.type === 'chop', 'else chop');
   const hp0 = B.hp, fp0 = P.fp;
   P._cb.swing.t = 0.175;   // half the wind-up
@@ -367,6 +369,21 @@ module.exports = async (t) => {
   const hold = P.fight; P.fight = { armor: [{ id: 'helm', slot: 0, cond: 10, health: 10 }] }; P._defs = new Map([['helm', { skill: 21 }]]);
   rolls = [0.75]; C.armorWear(S, P, 0); rolls = [0.1]; C.armorWear(S, P, 0); C.armorWear(S, B, 0);
   t.ok(J(uses) === J([21, 17]) && P.fight.armor[0].cond === 10, 'helmet: Light Armor; bare cuirass: Unarmored; ' + J(uses));
+  // Claws and fists wear no armor, a weapon does (0x556a5f); the slot is rolled in both.
+  const wore = [], aw = C.armorWear, wp = C.weapon; C.armorWear = (S2, D, n) => wore.push(n);
+  const wd = C.damage; C.damage = () => ({ health: 5, fatigue: 0, raw: 1, absorbed: 4.5 });
+  const land = w => { C.weapon = () => w; rolls = [0.5]; C.resolve(S, B, P, { type: 'chop', s: 1, lands: true, inReach: false, lo: 1, hi: 1 }); };
+  const bodyHurt = S.hurt; S.hurt = () => {};
+  land(null); land({ kind: 1, health: 0 });
+  S.hurt = bodyHurt; C.damage = wd; C.weapon = wp; C.armorWear = aw; uses.length = 2;
+  t.ok(J(wore) === J([0, 4]), 'claws take nothing off the piece, a blade what it absorbed: ' + J(wore));
+  // The sneak roll's feet: only shoes weigh unpatched, the boots with fix 155.
+  const feet = { pcSkills: new Array(27).fill(30), attr: new Array(8).fill(40), equipped: new Set(['ib', 'sh']), _defs: new Map([['ib', { slot: 5, weight: 20 }]]) };
+  const ir = F.itemRec; F.itemRec = id => id === 'sh' ? { t: 'CLOT', st: 1, w: 3 } : { t: 'ARMO', st: 5, w: 20 };
+  const cp = ctx.WgCodePatch; ctx.WgCodePatch = { on: n => n === 155 };
+  const patched = F.stealthTerms(feet, {}).boots; ctx.WgCodePatch = { on: () => false };
+  t.ok(F.stealthTerms(feet, {}).boots === 3 && patched === 20, 'sneaking: shoes 3 unpatched, armored boots 20 with fix 155');
+  ctx.WgCodePatch = cp; F.itemRec = ir;
   // Any actor's struck piece sounds by its weight class, armor taken off or none; a bare slot or a creature makes none.
   const heard = [], sound = S.sound; S.sound = (id) => heard.push(id);
   const bf = B.fight; B.fight = { armor: [{ slot: 1, cond: 9, health: 9, skill: 3 }, { slot: 5, cond: 9, health: 9, skill: 2 }, { slot: 0, cond: 9, health: 9, skill: -1 }] };
@@ -427,8 +444,14 @@ module.exports = async (t) => {
     ctx.WgMenus = { D: {}, rec: (tb, id) => ({ spells: { ataxia: { type: 3, fx: [[17, -1, 3, 0, 0, 0, 5, 5], [21, 8, -1, 0, 0, 0, 10, 10], [22, -1, 1, 0, 0, 0, 3, 3]] }, blight: { type: 2, fx: [[79, -1, 0, 0, 0, 0, 7, 7]] } } }[tb] || {})[id] || null };
     const agi = P.attr[3], st0 = P.attr[0], int0 = P.attr[1], ath = P.pcSkills[8];
     P.spells = new Set(['ataxia', 'blight']); P.equipped = new Set(); P._gearSig = null; F.gear(S, P);
-    t.ok(P.attr[3] === agi - 5 && P.pcSkills[8] === Math.max(0, ath - 10) && P.attr[0] === st0 + 7 && P.attr[1] === int0, 'a disease drains Agility and Athletics, a blight fortifies Strength; Damage waits: ' + J([P.attr, P.pcSkills[8]]));
-    P.spells = new Set(['blight']); P._gearSig = null; F.gear(S, P);
+    t.ok(P.attr[3] === agi - 5 && P.pcSkills[8] === Math.max(0, ath - 10) && P.attr[0] === st0 + 7 && P.attr[1] === int0 - 3, 'a disease drains Agility and Athletics, a blight fortifies Strength, and Damage takes its first roll: ' + J([P.attr, P.pcSkills[8]]));
+    F.wearStep(S, P, 0.5); F.gear(S, P);
+    t.ok(Math.abs(P.attr[1] - (int0 - 4.5)) < 1e-9, 'Damage Attribute 3 wears 3 a second off while the disease lasts: ' + P.attr[1]);
+    P.spells = new Set(['blight']); P._gearSig = null; F.gear(S, P); F.wearStep(S, P, 1);
+    t.ok(Math.abs(P.attr[1] - (int0 - 4.5)) < 1e-9, 'cured: it stops, and gives nothing back');
+    P.attr[1] = int0;
+    { const e = [79, -1, 0, 0, 0, 0, 5, 9], roll = C.roll, H = {}; C.roll = () => 7;
+      t.ok(F.held1(H, 'x', 0, e) === 7, 'a constant effect is rolled as it starts'); C.roll = () => 8; t.ok(F.held1(H, 'x', 0, e) === 7, 'and held'); C.roll = roll; }
     t.ok(P.attr[3] === agi && P.pcSkills[8] === ath && P.attr[0] === st0 + 7, 'cured of the disease: its drain given back');
     P.spells = new Set(); P._gearSig = null; F.gear(S, P);
     t.ok(P.attr[0] === st0, 'and of the blight');
@@ -492,10 +515,12 @@ module.exports = async (t) => {
   // ---- in Play the Fight score is always on.
   t.ok(ctx.WgAI.fightNear === true, 'fight on sight');
 
-  // ---- the console's god mode (tgm): hit, but nothing lost and no death; magicka and fatigue held full.
-  P.hp = 1; P.mp = 0; S.god = true; S.hurt(P, 5, B, null);
-  t.ok(!P.dead && P.hp === P.max[0] && P.mp === P.max[1], 'god mode: the blow takes nothing and kills no one: ' + J([P.hp, P.mp, P.max]));
-  S.god = false;
+  // ---- the console's god mode (tgm): hit, but nothing lost and no death; nothing is filled up either.
+  P.hp = 1; P.mp = 0; S.god = true; S._godV = null; S.hurt(P, 5, B, null);
+  t.ok(!P.dead && P.hp === 1 && P.mp === 0, 'god mode: the blow takes nothing and kills no one: ' + J([P.hp, P.mp, P.max]));
+  P.fp = 40; S.godHold(P); P.fp = 10; S.godHold(P); P.fp += 5; P.mp = -1; S.godHold(P);
+  t.ok(P.fp === 45 && P.mp === -1, 'fatigue is not lost, what is gained stays, magicka is not held: ' + J([P.fp, P.mp]));
+  P.mp = 0; S.god = false;
 
   // ---- death.
   P.hp = 1; S.hurt(P, 5, B, null); F.frame(S, P, 0.1);

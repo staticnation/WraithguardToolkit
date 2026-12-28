@@ -56,7 +56,7 @@ const WgPlay={
     quickSave:[0,0x3f], quickLoad:[0,0x43]},
   /** The game's joystick defaults, slot 2 (`resetControls`, cs-ghidra/ui_menus_and_video.md 13.1): action -> joystick button. */
   JOY_DEFAULTS:{use:1, activate:0, readyItem:2, readyMagic:3, sneak:4, run:5, jump:6, pov:9, journal:7, rest:8},
-  /** A DirectInput joystick button as the browser's standard pad numbers it. Guess (TODO.md "Play's controls"): an XInput pad
+  /** A DirectInput joystick button as the browser's standard pad numbers it. Guess (TODO.md): an XInput pad
    *  through DirectInput gives A B X Y LB RB Back Start LS RS as 0-9 with the triggers on an axis, the standard layout 0-5,
    *  then 8 9 10 11 (its 6 and 7 are the triggers). */
   JOY_STD:[0, 1, 2, 3, 4, 5, 8, 9, 10, 11],
@@ -93,20 +93,27 @@ const WgPlay={
     if(id==='menu' && down && typeof WgMenus==='object' && WgMenus.toggle) WgMenus.toggle();
   },
   /** Everything the pad holds let go (a menu opened, Play left, the pad gone). */
-  padRelease(){ for(const id of [...this._padHeld]) this.padAct(id, false); },
-  /** A frame of the pad in the world (49_wg_gamepad.js `apply`): its buttons by the joystick bindings (`joymap`), the left stick
-   *  the four move actions, the right stick the look. The game reads a joystick's axes too; how it scales them is not read
-   *  (TODO.md "Play's controls"): pushed past half is the key held, and the look is the pad's own rate. */
+  padRelease(){ this.stickSpeed=1; for(const id of [...this._padHeld]) this.padAct(id, false); },
+  /** A stick's axis as DirectInput gives it to the game (`gamepadEnumCallback` 0x407010: from -100 to 100, a tenth of it dead). */
+  joyAxis(v){ v=Math.max(-1, Math.min(1, +v||0)); const a=Math.abs(v); return a<=0.1? 0 : Math.trunc(Math.sign(v)*(a-0.1)/0.9*100); },
+  stickSpeed:1,         // how fast the left stick walks: 0 to 1 of the pace (06_gl.js `_walkStep`)
+  /** A frame of the pad in the world (49_wg_gamepad.js `apply`; 0x568910): its buttons by the joystick bindings (`joymap`); the
+   *  left stick past its dead zone holds the four move actions, at the pace times the axis pushed farther x 0.02 (half way is
+   *  the whole pace), and past 98 of 100 holds Run too; the right stick turns as the mouse does, a fifth of the axis in counts
+   *  a frame, here at 60 frames a second. (The game asks its INI's `Use Joystick` first, 0 in the retail one, and looks by the
+   *  axes the INI names; Play reads any pad, the right stick the look.) */
   pad(p, dt, look){
     const map=this.joymap(), btn=i=>{ const b=p.buttons && p.buttons[i]; return !!b && (typeof b==='object'? (b.pressed || b.value>0.5) : +b>0.5); };
-    const ax=p.axes||[], lx=+ax[0]||0, ly=+ax[1]||0, rx=+ax[2]||0, ry=+ax[3]||0;
-    const want=new Map();
+    const [lx, ly, rx, ry]=[0, 1, 2, 3].map(i=>this.joyAxis((p.axes||[])[i]));
+    const want=new Map(), far=Math.max(Math.abs(lx), Math.abs(ly));
     for(const [, id] of this.ACTIONS){ const b=map[id]; if(b>=0) want.set(id, (want.get(id)||false) || btn(this.joyStd(b))); }
-    const stick={forward:ly<-0.5, back:ly>0.5, left:lx<-0.5, right:lx>0.5};
+    const stick={forward:ly<0, back:ly>0, left:lx<0, right:lx>0, run:far>98};
     for(const [id, on] of Object.entries(stick)) want.set(id, (want.get(id)||false) || on);
     for(const [id, on] of want) this.padAct(id, on);
+    this.stickSpeed=far? Math.min(1, far*0.02) : 1;
+    if(rx || ry || far) this.active();
     const R=typeof App==='object' && App.R;
-    if(R && R.turn && dt>0 && (rx || ry)){ const k=(look||2.6)*dt, dz=v=>Math.abs(v)<0.16? 0 : v; R.turn(-dz(rx)*k, dz(ry)*k, true); }
+    if(R && R.turn && dt>0 && (rx || ry)){ const m=this.mouse(), n=v=>Math.trunc(v*0.2)*60*dt; R.turn(-n(rx)*m.h, n(ry)*m.v*(m.flip? -1 : 1), true); }
   },
   /** DirectInput scan code -> the browser's KeyboardEvent.code. */
   SCAN:(()=>{
@@ -228,6 +235,7 @@ const WgPlay={
    *  the two); `scale` is the Preview's look speed, 1 unless it was moved, so at its default the rate is the game's. */
   lookRates(ratio, scale){
     const m=this.mouse(), k=(+ratio>0? +ratio : 1)*(+scale>0? +scale : 1);
+    if(this._swing && this.swingRates) return this.swingRates(k);
     return [m.h*k, m.v*k*(m.flip? -1 : 1)];
   },
 
@@ -394,13 +402,15 @@ const WgPlay={
   doorGap(d, p, a, box){
     const S=WgScripts, q=S.posOf(d.t), r=S.rotOf(d.t), m=refMatrix([0,0,0], [r[0], r[1], d.base+a], 1), v=[p[0]-q[0], p[1]-q[1], p[2]-q[2]];
     const l=i=>(m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2])/box.s, x=l(0), y=l(1), z=l(2), b=box.b;
-    if(z>b.z1 || z+128/box.s<b.z0) return Infinity;
+    if(z>b.z1 || z+this.BODY_TALL/box.s<b.z0) return Infinity;
     return Math.hypot(Math.max(b.x0-x, 0, x-b.x1), Math.max(b.y0-y, 0, y-b.y1))*box.s;
   },
-  /* Play's own sizes for the doors' bodies (TODO.md "Guesses to confirm or correct in Ghidra (doors)"): how near a leaf touches a
-     body, how far ahead of a walker a door is felt, how far a door is looked for, how long a walker waits once it opened one,
-     and how long and how fast one a leaf touches steps out of its way. */
-  DOOR_BODY:24, DOOR_AHEAD:[0, 25, 50], DOOR_NEAR:400, DOOR_WAIT:1250, ASIDE:{ms:500, speed:100},
+  /* A body against a door (cs-ghidra/world_and_cells.md 8.3): the actor's own collision box, half its width and its height. The
+     box is the skeleton's, not scaled by the race (`MACT::setupCollision` 0x52b9d0); these are base_anim's (OpenMW's default
+     actor size). `DOOR_AHEAD`: how far ahead along its step a stopped walker's door is looked for, `DOOR_NEAR`: how far off a
+     door is looked at at all (Play's own; the game sweeps the body). `DOOR_ASK`: how long a walker waits for a door's script
+     it asked (Play's own: the game asks again at each touch). `ASIDE`: a step out of an opening leaf's way (0x5510a7). */
+  DOOR_BODY:29, BODY_TALL:133, DOOR_AHEAD:[0, 25, 50], DOOR_NEAR:400, DOOR_ASK:1250, ASIDE:{ms:500},
   /** Who is in the way of the door `d` turning on to `a`: touched, and on the side the leaf moves to (cs-ghidra/archive/r67_teleports.md 3). */
   inDoorWay(d, a){
     const S=WgScripts, box=this.doorBox(d); if(!box) return [];
@@ -410,19 +420,25 @@ const WgPlay={
     return out;
   },
   /** Whether the actor opens swinging doors it walks into (`WalkingVsActivator` 0x550df0): an NPC, or a creature with the Biped
-   *  flag, in a fight or with a package that is no wander and not done. */
+   *  or the Weapon and Shield flag, in a fight, with a package that is no wander and not done, or in the lasting state a
+   *  fight leaves (on its way back to its post). */
   opensDoors(A){
     if(!A || A.dead || !(A.tag==='NPC_' || (A.tag==='CREA' && A.biped))) return false;
-    return !!(A.combat || A._arrest || (A.ai && !A.ai.done && A.ai.kind!=='wander'));
+    return !!(A.combat || A._arrest || A._back || (A.ai && !A.ai.done && A.ai.kind!=='wander'));
   },
   _npcAsked:new Map(),   // door ref key -> the door's pick: its script was asked OnActivate by an NPC, so its `Activate` swings it
-  /** The swinging door an actor walks into, activated as the game does it (cs-ghidra/archive/r67_teleports.md 3): one with a lock
-   *  record only when it is locked and the actor carries its key (then unlocked); the door's script asked first when it has
+  /** The swinging door an actor walks into, activated as the game does it (0x550df0, then the plain activation 0x4e9610;
+   *  cs-ghidra/world_and_cells.md 8.3): one with a lock record only when it is locked and the actor carries its key (then
+   *  unlocked for good, its trap taken off with it; a creature's key opens nothing); its script asked first when it has
    *  OnActivate (then its own `Activate` swings it, `npcActivated`); else it opens, or shuts when it stands open. One already
-   *  opening is left. True while the actor waits for it. */
+   *  opening is left. True while the leaf turns: the actor waits (Play's own; the game's walks on against it). */
   npcDoor(A, p, fx, fy){
     const S=WgScripts, picks=(App.R && App.R.pickables)||[], now=performance.now();
-    if(A._doorWait>now) return true;
+    if(A._doorWait){
+      const d=this._doors.get(A._doorWait.key);
+      if((d && d.dir) || A._doorWait.until>now) return true;
+      A._doorWait=null;
+    }
     if(!this.opensDoors(A)) return false;
     for(const o of picks){
       if(!o || !o.doorDef || o.door || !o.refKey || S.disabled.has(o.refKey)) continue;
@@ -431,13 +447,19 @@ const WgPlay={
       if(!box || d.dir>0) continue;
       if(!this.DOOR_AHEAD.some(k=>this.doorGap(d, [p[0]+fx*k, p[1]+fy*k, p[2]], d.a, box)<this.DOOR_BODY)) continue;
       const st=S.lockState({key:o.refKey, _ref:{lock:o.lock}}), key=String((o.lock && o.lock.key)||'').toLowerCase();
-      if(o.lock || st.data){ if(!st.locked || !key || !(A.items && A.items.get(key)>0)) return false; S.unlockRef(t); }
-      const inst=S.inst && S.inst.get(o.refKey);
+      if(o.lock || st.data){
+        if(!st.locked || !key || A.tag!=='NPC_' || !(A.items && A.items.get(key)>0)) return false;
+        S.unlockRef(t);
+        // The key just used takes the trap off too.
+        const F=typeof WgPlayFight==='object'? WgPlayFight : null;
+        if(F && F.trapOf && F.trapOf(o)){ F._noTrap.add(o.refKey); if(S.sound) S.sound('Disarm Trap', 1, t); }
+      }
+      const inst=S.inst && S.inst.get(o.refKey); let ask=0;
       if(inst && typeof WgMenus==='object' && WgMenus.scripted && WgMenus.scripted(inst)){
-        inst._activate=true; this._npcAsked.set(o.refKey, o);
+        inst._activate=true; this._npcAsked.set(o.refKey, o); ask=now+this.DOOR_ASK;
         if(S.say) S.say(A.id, 'do', A.id+' activates '+(o.id||'a door')+': its script is asked');
       }else if(!this.useDoor(o)) return false;
-      A._doorWait=now+this.DOOR_WAIT; return true;
+      A._doorWait={key:o.refKey, until:ask}; return true;
     }
     return false;
   },
@@ -448,17 +470,26 @@ const WgPlay={
     return this.useDoor(o);
   },
   _asides:new Map(),   // actor key -> {A, until, dir}: stepping out of a moving leaf's way
-  /** Someone other than the player whom a moving leaf touches turns and steps out of its way for a moment (`VsMovingActivators`
-   *  0x551af0; the call read, the direction ours): away from the middle of the leaf, its walk held meanwhile (`asideNow`). */
+  /** The way out of an opening leaf's way: square to the shut leaf, to the side it opens to, wherever the leaf stands now
+   *  (`collideVsReferenceBBox` 0x551df0). The leaf runs from the hinge: the box's corner within 10 units of the origin; with
+   *  neither there, by the quarter `p` stands in. */
+  doorOut(d, p, box){
+    const b=box.b, r=d.base, q=WgScripts.posOf(d.t); let lx=b.x1-b.x0, ly=b.y1-b.y0;
+    if(Math.hypot(b.x1, b.y1)<10){ lx=-lx; ly=-ly; }
+    else if(Math.hypot(b.x0, b.y0)>=10){
+      const vx=p[0]-q[0], vy=p[1]-q[1], c=Math.cos(r), s=Math.sin(r), T=Math.PI*2, a=(Math.atan2(vx*s+vy*c, vx*c-vy*s)+T)%T;
+      if(a>Math.PI/4 && a<Math.PI*1.25){ lx=-lx; ly=-ly; }
+    }
+    // A quarter turn the way the door opens, then the door's own turn.
+    const nx=ly, ny=-lx, l=Math.hypot(nx, ny)||1, c=Math.cos(r), s=Math.sin(r);
+    return [(nx*c+ny*s)/l, (ny*c-nx*s)/l];
+  },
+  /** Someone other than the player whom an opening leaf touches turns at once and runs out of its way (`WalkingVsActivator`
+   *  0x5510a7), half a second from the last touch, its own walk held meanwhile (`asideNow`). */
   stepAside(A, d, box){
-    const S=WgScripts, q=S.posOf(d.t), r=S.rotOf(d.t), m=refMatrix(q, [r[0], r[1], d.base+d.a], 1), b=box.b;
-    const c=[(b.x0+b.x1)/2*box.s, (b.y0+b.y1)/2*box.s, (b.z0+b.z1)/2*box.s];
-    const lx=m[0]*c[0]+m[1]*c[1]+m[2]*c[2]+m[3], ly=m[4]*c[0]+m[5]*c[1]+m[6]*c[2]+m[7], p=S.posOf(A.t);
-    let dx=p[0]-lx, dy=p[1]-ly, l=Math.hypot(dx, dy);
-    if(!(l>1e-6)){ dx=-Math.cos(d.base+d.a)*d.dir; dy=-Math.sin(d.base+d.a)*d.dir; l=Math.hypot(dx, dy)||1; }
-    const was=this._asides.get(A.key), now=performance.now();
-    this._asides.set(A.key, {A, until:Math.max(now+this.ASIDE.ms, (was && was.until)||0), dir:[dx/l, dy/l]});
-    const rot=S.rotOf(A.t); rot[2]=Math.atan2(dx, dy); S.place(A.t, {rot});
+    const S=WgScripts, dir=this.doorOut(d, S.posOf(A.t), box);
+    this._asides.set(A.key, {A, until:performance.now()+this.ASIDE.ms, dir, speed:typeof WgAI==='object' && WgAI.speeds? WgAI.speeds(A).run : 300});
+    const rot=S.rotOf(A.t); rot[2]=Math.atan2(dir[0], dir[1]); S.place(A.t, {rot});
   },
   /** Whether the actor is stepping out of a door's way now: then its own walk waits (73_wg_scripts.js `stepTo`). */
   asideNow(A){ const s=A && this._asides.get(A.key); return !!s && s.until>performance.now(); },
@@ -467,14 +498,14 @@ const WgPlay={
     const S=WgScripts, W=typeof WgWalk==='object'? WgWalk : null, o=(App._scene && App._scene.origin)||[0,0], now=performance.now();
     for(const [k, s] of this._asides){
       if(s.until<=now || s.A.dead || !S.actors.has(k)){ this._asides.delete(k); continue; }
-      const p=S.posOf(s.A.t), dx=s.dir[0]*this.ASIDE.speed*dt, dy=s.dir[1]*this.ASIDE.speed*dt;
+      const p=S.posOf(s.A.t), dx=s.dir[0]*s.speed*dt, dy=s.dir[1]*s.speed*dt;
       if(W && W.aiBlocked && W.aiBlocked([p[0]-o[0], p[1]-o[1], p[2]], dx, dy)) continue;
       S.place(s.A.t, {pos:[p[0]+dx, p[1]+dy, p[2]]});
     }
     return this._asides.size>0;
   },
   /** `dt` seconds of every moving door; false when none moves. One with someone in its way goes no further, silent, and tries
-   *  again the next frame; whoever it touches but the player steps aside. */
+   *  again the next frame; whoever an opening one touches but the player steps aside (a closing one only waits). */
   swingStep(dt){
     const S=WgScripts; let moving=dt<1 && this.asideStep(dt);
     for(const d of this._doors.values()){
@@ -483,7 +514,7 @@ const WgPlay={
       if(way.length){
         if(!d.jam && S.oneShotsStop) for(const id of [d.def.open, d.def.close]) if(id) S.oneShotsStop(d.t, String(id).toLowerCase());
         const box=this.doorBox(d);
-        for(const A of way) if(A.key!=='player' && A.t && box) this.stepAside(A, d, box);
+        if(d.dir>0) for(const A of way) if(A.key!=='player' && A.t && box) this.stepAside(A, d, box);
         d.jam=moving=true; continue;
       }
       d.jam=false;
@@ -522,7 +553,7 @@ const WgPlay={
   async goDoor(door, def, party){
     const plan=this.doorPlan(door), to=this.leads(door);
     if(!plan || !to || this._going) return false;
-    this._going=this.arriving=true;
+    this._going=this.arriving=true; if(typeof WgScripts==='object') WgScripts.jumped=true;
     this.shutMenus();
     this.sound(def && def.open);   // the door record's open sound, at the player
     const third=!!(App.R && App.R.thirdDist>0);
@@ -558,7 +589,7 @@ const WgPlay={
    *  False when nothing loaded. */
   async goCell(to, arrive){
     if(!to || this._going || !this.on || !this.session || !this.session.started) return false;
-    this._going=this.arriving=true;
+    this._going=this.arriving=true; if(typeof WgScripts==='object') WgScripts.jumped=true;
     this.shutMenus();
     const third=!!(App.R && App.R.thirdDist>0);
     try{
@@ -1036,6 +1067,8 @@ const WgPlay={
     try{
       const buf=await VFS.read('Morrowind.ini');
       const text=buf? new TextDecoder('latin1').decode(buf) : '';
+      // The player's own steps: `[General] PC Footstep Volume` (0x46c710; 71_wg_walk.js `footLevel`).
+      { const m=/^\s*PC Footstep Volume\s*=\s*([\d.]+)/im.exec(text); this._pcFoot=m? Math.max(0, +m[1]||0) : 1; }
       if(text){ this._ini=this.parseColors(text); if(this._hud) this.drawHud(); }
       // Morrowind.ini's `[General] Always Run` (the player's constructor 0x565eab; 0 when it is not there: Run is held).
       if(this._alwaysRun==null){ this._alwaysRun=this.iniAlwaysRun(text); if(this._held) this._held.alwaysRun=this._alwaysRun; }
@@ -1315,15 +1348,25 @@ const WgPlay={
   /* ---- Toggle POV held: the camera's swing (cs-ghidra/archive/r58_open.md 8) ---------------------------- */
 
   /** Let go within 0.25 s, Toggle POV changes first and third person; held longer, the camera swings round the player until
-   *  it is let go, and then stands where it was. The swing starts 140 behind, the wheel takes it from 75 to 500, the mouse
-   *  goes round and from half the look height under the look point to the look height over it, and the camera looks at the
-   *  player at race height x 100. The player does not turn meanwhile (cs-ghidra/archive/r45_magic.md 4.8); it walks the way it faced. */
+   *  it is let go, and then stands where it was. `updateCameraTransforms` 0x542e60: the distance is across, 140 at first and
+   *  kept from one swing to the next, a wheel notch 8 of it (counts / 15) from 75 to 500; the camera stands race height x 124
+   *  plus its own lift up, the lift a quarter of the body's height at each start, a mouse count 0.25 of it, from -50 to 100 x
+   *  race height; it goes round 1/120 radian a count, from where the last swing or idle camera stood (north of the player at
+   *  first: `_swingAng`, clockwise from north), and looks at the player at race height x 100. The player does not turn
+   *  meanwhile (cs-ghidra/archive/r45_magic.md 4.8); it walks the way it faced. */
   // Not `SWING`: that is the door's setting above, and one object cannot hold two keys of a name.
-  POV_SWING:{hold:0.25, dist:140, min:75, max:500, look:100, low:-0.5, high:1, wheel:25},  _pov:null, _swing:null,
+  POV_SWING:{hold:0.25, dist:140, min:75, max:500, look:100, pivot:124, low:-50, high:100, lift:0.25, wheel:8, around:1/120, up:0.25},
+  _swingAng:0, _swingDist:0,   // the game's own, kept: the angle round the player and the distance (0: the first)
+   _pov:null, _swing:null,
   /** For a swing `dist` across: the camera's pitch bounds `lo`..`hi` and the look point's lift over the walking eye `up`. */
   swingBounds(dist){
-    const S=this.POV_SWING, H=this.raceHeight()*S.look, D=dist>0? dist : S.dist;
-    return {lo:Math.atan2(S.low*H, D), hi:Math.atan2(S.high*H, D), up:H-this.CAM.eye};
+    const S=this.POV_SWING, h=this.raceHeight(), D=dist>0? dist : S.dist, over=S.pivot-S.look;   // the lifts, over the look point
+    return {lo:Math.atan2((over+S.low)*h, D), hi:Math.atan2((over+S.high)*h, D), up:S.look*h-this.CAM.eye};
+  },
+  /** The mouse's rates while it swings, as `lookRates` gives them (`k` counts a pixel): Mouse Flip Y does not reach it. */
+  swingRates(k){
+    const S=this.POV_SWING, D=(this._swing && this._swing.dist)||S.dist, c=Math.cos((App.R && App.R.cam && App.R.cam.el)||0);
+    return [S.around*k, S.up*k*c*c/D];
   },
   povDown(){
     if(this._pov) return;
@@ -1337,14 +1380,18 @@ const WgPlay={
   swingStart(){
     const R=typeof App==='object' && App.R; if(!R || !R.cam || !this.on) return false;
     const c=R.cam, first=!(R.thirdDist>0);
-    this._swing={first, az:c.az, el:c.el, dist:this.POV_SWING.dist};
+    const S=this.POV_SWING, D=this._swingDist>0? this._swingDist : S.dist;
+    this._swing={first, az:c.az, el:c.el, dist:D};
     R.walkAz=c.az;                       // the player keeps its heading (06_gl.js `_walkStep`, 73_wg_scripts.js `rotOf`)
-    if(first) this.third(true, this.POV_SWING.dist);
-    c.el=0;
+    if(first) this.third(true, D);
+    c.az=Math.PI/2-this._swingAng;
+    c.el=Math.atan2((S.pivot-S.look)*this.raceHeight()+S.lift*this.BODY_TALL, D);
     this._wheel=e=>{
       if(!this._swing || !e.deltaY) return;
       e.preventDefault();
-      const S=this.POV_SWING; this._swing.dist=Math.max(S.min, Math.min(S.max, this._swing.dist+Math.sign(e.deltaY)*S.wheel));
+      // The camera keeps its height as it comes nearer or goes farther.
+      const was=this._swing.dist, d=Math.max(S.min, Math.min(S.max, was+Math.sign(e.deltaY)*S.wheel));
+      this._swing.dist=this._swingDist=d; c.el=Math.atan2(Math.tan(c.el)*was, d);
     };
     window.addEventListener('wheel', this._wheel, {passive:false, capture:true});
     this.camStep();
@@ -1353,14 +1400,30 @@ const WgPlay={
   },
   /* ---- the idle camera (vanity mode; cs-ghidra/player_and_progress.md 2.2 step 11 and 7.4) -------------------------- */
 
-  /** After fVanityDelay (30 s) with nothing pressed the camera swings slowly round the player, 0.05 radians a second, at the
-   *  swing's distance (140; 75 to 500 by the wheel); any key, button, mouse move or wheel ends it. Not while a script has
-   *  turned vanity off (DisableVanityMode), a window is up or the player is down. Play's guesses until read (TODO.md): the
-   *  distance it starts at, which way it turns, and that the mouse moving counts as input. */
+  /** After fVanityDelay (30 s) with nothing pressed the camera swings slowly round the player, clockwise from above, 0.05
+   *  radians a second, from where the swing's camera last stood and at its distance (0x542530, 0x542e60). What counts as input
+   *  (`playerGameInputHandler` 0x568910): `IDLE_ACTS`, Use with a weapon or magic ready, the mouse moving, a stick; not the
+   *  wheel, nor Activate, a quick key or a menu's key. Not while a script has turned vanity off (DisableVanityMode), a window
+   *  is up or the player is down. */
+  IDLE_ACTS:new Set(['forward', 'back', 'left', 'right', 'readyItem', 'readyMagic', 'sneak', 'run', 'alwaysRun', 'autoRun', 'jump', 'nextWeapon', 'prevWeapon', 'nextSpell', 'prevSpell', 'pov']),
   VANITY:{delay:30, turn:0.05},
   _idleT:0, _vanity:false,
   /** Something pressed or moved: the idle clock starts again, and the idle camera ends. */
   active(){ this._idleT=0; if(this._vanity) this.vanityEnd(); },
+  /** Whether action `id` counts as input for the idle camera. */
+  wakes(id){
+    if(id!=='use') return this.IDLE_ACTS.has(id);
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, A=F && F.player && F.player(), st=A && F.state? F.state(A) : null;
+    return !!(st && (st.drawn || st.magic));
+  },
+  /** An event of the page, as the idle clock takes it. */
+  idleEvent(e){
+    if(e.type==='pointermove'){ if(e.movementX || e.movementY || e.movementX===undefined) this.active(); return; }
+    let acts=[];
+    if(e.type==='keydown') acts=this.actionsFor(e.code);
+    else{ const m=this.keymap(), b=e.button===1? 2 : e.button===2? 1 : e.button; for(const [, id] of this.ACTIONS) if(this.mouseOf(id, m)===b) acts.push(id); }
+    if(acts.some(id=>this.wakes(id))) this.active();
+  },
   vanityDelay(){ const M=typeof WgMenus==='object' && WgMenus.gm? WgMenus : null, v=M? +M.gm('fVanityDelay', this.VANITY.delay) : this.VANITY.delay; return v>0? v : this.VANITY.delay; },
   /** `dt` seconds of the idle clock (`tick`): past the delay the idle camera begins, and turns while it runs. */
   vanityStep(dt){
@@ -1369,7 +1432,10 @@ const WgPlay={
     const off=(typeof WgChargen==='object' && WgChargen.off && WgChargen.off.has('vanity')) || !this.inWorld() || this._pov || (this._swing && !this._vanity)
       || (typeof WgScripts==='object' && WgScripts.controlsOff);
     if(off){ this._idleT=0; if(this._vanity) this.vanityEnd(); return; }
-    if(this._vanity){ R.cam.az+=this.VANITY.turn*dt; this.camStep(); R.dirty=true; return; }
+    // A key still held is input every frame.
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, h=this._held||{};
+    if((F && F.held && F.held.size) || h.run || this._autoRun || (R.fly && R.fly.keys && R.fly.keys.C)){ this.active(); return; }
+    if(this._vanity){ R.cam.az-=this.VANITY.turn*dt; this.camStep(); R.dirty=true; return; }
     this._idleT+=dt;
     if(this._idleT>=this.vanityDelay() && this.swingStart()) this._vanity=true;
   },
@@ -1379,6 +1445,7 @@ const WgPlay={
     const R=typeof App==='object' && App.R, s=this._swing; this._swing=null;
     if(this._wheel){ window.removeEventListener('wheel', this._wheel, {capture:true}); this._wheel=null; }
     if(!R || !s) return;
+    { const T=Math.PI*2; this._swingAng=((Math.PI/2-R.cam.az)%T+T)%T; }
     R.walkAz=null; R.cam.az=s.az; R.cam.el=s.el;
     if(s.first) this.third(false); else if(R.thirdDist>0) this.camStep();
     R.dirty=true;
@@ -1490,8 +1557,8 @@ const WgPlay={
     window.addEventListener('pointerdown', this._lookDown, true); window.addEventListener('keydown', this._lookEsc);
     window.addEventListener('blur', this._lookBlur); document.addEventListener('pointerlockchange', this._lookLock);
     // Any input ends the idle camera and starts its clock again (`active`).
-    this._idle=()=>this.active();
-    for(const n of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.addEventListener(n, this._idle, true);
+    this._idle=e=>this.idleEvent(e);
+    for(const n of ['keydown', 'pointerdown', 'pointermove']) window.addEventListener(n, this._idle, true);
     this._kd=e=>{ const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable)) return;
       const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=true;
       if(acts.includes('alwaysRun') && !e.repeat){ this._alwaysRun=this._held.alwaysRun=!this._held.alwaysRun; }
@@ -1524,7 +1591,7 @@ const WgPlay={
     if(this._kd) window.removeEventListener('keydown', this._kd);
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
-    if(this._idle){ for(const n of ['keydown', 'pointerdown', 'pointermove', 'wheel']) window.removeEventListener(n, this._idle, true); this._idle=null; }
+    if(this._idle){ for(const n of ['keydown', 'pointerdown', 'pointermove']) window.removeEventListener(n, this._idle, true); this._idle=null; }
     if(this._vanity) this.vanityEnd();
     if(typeof WgMenus==='object') WgMenus.end();
     if(typeof WgQuick==='object') WgQuick.end();
@@ -1640,26 +1707,28 @@ const WgPlay={
 #wgPlayHud .nf i[data-part=right],#wgPlayHud .nf i[data-part$=right_corner]{right:0}
 #wgPlayHud .map{right:8px;bottom:8px;width:65px;height:65px;overflow:hidden}
 #wgPlayHud .map img{position:absolute;left:50%;top:50%;width:32px;height:32px;max-width:none}
-#wgPlayHud .sneak{left:8px;bottom:60px;width:36px;height:36px}
+#wgPlayHud .sneak{left:157px;bottom:14px;width:36px;height:36px}
 #wgPlayHud .sneak[hidden]{display:none}
 #wgPlayHud .sneak img{position:absolute;left:2px;top:2px;width:32px;height:32px}
 #wgPlayHud .wslot,#wgPlayHud .mslot{bottom:14px;width:36px;height:36px}
 #wgPlayHud .wslot{left:77px}
 #wgPlayHud .mslot{left:117px}
 #wgPlayHud .wslot img,#wgPlayHud .mslot img{position:absolute;left:2px;top:2px;width:32px;height:32px}
-:root[data-gm~="tile"] #wgPlayHud :is(.wslot,.mslot).ench{background:var(--gm-tile-magic) 2px 2px/32px 32px no-repeat}
+#wgPlayHud :is(.wslot,.mslot).ench{background:var(--mini,none) 2px 2px/32px 32px no-repeat}
 #wgPlayHud .sb{position:absolute;bottom:8px;width:36px;height:6px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .sb[hidden],#wgPlayHud .slotname[hidden]{display:none}
-#wgPlayHud .fx{position:absolute;right:79px;bottom:8px;display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px;max-width:40%}
+#wgPlayHud .fx{position:absolute;right:79px;bottom:8px;display:flex;flex-direction:column-reverse;align-items:flex-end}
+#wgPlayHud .fl{display:flex;padding:1px;border:1px solid rgba(223,201,159,.55)}
 #wgPlayHud .fx[hidden],#wgPlayHud .fx img[hidden],#wgPlayHud .npc[hidden]{display:none}
 #wgPlayHud .fx img{width:16px;height:16px}
 #wgPlayHud .npc{position:absolute;left:8px;bottom:52px;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .npc i{position:absolute;left:0;top:0;bottom:0}
-#wgPlayHud.foe .sneak{bottom:68px}
+#wgPlayHud.foe .slotname{bottom:68px}
 #wgPlayHud .sb i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud .wslot-bar{left:77px}
 #wgPlayHud .mslot-bar{left:117px}
-#wgPlayHud .slotname{position:absolute;left:77px;bottom:56px;white-space:nowrap}
+#wgPlayHud .slotname{position:absolute;left:10px;bottom:56px;white-space:nowrap}
+#wgPlayHud.nox .xh{display:none}
 #wgPlayHud img[hidden]{display:none}
 #wgPlayLook{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:41;pointer-events:none;padding:4px 10px;background:rgba(0,0,0,.7);border:1px solid rgba(223,201,159,.6)}
 #wgPlayLook[hidden]{display:none}`;
@@ -1752,9 +1821,9 @@ const WgPlay={
     'Videos: the logos play when Play opens, then the first main menu comes up with the Morrowind logo behind it and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
-    'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves: the game cannot load them and Play cannot write an .ess yet. The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
+    'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves; the load list can write one as an .ess, with the player and the globals (not the world\'s changes, and not tried in the game yet). The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). A game controller is the game\'s joystick: its buttons by the game\'s joystick bindings (the registry\'s on Windows), the left stick moves and the right stick looks. The view\'s sway and the idle orbit camera are not there.',
-    'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks (read from the save\'s player record; not yet checked on a real save), and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
+    'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods, with one box for all of them (all on at first, as in the game; the Preview keeps its own switches). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){
     return wgEl('details', {class:'fid', id:'plFid'}, wgEl('summary', null, 'Fidelity: known differences from the game'), wgEl('ul', null, this.FIDELITY.map(t=>wgEl('li', null, t))));
@@ -1815,8 +1884,9 @@ const WgPlay={
     return active.map(e=>{ const r=M.rec('effects', e)||{}, key=((M.D.effectNames)||[])[e]||'';
       return {id:e, icon:r.icon? 'icons/'+r.icon : '', name:M.word(key, 'Effect '+e)}; });
   },
-  /** The row of icons left of the local map box. Its place, the icon size (16) and one icon an effect are a guess after
-   *  OpenMW's HUD (TODO.md: read `ui_buildMultiMenu2` 0x5f3180 for its part). */
+  /** The icons left of the local map box, 16 x 16, one a magic effect however many spells give it, in the order they came
+   *  (0x5e2480): as many a row as the room between the slots and the map holds, the first row at the bottom, up to three,
+   *  each in the thin border (0x5f3180). */
   drawEffects(A){
     const h=this._hud; if(!h) return;
     let row=h.querySelector('.fx');
@@ -1824,15 +1894,18 @@ const WgPlay={
     const list=this.effects(A), sig=list.map(x=>x.id).join(',');
     if(row.dataset.sig===sig) return;
     row.dataset.sig=sig; row.textContent='';
-    for(const x of list){
+    const room=(h.clientWidth||0)-79-200, many=room>=16? Math.floor(room/16) : 21, lines=[];
+    list.forEach((x, i)=>{
+      const n=Math.min(2, Math.floor(i/many)), line=lines[n]||(lines[n]=row.appendChild(Object.assign(document.createElement('div'), {className:'fl'})));
       const img=document.createElement('img'); img.alt=''; img.title=x.name; img.dataset.effect=String(x.id); img.hidden=true;
-      row.appendChild(img);
+      line.appendChild(img);
       if(x.icon && typeof Engine==='object' && Engine.bytes) this.art(x.icon).then(u=>{ if(u){ img.src=u; img.hidden=false; } });
-    }
+    });
     row.hidden=!list.length;
   },
-  /** The actor the player last struck (73_wg_scripts.js `hurt`, `struck`): its bar shows for fNPCHealthBarTime seconds,
-   *  then fades over fNPCHealthBarFade (OpenMW's rule, cs-ghidra/ui_menus_and_video.md 5, open M). */
+  /** The actor the player last struck or swung at and missed (73_wg_scripts.js `hurt`, `struck`; 92_wg_combat.js): its bar
+   *  shows for fNPCHealthBarTime seconds, the last fNPCHealthBarFade of them fading to half, then it is gone
+   *  (0x5f73d0, 0x5f74c0; asked by 0x557cf0 and, on a miss, 0x555290). */
   noteFoe(B){
     if(!B || B.key==='player' || !B.max) return;
     this._foe={A:B, at:performance.now()};
@@ -1842,10 +1915,10 @@ const WgPlay={
   foeBar(now){
     const f=this._foe; if(!f || !f.A) return null;
     const M=typeof WgMenus==='object'? WgMenus : null, g=(k, d)=>M && M.gm? M.gm(k, d) : d;
-    const show=Math.max(0, +g('fNPCHealthBarTime', 5))*1000, fade=Math.max(0, +g('fNPCHealthBarFade', 1))*1000, t=(now==null? performance.now() : now)-f.at;
-    if(t>=show+fade){ this._foe=null; return null; }
+    const show=Math.max(0, +g('fNPCHealthBarTime', 3))*1000, fade=Math.max(0, +g('fNPCHealthBarFade', 0.5))*1000, t=(now==null? performance.now() : now)-f.at;
+    if(t>=show){ this._foe=null; return null; }
     const max=+(f.A.max||[])[0]||0, hp=Math.max(0, +f.A.hp||0);
-    return {frac:max>0? Math.min(1, hp/max) : 0, alpha:t<=show? 1 : fade>0? Math.max(0, 1-(t-show)/fade) : 0};
+    return {frac:max>0? Math.min(1, hp/max) : 0, alpha:fade>0? Math.min(1, ((show-t)/fade+1)/2) : 1};
   },
   drawFoe(){
     const h=this._hud; if(!h) return;
@@ -1861,7 +1934,7 @@ const WgPlay={
   /* ---- the weapon and magic slots (cs-ghidra/archive/r50_ui.md 2; the name's 4 seconds: cs-ghidra/archive/r52_misc.md 11) ------------- */
 
   /** What the two slots show: {weapon, magic}, each {id, name, icon, frac}, `frac` null for no bar. The weapon is the one in the
-   *  right hand at its condition, bare hands the Hand-to-hand icon (`HAND_ICON`, a guess); the magic is the
+   *  right hand at its condition, bare hands the Hand-to-hand icon (`HAND_ICON`, 0x5f3a85); the magic is the
    *  readied spell, its first effect's icon (the plain magic icon without one), or the readied item at its charge. Condition and
    *  charge are the inventory's own reads (95_wg_play_menus.js `condition`, `chargeLeft`), kept in one place. */
   HAND_ICON:'icons/k/stealth_handtohand.dds',
@@ -1873,8 +1946,6 @@ const WgPlay={
     if(w){ const r=M.item(w), max=+r.health||0;
       out.weapon={id:w, name:r.n||w, icon:r.icon? 'icons/'+r.icon : '', frac:max>0? frac(M.condition(A, w, max), max) : null, ench:!!r.ench}; }
     else{
-      // Bare hands: the Hand-to-hand skill's icon. GUESS: the install's `icons\k\stealth_handtohand.dds` (the skill's
-      // own, as OpenMW shows it); the game's HUD path is not read (TODO.md).
       out.weapon.name=M.word? M.word('sSkillHandtohand', 'Hand to Hand') : 'Hand to Hand';
       out.weapon.icon=this.HAND_ICON;
     }
@@ -1897,8 +1968,9 @@ const WgPlay={
       const f=h.querySelector('.'+cls), bar=h.querySelector('.'+cls+'-bar'); if(!f || !bar) continue;
       const img=f.querySelector('img');
       f.title=x.name||'';
-      // An enchanted item's icon on the inventory's magic glow (`menu_icon_magic`, 95_wg_play_look.js `tile-magic`).
+      // Under an enchanted item's icon, `menu_icon_magic_mini.tga` 32 x 32 (MenuMulti_enchantment_icon, 0x5f3a2a, 0x5f4cde).
       f.classList.toggle('ench', !!x.ench);
+      if(x.ench && !f._mini && typeof Engine==='object' && Engine.bytes){ f._mini=true; this.art('textures/menu_icon_magic_mini.tga').then(u=>{ if(u) f.style.setProperty('--mini', 'url("'+u+'")'); }); }
       if(img && img.dataset.src!==x.icon){
         img.dataset.src=x.icon; img.hidden=true; img.removeAttribute('src');
         const want=x.icon;
@@ -1911,7 +1983,7 @@ const WgPlay={
     const key={w:s.weapon.id, m:s.magic.kind+':'+s.magic.id};
     const was=this._slotKey; this._slotKey=key;
     if(!was) return;   // the first look at the slots names nothing
-    if(key.w!==was.w) this.slotName(s.weapon.name);
+    if(key.w!==was.w) this.slotName(s.weapon.id? s.weapon.name : '');   // bare hands are not named (0x5f48a0)
     else if(key.m!==was.m) this.slotName(s.magic.id? s.magic.name : '');
   },
   /** The picked weapon's or spell's name over the slots for 4 seconds (0x5f4cde, 0x5f51eb). */

@@ -69,8 +69,7 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
   first (a plain array shift), then calls 0x4baaf0 -> 0x4bab00 to unload. So a cell is not unloaded the moment it is
   left. [open (M-H); r44_cells §1.1]
   - App (Play, 2026-12-24): `WgCellCache` (`95_wg_play_spawn.js`) keeps the two lists with the INI sizes and lets the page's
-    record of a cell go as the game unloads it; an exterior cell walked back into while cached is not scanned for its dead
-    again (a guess until 0x485880 is read: `TODO.md`).
+    record of a cell go as the game unloads it.
 - Slot states: 0 empty, 1 loaded, 2 queued, 3 being loaded by the thread, 4 finishing (attaching). The thread picks a
   state-2 slot, 3x3 first, then the 5x5 ring. [open (M-H); r44_cells §1.1]
 
@@ -81,6 +80,11 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
 - Past that, the centre moves to floor(pos/8192) and the grid shifts one step per axis (0x4872a0 + 0x4873d0): the three
   trailing slots are detached (0x487210 -> 0x483410) and the three leading slots are loaded synchronously (0x485880),
   with the loading bar (0x48eb70 / 0x5ded20). [settled; r44_cells §1.1]
+- `loadExteriorCell` 0x485880 passes over a slot whose state is 1 (a cell that stayed in the 3x3); any other cell, its 3D
+  still cached or not, goes through `populateCellSceneNodes` 0x486100, which begins with the look at its dead
+  (`scanClearRespawnCorpses` 0x4e29b0). So its dead are looked at each time a cell comes into the 3x3 again. A room
+  (0x489050) and the squares put back on leaving one (0x4847a0) go the same way each time. A cached cell with
+  nothing cleared keeps its 3D and gets only its actors' mobiles again. [settled; Play 2026-12-28]
 - A jump of more than one cell (teleport, console, travel) makes 0x485680 call 0x484f60, which reloads all nine and the
   ring list. [settled; r44_cells §1.1]
 
@@ -215,11 +219,17 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md), [r58_open](ar
 - A cell that is left keeps its references and their script variables; their scripts stop, and go on when the cell is
   loaded again. [settled for the stop, open (M) for the rest; r67_teleports §4]
 - Looping sounds are stopped at a change of cell (0x48c720 with its loops-only switch); a script starts its own again.
-  [settled; r67_teleports §4]
+  [settled; r67_teleports §4] Only a change to another room (0x489050) and any arrival outside through a door, a teleport
+  or travel (`cellChangeToExterior` 0x4897e0) do that, however near; a walk into the next square does not. The player's own
+  sounds stay. A cell that leaves the 3x3 or a room left (0x483410, 0x489050, 0x484d80) stops every sound of its
+  references and actors, cached or not. [settled; Play 2026-12-28]
+- An NPC or creature that walks over a border outdoors changes cell in the same frame: `MACT::updateScenegraph` 0x523da0
+  compares its position's square with the one it had, and `attachSceneNodeToCell` 0x55ff20 takes it out of its cell's list
+  and puts it in the other's (`Cell::addReference` 0x4dc0a0), persistent or not, marked as a moved reference. Into a cell
+  not in memory, it loses its 3D. [settled; Play 2026-12-28]
   - App (2026-12-24): the scripts run only for the scene's cells (`73_wg_scripts.js` `scriptCells`, `runsNow`), and a
     reference is counted in the cell it is in now (`cellNow`: Position and PositionCell as 10.4 of script_runtime.md, an NPC
-    or creature outdoors by its square, a guess). The loops stop on a change that keeps no loaded cell (a guess for the
-    shift: `TODO.md`).
+    or creature outdoors by its square). The loops stop on a jump or a change that keeps no loaded cell (`cellsChanged`).
 
 Sources: [r67_teleports](archive/r67_teleports.md)
 
@@ -420,16 +430,32 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
 - Flags 0x400 and 0x800 hold the turn for a frame and put 0x100 or 0x200 back. [settled; r52_misc §14]
 - Someone colliding with a moving door jams it (`VsMovingActivators` 0x551af0): an opening door when the one hit is on
   the side its leaf opens to, a closing door when on the other side. It goes back by one frame's turn, its sounds stop,
-  and the next frame it tries again the same way, so it waits for them. [settled; r67_teleports §3] That this collision
-  is what sets 0x400/0x800 is likely but not read. [open (M); r52_misc §14, r67_teleports §3]
-- Someone other than the player whom a moving leaf touches turns and steps out of its way for about half a second.
-  [settled for the call, open (M) for the direction; r67_teleports §3]
+  and the next frame it tries again the same way, so it waits for them. [settled; r67_teleports §3] This collision is what
+  sets 0x400 (jammed opening) and 0x800 (jammed closing) and takes 0x100 or 0x200 off. The side is that of the plane of
+  the leaf as it stands now, through the hinge (`collideVsReferenceBBox` 0x551df0). [settled; Play 2026-12-28]
+- An actor other than the player that touches an opening (or jammed opening) door from the side it opens to turns at once
+  and runs (movement flags 0x201) for half a second (+0xc4 = 0.5, set again at each touch): straight away from the shut
+  leaf, square to it, whatever the leaf's angle now. It is any actor, wandering or not (0x551030-0x55111d). A closing
+  door only jams: nobody steps aside. A wander keeps running while the timer lasts (0x533f10). [settled; Play 2026-12-28]
+- The body that touches is the actor's collision box, `MACT::setupCollision` 0x52b9d0: its skeleton's "Bounding Box"
+  extents (animation_and_nif 13), the race's weight and height taken out again, so every NPC has the same.
+  [settled; Play 2026-12-28] For base_anim about 29 half wide and 133 tall. [open (M, OpenMW's default actor size); Play 2026-12-28]
 
 ### 8.3 Actors opening doors by walking into them (`WalkingVsActivator` 0x550df0)
-- Walking into a door that is not a load door opens it, for NPCs and two-legged creatures, when in a fight or with a
-  package that follows or walks a path (not wandering, not done). A door with a lock record (level, key or trap) is
-  opened only when it is locked and they carry its key; an unlocked one with such a record they leave. It is a normal
-  activation, so one that bumps into an open door shuts it; a door already opening is left. [settled; r67_teleports §3]
+- Walking into a door that is not a load door activates it through `Reference::activate` 0x4e9610, so a scripted one gets
+  OnActivate and moves only by its script. Who: an NPC, a creature with the Biped flag (0x1) or the Weapon and Shield flag
+  (0x4), when in a fight (bit 16), in AI mode 5 or 6, in a lasting state (+0xc0 not 0: after a fight), or with a package
+  not done that is no wander and either follows or has set its "walks a path" byte (+4; a Travel sets it for a straight
+  walk too). [settled; Play 2026-12-28]
+- A door with a lock record is opened only when it is locked and they carry its key; an unlocked one with such a record
+  they leave. The activation takes the lock off for good and, the key just used, the trap too ("Disarm Trap"), without it
+  going off. Only an NPC's key counts there: a creature with the key only rattles the door ("LockedDoor").
+  [settled; Play 2026-12-28]
+- One already opening (or jammed opening) is left. An open one is shut, and one closing is opened again, so an actor still
+  against it turns it back at the next touch. On the side the door opens to, the one who opened it steps back (flags
+  0x102). There is no wait: it walks on, and the opening leaf then sends it aside (8.2). [settled; Play 2026-12-28] How
+  long it steps back is not read. [open (M); Play 2026-12-28]
+- App: Play's walker stands while the leaf turns, and an open door it shuts closes fully (`95_wg_play.js` `npcDoor`).
 
 ### 8.4 Lock values (plugins)
 - FLTV <= 0 means unlocked, with the level as the absolute value; > 0 locked. A KNAM key that is found locks the door

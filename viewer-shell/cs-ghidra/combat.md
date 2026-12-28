@@ -69,7 +69,8 @@ Set.exe. Open questions are gathered in OPEN.md.
 ### 1.3 Code Patch
 - Functions in the combat and ranged path that the Code Patch changed (all read in the original): 0x5584c0 (49 bytes),
   0x538f00, 0x572970 (3), 0x5590e0 (1), 0x5568f0 (1), 0x556f40 (15), 0x556660 (14), 0x5411c0 (2),
-  0x54a120 / 0x54a180 / 0x54a670, 0x52c770 / 0x52cb70 (2). [settled; r39_ranged §"intro"]
+  0x54a120 / 0x54a180 / 0x54a670, 0x52c770 / 0x52cb70 (2), and `applyAR` 0x54d820 (72). Which fix changes which is
+  certain: [code_patch.md](code_patch.md) 5.2, 5.3 and 10. [settled; r39_ranged §"intro", Play 2026-12-28]
 - The Code Patch uses fDamageStrengthBase / fDamageStrengthMult in combat (unpatched: tooltip only), drops the
   constant-enchantment removal at the end of combat, and its fix 40 gives fists a Strength factor (section 7.2).
   [settled; r38 §3, r39_settle §8, r48_combat_stats §1]
@@ -196,6 +197,8 @@ Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_sett
   height, other modes full heights; also limited by the view distance (renderer far value at DAT_007c6cdc+0x4c).
   Blocked, and the mode is not 6 or 7: the blocked flag is cleared, the actor goes to the search / path routine
   0x52fa00 and does not attack or cast that tick. [settled; r39_ranged §1, r39_spells §1.5]
+- An unarmed actor with a spell chosen (+0x378) reaches 1.0, not fHandToHandReach (0x5584f5). [settled; Play
+  2026-12-28]
 - Reach (0x5584c0, in-reach test 0x554e50): the weapon's reach (at least 1) x fCombatDistance (1204, 128); bare hands
   fHandToHandReach (1115, exe 0.7) x 128; for a reach under 128 the value is multiplied by 128. In reach: both alive and
   active, the height difference under the reach, and the 3D distance less half of each body (0x53add0) under it.
@@ -373,8 +376,7 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
 
 ### 7.5 Armor (0x54d820, actor vfunc 0xe0; total rating 0x54d3b0, vfunc 0xe4; one piece 0x4a1120)
 - Called from 0x5568f0 with the damage d after resist and silver, the swing strength (only for the hit sound's volume)
-  and a third word that is the attacker pointer read as a byte "wear" flag (wear is on whenever its low byte is
-  non-zero; low). The knockdown test uses the pre-armor d. r40_combat §1.5 placed armor before the resist step on r38's
+  and a third word, the "wear" flag (below). The knockdown test uses the pre-armor d. r40_combat §1.5 placed armor before the resist step on r38's
   word, without a re-read. [settled; r39_wear §1.3, r39_ranged §4]
 - If no piece is worn in any of the 11 slots, d is returned unchanged: no 0.25 floor, no minimum of 1, no Unarmored or
   Shield-effect protection, no wear. [open (M-H); r39_wear §1.3 (contradicts r10 / r38 "empty slot = Unarmored" only for
@@ -396,8 +398,13 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
   helmet, 80-89 boots, 90-94 left gauntlet (else left bracer), 95-99 right gauntlet (else right bracer). It takes the
   wear (11.2), gives the Armor skill experience and the hit sound class; an empty slot takes no wear (the player gets
   Unarmored experience). [corrected; r39_wear §1.3 over r38 §3 ("cuirass 30%, the rest 10%, gauntlets 5% each")]
-- Creatures as victims: the stub 0x558660 returns max(d, 1): no armor, no wear (not re-read since). [settled; r38 §3,
-  r39_wear §1.3]
+- Creatures as victims: 0x558660 returns max(d, 1): no armor, no wear; their rating getter 0x52e2c0 answers 0, so a
+  Shield effect does nothing for a creature (the Code Patch's fix 75 changes both). [settled; r38 §3, r39_wear §1.3,
+  Play 2026-12-28]
+- The wear flag (the third word, 0x556a5f / 0x556a66): 0 when the blow has neither a weapon nor a projectile, else 1. So
+  claws, and fists on a downed actor, take nothing off the struck piece's condition; the hit slot is still rolled, for
+  the sound and the player's armor skill. The word is no attacker pointer, as was read before. [corrected; Play
+  2026-12-28 over r39_wear §1.3]
 
 ### 7.6 Difficulty (`applyHealthDamage` 0x557cf0)
 - Arguments (damage, isPlayerAttack, scaleWithDifficulty, doNotChangeHealth). With d the world controller's difficulty

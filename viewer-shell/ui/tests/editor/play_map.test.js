@@ -33,9 +33,10 @@ module.exports = async (t) => {
   { const t0 = P.tiles.get('0,0'); t0.mask.fill(0);
     t.ok(!P.shown(7000, 7000) && P.toggleFog() === true && t0.mask.every(x => x === 255) && P.shown(7000, 7000), 'ToggleFogOfWar shows the whole square');
     t.ok(P.toggleFog() === false && !P.noFog, 'and back');
-    t0.mask.fill(0); P.fillAll();
-    t.ok(t0.mask.every(x => x === 255) && P.save().all === true, 'FillMap: the outside explored, and kept with the map');
-    P.put({ all: false }); t.ok(!P.allSeen, 'a map kept without it has the fog again'); }
+    t0.mask.fill(0); const named = [...w.GameData.grid.values()].filter(c => c.name).length, was = new Set(P.marked);
+    t.ok(P.markAll() === named && [...w.GameData.grid].every(([k, c]) => !c.name || P.marked.has(k)) && t0.mask.every(x => x === 0), 'FillMap marks every named place on the world map and uncovers no ground: ' + named);
+    P.marked = was;
+    P.put({ all: true }); t.ok(P.allSeen, 'a map kept by the older FillMap still shows whole'); P.put({ all: false }); t0.mask.fill(255); }
 
   // ---- the window: a door under the pointer, the world's names
   P.mode = 'local';
@@ -72,9 +73,7 @@ module.exports = async (t) => {
   t.ok(mk && near(mk.v, 10) && near(mk.u, 0), 'the mark in its room, at its place on the turned map: ' + J(mk));
   w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.markAt() === null, 'not in another room');
   w.WgPlay.session.mark.cell = ''; t.ok(P.markAt() === null, 'an outside mark is not on a room\'s map');
-  t.ok(J(P.worldMarkAt()) === J([10 / 8192, 0]), 'an outside mark on the world map, in cells: ' + J(P.worldMarkAt()));
-  w.WgPlay.session.mark.cell = 'A Shack'; t.ok(near(P.worldMarkAt()[0] * 8192, 9000), 'in this room: where its door out leads');
-  w.WgPlay.session.mark.cell = 'Elsewhere'; t.ok(P.worldMarkAt() === null, 'another room\'s: not shown');
+  t.ok(!P.worldMarkAt, 'the world map shows no mark, as the game\'s (0x5eb8c0)');
   delete w.WgPlay;
   P.explore(...P.uv([100, 200]));
 

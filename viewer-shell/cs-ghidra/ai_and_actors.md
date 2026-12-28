@@ -70,7 +70,11 @@ Sources: [r39_settle](archive/r39_settle.md), [r40_combat](archive/r40_combat.md
 ### 3.1 Where a wanderer walks
 - `AIPackageWander`: start 0x533750, destination choice 0x533d00, walk 0x5333b0; `UpdateWanderTick` / `AIPackageWander::updateMovement` 0x533f10 runs every AI tick of a wander package with no pending waypoint. Only a wander with a distance walks. [settled; r58_open §10, r44_anim §2, r47_mwse_ida §2]
 - With a path grid (humanlike walkers): if the actor is nearer its start than the distance, it picks a random node of the whole cell's grid (rand % node count), with no test of range or height; otherwise it goes back to its start. It walks the grid's path to that node, and the walk stops as soon as it is the distance or more from its start (height left out for a flyer), unless it is on its way home. So it drifts to the edge of its circle, stops, idles, goes home, and leaves again. [corrected; r58_open §10 over r8 (pathgrid node choice unsure)]
-- Six path failures in a row drop the grid; from then on it wanders as without one. [settled; r58_open §10]
+- Path failures: choosing a point and finding no path to it (`findPath` 0x545100: no grid node near the start or the point,
+  the point outside the cell, or the two not joined) is one, a path found sets the count to 0, and the seventh in a row
+  (the count above 5 before it is raised) deletes the planner; from then on it wanders as without a grid. A walk given up
+  against something is no failure. After a failure there is no walk: the next tick rolls an idle and picks again
+  (`selectNextWanderPoint` 0x533d00). [corrected; Play 2026-12-28 over r58_open §10 ("six")]
 - With no grid: start plus an offset of 128 + rand % (distance - 128) on x and on y, with one of four sign pairs at 25% each. At the distance or more from its start: home. [settled; r58_open §10]
 - The unpatched game crashes on a path grid with no nodes in the random node pick (wander at 0x5339d8, flee at 0x549e76); MWSE patches both. [open (M, from the MWSE patch); r47_review]
 - App (as of r58): `77_wg_ai.js` `wanderPoint` keeps only nodes inside the range and within 512 in height, and without a grid takes a random spot in the circle: differs. [settled; r58_open §10]

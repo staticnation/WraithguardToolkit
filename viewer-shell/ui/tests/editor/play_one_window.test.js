@@ -23,12 +23,14 @@ module.exports = async (t) => {
     const reopen = () => { M.open = true; later = 0; };
 
     reopen(); key('Escape');
-    t.ok(!M.open && later === 0, 'with nothing over it, Esc shuts Menu Mode and no later listener sees that Esc');
+    t.ok(M.open && later === 1, 'Esc does not shut Menu Mode: it is left for the main menu (0x597f20)');
 
     reopen(); M._dlg.push({ name: 'MenuContents', el: w.document.createElement('div') });
     key('Escape'); t.ok(M.open && later === 1, 'with a container over Menu Mode, Esc leaves Menu Mode open');
-    key('Tab'); t.ok(M.open, 'and the menu key does not shut it from under the container');
-    M._dlg.length = 0;
+    M._cont = { share: true, C: { items: new Map() } };
+    key('Tab'); t.ok(M.open && M._dlg.length === 1, 'the menu key shuts nothing over a companion\'s things');
+    M._cont = { C: { items: new Map() } };
+    key('Tab'); t.ok(!M.open && !M._dlg.length, 'over a container it shuts the container and Menu Mode');
 
     reopen(); w.WgVideo = { _cur: {} };
     key('Escape'); t.ok(M.open && later === 1, 'during a video, Esc is the video\'s alone');
@@ -38,7 +40,7 @@ module.exports = async (t) => {
     reopen(); w.WgPlayLua = { virtual: ['Journal'], running: () => true };
     key('Escape'); t.ok(M.open && later === 1, 'a Lua mod\'s own window is over Menu Mode: its Esc comes first, Menu Mode stays');
     w.WgPlayLua.virtual = [];
-    key('Escape'); t.ok(!M.open, 'the next Esc shuts Menu Mode');
+    key('Escape'); t.ok(M.open && later === 2, 'and with it gone the next Esc is the main menu\'s');
 
     // A book read from the inventory: its own listener (added before the menus') takes Esc first.
     reopen(); const book = e => { if (e.code === 'Escape') e.preventDefault(); };
@@ -49,7 +51,7 @@ module.exports = async (t) => {
     M.end();
   }
 
-  // ---- the dialogue waits for Play's windows
+  // ---- the dialogue waits for a video or a load screen, and opens over a menu (0x529260)
   {
     const dom = new JSDOM('<!doctype html><body><div id="vpwrap"></div></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://wg.test/' });
     const w = dom.window;
@@ -59,32 +61,35 @@ module.exports = async (t) => {
     w.eval(src('95_wg_play_look.js')); w.eval(src('95_wg_play_talk.js'));
     const T = w.WgTalk;
     clearInterval(T._tick);
-    let held = true; const asked = [];
+    let held = false; const asked = [];
     w.WgPlay = { on: true, session: { started: true }, loadingScreen: () => false };
-    w.WgMenus = { holds: () => held };
+    let menus = true; w.WgMenus = { holds: () => menus };
+    w.WgVideo = { covers: () => held };
     T.speakerOf = (x) => { asked.push(x.id); return null; };   // stops talkTo after its guards
     const wait = ms => new Promise(r => setTimeout(r, ms));
 
-    t.ok(T.held(), 'Menu Mode up: the dialogue would open under it');
+    t.ok(!T.held(), 'Menu Mode up: a forced dialogue does not wait for it');
+    await T.talkTo({ key: 'm1', id: 'merchant' }, {});
+    t.ok(asked.join() === 'merchant' && !T._later, 'it goes on over the windows'); asked.length = 0;
+    held = true; t.ok(T.held(), 'a video holds it back');
     const ok = await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
-    t.ok(ok === false && asked.length === 0 && T._later && T._later.t.id === 'fargoth', 'a ForceGreeting under Menu Mode waits');
+    t.ok(ok === false && asked.length === 0 && T._later && T._later.t.id === 'fargoth', 'a ForceGreeting under a video waits');
     await T.talkTo({ key: 'g1', id: 'guard1' }, { arrest: true });
     t.ok(T._later.t.id === 'guard1' && T._later.opt.arrest, 'the newest one is kept');
     await wait(300);
-    t.ok(asked.length === 0, 'still waiting while the windows are up');
+    t.ok(asked.length === 0, 'still waiting while it plays');
     held = false; await wait(300);
-    t.ok(asked.join() === 'guard1' && !T._later, 'the windows shut: the greeting is tried: ' + asked.join());
+    t.ok(asked.join() === 'guard1' && !T._later, 'the video over: the greeting is tried: ' + asked.join());
 
-    held = true; w.WgMenus.holds = () => held;
+    held = true;
     await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
     T.close(true);
     held = false; await wait(300);
     t.ok(asked.join() === 'guard1' && !T._later, 'leaving Play drops a waiting greeting');
 
-    w.WgVideo = { covers: () => true };
-    t.ok(T.held(), 'a video too holds the dialogue back');
-    w.WgVideo.covers = () => false;
-    held = false; await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
+    w.WgPlay.loadingScreen = () => true;
+    t.ok(T.held(), 'a load screen too holds the dialogue back');
+    w.WgPlay.loadingScreen = () => false; menus = false; await T.talkTo({ key: 'f1', id: 'fargoth' }, {});
     t.ok(asked.join() === 'guard1,fargoth', 'with nothing up it goes on at once');
   }
 };

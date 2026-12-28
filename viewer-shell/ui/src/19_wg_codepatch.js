@@ -8,21 +8,25 @@
 
    `on(n)` is how the behavior asks; `note(n, unpatched)` is the line a script note ends with,
    so a warning says which game it describes and where to change it. The fix numbers are the
-   Code Patch's own (its feature list), and what each switch changes is in cs-ghidra/r40.md. */
+   Code Patch's own (its feature list); which functions each fix changes, and what the unpatched game does there, is in
+   cs-ghidra/code_patch.md (read from one exe per fix). */
 const WgCodePatch={
   /* [fix, viewport key, label, what it changes]. Only fixes whose behavior the Preview
      actually models are here; a switch that changed nothing would mislead. */
   FIXES:[
     [20,  'mcp_magnitude',  'Spell magnitude', 'A variable magnitude reaches its top value as often as any other (unpatched: the top value needs one draw in 32768).'],
     [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],
+    [25,  'mcp_blind',      'Blind', 'A blinded player hits worse by the magnitude (unpatched: better by it; everyone else hits worse in both).'],
+    [33,  'mcp_training',   'Training price and stats', 'Training goes by your skill without what is fortified or drained on it, and a trainer no better than you refuses (unpatched: by the skill as it stands, and an equal trainer still teaches).'],
     [40,  'mcp_fist_str',   'Strength-based hand to hand', 'Hand to hand damage is scaled by Strength / 40 (unpatched: the skill alone).'],
     [73,  'mcp_race_speed', 'Racial variation in speed', 'An NPC\'s walk and run speed no longer carry its race\'s weight (unpatched: a heavier race covers more ground).'],
     [95,  'mcp_stopsound',  'Voiceover script functions', 'StopSound stops only the sound named (unpatched: every sound and voice on the object).'],
-    [96,  'mcp_reach',      'Weapon reach issues', 'A weapon\'s reach under 1 counts as it is (unpatched: as 1).'],
+    [96,  'mcp_reach',      'Weapon reach issues', 'A weapon\'s reach under 1 counts as it is, and bare hands always have their own reach (unpatched: under 1 counts as 1, and so do your bare hands while a spell is chosen).'],
     [119, 'mcp_crea_voice', 'Creature voiceover', 'Creatures say Attack voice lines made for them as they enter a fight and swing (unpatched: only NPCs do).'],
     [132, 'mcp_playgroup',  'Improved animation support', 'PlayGroup and LoopGroup play on the whole body (unpatched: an NPC\'s lower body only).'],
     [134, 'mcp_npc_minor',  'NPC minor behavior fixes', 'A fleeing actor stands once fFleeDistance from its foe, whatever the foe fights with, and an AIActivate package ends once it has activated (unpatched: it stands just out of the foe\'s melee reach and never from a bow or a spell, and AIActivate never ends).'],
     [143, 'mcp_getangle',   'Get/SetAngle enhancement', 'GetAngle on an actor reads the way it faces now (unpatched: its placed rotation).'],
+    [155, 'mcp_sneak_boots','Sneaking boots penalty', 'Armored boots weigh on your sneaking (unpatched: only shoes do).'],
     [164, 'mcp_global_var', 'Reading vars from a global script', 'id.var on a running global script reads that script\'s local (unpatched: the reading script\'s own local in its place).'],
     [190, 'mcp_const_ench', 'Constant effects after combat', 'An NPC\'s worn constant-effect enchantments stay on once its first fight starts (unpatched: they come off as each fight ends).'],
     [175, 'mcp_moveworld',  'MoveWorld Z fix', 'MoveWorld Z moves its speed per second (unpatched: speed plus the frame time, every frame).'],

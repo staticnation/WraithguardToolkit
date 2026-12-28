@@ -462,17 +462,17 @@ pub fn bolt_speed(fx: &[i32], mgef: &HashMap<i32, Bolt>) -> f32 {
     if avg > 0.0 { avg } else { 1.0 }
 }
 
-/// MGEF: INDX (the effect's id), MEDT (school, base cost, flags, red, green, blue, speed, size, size cap; 36 bytes) and
+/// MGEF: INDX (the effect's id), MEDT (school, base cost, flags, red, green, blue, size, speed, size cap; 36 bytes, which the game reads whole) and
 /// BVFX (the static the bolt is).
 fn collect_mgef(raw: &mut NpcRaw, body: &[u8]) {
     let (mut index, mut bolt) = (None, Bolt { speed: 1.0, rgb: [255, 255, 255], model: String::new(), ..Default::default() });
     for s in Subs::new(body) {
         match &s.tag {
             b"INDX" if s.data.len() >= 4 => index = Some(i32le(s.data, 0)),
-            b"MEDT" if s.data.len() >= 28 => {
+            b"MEDT" if s.data.len() >= 32 => {
                 let c = |at| i32le(s.data, at).clamp(0, 255) as u8;
                 bolt.rgb = [c(12), c(16), c(20)];
-                bolt.speed = f32le(s.data, 24);
+                bolt.speed = f32le(s.data, 28);
                 bolt.school = i32le(s.data, 0);
                 bolt.base_cost = f32le(s.data, 4);
                 bolt.flags = i32le(s.data, 8);
@@ -1539,8 +1539,9 @@ mod tests {
         assert_eq!(raw.tables.spell_target["fireball"], Some(14), "Self first, Target second: the Target one");
         let medt = |r: i32, g: i32, b: i32, speed: f32| {
             let mut d: Vec<u8> = [0, 0, 0, r, g, b].iter().flat_map(|v: &i32| v.to_le_bytes()).collect();
+            d.extend(9f32.to_le_bytes()); // its size, which is not its speed
             d.extend(speed.to_le_bytes());
-            d.extend([0u8; 8]);
+            d.extend([0u8; 4]);
             d
         };
         collect(&mut raw, *b"MGEF", &rec(&[(b"INDX", 14i32.to_le_bytes().to_vec()), (b"MEDT", medt(255, 100, 40, 1.5)), (b"BVFX", b"VFX_FireBolt\0".to_vec())]));

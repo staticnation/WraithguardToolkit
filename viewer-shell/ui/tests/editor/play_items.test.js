@@ -1,6 +1,6 @@
 /* Play's item use and pickpocketing (src/95_wg_play_items.js, PLAY_PLAN.md P3): a potion drunk from the pack as the NPCs
-   drink one, an ingredient eaten (its first effect; Play's guess, the game's routine unread), and the pickpocket window:
-   what the victim wears is not offered, each stack and the closing roll, caught is the Pickpocket crime with the victim,
+   drink one, an ingredient eaten (its first effect), and the pickpocket window:
+   what the victim wears is not offered, each stack and the closing roll, one knocked out robbed with no roll, caught is the Pickpocket crime with the victim,
    what is taken is stolen from the victim. Seeded rolls. */
 'use strict';
 const { page } = require('./harness');
@@ -57,15 +57,17 @@ module.exports = async (t) => {
   t.ok(I.eat('root', 99) === null && A.items.get('root') === 2 && !w.effects.length && !w.used.length, 'a roll over 65: no effect, and used up');
   const fx = I.eat('root', 26);
   // y = 26 / 65 x 0.25 x 65 = 6.5: 6 seconds; magnitude floor(0.05 x 6.5 / (0.1 x 1)) = 3
-  t.ok(J(fx) === '[75,-1,0,0,6,3,3,-1]' && A.items.get('root') === 1, 'its first effect on the eater: ' + J(fx));
+  t.ok(J(fx) === '[75,-1,0,1,6,3,3,-1]' && A.items.get('root') === 1, 'its first effect on the eater: ' + J(fx));
   t.ok(J(w.effects[0]) === J([[fx], 'ingredient:root']) && J(w.used) === '[[16,1]]', 'as an alchemy source; Alchemy practised');
   A.items.set('ash', 1);
-  t.ok(J(I.eat('ash', 26)) === '[2,-1,0,0,1,6,6,-1]', 'an effect with no duration: 1 second, magnitude floor(6.5 / 1)');
+  t.ok(J(I.eat('ash', 26)) === '[2,-1,0,1,1,6,6,-1]', 'an effect with no duration: 1 second, magnitude floor(6.5 / 1)');
   t.ok(!A.items.has('ash') && I.eat('ash', 0) === null, 'none left: nothing to eat');
+  A.items.set('bark', 1); M.D.items.bark = { t: 'INGR', id: 'bark', n: 'Bark', w: 1, v: 1, ingr: [[-1, 75, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]] };
+  t.ok(I.eat('bark', 0) === null && A.items.get('bark') === 1, 'no first effect: nothing happens');
 
   // ---- the pickpocket roll: thief and victim (Agility 50, Luck 50, Sneak 50) each 65 before the value
   t.ok(I.caught(S.actorOf({ key: 'v0', id: 'fargoth' }), 0, 65) === false && I.caught(S.actorOf({ key: 'v0', id: 'fargoth' }), 0, 66) === true, 'no value: t = 130 - 65 = 65');
-  // value 100: the victim's term + 10 x 0.3 x 100 = 365, t = -235, under Sneak / iPickMinChance = 10
+  // value 100: the victim's term + 10 x 0.5 x 100 = 565, t = -435, under Sneak / iPickMinChance = 10
   t.ok(I.caught(S.actorOf({ key: 'v0', id: 'fargoth' }), 100, 10) === false && I.caught(S.actorOf({ key: 'v0', id: 'fargoth' }), 100, 11) === true, 'a dear stack: caught over 10');
 
   // ---- the window: only while sneaking, only a living NPC
@@ -81,13 +83,14 @@ module.exports = async (t) => {
   t.ok(M.open_(o) === true, 'sneaking: the Activate is taken');
   await new Promise(r => setTimeout(r, 0));
   t.ok(M._cont && M._cont.pick && d.querySelector('[data-el="MenuContents"]'), 'the Contents window, as a pickpocket');
-  t.ok(!d.querySelector('[data-el="MenuContents_takeallbutton"]'), 'no Take All');
+  t.ok(!!d.querySelector('[data-el="MenuContents_takeallbutton"]'), 'Take All is there');
+  t.ok(M.move('potion', 1, false) === false && A.items.get('potion') === 1, 'nothing goes into its pockets');
   t.ok(!d.querySelector('[data-el="MenuContents_Thing"][data-id="ring"][data-take="1"]') && d.querySelector('[data-el="MenuContents_Thing"][data-id="dagger"][data-take="1"]'), 'what the victim wears is not offered');
   w.rolls.push(0);
   d.querySelector('[data-el="MenuContents_Thing"][data-id="dagger"][data-take="1"]').click();
   t.ok(A.items.get('dagger') === 1 && !V.items.has('dagger') && J(w.marks) === '[["dagger","n:fargoth"]]' && J(w.used.slice(-1)) === '[[19,1]]', 'taken unseen: stolen from the victim, Sneak practised');
-  w.rolls.push(99);
-  d.querySelector('[data-el="MenuContents_Thing"][data-id="gold_001"][data-take="1"]').click();
+  w.rolls.push(99, 0);   // caught, then the closing roll
+  d.querySelector('[data-el="MenuContents_Thing"][data-id="gold_001"][data-take="1"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, shiftKey: true }));   // all of it, not asked
   t.ok(V.items.get('gold_001') === 20 && !M._cont && !d.querySelector('[data-el="MenuContents"]'), 'caught: nothing taken, the window shut');
   t.ok(J(S.crimes) === '[["Pickpocket","f1",true]]', 'the Pickpocket crime, the victim its witness: ' + J(S.crimes));
 
@@ -99,5 +102,28 @@ module.exports = async (t) => {
   await I.pickpocket(o);
   w.rolls.push(99); M.closeContainer();
   t.ok(J(S.crimes) === '[["Pickpocket","f1",true]]', 'caught as the window closes');
-  w.App.R._sneaking = false;
+
+  // ---- caught at a stack and again as the window shuts: two crimes
+  S.crimes.length = 0;
+  await I.pickpocket(o);
+  w.rolls.push(99, 99); M.move('gold_001', 1, true);
+  t.ok(S.crimes.length === 2 && !M._cont, 'the closing roll is its own crime');
+
+  // ---- Take All goes on after it is caught; two of the clothing worn: one is offered
+  V.items = new w.Map([['ring', 2], ['dagger', 1]]); S.crimes.length = 0;
+  await I.pickpocket(o);
+  t.ok(d.querySelector('[data-el="MenuContents_Thing"][data-id="ring"][data-take="1"]'), 'the second ring is offered');
+  w.rolls.push(99, 0, 0);
+  d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
+  t.ok(V.items.get('ring') === 2 && !V.items.has('dagger') && S.crimes.length === 1 && !M._cont, 'caught at the ring, the dagger taken: ' + J(S.crimes));
+
+  // ---- knocked out: no sneaking needed, no roll and no practice, a theft as it closes, and the closing roll
+  w.App.R._sneaking = false; V.out = true; V.combat = { key: 'x' }; w.used.length = 0; S.crimes.length = 0;
+  t.ok(!!I.canPick(o), 'one knocked out by another');
+  V.enemies = [{ player: true }]; t.ok(!I.canPick(o), 'not the player\'s own enemy'); V.enemies = [];
+  V.items.set('dagger', 1);
+  await I.pickpocket(o);
+  t.ok(M.move('dagger', 1, true) === true && !w.used.length, 'taken with no roll');
+  w.rolls.push(0); M.closeContainer();
+  t.ok(J(S.crimes.map(c => c[0])) === '["Theft"]', 'a theft as it closes: ' + J(S.crimes));
 };

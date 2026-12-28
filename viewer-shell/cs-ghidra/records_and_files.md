@@ -599,7 +599,7 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
 
 ### 6.5 Blocked (UNAM, flag 0x2000)
 - The CS writes UNAM (1 byte, 0) for form flag 0x2000; the game does not read UNAM at all, so "blocked" is a CS setting
-  only. The game's MNAM sets 0x2000 (likely a save marker; plugins do not carry MNAM on references).
+  only. The game's MNAM sets 0x2000 (the "emptied" flag, section 11; plugins do not carry MNAM on references).
   [corrected; r44_cells §2.1 over r13 §1 (which named the game's 0x4eecc0 a clear of the "UNAM blocked flag")]
 - On reuse of a reference the CS clears only 0x800 (it does not call FUN_00547880 on that path), so a CS load keeps an
   earlier UNAM; the game clears 0x2000 too. [settled; r13 §1, r44_cells §2.2]
@@ -958,9 +958,91 @@ Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md), [r2_load_prefs](
 - Save-load mode is the data handler flag +0xb375: the cell loader then reads every reference past NAM0, refuses an
   interior/exterior swap, and a key (KNAM) does not force a lock on. CELL bodies in saves can carry NAM8. The save
   loaders 0x4de0a0 and 0x4e0ab0 are near-copies of the reference loader path. [settled; r44_cells §1.2, §2.1, r4 §Morrowind.exe]
-- MNAM (flag 0x2000) is most likely a save-game marker. [open (M); r44_cells §2.1]
+- MNAM (1 byte, flag 0x2000) is a container's or body's "emptied" flag (the game's own name for the setter 0x4eecc0; worked out as
+  its window closes, 0x4a4460, and dropped by the respawn, 0x4c3b00), not a mark of a save. [settled; Play 2026-12-28; corrects r44_cells §2.1]
 - ZNAM in a save sets the disabled flag the same way as in a plugin. [settled; r65_leveled_spawns §7]
 - The save-load code FUN_00567040 finds interior cells by name with `_stricmp`. [settled; r4 §Phase 2c]
+
+### 11.1 What the game writes, and in what order (`saveGame2` 0x4bbc30, called by `saveGame` 0x4c4250)
+All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowind.exe and held against three real saves.
+- Order: TES3; GLOB (every global); then what is changed or made: CLAS, FACT, SCPT, REGN, SPEL; the changed base records
+  (NPC_, CREA, CONT, BOOK, ...), with every live clone among them (NPCC, CREC, CNTC); CELL; the player's REFR; DIAL with its
+  INFOs (journal topics first); QUES; JOUR; KLST; FMAP; PROJ; PCDT; STLN; GAME; SPLM; VFXM.
+- Header (`writeSaveHeader` 0x4b54a0): HEDR (file type 32, the description is the name the load menu lists), MAST + DATA (the
+  file's size, low dword first), GMDT (124: health now, health most, GameHour, Day, Month, Year, the cell's name in 64,
+  DaysPassed, the player's name in 32), SCRD (20) and SCRS (the picture; both may be missing, 0x4b4940 and 0x4b4c00).
+- A master that is missing or of another size brings a warning with a choice, not a refusal (0x4c4530, 0x4b5ae0, 0x4b6040).
+
+### 11.2 How a save is loaded (`loadSaveGameCommonCode` 0x4c54c0, records through 0x4bd670)
+- One pass in file order. An unknown record or one that fails is logged and skipped, and the load goes on with a message at
+  the end; a missing record leaves what the load order gives. No QUES: the journal starts empty.
+- What the order must keep:
+  - NPCC of the player before its REFR: the REFR's NAME is looked up among the objects (0x4de380), and DATA then asks that
+    object whether it is a clone with no check for none, so a player's reference with no object crashes.
+  - In the REFR, NAME before ACDT before CHRD: ACDT makes the player's actor. The FRMR is read and not used.
+  - The REFR before PCDT: with no actor yet the whole of PCDT is skipped, with no word.
+- GAME (GMDT, 96: the cell's name in 64, grid x, grid y, the weather now, the next one or -1, the change's percent in a byte
+  at +80, the hour of the next change at +84, the midnights before it at +88, the red moon at +92). The name is compared with
+  every cell's own (0x4e2590: a room's or square's name, else its region's name, else `sDefaultCellname`); when the one found
+  is outside, the square is then found by the grid. Not found: the player is put at the nearest Divine Intervention marker to
+  0, 0, 0, its position lost.
+- A CELL of a room must be one the load order has (0x4bd670 refuses it otherwise), and its DATA flags replace the cell's
+  (a bare 0x1 would take away its water and let the player sleep there). An outside square with no record is made.
+
+### 11.3 The player's records
+- NPC_ `player`: a plugin's record, which takes the place of the load order's whole (so head, hair, race and class must be in
+  it). FLAG 0x8 (a base record) and 0x1 female; auto-calculate is dropped for the player (0x4d6350). A race or class with no
+  record becomes the first of the load order (0x4d7060). A class made in the game is a CLAS with the id
+  `NEWCLASSID_CHARGEN`, always in the save.
+- NPCC `PlayerSaveGame`: NPDT (8) is disposition (a short), the reputation (a byte; the player's own), and the clone's number.
+  NPCO as in a plugin, each stack's own data after it. WIDX is a place in the inventory sorted by name, then by id, no case
+  (`game_inventorySort` 0x5dfc40, done before the save and again at the load), and the place of the item's data or -1 (the
+  game then gives the worn thing new data, 0x495110). A thing the load order has not is dropped with a message.
+- ACDT, 264 bytes (`MACT::save` 0x51ffc0, read by 0x5213c0; shorter is filled with 0, longer refused): velocity +0; flags
+  +12 (0x1 holding breath, 0x8 weapon drawn, 0x10 magic readied, 0x8000 werewolf, 0x200 as an actor at rest has it); breath
+  +16 (with 0x1 clear the value goes into the game's one step-down height, 64, so a 0 there makes every actor fall off
+  every slope); the target's first place +20; ammunition +32; why it fights +36 (-1 none); health +40, **fatigue +48,
+  magicka +56**, the magicka multiplier +64, weight +72, each now then most; the eight attributes +80; 28 ints +144: the 24
+  effect slots (combat.md), then fight, flee, hello, alarm (the player's 30, 30, 30, 0); barter gold +256; the hour of
+  death +260; an AI byte +262.
+- At the load the most magicka (intelligence x the multiplier), fatigue (four attributes) and weight are worked out again,
+  the shares kept (0x527bc0). Health under 1 is a dead player.
+- CHRD: 27 skills, now then base. ACSC, ACSL, STPR, ND3D and the rest may be missing.
+- The player's abilities and worn constant enchantments are in force only through SPLM: the load starts none of them
+  (0x52c9b0 and 0x52cf40 have no caller on this path).
+
+### 11.4 PCDT (`MACP::save` 0x566770, `MACP::load` 0x567040): every subrecord may be missing
+- DNAM a topic known, one each. MNAM the Mark's cell, before PNAM.
+- PNAM, 212: flags +0; the level's progress +4 (a byte); the experience in each skill +8 (27 floats, not a share); the skill
+  gains of each attribute +116 (8 bytes) and of each specialization +208 (3 bytes: combat, magic, stealth); telekinesis +124,
+  the vision change +128, the detect ranges +132 to +140; the Mark's place +144, facing +156 and square +160; the last
+  ammunition count +168; the look up and down as a 3 x 3 rotation +172 (all 0 leaves the camera no rotation).
+- Flags: 0x1 view switch off, 0x4 controls off, 0x10 / 0x20 / 0x40 sleeping, resting, waiting, 0x80 weapon and 0x100 magic
+  readied, 0x200 in jail, 0x400 the bounty suspended, 0x1000 jumping off, 0x2000 looking off, 0x4000 vanity off, 0x8000
+  fighting off, 0x10000 magic off, 0x20000 third person, 0x40000 teleporting off (+0xe0), 0x80000 levitation off (+0xe1),
+  0x100000 known as a werewolf. A new game and a load clear +0xe0 and +0xe1 first (0x40e8a0).
+- SNAM 30 places the player was at, NAM9 the last one used; CNAM the bounty (left out at 0); BNAM the birthsign; NAM0 to NAM3
+  the apparatus last used; ENAM the last outside square, LNAM the square the land is loaded round; KNAM ten quick keys of 40
+  (a kind: 1 a thing, 2 magic; the id at +1; the item's data at +36, -1 none); AADT, ANIS, RNAM and WERE as they apply.
+- FNAM, 44: rank, reputation and flags as ints (0x1 joined, 0x2 expelled), the id at +12 (0x4ad8c0, 0x4ad910). Written for
+  every faction with any of the three (0x4ad950).
+
+### 11.5 For the export's next step: the world's changes
+- CELL (0x4e1d10): NAME, DATA (the cell's own flags, x, y), WHGT for a room, NAM8, then each changed reference as in a plugin,
+  with no NAM0 count. For a room write the flags the load order gives it.
+- FRMR (`saveReference` 0x4e1400): the low 24 bits are the reference's number in its own plugin, the top byte the plugin's
+  place in the save's MAST list, from 1; 0 is a reference made in the game, numbered from 1 through the whole save. The
+  loader (0x4dcbb0) takes the place back to the load slot. (A save with eight-byte FRMRs comes from a patched game.)
+- A changed reference is written whole and the loader first clears what it had (attachments, the emptied and disabled
+  flags): NAME, what applies of ACTN, STPR, MNAM, XSCL, owner, charge, INTV and NAM9, the door's end, the lock (FLTV, a lock
+  that is open as a negative level), KNAM, TNAM, the actor's data (11.3), SCRI and locals, ZNAM when disabled, and DATA last.
+  Taken or deleted: DELE in the place of DATA.
+- An actor or container that has been live is a clone. Its own record (NPCC, CREC, CNTC: NAME the base id, NPDT or INDX the
+  clone's number, then its things) comes before the CELL, and the reference's NAME is the clone's id: the base id cut to 23
+  characters and the number as eight hex digits (0x494db0).
+- The dead: the reference's ACDT with health 0 and the hour of death, and ACSC (112 bytes) with the actor's state. ACSC is not
+  read field by field, so the dead wait for that; disabled, deleted, moved and locked references and containers do not.
+- KLST: KNAM and CNAM (a count) for each base id killed, then a 4-byte INTV.
 
 Sources: [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)
 

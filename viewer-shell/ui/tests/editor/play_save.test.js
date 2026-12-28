@@ -173,11 +173,19 @@ module.exports = async (t) => {
   t.ok(V.key(['quickSave'], e) && e.stopped, 'QuickSave\'s key is taken');
   await new Promise(r => setImmediate(r));
   t.ok(await V.get(V.QUICK), 'QuickSave writes the quicksave slot');
-  t.ok(say.includes('Game saved'), 'and says so');
+  t.ok(say.includes('Saving...') && (await V.get(V.QUICK)).meta.name === 'Quicksave', 'and says it is saving (sNotifyMessage4), under the game\'s name');
+  S.state.globals.get('chargenstate').v = 10;
+  t.ok(V.whyNot() === 'chargen', 'no save before character creation is over (CharGenState -1)');
+  S.state.globals.get('chargenstate').v = -1;
+  ctx.WgPlayOptions = { quickSaveRest: () => false };
+  t.ok(!(await V.restSave()) && !(await V.get(V.AUTO)), 'a rest writes no Autosave with Quick save off');
+  ctx.WgPlayOptions = { quickSaveRest: () => true };
+  t.ok(await V.restSave() && (await V.get(V.AUTO)).meta.name === 'Autosave', 'and one with it on');
+  await V.remove(V.AUTO); delete ctx.WgPlayOptions;
   calls.length = 0;
   t.ok(await V.quickLoad() && calls.some(c => c.startsWith('loadCell:')), 'QuickLoad loads it');
   await V.remove(V.QUICK); say.length = 0;
-  t.ok(!(await V.quickLoad()) && say.includes('There is no quicksave'), 'QuickLoad with no quicksave says so');
+  t.ok(!(await V.quickLoad()) && !say.length, 'QuickLoad with no quicksave does nothing, as the game');
 
   // ---- an import
   t.ok(V.importText('not json') === null && V.importText(J({ format: 'x' })) === null, 'an import that is not a save is refused');
@@ -205,6 +213,10 @@ module.exports = async (t) => {
   t.ok(J(asked) === J(['save', 'load']), 'Save and Load open the save and load lists');
   ox.WgPlaySave.whyNot = () => 'dead';
   t.ok(/dead/.test(O.mainOff('save')) && O.mainOff('load') === '', 'Save is off when the game may not save; Load stays on');
+  t.ok(O.hides('save') && O.hides('return') && O.hides('credits') && !O.hides('new'), 'the dead see no Save and no Return, and no game shows Credits');
+  ox.WgPlaySave.whyNot = () => ''; ox.WgMenus.open = true;
+  t.ok(O.hides('save') && !O.hides('return'), 'over Menu Mode the main menu has no Save');
+  ox.WgMenus.open = false; t.ok(!O.hides('save'), 'and has it in the world');
 
   // ---- assembled in the page: after Options, before 11_events.js
   const order = fs.readFileSync(path.join(UI, 'ORDER'), 'utf8').split(/\r?\n/).map(x => x.trim());

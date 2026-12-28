@@ -53,6 +53,10 @@ module.exports = async (t) => {
   A.items.set('pick', 1); A.equipped = new Set(['pick']);
   learn('ri4', 'RemoveItem "pick" 1');
   run('ri4'); t.ok(!A.items.has('pick') && !A.equipped.has('pick'), 'RemoveItem of the last one unequips it: ' + JSON.stringify([...A.equipped]));
+  A.items.set('ring', 3); A.equipped.add('ring');
+  learn('ri5', 'RemoveItem "ring" 0'); run('ri5'); t.ok(A.equipped.has('ring'), 'RemoveItem 0 leaves it on');
+  learn('ri6', 'RemoveItem "ring" 1'); run('ri6');
+  t.ok(A.items.get('ring') === 2 && !A.equipped.has('ring'), 'RemoveItem of one of three worn: taken off, two left');
 
   // 2. GetSquareRoot in an expression: a local >= 0 works; negative, literal, global kill the script.
   learn('sq1', 'float r\nfloat x\nset x to 16\nset r to GetSquareRoot x');

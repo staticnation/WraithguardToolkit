@@ -65,7 +65,7 @@ unchanged in `archive/`, so nothing is lost and every older citation still resol
   layouts, what the CS and the game accept (Verify's basis), the render window, path grid mode, the landscape brush,
   Preferences, the Object Window, Use Info and the reports, the text tables.
 - `code_patch.md`: the Morrowind Code Patch: the two programs and their byte comparison, how the patch edits code, and
-  each fix by subsystem with the functions it changes.
+  each fix by subsystem with the functions it changes (all of them in `mcp_fixes.tsv`, read from one exe per fix).
 - `ghidra_project_names.md`: the Ghidra project: naming rules and passes, how much of each program is named, address
   maps, classes and tables, data labels, names found wrong, the r47 review, and every name table in this folder.
 

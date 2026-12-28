@@ -18,8 +18,8 @@
      Lua stopped, and every part's own session state forgotten. New Game and Load go through it, so a bug can be left
      behind without restarting the program.
    - The main menu's Save and Load (95_wg_play_options.js `mainPick`) open this file's save and load lists, and its New goes
-     through `wipe` (95_wg_play_chargen.js `newGame`). The lists' parts and words are a guess (the game's MenuSave and
-     MenuLoad builders are not read, TODO.md "Play's saves").
+     through `wipe` (95_wg_play_chargen.js `newGame`). The lists are the game's (cs-ghidra/ui_menus_and_video.md 14.2: a
+     click on a save loads it or opens the name box over it); Delete, Export and Import are Wraithguard's own.
 
    Switching between Play and the other pages keeps the session as before (95_wg_play.js `leave`, `resume`).
 
@@ -27,7 +27,8 @@
    ===================================================================================== */
 const WgPlaySave={
   FORMAT:'wraithguard-play-save', VERSION:1,
-  QUICK:'quicksave',      // the quicksave's slot (one, written over each time, as the game's Quicksave)
+  QUICK:'quicksave',      // the quicksave's slot (one, written over each time, as the game's Quiksave.ess, 0x41b0d3)
+  AUTO:'autosave',        // the save before a rest or a wait (Autosave.ess, 0x610490)
   DB:'wgPlaySaves',
   _db:null, _mem:null,    // the IndexedDB connection; `_mem` the slots kept in memory where the browser has none
   _busy:false,            // a save or a load under way
@@ -253,15 +254,16 @@ const WgPlaySave={
 
   /* ---- saving and loading ------------------------------------------------------------------------ */
 
-  /** Whether the game would save now: a started session, nothing loading, no dialogue, no character creation menu, the
-   *  player alive. (Which of these the game itself checks is not read: TODO.md.) A reason, '' when it may. */
+  /** Whether the game would save now (0x5fcf90): character creation over (`CharGenState` -1), no dialogue, the player alive;
+   *  and Play's own: a started session, nothing loading. A reason, '' when it may. */
   whyNot(){
     const P=this.P(); if(!P || !P.on || !P.session || !P.session.started) return 'no game';
     if(this._busy) return 'busy';
     if(P.loadingScreen && P.loadingScreen()) return 'loading';
     if(typeof WgTalk==='object' && WgTalk.open) return 'dialogue';
     if(typeof WgChargen==='object' && (WgChargen.menu || WgChargen._starting)) return 'chargen';
-    const S=this.S(), A=S && S.actors && S.actors.get('player');
+    const S=this.S(), A=S && S.actors && S.actors.get('player'), g=S && S.global? S.global('chargenstate') : null;
+    if(g && +g.v>0) return 'chargen';   // a game begun from the start form never had character creation: 0
     if(A && A.dead) return 'dead';
     return '';
   },
@@ -280,19 +282,23 @@ const WgPlaySave={
       return false;
     }finally{ this._busy=false; }
   },
-  /** QuickSave: the one quicksave slot written over, and the game's line. */
+  /** QuickSave: the one quicksave slot written over. The game shows its loading window with sNotifyMessage4 while it writes
+   *  (0x4bbc30) and no line after; Play's is a HUD line. */
   async quickSave(){
     const why=this.whyNot(), P=this.P();
     if(why){ if(why==='dead' || why==='dialogue' || why==='chargen') P && P.say && P.say(this.word('sSaveGameDenied', 'You cannot save the game right now.')); return false; }
-    const ok=await this.save(this.QUICK, this.word('sQuick_save', 'Quicksave'));
-    if(ok && P && P.say) P.say(this.word('sGameSaved', 'Game saved'));
-    return ok;
+    if(P && P.say) P.say(this.word('sNotifyMessage4', 'Saving...'));
+    return this.save(this.QUICK, 'Quicksave');   // Morrowind.ini [SaveNames] Quiksave's default
+  },
+  /** The save before the hours of a rest or a wait, when Options has it on (0x610490, 0x610640, 0x6107d0). */
+  async restSave(){
+    if(!(typeof WgPlayOptions==='object' && WgPlayOptions.quickSaveRest && WgPlayOptions.quickSaveRest()) || this.whyNot()) return false;
+    return this.save(this.AUTO, 'Autosave');
   },
   async quickLoad(){
     if(this._busy) return false;
     const rec=await this.get(this.QUICK);
-    if(!rec){ const P=this.P(); if(P && P.say) P.say(this.word('sNoQuicksave', 'There is no quicksave')); return false; }
-    return this.load(rec);
+    return rec? this.load(rec) : false;   // no question, and with no quicksave the game says nothing (0x4c4530)
   },
 
   /** A clean end of the session: every window shut, every loop, timer and listener of Play stopped, the Scripts' world and the
@@ -443,7 +449,7 @@ const WgPlaySave={
   /* ---- the main menu and the save and load lists ------------------------------------------------------ */
 
   /** The windows of this file that may be up. */
-  NAMES:['MenuSave', 'MenuLoad'],
+  NAMES:['MenuInputSave', 'MenuSave', 'MenuLoad'],
   shown(){ const M=this.M(); return !!(M && M._dlg && M._dlg.some(x=>this.NAMES.includes(x.name))); },
   close(){ const M=this.M(); if(!M || !M.undialog) return false; const was=this.shown(); for(const n of this.NAMES) M.undialog(n); if(was && typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook(); return was; },
   /** Back to the main menu (95_wg_play_options.js), as the lists' Cancel and Esc go. */
@@ -458,59 +464,78 @@ const WgPlaySave={
     const real=m && m.made? new Date(m.made) : null;
     return [game, real && !isNaN(real)? real.toLocaleString() : ''].filter(Boolean).join(', ');
   },
-  row(m, pick, del){
-    const label=wgEl('span', {style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}, (m.slot===this.QUICK? this.word('sQuick_save', 'Quicksave')+': ' : '')+m.name);
+  /** One save of a list: its name, what the game's tooltip tells of it (cell, player, level, day, when it was written), and
+   *  Wraithguard's own small buttons. A click on it is `pick`. */
+  row(m, pick, own){
+    const label=wgEl('span', {style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}, m.name);
     const sub=wgEl('div', {class:'hint', style:'font-size:11px;opacity:.8'}, [m.player? m.player+(m.level? ' ('+m.level+')' : '') : '', m.cell||'', this.when(m)].filter(Boolean).join(' - '));
-    const d=this.btn('MenuLoad_delete', this.word('sDelete', 'Delete'), null, {title:'Delete this save', style:'margin-left:6px'});
-    d.onclick=e=>{ e.stopPropagation(); if(d.dataset.sure){ del(m); } else { d.dataset.sure='1'; d.textContent=this.word('sDelete', 'Delete')+'?'; } };
     const r=wgEl('div', {'data-slot':m.slot, class:'wg-row', style:'display:flex;flex-direction:column;cursor:pointer;padding:3px 4px;border-bottom:1px solid var(--line,#444)'},
-      wgEl('div', {style:'display:flex;align-items:center'}, label, d), sub);
-    r.onclick=()=>pick(m, r);
+      wgEl('div', {style:'display:flex;align-items:center;gap:4px'}, label, own), sub);
+    r.onclick=e=>{ if(!(e.target && e.target.closest && e.target.closest('button'))) pick(m, r); };
     return r;
   },
-  /** The save list: a name to type (or a save to write over), Save, Cancel, and export and import (Wraithguard's own). */
+  /** Delete, asked by a second press (Wraithguard's own: the game has no way to delete a save). */
+  delBtn(m, then){
+    const d=this.btn('MenuLoad_delete', 'Delete', async()=>{ if(!d.dataset.sure){ d.dataset.sure='1'; d.textContent='Delete?'; return; } await this.remove(m.slot); then(); }, {title:'Delete this save', style:'font-size:11px'});
+    return d;
+  },
+  LIST:'width:min(92vw,420px);max-height:86vh',
+  /** The save list (MenuSave, 0x611350): a new save's row, then the saves, the newest first; a click opens the name box. */
   async saveMenu(){
     const M=this.M(); if(!M || this._busy) return false;
     if(this.whyNot()){ const P=this.P(); if(P && P.say) P.say(this.word('sSaveGameDenied', 'You cannot save the game right now.')); return false; }
     this.close();
-    const list=await this.list();
-    let over=null;
-    const name=wgEl('input', {'data-el':'MenuSave_name', type:'text', spellcheck:'false', value:this.defaultName(), style:'width:100%;box-sizing:border-box'});
-    const go=this.btn('MenuSave_save', this.word('sSave', 'Save'), async()=>{
-      go.disabled=true;
-      const ok=await this.save(over? over.slot : null, name.value.trim()||this.defaultName());
-      if(ok){ this.close(); const P=this.P(); if(P && P.say) P.say(this.word('sGameSaved', 'Game saved')); } else go.disabled=false;
-    });
-    const rows=wgEl('div', {'data-el':'MenuSave_list', style:'max-height:46vh;overflow:auto;margin:6px 0'});
-    const draw=l=>wgSet(rows, l.length? l.map(m=>this.row(m, (x, r)=>{ over=x; name.value=x.name; go.textContent=this.word('sOverwrite', 'Overwrite');
-      for(const e of rows.children) e.style.background=''; r.style.background='var(--sel,rgba(255,255,255,.12))'; }, async x=>{ await this.remove(x.slot); if(over && over.slot===x.slot){ over=null; go.textContent=this.word('sSave', 'Save'); } draw(await this.list()); })) : wgEl('div', {class:'hint'}, 'No saves yet.'));
-    draw(list);
-    name.oninput=()=>{ if(over && name.value!==over.name){ over=null; go.textContent=this.word('sSave', 'Save'); for(const e of rows.children) e.style.background=''; } };
-    name.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); go.click(); } if(e.key==='Escape'){ e.preventDefault(); this.back(); } };
-    M.dialog('MenuSave', this.word('sSaveGame', 'Save Game'), [name, rows, wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end'},
-      this.btn('MenuSave_cancel', this.word('sCancel', 'Cancel'), ()=>this.back()), go)], 'min-width:380px;max-width:min(92vw,560px);max-height:86vh');
+    const rows=wgEl('div', {'data-el':'MenuSave_SaveScroll', style:'height:46vh;overflow:auto;margin:6px 0'});
+    const draw=l=>{
+      const fresh=wgEl('div', {'data-slot':'', class:'wg-row', style:'cursor:pointer;padding:3px 4px'}, this.word('sSaveMenu1', 'New save'));
+      fresh.onclick=()=>this.nameBox(null);
+      wgSet(rows, [fresh, ...l.map(m=>this.row(m, x=>this.nameBox(x), [this.delBtn(m, async()=>draw(await this.list()))]))]);
+    };
+    draw(await this.list());
+    M.dialog('MenuSave', this.word('sSaveGame', 'Save Game'), [rows, wgEl('div', {style:'display:flex;justify-content:flex-end'},
+      this.btn('MenuSave_Cancelbutton', this.word('sCancel', 'Cancel'), ()=>this.back()))], this.LIST);
+    return true;
+  },
+  /** The name of a save (MenuInputSave, 0x5c89b0, 0x5c8d70): 31 characters, empty for a new save, `over`'s own for one to
+   *  write over, which is asked (sMessage4); a new save needs a name (sNotifyMessage65). Cancel leaves the list too. */
+  nameBox(over){
+    const M=this.M(), W=(k, d)=>this.word(k, d);
+    const name=wgEl('input', {'data-el':'MenuInputSave_NameSpace', type:'text', maxlength:'31', spellcheck:'false', value:over? over.name : '', style:'width:280px;box-sizing:border-box'});
+    const write=async()=>{ if(await this.save(over? over.slot : null, name.value.trim())) this.close(); else M.undialog('MenuInputSave'); };
+    const ok=()=>{
+      if(over){ WgPlayOptions.ask(W('sMessage4', 'Write over this save?'), write); return; }
+      if(!name.value.trim()){ const P=this.P(); if(P && P.say) P.say(W('sNotifyMessage65', 'The save needs a name.')); return; }
+      write();
+    };
+    name.onkeydown=e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); ok(); } };
+    M.dialog('MenuInputSave', '', [name, wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end;margin-top:6px'},
+      this.btn('MenuInputSave_OkNextbutton', W('sOK', 'OK'), ok), this.btn('MenuInputSave_Cancelbutton', W('sCancel', 'Cancel'), ()=>this.back()))], 'min-width:300px');
     setTimeout(()=>{ try{ name.focus(); name.select(); }catch(_){} }, 0);
     return true;
   },
-  /** The load list: pick a save and Load, Delete, export one to a file, import one. `cancel`: what its Cancel does (the main
-   *  menu again unless given: the death panel gives its own). */
+  /** The load list (MenuLoad, 0x5dce20, 0x5dd1e0): a click on a save loads it, asked (sMessage1) while a game is on and the
+   *  player lives. Export, Import and Delete are Wraithguard's own. `cancel`: what its Cancel does (the main menu again
+   *  unless given: the death panel gives its own). */
   async loadMenu(cancel){
     const M=this.M(); if(!M || this._busy) return false;
     this.close();
-    let pick=null;
-    const go=this.btn('MenuLoad_load', this.word('sLoad', 'Load'), async()=>{ if(!pick) return; go.disabled=true; const rec=await this.get(pick.slot); if(!rec){ go.disabled=false; return; } this.close(); await this.load(rec); }, {disabled:''});
-    const out=this.btn('MenuLoad_export', 'Export…', async()=>{ if(pick) await this.exportSlot(pick.slot); }, {disabled:'', title:'Write the picked save to a file (Wraithguard\'s own format)'});
-    const ess=this.btn('MenuLoad_ess', 'Export as Morrowind save…', async()=>{ if(pick) await this.exportEss(pick.slot); }, {disabled:'', title:'Write the picked save as a Morrowind .ess: the player and the globals, loading you where you stand'});
-    const inn=this.btn('MenuLoad_import', 'Import…', async()=>{ if(await this.importFile()) draw(await this.list()); }, {title:'Add a save from a file written by Export'});
-    const rows=wgEl('div', {'data-el':'MenuLoad_list', style:'max-height:50vh;overflow:auto;margin:6px 0'});
-    const draw=l=>{ pick=null; go.disabled=true; out.disabled=true; ess.disabled=true;
-      wgSet(rows, l.length? l.map(m=>this.row(m, (x, r)=>{ pick=x; go.disabled=false; out.disabled=false; ess.disabled=false; for(const e of rows.children) e.style.background=''; r.style.background='var(--sel,rgba(255,255,255,.12))'; },
-        async x=>{ await this.remove(x.slot); draw(await this.list()); })) : wgEl('div', {class:'hint'}, 'No saves yet.')); };
+    const go=async m=>{ const rec=await this.get(m.slot); if(!rec) return; this.close(); await this.load(rec); };
+    const pick=m=>{
+      const P=this.P(), S=this.S(), A=S && S.actors && S.actors.get('player');
+      if(P && P.session && P.session.started && !(A && A.dead)) WgPlayOptions.ask(this.word('sMessage1', 'Load this save? What is not saved will be lost.'), ()=>go(m));
+      else return go(m);
+    };
+    const rows=wgEl('div', {'data-el':'MenuLoad_SaveScroll', style:'height:46vh;overflow:auto;margin:6px 0'});
+    const small={style:'font-size:11px'};
+    const draw=l=>wgSet(rows, l.length? l.map(m=>this.row(m, pick, [
+      this.btn('MenuLoad_export', 'Export', ()=>this.exportSlot(m.slot), Object.assign({title:'Write this save to a file (Wraithguard\'s own format)'}, small)),
+      this.btn('MenuLoad_ess', '.ess', ()=>this.exportEss(m.slot), Object.assign({title:'Write this save as a Morrowind .ess: the player and the globals, loading you where you stand'}, small)),
+      this.delBtn(m, async()=>draw(await this.list()))])) : wgEl('div', {class:'hint'}, 'No saves yet.'));
     draw(await this.list());
-    rows.ondblclick=()=>{ if(pick) go.click(); };
     this._cancel=typeof cancel==='function'? cancel : null;
-    const back=this.btn('MenuLoad_cancel', this.word('sCancel', 'Cancel'), ()=>this.cancel());
-    M.dialog('MenuLoad', this.word('sLoadGame', 'Load Game'), [rows, wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap'}, inn, out, ess, back, go)], 'min-width:380px;max-width:min(92vw,560px);max-height:86vh');
+    const inn=this.btn('MenuLoad_import', 'Import...', async()=>{ if(await this.importFile()) draw(await this.list()); }, {title:'Add a save from a file written by Export'});
+    M.dialog('MenuLoad', this.word('sLoadGame', 'Load Game'), [rows, wgEl('div', {style:'display:flex;gap:6px;justify-content:space-between'}, inn,
+      this.btn('MenuLoad_Okbutton', this.word('sCancel', 'Cancel'), ()=>this.cancel()))], this.LIST);
     return true;
   },
   /** The load list's Cancel (and Esc): back to the main menu, or to what opened it. */
@@ -545,47 +570,86 @@ const WgPlaySave={
 
   /* ---- Export as Morrowind save (PLAY_PLAN.md P5, the .ess plan's step 1: the player and the globals) ---------- */
 
-  /** What `play_write_ess` (toolscore::save_ess_write) writes from a save of ours: the masters (the load order's .esm and .esp),
-   *  the player (name, race, class, birthsign, sex, level, attributes, skills, health, magicka, fatigue, spells, what it carries
-   *  and wears, factions, bounty), where it stands, the globals (GameHour, Day, Month and Year as Play's clock has them) and the
-   *  hour and day for the header. World changes, the journal, kills and the rest are later steps (PLAY_PLAN.md). Null for a
-   *  record that is not a save. Attributes and skills are written as base and current alike (Play keeps one value). */
+  /** The quick keys' kinds in a Morrowind save: a thing, or magic (a spell or an enchanted thing). */
+  ESS_QUICK:{item:1, magic:2},
+  /** What constant effects and timed ones have put on the player's numbers: {attr: [8], skill: [27], hp, mp, fp}. The export takes
+   *  it off: no effect goes with it, so in the game nothing would ever take it back. */
+  essMods(A, actors){
+    const out={attr:new Array(8).fill(0), skill:new Array(27).fill(0), hp:0, mp:0, fp:0};
+    const put=(k, i, v)=>{ if((k==='attr' || k==='skill') && i in out[k]) out[k][i]+=+v||0; else if(k==='hp' || k==='mp' || k==='fp') out[k]+=+v||0; };
+    for(const [k, i, v] of Array.isArray(A._enchDid)? A._enchDid : []) put(k, i, v);
+    for(const B of actors) for(const x of (B && Array.isArray(B.dots) && B.dots)||[]) if(x && x.fam){
+      if(B===A) put(x.fam.kind, x.fam.i, -x.v);
+      if(x.gain===A) put(x.fam.kind, x.fam.i, x.v);
+    }
+    return out;
+  },
+  /** What `play_write_ess` (toolscore::save_ess_write) writes from a save of ours: the save's name, the masters (the load order's
+   *  .esm and .esp), the player (name, race, head and hair, class, birthsign, sex, level, reputation, attributes, skills, the
+   *  progress in each and toward the level, health, magicka, fatigue, its abilities' resistances, spells, what it carries and wears,
+   *  factions with their reputations and expulsions, topics, the Mark, quick keys, what a script has turned off, bounty), where it
+   *  stands and in what weather, the globals (GameHour, Day, Month and Year as Play's clock has them) and the date for the header.
+   *  World changes, the journal, kills and the rest are later steps (PLAY_PLAN.md). Null for a record that is not a save. */
   essSnapshot(rec){
     if(!this.valid(rec)) return null;
     const g=this.decode(rec.state)||{}, sc=g.scripts||{}, st=sc.state||{}, A=(sc.actors instanceof Map && sc.actors.get('player'))||{};
-    const sess=(g.play && g.play.session)||{}, plan=sess.plan||{}, form=sess.form||{};
+    const sess=(g.play && g.play.session)||{}, plan=sess.plan||{}, form=sess.form||{}, M=this.M();
     const arr=v=>v instanceof Set? [...v] : Array.isArray(v)? v : v instanceof Map? [...v.keys()] : [];
     const n=(v, d)=>Number.isFinite(+v)? +v : d;
-    const max=Array.isArray(A.max)? A.max : [];
-    const vital=(cur, i)=>[n(cur, n(max[i], 0)), n(max[i], n(cur, 0))];
-    const factions=A.factions instanceof Map? [...A.factions] : A.factions && typeof A.factions==='object'? Object.entries(A.factions) : [];
+    const row=(table, id)=>M && M.rec? M.rec(table, id) : null;
+    const max=Array.isArray(A.max)? A.max : [], mods=this.essMods(A, sc.actors instanceof Map? sc.actors.values() : []);
+    const vital=(cur, i, mod)=>[Math.max(0, n(cur, n(max[i], 0))-mod), n(max[i], n(cur, 0))];
+    // The name the game knows a cell by: a room's own; outside the square's, else its region's, else the word for neither
+    // (`WgPlayMap.outName`, as the game's 0x4e2590). A name it has no cell for would put the player somewhere else.
+    const outside=(cell, name)=>typeof WgPlayMap==='object' && WgPlayMap.outName? WgPlayMap.outName(cell) : name;
+    const square=p=>[Math.floor(n(p[0], 0)/8192), Math.floor(n(p[1], 0)/8192)];
     const hour=g.time && g.time.hour!=null? +g.time.hour : null;
     // The globals, the clock's four as Play has the date and the hour.
     const globals=new Map();
     if(st.globals instanceof Map) for(const x of st.globals.values()) if(x && x.name) globals.set(String(x.name).toLowerCase(), [String(x.name), String(x.kind||'f').charAt(0).toLowerCase(), n(x.v, 0)]);
     const clock=(name, kind, v)=>{ if(v==null || !Number.isFinite(+v)) return; const k=name.toLowerCase(), was=globals.get(k); globals.set(k, [was? was[0] : name, was? was[1] : kind, +v]); };
     clock('GameHour', 'f', hour); clock('Day', 's', st.day); clock('Month', 's', st.month); clock('Year', 's', st.year);
-    const days=globals.get('dayspassed');
-    const w=rec.where||{}, plugins=(typeof GameData==='object' && GameData.plugins)||[];
+    const val=name=>{ const x=globals.get(name); return x? x[2] : 0; };
+    const w=rec.where||{}, plugins=(typeof GameData==='object' && GameData.plugins)||[], pos=(w.pos||[0, 0, 0]).map(x=>n(x, 0));
+    // Potions, spells and enchanted things made in Play have no record in the load order: left out until the save carries them.
+    const own=id=>{ const k=String(id).toLowerCase(); return Object.values(g.made||{}).some(t=>t && typeof t==='object' && k in t); };
+    const items=A.items instanceof Map? [...A.items].filter(([id, c])=>+c>0 && !own(id)).map(([id, c])=>{ const r=row('items', id); return [String(id), Math.round(+c), r? String(r.n||'') : String(id)]; }) : [];
+    // Every faction that knows the player: joined (0x1), expelled (0x2), or a reputation alone.
+    const ranks=A.factions instanceof Map? A.factions : new Map(A.factions && typeof A.factions==='object'? Object.entries(A.factions) : []), out=new Set(arr(A.facOut)), rep=A.facRep instanceof Map? A.facRep : new Map();
+    const factions=[...new Set([...ranks.keys(), ...out, ...rep.keys()])].map(id=>[String(id), n(ranks.get(id), 0), Math.trunc(n(rep.get(id), 0)), (ranks.has(id)? 1 : 0)|(out.has(id)? 2 : 0)]);
+    // A class of the load order goes by its id; one made in Play goes with the save.
+    const C=A.classDef, cls=String((C && C.id)||A.cls||form.cls||''), made=C && !row('classes', C.id)? {name:String(C.n||C.id||''), attributes:(C.fav||[]).map(x=>n(x, 0)), spec:n(C.spec, 0), major:(C.major||[]).map(x=>n(x, 0)), minor:(C.minor||[]).map(x=>n(x, 0)), desc:String(C.desc||'')} : null;
+    const attr=(Array.isArray(A.attr)? A.attr : plan.attr||[]).slice(0, 8).map(x=>n(x, 0)), skills=(Array.isArray(A.pcSkills)? A.pcSkills : plan.pcSkills||[]).slice(0, 27).map(x=>n(x, 0));
+    const off=arr(g.chargen && g.chargen.off).map(String); if(sc.controlsOff) off.push('controls');
+    const mark=sess.mark && Array.isArray(sess.mark.pos)? sess.mark : null, sky=(g.time && g.time.sky)||{};
+    const weather=name=>{ const i=typeof Sky==='object' && Sky.WEATHERS? Sky.WEATHERS.indexOf(name) : -1; return i<0? null : i; };
     return {
+      name:String((rec.meta && rec.meta.name)||''),
       masters:plugins.map(p=>String((p && p.name)||p||'')).filter(x=>/\.(esm|esp)$/i.test(x)).map(x=>[x, 0]),
       player:{
-        name:String(A.name||form.name||''), race:String(A.race||form.race||''), class:String((A.classDef && A.classDef.id)||A.cls||form.cls||''),
-        sign:String(A.sign||''), female:(A.sex||form.sex)==='f', level:n(A.level, 0)||n(st.pcLevel, 0)||1,
-        attributes:(Array.isArray(A.attr)? A.attr : plan.attr||[]).slice(0, 8).map(x=>n(x, 0)),
-        skills:(Array.isArray(A.pcSkills)? A.pcSkills : plan.pcSkills||[]).slice(0, 27).map(x=>n(x, 0)),
-        health:vital(A.hp, 0), magicka:vital(A.mp, 1), fatigue:vital(A.fp, 2),
-        spells:arr(A.spells).map(String),
-        items:A.items instanceof Map? [...A.items].filter(([, c])=>+c>0).map(([id, c])=>[String(id), Math.round(+c)]) : [],
-        equipped:arr(A.equipped).map(String),
-        factions:factions.map(([id, r])=>[String(id), n(r, 0)]),
-        bounty:n(st.pcBounty, 0), suspended:!!st.pcBountySuspended},
-      place:{cell:String(w.name||''), interior:!!w.interior, pos:(w.pos||[0, 0, 0]).map(x=>n(x, 0)), rot:[0, 0, n(w.rot, 0)]},
+        name:String(A.name||form.name||''), race:String(A.race||form.race||''), head:String(A.head||''), hair:String(A.hair||''), class:cls, classDef:made,
+        sign:String(A.sign||''), female:(A.sex||form.sex)==='f', level:n(A.level, 0)||n(st.pcLevel, 0)||1, reputation:n(A.reputation, 0),
+        attributes:attr.map((v, i)=>Math.max(0, v-mods.attr[i])), skills:skills.map((v, i)=>Math.max(0, v-mods.skill[i])),
+        progress:arr(A.skillXp).map(x=>n(x, 0)), levelProgress:n(A.levelProgress, 0), attrCount:arr(A.attrCount).map(x=>n(x, 0)), specCount:arr(A.specCount).map(x=>n(x, 0)),
+        health:vital(A.hp, 0, mods.hp), magicka:vital(A.mp, 1, mods.mp), fatigue:vital(A.fp, 2, mods.fp),
+        // The game works the most magicka out again as it loads: intelligence x this.
+        magickaMult:attr[1]>0 && +max[1]>0? max[1]/attr[1] : null,
+        resist:arr(A.fight && A.fight.resist).map(x=>n(x, 0)),
+        spells:arr(A.spells).map(String).filter(id=>!own(id)), items, carried:items.reduce((t, [id, c])=>t+c*n((row('items', id)||{}).w, 0), 0),
+        equipped:arr(A.equipped).map(k=>String(k).split('\u0001')[0]), factions, topics:arr(g.topics).map(String),
+        quick:arr(sess.quick).map(q=>q && this.ESS_QUICK[q.type] && q.id && !own(q.id)? [this.ESS_QUICK[q.type], String(q.id)] : null),
+        mark:mark? {cell:mark.cell? String(mark.cell) : outside(square(mark.pos).join(','), ''), grid:mark.cell? [0, 0] : square(mark.pos), pos:mark.pos.map(x=>n(x, 0)), rot:n(mark.rot && mark.rot[2], 0)} : null,
+        off, third:!!w.third, bounty:n(st.pcBounty, 0), suspended:!!st.pcBountySuspended},
+      place:{cell:w.interior? String(w.name||'') : String(outside(String(w.cell||''), String(w.name||''))||''), interior:!!w.interior, grid:w.interior? [0, 0] : square(pos),
+        known:!!w.interior || !(typeof GameData==='object' && GameData.grid && GameData.grid.size) || GameData.grid.has(String(w.cell||'')), pos, rot:[0, 0, n(w.rot, 0)]},
+      weather:{now:weather(sky.weather), next:weather(sky.next), blend:n(sky.blend, 0)},
       globals:[...globals.values()],
-      hour, day:days? days[2] : n(st.day, 0)};
+      hour, day:val('day'), month:val('month'), year:val('year'), days:val('dayspassed')};
   },
   /** One save written as a Morrowind `.ess` to a file the person picks. The path, or null. */
   async exportEss(slot){
+    // The load order's records first, when they are not read yet (the names that put what is carried in the game's order).
+    const M=this.M(); if(M && !M.D && M.load){ try{ await M.load(); }catch(_){} }
     const rec=await this.get(slot), snap=this.essSnapshot(rec);
     if(!snap || typeof Engine!=='object' || !Engine.pick || !Engine.call) return null;
     const safe=String(rec.meta && rec.meta.name || 'save').replace(/[^\w .,-]+/g, '_').slice(0, 60)||'save';

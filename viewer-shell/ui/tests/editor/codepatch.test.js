@@ -131,6 +131,19 @@ module.exports = async (t) => {
   C.weapon = C2;
   t.ok(near(rOff, d0) && near(rOn, 0.5 * d0), 'fix 96: reach 0.5 counts as 1 unpatched, as 0.5 patched (' + [rOff, rOn] + ')');
 
+  // Bare hands: their own reach, but 1 while Play's player has a spell chosen (0x5584f5); patched, their own always.
+  const gs = C.g; C.weapon = () => null; C.g = k => k === 'fHandToHandReach' ? 0.7 : gs.call(C, k);
+  const hands = [C.reach({ key: 'n' }), C.reach({ key: 'player' }), C.reach({ key: 'player', readySpell: 'spark' })];
+  P.forced[96] = true; hands.push(C.reach({ key: 'player', readySpell: 'spark' })); P.forced = {};
+  C.g = gs; C.weapon = C2;
+  t.ok([0.7, 0.7, 1, 0.7].every((v, i) => near(hands[i], v * d0)), 'bare hands with a spell chosen reach 1 unpatched (' + hands + ')');
+
+  // ---- fix 25: Blind makes the player hit better unpatched, anyone else worse; a script's own number counts as it is.
+  const R0 = C.resist; C.resist = (A, n) => n === 21 ? 20 : 0;
+  const blind = [C.blindTerm({ key: 'n' }), C.blindTerm({ key: 'player' }), C.blindTerm({ key: 'player', _ss: { 21: 20 } })];
+  P.forced[25] = true; blind.push(C.blindTerm({ key: 'player' })); P.forced = {}; C.resist = R0;
+  t.ok(blind.join() === '20,-20,20,20', 'fix 25: Blind 20 off an NPC, on to the player, off again patched (' + blind + ')');
+
   // ---- fix 134: a flee stands at fFleeDistance whatever the foe fights with (unpatched: never from a bow or a spell).
   const archer = { _cb: { mode: 'ranged' } };
   t.ok(C.fleeClear(archer) === Infinity, 'unpatched: a flee from an archer never stands');

@@ -169,7 +169,21 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 
 ### 4.3 Theft and pickpocket
 - From the world (`checkTheft` 0x52c010): one theft of the thing's value at once. [settled; r61_stolen_goods §2]
-- From another's container or a pickpocket's victim: value x count is added up while the menu is open and reported once
+- Pickpocketing (`activate` 0x4e96f0, the Contents menu 0x5b4220-0x5b7330). [settled; Play 2026-12-28]
+  - Who: a living NPC, when the player sneaks or the NPC is knocked out. sActorInCombat instead for one in a fight and not
+    knocked out, or whose `getActionWeightFight` 0x530a20 to the player is not 0.
+  - The window hides what the victim wears (0x633d10; of a stack of clothing one piece), has Take All and no Dispose, and takes
+    nothing in: a thing dropped on it is refused with no word (0x5b5d00).
+  - A stack taken (0x5b4d70): the roll 0x52afd0 on its value x the whole stack's count, however many are asked for. Passed:
+    Sneak use 1 (0x5b5971) and the thing marked as stolen from the victim. Failed: that stack stays, a Pickpocket crime.
+    A victim knocked down or out, or with fatigue below 0 (0x527580): no roll, no practice; its value goes to the sum below.
+  - The roll: with term = (0.2 Agility + 0.1 Luck + Sneak) x the fatigue term, t = 2 x the thief's - the victim's, whose
+    bracket has 10 x fPickPocketMod x value added. If the thief's Sneak / iPickMinChance is over t, rand % 100 <= trunc of that
+    passes; else rand % 100 <= trunc(min(t, iPickMaxChance)). Defaults 0.5, 5, 75.
+  - Closing (0x5b7330) rolls once more with value 0; failed, a Pickpocket crime. A failed stack leaves menu mode, which calls
+    the same close (0x595450), so it can make two crimes. Take All goes through every stack first, caught or not.
+  - The witnesses are `checkAlarmRadius` around the player with no test of who noticed; the victim is one of them.
+- From another's container or a pickpocket's victim that is down: value x count is added up while the menu is open and reported once
   as it closes (`game_checkForTheftWitnesses` 0x5b7c50; its callers are the menu's ways of closing). Putting a thing back
   takes nothing off the sum: the only writes to it add. [settled; r61_stolen_goods §2]
 - A thing offered to its owner in barter is a theft (10.3). [settled; r61_stolen_goods §3]
@@ -536,9 +550,10 @@ Read in the disassembly (the decompiler drops the arithmetic). [settled; r50_ste
   over r46_todo §3 (M, without the max)]
 - Player's term P = ft(player) x K x (fSneakDistanceBase + distance x fSneakDistanceMultiplier) + Chameleon (slot 0xb,
   an integer, a plain additive percentage) + 100 when the Invisibility field (+0x34c) is not 0. K = (only while
-  sneaking, movement bit 10: Sneak (skill 19, current) x fSneakSkillMult + 0.2 x Agility + 0.1 x Luck) + boots' weight
-  (0x526f30) x fSneakBootMult; the boots' part applies whether or not the player sneaks. The distance is the 3D distance.
-  [settled; r50_stealth §1.2, r46_todo §3]
+  sneaking, movement bit 10: Sneak (skill 19, current) x fSneakSkillMult + 0.2 x Agility + 0.1 x Luck) + shoes' weight
+  (0x526f30) x fSneakBootMult; that part applies whether or not the player sneaks. 0x526f30 looks only at worn CLOTHING
+  of type 1 (shoes): armored boots weigh nothing here (the Code Patch's fix 155 counts them first). The distance is the
+  3D distance. [corrected; Play 2026-12-28 over r50_stealth §1.2, r46_todo §3 ("boots")]
 - Observer's term O = (its Sneak + 0.2 x Agility + 0.1 x Luck - its Blind (slot 0x15)) x V x ft(observer). V =
   fSneakViewMult when the absolute facing difference (`getFacingDifferenceInDegrees` 0x5264c0) is under 90 or over 270
   (the observer faces the player), else fSneakNoViewMult. [settled; r50_stealth §1.2, r46_todo §3]

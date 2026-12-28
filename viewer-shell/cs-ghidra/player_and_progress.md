@@ -54,8 +54,13 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
 
 ### 2.2 Order of work each frame
 1. Bail out if the actor is knocked down or out (state 0x12 / 0x13); the movement part stops while +0x5b0 is set. [settled; r45_magic §4]
-2. Analog axis (gamepad): the forward / strafe axis gives a speed fraction |axis| x 0.02, capped at 1, stored in the
-   animation controller; an axis above 98 injects the Run key. [open (M); r45_magic §4]
+2. Joystick: axis 2 (Y) other than 0 presses Forward or Back, axis 1 (X) Slide Left or Right (with `Joystick X Turns` it
+   turns the player, and so do the Slide keys). The speed scale is the axis pushed farther x 0.02, capped at 1, so half way
+   is the whole pace; an axis above 98 presses Run. The look adds a fifth of the axes the INI names (`Joystick Look
+   Left/Right` 3, `Joystick Look Up/Down` 6) as mouse counts each frame, with no frame time. An axis runs -100 to 100 with
+   a tenth of it dead (`gamepadEnumCallback` 0x407010). The joystick is on when `Morrowind.ini` `[General] Use Joystick` is
+   not 0 (default 0; `InputController` 0x4061e0, the Controls menu's switch 0x5bce70) and DirectInput finds one: +0x18f0 is
+   the count of pads. [settled; Play 2026-12-28 over r45_magic §4 (M)]
 3. Run state: action 10 (pressed) toggles the always-run byte +0x5b7; action 9 (held) inverts it while held (always-run on
    + Run = walk; off + Run = run). When any direction bit is set and the actor is not flying, walk 0x100 (not running) or
    run 0x200 (running) is OR'd into the movement word. Always Run starts from `Morrowind.ini` `[General] Always Run`, 0
@@ -70,11 +75,14 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
    werewolf with the message sWerewolfRefusal) toggle +0x5bd (weapon drawn) and +0x5be (spell stance), each clearing the
    other; the draw / sheathe animations follow the state byte +0xdd (8/9 weapon, 0xc/0xd spell) when idle. Next/Prev
    Weapon and Spell (13-16) call 0x56c090, 0x56c2a0, 0x56c4e0, 0x56c690 (refused for a werewolf). Quick keys (22-31) run
-   only while the game's input mode byte is -1 (no menu): each calls 0x6085c0(index), or is queued in a 4-slot buffer at
-   0x7d5598 when the actor cannot act. [settled; r45_magic §4]
+   only once `CharGenState` is -1: each calls 0x6085c0(index), or is queued in a 4-slot buffer at 0x7d5598 while the
+   player is mid-swing, knocked down or out, or paralyzed; the frame it is free all of them run (0x608b30).
+   [corrected; Play 2026-12-28 over r45_magic §4 (which took the global for an input mode byte)] See 2.4.
 7. Move direction: actions 0-3 (pressed or held) set the movement bits 1, 2, 4, 8. For forward / back (and slide) the
-   state byte +0xe0 is set to 3 unless the actor is in the fight / ready-weapon kind of state; sneak presses move it
-   3 -> 2 or 0 -> 1. The direction bits are set while airborne too. [settled for the bits, r45_magic §4, r53_review "Slow Fall and air control"; open (M-L) for what +0xe0's values mean, r45_magic §4]
+   attack type +0xe0 (combat 5.1: 1 slash, 2 chop, 3 thrust) is set to thrust, and a slide key then moves it 3 -> 2 or
+   0 -> 1: forward or back thrusts, a side slashes, both together chop, none chops. Not with Use Best Attack on, nor during
+   an attack. The direction bits are set while airborne too. [settled; r45_magic §4, r53_review "Slow Fall and air
+   control", Play 2026-12-28]
 8. Look: see 2.3. [settled; r45_magic §4]
 9. Jump: action 12 (pressed), when none of bits 13, 12, 11, 10 (flying, airborne, swimming, sneaking) is set, +0x5b1 is
    clear and controls are enabled, sets the jump request (controller +0x9c = 1); `IntegrateActorMovement` 0x53e270 turns
@@ -85,7 +93,10 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
     reference, wearing the tool and possibly raising the alarm (NPCs within the alarm radius). [settled; r45_magic §4]
 11. Camera: Toggle POV (17) pressed only counts as activity here; the camera object and PCForce1stPerson / 3rdPerson live
     elsewhere (section 7). The vanity idle timer +0x688 adds the frame time while nothing is pressed and at fVanityDelay
-    (30 s) calls 0x542530(controller, 1) (the orbiting camera); any input calls 0x542530(controller, 0). [settled; r45_magic §4]
+    (30 s) calls 0x542530(controller, 1) (the orbiting camera); any input calls 0x542530(controller, 0). [settled; r45_magic §4] Input is: a move direction, the mouse or a look axis
+    moved, Always Run, Run held (not flying), a Next / Prev key that acted, Ready Weapon or Magic, Sneak, Jump, Toggle POV,
+    Use with a weapon or magic ready, controls off, vanity disabled. The wheel, Activate, the quick keys and the menus' keys
+    are not. [settled; Play 2026-12-28]
 12. Athletics use (skill 8): while the run flag 0x200 is set, the skill's first use value x frame time is added to the
     skill counter (+0x614); while swimming (0x800) with a move bit set, the second use value x frame time. [settled; r45_magic §4, r54_play_skills §1]
 - The unpatched game has no other jump logic, no dodge, roll or step; the only view toggle is the POV key. [settled; r45_magic §4]
@@ -100,6 +111,27 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   counts as they are (0x406a50) and turns by radians = counts x sensitivity, with no frame time on the mouse path; the
   turn keys add counts of frame time x vertical sensitivity x 50000. [settled; r52_misc §10]
 - App (as of r52_misc): `95_wg_play.js` mouse look uses two rates, vertical from "Mouse Sensitivity". [r52_misc §10]
+
+### 2.4 Best attack, the cycle keys and the quick keys
+- Use Best Attack (world +0xe2; `chooseBestAttackDirection` 0x56b630, asked at the press of Use): the weapon's kind with
+  the highest least + most damage, by a small sort of slash, thrust, chop (all equal: slash). Bare hands: rand % 99 below 33
+  slash, below 66 chop, else thrust. A bow, crossbow or thrown weapon is left alone. [settled; Play 2026-12-28]
+- Next / Prev Weapon (0x56c090, 0x56c2a0) walk the list of the player's weapon stacks in the order they were added
+  (0x7d3b30; `addItem` 0x498780 puts a new stack at the end), WEAP records only (no arrows, bolts, lockpicks or probes;
+  thrown ones count), the copy in the best condition, one with a condition under 2 passed over, wrapping round; none in hand:
+  the first or the last. The weapon is put on the character (as with the mouse), the stance unchanged. From a lockpick in
+  hand Next begins at the second. [settled; Play 2026-12-28]
+- Next / Prev Spell (0x56c4e0, 0x56c690) walk the magic menu's powers, spells and enchanted items as one ring; with none
+  chosen both take the first. Chosen only, not readied. [settled; Play 2026-12-28]
+- A quick key (`game_quickSlotActivate` 0x6085c0): the tenth is bare hands for good (the weapon off, the weapon stance on).
+  An item: worn already, it only draws the weapon if that is what it is; not carried, the player is told (`sQuickMenu5` and
+  the name); else it is equipped or used as from the inventory (a book or scroll opens, a potion is drunk), and a weapon in
+  hand then drawn. Magic: chosen in the magic menu and the spell stance taken; an item no longer carried is told, a spell no
+  longer known does nothing. An empty slot does nothing. A book pressed while knocked down waits like the rest.
+  [settled; Play 2026-12-28]
+- The quick keys window (`ui_buildQuickMenu2` 0x6067b0): `sQuickMenuTitle`, `sQuickMenuInstruc`, two rows of five 60 x 60
+  slots, the tenth with the Hand-to-hand icon and no click; a click on a slot asks `sQuickMenu1` with the buttons
+  `sQuickMenu2` to `sQuickMenu4` and `sCancel` (0x6076c0). [settled; Play 2026-12-28]
 
 Sources: [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r52_misc](archive/r52_misc.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
 
@@ -303,10 +335,18 @@ Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md),
 - The offset turns with the look direction (the flat one combined with the swim or fly tilt; 0x542e60). [open (M); r52_followups §6]
 
 ### 7.4 Orbit and vanity
-- Holding the view key for more than 0.25 s swings the camera round the player: distance 140 at first, 75 to 500 by the
-  wheel; height by the mouse from -0.5 to 1 x (race height x 100); the camera looks at race height x 100. [settled; r58_open §8]
-- Vanity mode (after fVanityDelay idle, 2.2 step 11) keeps the distance within 75 to 500 and turns at 0.05 rad/s when the
-  camera is not being moved. [settled; r52_followups §6, r45_magic §4]
+- Holding the view key for more than 0.25 s swings the camera round the player (`updateCameraTransforms` 0x542e60; a tap
+  changes the view when it is let go, 0x542570). [settled; r58_open §8, Play 2026-12-28]
+- Its place, level: (sin a, cos a) x distance from the player, a clockwise from north. The distance starts at 140 in the
+  constructor (0x542290) and is kept from one swing to the next; the wheel takes counts / 15 off it (8 a notch), 75 to 500.
+  The angle is a global kept too (0 at first), the mouse adding 1/120 radian a count. [settled; Play 2026-12-28]
+- Its height: the pivot (race height x 124) plus a lift that starts each time at a quarter of the body's height and takes
+  0.25 a mouse count, held between -50 and 100 x race height; it looks at race height x 100. So it stands from 26 under to
+  124 over the look point (x race height). Mouse Flip Y does not reach it. [corrected; Play 2026-12-28 over r58_open §8 (the
+  same bounds taken as over the look point)]
+- Vanity mode (after fVanityDelay idle, 2.2 step 11) is the same camera, the angle growing 0.05 rad/s: clockwise seen from
+  above. It goes to the third person and back to the view it came from; Toggle POV ends it and changes the view.
+  [settled; r52_followups §6, r45_magic §4, Play 2026-12-28]
 
 Sources: [r45_magic](archive/r45_magic.md), [r50_play_research](archive/r50_play_research.md), [r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md), [r62_first_person](archive/r62_first_person.md)
 
@@ -326,8 +366,11 @@ Sources: [r45_magic](archive/r45_magic.md), [r50_play_research](archive/r50_play
 - (base skill + 1) x the type setting (fMajorSkillBonus for type 0, fMiscSkillBonus for type 2, else fMinorSkillBonus),
   x fSpecialSkillBonus when the skill's specialization is the class's. The type is the skill statistic's +0xc, not read
   from the class here. [settled; r52_rest_level §4.1]
-- Vanilla bug: after character creation the type stays "misc" until a save and reload (Code Patch fix 195 sets it at
-  once, 0x4012d8 stub). [open (M); r52_rest_level §4.1, r40_mcp_a fix 195]
+- The type is set by `setupDataFromNPC` 0x54ccc0 (at 0x54cd1a) from the class. It runs as a character is loaded and as
+  character creation's class menu and review are left (0x5a91cd, 0x5fe57b). Vanilla bug: a skill in neither of the class's
+  lists keeps the type it had, so one that was major or minor in a class taken EARLIER in character creation still counts
+  as such until the game is loaded again (Code Patch fix 195 sets misc first). [corrected; Play 2026-12-28 over
+  r52_rest_level §4.1, r40_mcp_a fix 195]
 
 ### 8.3 Gaining experience (0x56a5d0)
 - Player only; nothing for a werewolf (flag bit 10). Else experience += amount (may be negative, not below 0), then
@@ -357,10 +400,10 @@ armor-or-Block at 0x556ca8, and left the jump site as Athletics or Acrobatics)]
 - Sneak "unseen" (`getDetectedCount` 0x56f8b0): no actor outside the player's friends has detected the player and at
   least one within fSneakUseDist has tried and failed; the timer runs while sneaking and nobody has. [settled; r54_play_skills §1]
 - Call sites whose skill and use value were not read (the calling function is known): 0x52cfb9 in
-  `applyEquippedConstantEffectEnchs` (Enchant, L); 0x59d187 `AttemptPotionBrew` 0x59c030 (Alchemy: make a potion);
-  0x5a6777 `GameBarterOffer` 0x5a66c0 (Mercantile: a successful offer); 0x5b5971 `UI_showContentsMenu` 0x5b4220 (Sneak:
-  pickpocket); 0x5c4cb6 `AttemptCreateEnchantedItem` 0x5c3d90 (Enchant: create); 0x5d1ea8 `game_eatIngredient` (Alchemy:
-  eat, L); 0x6003b5, 0x600427, 0x60049c, 0x6004cd in the persuasion menu (Speechcraft: success and failure); 0x60e81c,
+  `applyEquippedConstantEffectEnchs` (Enchant, L); 0x59d187 is settled in 14;
+  0x5a6777 `GameBarterOffer` 0x5a66c0 (Mercantile: a successful offer); 0x5b5971 `UI_showContentsMenu` 0x5b4220 (settled,
+  crime_and_stealth.md 4.3); 0x5c4cb6 is settled (items_services_and_lists.md 12); 0x5d1ea8 is
+  settled in 15; 0x6003b5, 0x600427, 0x60049c, 0x6004cd in the persuasion menu (Speechcraft: success and failure); 0x60e81c,
   0x60ecb2 in `OnClickRepairOrRecharge` 0x60e260 (Armorer: repair; Enchant: recharge). OpenMW: the Mercantile bribe action
   is listed in the data but never used in vanilla. [open (M/L) for the use; r52_rest_level §4.3]
 
@@ -699,3 +742,48 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r
   nothing else adds items at the start is M. [open (M); r50_play_research §4, r52_misc §12]
 
 Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r52_misc.md), [r52_sky](archive/r52_sky.md), [r58_open](archive/r58_open.md)
+
+## 14. Alchemy (`AttemptPotionBrew` 0x59c030, the window 0x599040-0x59eb90)
+All read in /Morrowind.Original.exe; magnitudes and durations in the disassembly. [settled; Play 2026-12-28]
+
+- The window (0x59d730) puts in each apparatus slot the one the player last used there if it is still carried, else the
+  best quality of that type (0x49b770: the first in the pack of two alike). A slot emptied by hand forgets the last used.
+  Four ingredient slots; a second lot of the same ingredient joins its slot.
+- Created effects (0x59e120): each ingredient against each later one, effect by effect. A skill's or attribute's effect must
+  name the same one in both, and an effect id goes in once (a second Drain Attribute on another attribute is lost). The
+  first (Alchemy / fWortChanceValue, whole, 0 to 4) x 2 of the list are named, the rest are sQuestionMark, whatever they
+  are. The first effect's name is written in the name box at every change of the ingredients, known or not.
+- Tooltips (0x590d90): an ingredient names its first 0 to 4 effects by the same steps, a potion its first 0, 2, 4, 6 or 8.
+- Create (0x59c010) brews, then ends the player's Invisibility (0x52d200), whatever came of it.
+- Checks, in order: no mortar (sNotifyMessage45), no name (sNotifyMessage37), fewer than two ingredients (sNotifyMessage6a).
+  Then one of each ingredient is gone, before the roll.
+- The roll (0x59d610): chance x = Alchemy + 0.1 Intelligence + 0.1 Luck, no fatigue term; rand % 100 above x fails
+  (sNotifyMessage8, sound `potion fail`). Strength s = x * mortar quality * fPotionStrengthMult.
+- No shared effect after a roll that succeeds: nothing is made and nothing is said.
+- Each effect, b its base cost: magnitude m = s / fPotionT1MagMult / b, duration d = s / fPotionT1DurMult / b. With R, A, C
+  the retort's, alembic's and calcinator's quality (0 for none), each is changed by:
+  - a harmful effect (flag 0x10): A and C: / (2A + 3C); A alone: / (A + 1); C alone: as below.
+  - any other: R and C: + 2R + C; R alone: + R. C alone, either kind: + C.
+  - an effect with only a magnitude or only a duration: R and C: + 2/3 (R + C) + 0.5; R alone or C alone: x (quality + 0.5);
+    A as above.
+  Then floor(value + 0.5); a number that comes to 0 drops the effect; a missing magnitude or duration is 1. Range Self, area
+  0. If every effect dropped: sNotifyMessage8, no sound. fPotionT2..T4 are not used here.
+- The record: value trunc(s * iAlchemyMod) in 16 bits; weight the sum of all the ingredients' weights over the menu's count
+  of ingredients put in (`number_icons`; a slot emptied by brewing does not lower it, so later potions of that window can
+  weigh less); model and icon one of the six vanilla looks by rand % 6 (0 standard, 1 bargain, 2 cheap, 3 exclusive, 4
+  fresh, 5 quality).
+- An ALCH there already, the plugins' own included, with the same value, weight and effects (id, duration, most magnitude,
+  attribute; 0x4ac1a0) is given instead and takes the new name. The test never holds for a skill's effect except in the
+  old record's eighth slot, so such potions do not stack.
+- Alchemy use 0 on success (call 0x59d187), sPotionSuccess, sound `potion success`.
+
+## 15. Eating and drinking from the pack (0x5ce130, 0x5d1b40)
+Read in the disassembly. [settled; Play 2026-12-28]
+
+- One of the stack is used at a time. A potion and an ingredient both play `Swallow` (0x5cf1a7, 0x5d1c17).
+- An ingredient (0x5d1b40) with no first effect does nothing and is kept. Else the sound, and it is gone.
+- x = (Alchemy + 0.2 Intelligence + 0.1 Luck) x the fatigue term. n = rand % 100 above x: sNotifyMessage50 with its name.
+- Else y = n / min(x, 100) x 0.25 x. The first effect only, on Self with an area of 1: duration trunc(y), 1 for an effect with
+  none (0 can come out); magnitude trunc(0.05 y / (0.1 b)), or trunc(y / (0.1 b)) for an effect with no duration, at least 1,
+  and 1 for an effect with none; b its base cost. It runs as an alchemy source, so it ends Invisibility (0x514c5e).
+- Alchemy use 1 on success (call 0x5d1ea8).

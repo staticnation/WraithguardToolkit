@@ -222,6 +222,12 @@ module.exports = async (t) => {
   t.ok(d.querySelectorAll('#wgSvc [data-train]').length === 3, 'three rows');
   t.ok(V.train(11) === false && P.pcSkills[11] === 75, 'above the trainer is refused');
   t.ok(V.train(3) === false && P.pcSkills[3] === 40, 'not below Strength is refused');
+  // Training reads the skill as it stands, a fortified part counted; the Code Patch's fix 33 takes it off and wants a better
+  // trainer.
+  const mod = V.baseOf, tb = V.trainBase; V.baseOf = (p, k, i, v) => v - (k === 'skill' ? 10 : 0);
+  const asIs = V.trainingPrice(26); V.trainBase = () => true; const byBase = V.trainingPrice(26);
+  V.baseOf = mod; V.trainBase = tb;
+  t.ok(asIs === V.price(300, true) && byBase === V.price(200, true), 'fortified by 10: 300 unpatched, 200 with fix 33: ' + J([asIs, byBase]));
   const price = V.trainingPrice(26), day = S.state.day;
   t.ok(price === V.price(300, true), 'the price on iTrainingMod x skill: ' + price);
   t.ok(V.train(26) === true && P.pcSkills[26] === 31 && P.items.get('gold_001') === 2000 - price, 'a point for gold: ' + P.pcSkills[26]);

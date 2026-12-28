@@ -480,7 +480,7 @@ const WgSound={
     if(!P.on || !P.fx) return;
     const src=ctx.createBufferSource(), g=ctx.createGain();
     src.buffer=buf; g.gain.value=Math.min(1, d.gain);
-    src.connect(g).connect(P.fx);
+    src.connect(g).connect(d.own && P.master || P.fx);   // `own`: a footstep, which has its own volume (71_wg_walk.js)
     src.start();
   },
 

@@ -11,8 +11,8 @@
   GameHour, Day, Month and Year from Play's clock, the player's record (name, race, class, sex, level, attributes,
   skills, spells), its reference (health, magicka, fatigue, attributes, skills, position and heading), what it carries
   and wears, the birthsign, factions and bounty, and the cell. World changes, the journal, kills, stolen items, active
-  spells and the rest are later steps; Play's own saves stay the main format. Several layouts are guesses until read
-  (TODO.md "Play's .ess export"), so the real test is loading it in Morrowind. Needs the program rebuilt. Tests:
+  spells and the rest are later steps; Play's own saves stay the main format. The layouts are read in the
+  game (`cs-ghidra/records_and_files.md` 11), so the real test is loading it in Morrowind. Needs the program rebuilt. Tests:
   `save_ess_write` (each file read back by our own reader, byte for byte through the tes3 fork), the program's
   `only_what_the_person_chose_is_written`, page `play_save_ess`.
 - **Play: the main menu with the Morrowind logo behind it** (`95_wg_play_options.js` `title`). When Play opens, after
@@ -20,9 +20,6 @@
   behind its buttons, as the game shows it (`cs-ghidra/ui_menus_and_video.md` 12.5). New, Load, Credits and Exit work as
   they do in a game, and Start opens Play's start form. Which buttons the game shows here is a guess until read
   (TODO.md). Test: `play_options`.
-- **Play: the speaker faces you** (`95_wg_play_talk.js` `face`). The person you talk to now turns to face you while the
-  dialogue is open, at the AI's own turning pace. The camera stays where it is. Both are Play's guesses until read
-  (TODO.md). Test: `play_talk`.
 - **Fights and Play: Fortify and Drain for a time** (`92_wg_combat.js` `onceOn`). A spell, potion or enchantment that
   fortifies or drains an attribute, a skill, health, magicka or fatigue for a time now works: it is rolled once, put on,
   and taken back exactly when it ends, as the game's do (`cs-ghidra/magic.md` 5.4-5.5). A spell changes the current value
@@ -80,6 +77,20 @@
 
 ### Changed
 
+- **Play: the console's commands as the game has them** (`95_wg_play_options.js`). `coc` puts you at the room's door marker,
+  facing north. `tgm` stops damage, tiredness and weapon wear, and spells always work; it no longer fills you up. `fixme`
+  moves you 128 units to a free side. `fillmap` marks the named places and no longer uncovers the ground. `ra` only puts
+  people back in their places. `sv` with nothing picked lists the globals. New: `show`, `sg`, `st` and `ori`. Numbers are
+  printed as the game prints them. Tests: `play_options`, `play_map`, `play_fight`.
+- **Play: Esc, stacks and forced talks as the game has them** (`95_wg_play_menus.js`, `95_wg_play_options.js`,
+  `95_wg_play_talk.js`). Esc no longer shuts the inventory: it opens the main menu over it or over a container, and
+  leaving the main menu brings them back. The menu button or key shuts them, a container too. Clicking a stack in a
+  container asks how many; hold Shift for all of it or Ctrl for one. The quantity window is laid out as the game's, and
+  the space bar accepts. A script that makes someone talk to you opens the dialogue at once, over an open menu. Tests:
+  `play_menus`, `play_one_window`, `play_options`.
+- **The Code Patch notes rest on one exe per fix** (`cs-ghidra/code_patch.md`, `cs-ghidra/mcp_fixes.tsv`). Which of the 208
+  fixes changes which function is now certain; about forty wrong ties are corrected with what the unpatched game does there,
+  and the 27 fixes that are not in the full patched build are listed.
 - **Docs catch up with Play** (README.md, PLAY_PLAN.md, PLAY_LUA.md, viewer-shell/mcp/README.md; reviewed against
   stacks 56 to 79). The README has a Play section (Setup's Play mode, the main menu, the controls and a controller, the
   game's menus and console, saves and the Morrowind save export, Lua and MWSE mods) and a line in Setup for its switch.
@@ -88,6 +99,83 @@
   Preview or that controllers are left out. The MCP readme's `gui_state` names what it reports on the Play page.
 
 ### Fixed
+
+- **Play: pickpocketing by the game's own rules** (`95_wg_play_items.js`; read in Morrowind.exe). You can rob someone knocked
+  out without sneaking: no roll, but a theft if seen. The roll is on the whole stack, even for one piece of it. Take All is
+  there and does not stop when you are caught. Nothing can be put into a pocket. Being caught shuts the window, which rolls
+  once more. Test: `play_items`.
+- **Play: eating and drinking as the game does** (`95_wg_play_items.js`). Both play the game's `Swallow` sound. A failed
+  ingredient uses the game's message, and one with no first effect is not used up. Test: `play_items`.
+- **Play: Options and the HUD as the game has them** (`95_wg_play_options.js`, `95_wg_play.js`). Options has the game's
+  Preferences and Audio pages, plus one for Wraithguard's own switches. New there: the crosshair switch, and Quick save,
+  which writes an Autosave before you rest or wait (on by default, as in the game). Voices and footsteps have their own
+  volume, no longer under Effects; footsteps in Play start at the game's 65. The target's health bar also shows when you
+  miss, lasts 3 seconds and fades at its end. The sneak icon stands beside the magic slot. The Mark is no longer drawn on
+  the world map, only on the local one. Tests: `play_options`, `play_save`, `play_map`, `play_hud_slots`.
+- **Play: Spellmaking and Enchanting work by the game's own rules** (`95_wg_play_craft.js`; read in Morrowind.exe). With more
+  than one effect an enchantment costs as much of the item as in the game, which is more than before. A constant effect needs
+  a soul of 400. The soul must hold one use. Your own enchanting rolls once for each effect, with Intelligence, Luck and
+  fatigue in it, and no longer shows a chance. A made item comes whole. Magnitudes start at 0, effects are sorted by name and
+  a new effect starts on Touch. An enchanter keeps what was stolen from them. Tests: `play_craft_magic`, `play_services`.
+- **Spell bolts fly at their effect's speed** (viewcore `npc`). The speed was read from the field beside it, the effect's
+  size.
+- **Play: Alchemy works by the game's own rules** (`95_wg_play_craft.js`; read in Morrowind.exe, 0x59c030). The retort,
+  alembic and calcinator change a potion as in the game, one potion gets each effect once, and a potion's look is random.
+  The name box fills with the first effect. A potion equal to one you have joins it and takes the new name. Create ends
+  Invisibility. Tooltips of potions and ingredients hide the effects your Alchemy does not know yet. Test: `play_craft`.
+- **Play: magic effects have the game's fixed flags in the menus** (viewcore `playdata`). A plugin's record holds only
+  three of them, so the crafting windows did not know which effects are harmful, have no duration or ask for a skill.
+- **Play: the main menu, saving and loading as the game has them** (`95_wg_play_options.js`, `95_wg_play_save.js`). The
+  main menu uses the game's own button pictures. In a game it has no Credits; before one it has Options. Clicking a save
+  loads it, after a question if you are playing. The save list starts with a row for a new save, and any row opens a box
+  for the name. New, Exit, loading and writing over a save ask in the game's own words. You cannot save before character
+  creation is over. Tests: `play_options`, `play_save`, `play_save_lists`.
+- **Play: diseases that damage an attribute or a skill wear it down** (`95_wg_play_fight.js` `wearing`): a first hit, then on
+  every second until you are cured, and a cure gives nothing back, as in the game (Restore does). A constant effect
+  with a range takes a roll as it starts, not always its least. Tests: `play_fight`, `sun_damage`.
+- **Play: the person you talk to no longer turns by itself** (`95_wg_play_talk.js`). The game never turns them: they face you when
+  they have greeted you first, and otherwise keep their back to you. Test: `play_talk`.
+- **Play and fights: five rules set to the unpatched game's** (`92_wg_combat.js` `resolve`, `reach`, `blindTerm`,
+  `95_wg_play_fight.js` `stealthTerms`, `95_wg_play_services.js` `trainValue`; `cs-ghidra/code_patch.md`). Claws and fists no
+  longer wear down the armor they hit; only weapons do. Armored boots no longer weigh on your sneaking; shoes do. Training
+  goes by your skill as it stands, a fortified part counted. Blind from a spell now counts in the hit roll, and, as in the
+  game, makes the player hit better and everyone else worse. Bare hands reach 1 while a spell is chosen. Preview > Code Patch
+  has a switch for the boots (155), training (33) and Blind (25), and Weapon reach (96) covers the hands. Tests:
+  `codepatch`, `play_fight`, `play_services`.
+- **Play: the swinging and the idle camera stand where the game puts them** (`95_wg_play.js` `swingStart`, `vanityStep`).
+  Hold Toggle POV and the camera begins where you last left it, at the distance you last chose, 8 units a wheel notch,
+  a little above the head; the idle camera turns clockwise, and only the keys that count in the game end it (not the wheel
+  or a quick key). Test: `play_controls`.
+- **Play: Always Use Best Attack, and forward with a side** (`95_wg_play_fight.js` `attackType`). The best attack counts the
+  least and most damage together, and bare hands then swing any way; moving forward and sideways at once chops. Test: `play_fight`.
+- **Play: Next and Previous Weapon and the quick keys as the game's** (`95_wg_play_quick.js`). Weapons come in the order you
+  took them, worn out ones passed over; the tenth quick key is always bare hands; keys pressed while knocked down or
+  mid-swing wait and all run; a thing you no longer carry is said. No quick keys before character creation ends. Test: `play_controls`.
+- **Play: a controller's stick walks slower when pushed a little, and runs when pushed all the way** (`95_wg_play.js` `pad`,
+  `06_gl.js`), as the game reads a joystick. Test: `play_rust_round`.
+- **Play: the Morrowind save export follows the game's own save loader** (toolscore `save_ess_write`;
+  `95_wg_play_save.js` `essSnapshot`). The first version had the player's records in an order that would have crashed the
+  game, left the camera with no rotation, made everyone fall down slopes and could dress you in the wrong things. Now the file
+  also carries your progress in skills and toward the level, the race's and birthsign's resistances, faction reputations
+  and expulsions, topics, the Mark, quick keys, the weather, your face and hair, a class you made and the save's own name.
+  Potions, spells and enchanted things made in Play are left out until the save carries their records, and abilities other
+  than resistances and worn enchantments' effects are not in force until put on again. Not loaded in Morrowind yet. Needs
+  the program rebuilt. Tests: `save_ess_write`, page `play_save_ess`.
+- **Starting from a Morrowind save: magicka and fatigue were swapped** (toolscore `save_ess`). A Morrowind `.ess` picked for
+  Play or the walking body gave your fatigue as your magicka and the other way round. Needs the program rebuilt. Test:
+  `a_morrowind_save_gives_the_players_place_inventory_equipped_items_and_stats`.
+- **Play: cells follow the game's rules for the dead and for sounds** (`95_wg_play_spawn.js` `arrived`, `73_wg_scripts.js`
+  `cellsChanged`). The dead of a square are looked at each time you walk back into its neighbourhood, a door or teleport
+  stops looping sounds even when it lands close by (never your own), and voices left behind stop. Test: `play_cells`.
+
+- **Play: doors and the people round them follow the game** (`95_wg_play.js` `npcDoor`, `stepAside`, `doorOut`). Someone an
+  opening door touches runs straight out of its way for half a second; a closing door just waits for them. An NPC's key
+  also takes the trap off. Creatures that use weapons open doors too, but not with a key, and people going back to their
+  post after a fight open them. Tests: `play_doors`.
+- **Play: `Lock 0` locks at level 0 and RemoveItem takes a worn item off first** (`73_wg_scripts.js`), as the game does.
+  GetDisabled answers for a thing whose cell is not loaded. Tests: `scripts_r43`, `scripts_r22`, `play_not_bodies`.
+- **Play: wanderers give up their path grid as the game's do** (`73_wg_scripts.js`): after seven points in a row they have no
+  way to, not after bumping into walls; and every walk passes its corners by the game's arrival test. Test: `ai_routes`.
 
 - **Play: a scripted reference the scene missed is started, and an activation says why it was not taken**
   (`73_wg_scripts.js` `bindMissed`, `95_wg_play_menus.js` `activate`, `unscripted`). A scripted reference whose script was

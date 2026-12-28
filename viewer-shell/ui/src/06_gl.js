@@ -8410,8 +8410,11 @@ class Renderer{
     const dt=Math.min(0.05, Math.max(0, (now-(f.last||now))/1000)); f.last=now;
     if(!(dt>0)) return false;
     const k=this.playHeld? this.playHeld(f.keys) : f.keys, p=f.pad;
-    const sp=(B && B.speeds)? B.speeds() : {walk:WALK.walk, run:WALK.run, sneak:WALK.walk*0.75, swimWalk:WALK.walk*0.6,
+    let sp=(B && B.speeds)? B.speeds() : {walk:WALK.walk, run:WALK.run, sneak:WALK.walk*0.75, swimWalk:WALK.walk*0.6,
       swimRun:WALK.run*0.6, fly:WALK.run, jump:WALK.jump, gravity:WALK.gravity, swimDepth:WALK.swim};
+    // Play's left stick pushed less than half way (95_wg_play.js `pad`): that much of each pace.
+    const push=this.playRules && this.playRules.stickSpeed;
+    if(push>0 && push<1){ sp=Object.assign({}, sp); for(const n of ['walk', 'run', 'sneak', 'swimWalk', 'swimRun', 'fly']) if(sp[n]>0) sp[n]*=push; }
     // The way the body goes: the look's, or (Play's camera swing, `walkAz`) the way it faced when the swing began.
     const c=this.cam, az=this.walkAz!=null? this.walkAz : c.az, el=this.walkAz!=null? 0 : c.el;
     const ca=Math.cos(az), sa=Math.sin(az), ce=Math.cos(el), se=Math.sin(el);

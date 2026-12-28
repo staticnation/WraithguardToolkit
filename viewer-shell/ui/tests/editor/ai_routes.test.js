@@ -139,6 +139,20 @@ module.exports = async (t) => {
   await tick();
   t.ok(waited && W.own('n1') && W.own('n1').group === 'Idle2' && W.own('n1').ends !== null, 'arrived, and plays Idle2 once while it waits ' + JSON.stringify(S.animSlots('n1')));
 
+  // A point with no way to it is a path failure; a way found clears the count; the seventh in a row drops the grid for good.
+  { const g0 = W.grid, wp = W.wanderPoint, rt = W.route, wt = W.wanderTick, noGrid = []; let way = false;
+    W.grid = W.grid || {}; W.wanderTick = () => 'walk';
+    W.wanderPoint = (h, r, p, ng) => { noGrid.push(!!ng); return [h[0] + 500, h[1], h[2]]; };
+    W.route = (f, to) => { const r = [to.slice()]; if (!way) r.failed = true; return r; };
+    S.stopAnim('n1'); S.ai(guard, 'wander', [3000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], {});
+    for (let i = 0; i < 3; i++) S.actorsFrame(0.01);
+    t.ok(A.ai.fails === 3 && !A.ai.goal, 'three points with no way: three failures, no walk: ' + A.ai.fails);
+    way = true; S.actorsFrame(0.01); t.ok(A.ai.fails === 0 && A.ai.goal, 'a way found clears them');
+    way = false; A.ai.goal = null; A._route = null;
+    for (let i = 0; i < 9; i++) S.actorsFrame(0.01);
+    t.ok(A.ai.fails === 7 && A.ai.goal && noGrid.lastIndexOf(false) === noGrid.length - 2 && noGrid[noGrid.length - 1], 'the seventh in a row drops the grid: ' + A.ai.fails + ' ' + noGrid);
+    W.grid = g0; W.wanderPoint = wp; W.route = rt; W.wanderTick = wt; A._route = null; }
+
   // The glide: a live actor moved in place, the scene not drawn again.
   const cp = fs.readFileSync(path.join(UI, 'src', '18_cellpreview.js'), 'utf8');
   const pick = name => { const i = cp.search(new RegExp('^(async )?function ' + name + '\\b', 'm')); if (i < 0) throw new Error('no ' + name); const j = cp.slice(i + 1).search(/^(async function |function |const |\/\*\*|\/\* )/m); return cp.slice(i, i + 1 + j); };

@@ -28,20 +28,30 @@ module.exports = async (t) => {
   vm.createContext(ctx);
   vm.runInContext(src('95_wg_play_save.js'), ctx);
   const V = ctx.WgPlaySave;
+  // The records of the load order the export asks for, and the game's name of an outside square.
+  const D = { items: { gold_001: { n: 'Gold', w: 0 }, 'iron dagger': { n: 'Iron Dagger', w: 3 } }, classes: { spellsword: { id: 'Spellsword' } } };
+  ctx.WgMenus = { D, rec: (table, id) => (D[table] && D[table][String(id).toLowerCase()]) || null, word: (k, d) => d };
+  ctx.WgPlayMap = { outName: k => (k === '-2,8' ? 'West Gash Region' : 'Wilderness') };
+  ctx.Sky = { WEATHERS: ['Clear', 'Cloudy', 'Foggy', 'Overcast', 'Rain', 'Thunderstorm'] };
 
   const player = {
     name: 'Nerevar', race: 'Dark Elf', cls: 'Spellsword', classDef: { id: 'Spellsword', n: 'Spellsword' }, sign: 'the mage', sex: 'f', level: 3,
     attr: [40, 50, 45, 35, 40, 30, 40, 40], pcSkills: Array.from({ length: 27 }, (_, i) => 10 + i),
     hp: 40, mp: 80, fp: 150, max: [50, 100, 200], spells: new Set(['fireball', 'ancestor guardian']),
     items: new Map([['gold_001', 120], ['iron dagger', 1], ['used up', 0]]), equipped: new Set(['iron dagger']),
-    factions: new Map([['mages guild', 1]]),
+    factions: new Map([['mages guild', 1]]), facOut: new Set(['mages guild']), facRep: new Map([['mages guild', 12], ['temple', -5]]), reputation: 4,
+    head: 'b_n_dark elf_f_head_01', hair: 'b_n_dark elf_f_hair_01', skillXp: [1.5, 0, 3], levelProgress: 6, attrCount: [2, 0, 0, 1, 0, 0, 0, 0], specCount: [1, 0, 2],
+    fight: { resist: [0, 0, 0, 75] }, _enchDid: [['attr', 0, 10], ['skill', 3, 5]],
   };
   const state = {
     day: 18, month: 7, year: 427, pcLevel: 3, pcBounty: 40, pcBountySuspended: true,
     globals: new Map([['dayspassed', { name: 'DaysPassed', kind: 's', v: 3 }], ['gamehour', { name: 'GameHour', kind: 'f', v: 1 }], ['chargenstate', { name: 'CharGenState', kind: 's', v: -1 }]]),
     journal: new Map(),
   };
-  const gathered = { scripts: { state, actors: new Map([['player', player]]) }, play: { session: { plan: {}, form: {} } }, time: { hour: 14.25 } };
+  player.items.set('wg_potion_1', 2); player.spells.add('wg_spell_1');
+  const session = { plan: {}, form: {}, mark: { cell: null, pos: [-9000, 70000, 40], rot: [0, 0, 0.5] }, quick: [null, { type: 'item', id: 'iron dagger' }, { type: 'magic', kind: 'spell', id: 'fireball' }] };
+  const gathered = { scripts: { state, actors: new Map([['player', player]]) }, play: { session }, chargen: { off: new Set(['jumping']) }, topics: new Set(['background']),
+    made: { items: { wg_potion_1: {} }, spells: { wg_spell_1: {} } }, time: { hour: 14.25, sky: { weather: 'Rain', next: 'Thunderstorm', blend: 0.25 } } };
   const rec = {
     format: V.FORMAT, version: 1, meta: { slot: 's1', name: 'Mine: Balmora?' }, lua: null,
     where: { cell: 'int:Balmora, Caius Cosades\' House', name: 'Balmora, Caius Cosades\' House', interior: true, pos: [10, 20, 30.5], rot: 1.25 },
@@ -53,16 +63,29 @@ module.exports = async (t) => {
   const p = s.player;
   t.ok(p.name === 'Nerevar' && p.race === 'Dark Elf' && p.class === 'Spellsword' && p.sign === 'the mage' && p.female === true && p.level === 3, 'the player\'s name, race, class, sign, sex and level');
   t.ok(p.attributes.length === 8 && p.attributes[1] === 50 && p.skills.length === 27 && p.skills[26] === 36, 'attributes and skills');
+  t.ok(p.attributes[0] === 30 && p.skills[3] === 8 && p.magickaMult === 2, 'less what a worn enchantment put on them (it would stay for good in the game), with the magicka multiplier: ' + JSON.stringify([p.attributes, p.skills[3], p.magickaMult]));
+  t.ok(JSON.stringify([p.progress, p.levelProgress, p.attrCount, p.specCount, p.reputation, p.resist]) === '[[1.5,0,3],6,[2,0,0,1,0,0,0,0],[1,0,2],4,[0,0,0,75]]', 'the progress in skills and toward the level, the reputation and the resistances');
+  t.ok(p.head === 'b_n_dark elf_f_head_01' && p.hair === 'b_n_dark elf_f_hair_01' && p.classDef === null, 'the head and hair; a class of the load order brings no record');
+  t.ok(JSON.stringify([p.topics, p.quick.slice(0, 3), p.off, p.mark]) === '[["background"],[null,[1,"iron dagger"],[2,"fireball"]],["jumping"],{"cell":"West Gash Region","grid":[-2,8],"pos":[-9000,70000,40],"rot":0.5}]', 'the topics, quick keys, what a script turned off and the Mark: ' + JSON.stringify([p.topics, p.quick, p.off, p.mark]));
   t.ok(JSON.stringify([p.health, p.magicka, p.fatigue]) === '[[40,50],[80,100],[150,200]]', 'health, magicka and fatigue, current and maximum');
-  t.ok(JSON.stringify(p.items) === '[["gold_001",120],["iron dagger",1]]' && JSON.stringify(p.equipped) === '["iron dagger"]', 'what it carries (none of what is used up) and wears');
-  t.ok(JSON.stringify(p.spells) === '["fireball","ancestor guardian"]' && JSON.stringify(p.factions) === '[["mages guild",1]]', 'spells and factions');
+  t.ok(JSON.stringify(p.items) === '[["gold_001",120,"Gold"],["iron dagger",1,"Iron Dagger"]]' && p.carried === 3 && JSON.stringify(p.equipped) === '["iron dagger"]', 'what it carries, by name (none of what is used up or made in Play), its weight, and what it wears');
+  t.ok(JSON.stringify(p.spells) === '["fireball","ancestor guardian"]' && JSON.stringify(p.factions) === '[["mages guild",1,12,3],["temple",0,-5,0]]', 'spells (none made in Play) and factions with their reputation, joined and expelled: ' + JSON.stringify([p.spells, p.factions]));
   t.ok(p.bounty === 40 && p.suspended === true, 'the bounty and its suspension');
   t.ok(s.place.cell === 'Balmora, Caius Cosades\' House' && s.place.interior && JSON.stringify(s.place.pos) === '[10,20,30.5]' && JSON.stringify(s.place.rot) === '[0,0,1.25]', 'where it stands: the cell, the position and the heading');
   const glob = new Map(s.globals.map(g => [g[0], g]));
   t.ok(glob.get('GameHour')[2] === 14.25 && glob.get('GameHour')[1] === 'f', 'GameHour is Play\'s clock, not the stale global');
   t.ok(glob.get('Day')[2] === 18 && glob.get('Month')[2] === 7 && glob.get('Year')[2] === 427 && glob.get('Day')[1] === 's', 'Day, Month and Year from Play\'s date');
   t.ok(glob.get('CharGenState')[2] === -1 && glob.get('DaysPassed')[2] === 3, 'the other globals as they are');
-  t.ok(s.hour === 14.25 && s.day === 3, 'the header\'s hour, and its day the days passed');
+  t.ok(JSON.stringify([s.hour, s.day, s.month, s.year, s.days]) === '[14.25,18,7,427,3]' && s.name === 'Mine: Balmora?', 'the header\'s hour, date, days passed and the save\'s name');
+  t.ok(JSON.stringify(s.weather) === '{"now":4,"next":5,"blend":0.25}', 'the weather and the one coming: ' + JSON.stringify(s.weather));
+  // Outside: the square, under the game's name for it, and whether the load order has it.
+  ctx.GameData.grid = new Map([['-3,-2', { name: 'Balmora' }]]);
+  const wild = V.essSnapshot(Object.assign({}, rec, { where: { cell: '-2,8', name: '', interior: false, pos: [-9000, 70000, 40], rot: 0 } }));
+  t.ok(JSON.stringify([wild.place.cell, wild.place.grid, wild.place.known, wild.place.interior]) === '["West Gash Region",[-2,8],false,false]', 'an unnamed outside square: ' + JSON.stringify(wild.place));
+  // A class made in Play goes with the save.
+  const made = { scripts: { state: { globals: new Map() }, actors: new Map([['player', { items: new Map(), classDef: { id: 'Idler', n: 'Idler', spec: 2, fav: [0, 4], major: [1, 2, 3, 4, 5], minor: [6, 7, 8, 9, 10], desc: 'Rests' } }]]) }, play: { session: {} } };
+  const cd = V.essSnapshot(Object.assign({}, rec, { state: V.encode(made) })).player.classDef;
+  t.ok(cd && cd.name === 'Idler' && cd.spec === 2 && cd.attributes[1] === 4 && cd.major[0] === 1 && cd.minor[4] === 10, 'a class made in Play: ' + JSON.stringify(cd));
   t.ok(V.essSnapshot({ format: 'other' }) === null, 'a record that is not a save gives none');
 
   // A player the start form made (no chargen numbers on the actor): the plan's, and level 1.

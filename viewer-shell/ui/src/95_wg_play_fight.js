@@ -47,7 +47,7 @@ const WgPlayFight={
       if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
     }
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
-    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._enchDid=null; A._enchOn=false; A._illDid=null; A._illSig=null; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
+    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._held1=null; A._wear=null; A._enchDid=null; A._enchOn=false; A._illDid=null; A._illSig=null; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
     this._hp=null; this.closePanel();
     // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
     if(A.attr && this.S()) this.sheet(this.S(), A);
@@ -174,18 +174,22 @@ const WgPlayFight={
     A._constSig=sig;
     // Its diseases' and blights' Fortify and Drain Attribute and Skill, on its numbers while it carries them (`illApply`).
     this.illApply(S, A, own.filter(k=>{ const t=M.rec('spells', k).type; return t===2 || t===3; }));
+    // Damage Attribute and Skill of any of them, which wear a number down while it lasts (`wearStep`).
+    this.wearing(S, A, own.map(k=>[k, M.rec('spells', k).fx||[]]).concat(worn.map(id=>['en:'+id, M.rec('ench', this.itemRec(id).ench).fx||[]])));
     if(A._enchDid) C.enchApply(S, A, false);
     // Every effect slot, as commands.rs `resist_slot` has them for NPCs: the resistances, and Fortify Attack 0, Sanctuary
     // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23.
     const OTHER={117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23};
     const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=OTHER[e[0]]!=null? [OTHER[e[0]], 1] : C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(+e[6]||0); } return out; };
-    // [effect, skill, attribute, range, area, duration, least, most]
-    const mine=own.flatMap(k=>M.rec('spells', k).fx||[]), on=worn.flatMap(id=>M.rec('ench', this.itemRec(id).ench).fx||[]);
+    // [effect, skill, attribute, range, area, duration, least, most]; the magnitude in force (`held`) stands in the least's place.
+    const inForce=(src, fx)=>fx.map((e, i)=>{ const x=e.slice(); x[6]=this.held1(A, src, i, e); x.lo=+e[6]||0; x.hi=+e[7]||0; return x; });
+    const mine=own.flatMap(k=>inForce(k, M.rec('spells', k).fx||[])), on=worn.flatMap(id=>inForce('en:'+id, M.rec('ench', this.itemRec(id).ench).fx||[]));
+    for(const k of [...(A._held1||new Map()).keys()]) if(![...own, ...worn.map(id=>'en:'+id)].includes(k.slice(0, k.lastIndexOf('#')))) A._held1.delete(k);
     f.resist=slots(mine); f.resistEn=slots(on);
     // Sun Damage (135) from its own abilities, diseases and curses (a vampire's) and worn constant enchantments, as health a
-    // second by the sun (92_wg_combat.js `dotsFrame`, cs-ghidra/archive/r52_magic.md). GUESS: the magnitude taken is the
-    // least, as `slots` takes it; TODO.md: read how 0x464bb0 rolls a constant effect's magnitude.
-    f.sunDamage=mine.concat(on).reduce((n, e)=>n+(e[0]===135? +e[6]||0 : 0), 0);
+    // second by the sun (92_wg_combat.js `dotsFrame`, cs-ghidra/archive/r52_magic.md), rolled again each frame.
+    f.sunRolls=mine.concat(on).filter(e=>e[0]===135).map(e=>[e.lo, Math.max(e.lo, e.hi)]);
+    f.sunDamage=f.sunRolls.reduce((n, x)=>n+x[0], 0);
     f.shields=mine.map(e=>[e[0], e[6], false]).concat(on.map(e=>[e[0], e[6], true])).filter(s=>(s[0]>=4 && s[0]<=6) || s[0]===67 || s[0]===68);
     f.enchFx=on.map(e=>[e[0], e[2], e[1], +e[6]||0]);
     A._enchOn=true;
@@ -200,8 +204,7 @@ const WgPlayFight={
    *  and Drain (17, 21) Attribute and Skill go on its numbers as an ability's do, so they show on the stats window and in
    *  every roll, and come off exactly as they went on when it is cured (what a Drain could not take below 0 is not given
    *  back). The list is put on again whenever it changes (`constants`). A save's numbers hold them already
-   *  (`_numbersHold`): then they are only counted, to be taken back. GUESS: the magnitude is the least, as `constants`
-   *  takes it; Damage Attribute and Skill (22, 26: Corprus's worsening) are not applied (TODO.md). */
+   *  (`_numbersHold`): then they are only counted, to be taken back. Damage Attribute and Skill (22, 26) are `wearing`'s. */
   ILL_FX:{79:['attr', 1], 17:['attr', -1], 83:['skill', 1], 21:['skill', -1]},
   illApply(S, A, ids){
     const M=typeof WgMenus==='object'? WgMenus : null; if(!M || !S || !S.famSet) return;
@@ -210,14 +213,41 @@ const WgPlayFight={
     A._illSig=sig;
     for(const [kind, i, d] of A._illDid||[]) S.famSet({kind, i, op:'mod'}, A.t, -d);
     const did=A._illDid=[], hold=!!A._numbersHold;
-    for(const k of ids) for(const e of (M.rec('spells', k)||{}).fx||[]){
-      const f=this.ILL_FX[e[0]], m=+e[6]||0; if(!f || !(m>0)) continue;
+    for(const k of ids) for(const [n, e] of ((M.rec('spells', k)||{}).fx||[]).entries()){
+      const f=this.ILL_FX[e[0]], m=f? this.held1(A, k, n, e) : 0; if(!f || !(m>0)) continue;
       const i=f[0]==='attr'? +e[2] : +e[1]; if(!(i>=0 && i<(f[0]==='attr'? 8 : 27))) continue;
       if(hold){ did.push([f[0], i, f[1]*m]); continue; }
       const arr=f[0]==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=+arr[i]||0;
       S.famSet({kind:f[0], i, op:'mod'}, A.t, f[1]*m);
       did.push([f[0], i, (+arr[i]||0)-was]);
     }
+  },
+  /** The magnitude of constant effect number `i` of `src` (a spell's id, or `en:` and an item's): rolled once as it starts and
+   *  held while it lasts, as the game's effects with the AppliedOnce flag are (`spellEffectEvent` 0x518460, magic.md 5.2).
+   *  A new start (`constants` drops the rolls of what is gone) rolls again. */
+  held1(A, src, i, e){
+    const m=A._held1||(A._held1=new Map()), k=src+'#'+i, lo=+e[6]||0, hi=Math.max(lo, +e[7]||0);
+    if(!m.has(k)) m.set(k, hi>lo && typeof WgCombat==='object' && WgCombat.roll? WgCombat.roll(lo, hi) : lo);
+    return m.get(k);
+  },
+  /** The constant Damage Attribute and Skill (22, 26) in force: `list` [source, its effects]. They have no AppliedOnce flag
+   *  (0x460040, 0x460240, flags 0x1d2 and 0x1d1): one with no duration takes one whole roll as it starts, then each takes a
+   *  new roll x the frame's seconds off the number as long as it lasts (`wearStep`), never under 0. A cure stops it and
+   *  gives nothing back. A save's numbers have had their first roll (`_numbersHold`). */
+  WEAR_FX:{22:'attr', 26:'skill'},
+  wearing(S, A, list){
+    const had=new Set((A._wear||[]).map(x=>x.k)), now=[];
+    for(const [src, fx] of list) for(const [n, e] of fx.entries()){
+      const kind=this.WEAR_FX[e[0]]; if(!kind) continue;
+      const i=kind==='attr'? +e[2] : +e[1]; if(!(i>=0 && i<(kind==='attr'? 8 : 27))) continue;
+      const x={k:src+'#'+n, kind, i, lo:+e[6]||0, hi:Math.max(+e[6]||0, +e[7]||0)}; now.push(x);
+      if(!had.has(x.k) && !A._numbersHold && !(+e[5]>0) && S.famSet) S.famSet({kind, i, op:'mod'}, A.t, -WgCombat.roll(x.lo, x.hi));
+    }
+    A._wear=now;
+  },
+  wearStep(S, A, dt){
+    if(!A._wear || !A._wear.length || !(dt>0) || A.dead || !S.famSet) return;
+    for(const x of A._wear){ const v=WgCombat.roll(x.lo, x.hi)*dt; if(v>=0.001) S.famSet({kind:x.kind, i:x.i, op:'mod'}, A.t, -v); }
   },
   state(A){ return A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0}); },
 
@@ -408,19 +438,22 @@ const WgPlayFight={
     }
     if(c.t>=T.stop-T.start) st.cast=null;
   },
-  /** The attack's kind from the movement held (0x569bf1); with the Options' Always Use Best Attack (the registry's "Use
-   *  Best Attack", cs-ghidra/ui_menus_and_video.md 13.2) a weapon's kind with the highest most damage instead. Play's
-   *  guess until read (TODO.md): the most damage compared, chop before slash before thrust on a tie, no change for hands. */
+  /** The attack's kind from the movement held (`playerGameInputHandler` 0x568910): forward or back a thrust, sideways a slash,
+   *  both together a chop, none a chop. With the Options' Always Use Best Attack (0x56b630) the weapon's kind with the highest
+   *  least and most damage together, `bestOrder`'s first; bare hands then swing any of the three, a third each. */
   attackType(w){
-    if(w && w.attack && this.bestAttack()){
-      let best='chop', top=-Infinity;
-      for(const [k, i] of [['chop', 1], ['slash', 3], ['thrust', 5]]){ const v=+w.attack[i]||0; if(v>top){ top=v; best=k; } }
-      return best;
+    if(this.bestAttack()){
+      if(w && w.attack) return this.bestOrder([['slash', (+w.attack[2]||0)+(+w.attack[3]||0)], ['thrust', (+w.attack[4]||0)+(+w.attack[5]||0)], ['chop', (+w.attack[0]||0)+(+w.attack[1]||0)]])[0][0];
+      if(!w){ const n=Math.floor(Math.random()*99); return n<33? 'slash' : n<66? 'chop' : 'thrust'; }
     }
-    const h=this.held;
-    if(h.has('forward') || h.has('back')) return 'thrust';
-    if(h.has('left') || h.has('right')) return 'slash';
-    return 'chop';
+    const h=this.held, ahead=h.has('forward') || h.has('back'), side=h.has('left') || h.has('right');
+    return ahead===side? 'chop' : ahead? 'thrust' : 'slash';
+  },
+  /** The game's own sort of [kind, damage] by damage, highest first, equal ones in the order it leaves them. */
+  bestOrder(list){
+    const v=list.map(x=>x.slice());
+    for(let i=0;i<v.length;i++) for(let j=0;j<v.length;j++) if(v[j][1]<v[i][1]){ const t=v[i]; v[i]=v[j]; v[j]=t; }
+    return v;
   },
   /** Use pressed: the swing or the bow begins to wind. False when there is nothing to swing (not readied). */
   press(){
@@ -544,11 +577,18 @@ const WgPlayFight={
     const sees=!S.los || S.los(D.t, {player:true});
     return !(sees && typeof WgAI==='object' && WgAI.sneakNoticed(S, D, {player:true}, WgCombat.r100()));
   },
-  /** The player's side of the sneak roll (95_wg_play.js `stealth`): what the character has now, and its boots' weight. */
+  /** The player's side of the sneak roll (95_wg_play.js `stealth`): what the character has now, and the weight on its
+   *  feet: `getBootsWeight` 0x526f30 looks only at clothing (shoes), so armored boots weigh nothing there; the Code Patch's
+   *  fix 155 counts the boots first (cs-ghidra/code_patch.md 5.1). */
   stealthTerms(A, base){
     if(!A || !A.pcSkills || !A.attr) return base;
     let boots=0;
-    for(const id of A.equipped||[]){ const d=A._defs && A._defs.get(id); if(d && d.slot===5) boots=d.weight; }
+    const armored=typeof WgCodePatch==='object' && WgCodePatch.on(155);
+    for(const id of A.equipped||[]){
+      const d=A._defs && A._defs.get(id), r=this.itemRec(id);
+      if(armored && d && d.slot===5){ boots=d.weight; break; }
+      if(r && r.t==='CLOT' && (r.st|0)===1) boots=+r.w||0;
+    }
     return Object.assign({}, base, {sneak:A.pcSkills[19], agility:A.attr[3], luck:A.attr[7], boots});
   },
 
@@ -949,9 +989,8 @@ const WgPlayFight={
     const h=typeof WgPlay==='object' && WgPlay.target && WgPlay.target(), o=h && h.obj; if(!o || !o.id) return false;
     const data=await this.refData(o);
     const ref=Object.assign(this.lockRef(o), {door:o.door||null, doorDef:o.doorDef||null}), txt=WgMagic.castAtObject(S, ref, k);
-    // Play's guess (TODO.md "Guesses to confirm or correct in Ghidra (Play's items and pickpocketing)"): the trespass only
-    // where Open lands, a door or container with lock or trap data (after a Lock of the same spell has made some); whether
-    // 0x45fb40 raises the alarm (0x45fdd1) before that gate, on any owned door or container, is not read.
+    // The trespass (0x45fb40): only on a door or container with lock or trap data (after a Lock of the same spell has made
+    // some), whether or not the lock is too high for the spell.
     const open=fx.list.some(([e, rg])=>e===13 && rg>0), lands=WgMagic.lockable(S, ref) && S.lockState(ref).data;
     if(open && lands && this.owned(A, data)) this.crime('Trespass');
     return !!txt;
@@ -987,6 +1026,7 @@ const WgPlayFight={
     if(this._hp!=null && A.hp<this._hp) this.hurtFlash();
     this._hp=A.hp;
     if(A.dead){ if(A._cb) A._cb.swing=null; this.died(A); this.draw(A); return; }
+    this.wearStep(S, A, dt);
     const st=this.state(A);
     WgCombat.tick(S, A, dt);
     if(A.dead){ this.died(A); return; }

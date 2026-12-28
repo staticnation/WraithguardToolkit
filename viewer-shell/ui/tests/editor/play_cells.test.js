@@ -76,6 +76,17 @@ module.exports = async (t) => {
   t.ok(!stopped.length && S.loops.has('x|fire'), 'a walk into the next square keeps them');
   S.cellsChanged(new Set(['cave']));
   t.ok(stopped.join() === 'x|fire' && !S.loops.size, 'a door or a teleport stops them');
+  // A short jump that keeps a cell stops them too, but not the player's own; a jump inside the same room does not.
+  stopped.length = 0; S.cellsChanged(new Set(['0,0', '1,0'])); loop('x|fire'); loop('player|hum'); S.jumped = true;
+  S.cellsChanged(new Set(['1,0', '2,0']));
+  t.ok(stopped.join() === 'x|fire' && S.loops.has('player|hum') && !S.jumped, 'a teleport into the next square stops all but the player\'s: ' + stopped);
+  S.cellsChanged(new Set(['cave'])); loop('x|fire'); stopped.length = 0; S.jumped = true; S.cellsChanged(new Set(['cave']));
+  t.ok(!stopped.length && S.loops.has('x|fire'), 'a jump inside the same room keeps them');
+  // What someone of a cell left was playing or saying stops.
+  S.actors.set('gone', { key: 'gone' }); S.playing.set('gone|#say', 1e12); S.playing.set('player|step', 1e12);
+  S.cellsChanged(new Set(['5,5']));
+  t.ok(!S.playing.has('gone|#say') && S.playing.has('player|step'), 'the voices of a cell left stop: ' + [...S.playing.keys()]);
+  S.actors.delete('gone'); S.playing.clear(); S.loops.clear();
 
   // ---- the cache's sizes, as Morrowind.ini gives them
   const ini = s => JSON.stringify(C.sizes(s));
@@ -111,7 +122,7 @@ module.exports = async (t) => {
   scanned.length = 0; P.arrived(grid(1, 0));
   t.ok(scanned.sort().join() === '2,-1,2,0,2,1', 'a walk east: the three new cells, fresh in the cache: ' + scanned.join(';'));
   scanned.length = 0; P.arrived(grid(0, 0));
-  t.ok(!scanned.length, 'walking back into cells still cached: their dead are not looked at again');
+  t.ok(scanned.sort().join() === '-1,-1,-1,0,-1,1', 'walking back into cells still cached: their dead are looked at again: ' + scanned.join(';'));
   scanned.length = 0; P.arrived({ cells: [{ kind: 'int', name: 'Cave' }], centre: { kind: 'int', name: 'Cave' } });
   P.arrived(grid(0, 0)); P.arrived({ cells: [{ kind: 'int', name: 'Cave' }], centre: { kind: 'int', name: 'Cave' } });
   t.ok(scanned.filter(k => k === 'i:cave').length === 2 && scanned.filter(k => k !== 'i:cave').length === 9,

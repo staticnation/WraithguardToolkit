@@ -183,24 +183,6 @@ const WgTalk={
   },
   /** A menu is up: the keys held for walking are let go (their release is not seen while it is). */
   halt(){ const R=typeof App==='object' && App.R; if(R && R.fly) R.fly.keys={}; },
-  /** The speaker turns to the player while the window is up, at the AI's own pace (`WgAI.turnTo`: 15 degrees a step, a
-   *  step each 30 ms, for at most a second), though the world is held. Not one that is down, dead or paralyzed. Play's
-   *  guess until read (TODO.md): the game turns a speaker spoken to as its AI turns one to greet; the camera stays. */
-  face(who){
-    const A=who && who.A, W=typeof WgAI==='object' && WgAI.turnTo? WgAI : null, S=typeof WgScripts==='object'? WgScripts : null;
-    if(this._faceT){ clearInterval(this._faceT); this._faceT=0; }
-    if(!A || !W || !S || !who.t || A.dead || A.out || +A.down>0 || (typeof WgMagic==='object' && WgMagic.mag && WgMagic.mag(A, 'paralyze')>0)) return false;
-    let n=0;
-    const step=()=>{
-      const r0=S.rotOf(who.t)[2];
-      W.turnTo(who.t, S.posOf({player:true}));
-      const done=!this.open || this.who!==who || S.rotOf(who.t)[2]===r0 || ++n>=33;
-      if(done && this._faceT){ clearInterval(this._faceT); this._faceT=0; }
-      return done;
-    };
-    if(!step() && this.open && typeof setInterval==='function') this._faceT=setInterval(step, 30);
-    return true;
-  },
   word(id, dflt){ const v=this.gm[id]; return v!=null && String(v).trim()? String(v) : dflt; },
 
   /* ---- the speaker ------------------------------------------------------------------------ */
@@ -247,7 +229,7 @@ const WgTalk={
    *  `opt.arrest`: a guard reaching the player. */
   async talkTo(t, opt){
     if(this.open || this._busy) return false;
-    // Not under Play's windows: a script's ForceGreeting or a guard's arrest waits until they are shut (a guess, TODO.md).
+    // Over whatever menu is up, at once: `greeting` makes no test of Menu Mode. A video or a load screen is waited for.
     if(this.held()){ this.later(t, opt); return false; }
     const who=this.speakerOf(t);
     if(!who) return false;
@@ -257,9 +239,12 @@ const WgTalk={
     this._arrest=!!(opt && opt.arrest);
     this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
     this.open=true;
+    const menus=typeof WgMenus==='object' && !!WgMenus.holds();
     this.halt();
-    this.face(who);
+    // The speaker stays as it stands: neither an activation nor ForceGreeting turns it (0x4e9610, 0x529260), the world being
+    // held; one that faces the player turned to greet before (77_wg_ai.js `greet`).
     this.draw();
+    if(this._el && this._el.style) this._el.style.zIndex=menus? '321' : '';   // over the menus it was forced over (320), under the main menu
     try{
       // Its record's disposition first, so the greeting's conditions and a result's ModDisposition start from it.
       const W=typeof WgAI==='object'? WgAI : null;
@@ -429,9 +414,9 @@ const WgTalk={
     this.close(); return true;
   },
   /** The window closed: the world goes on; a jail sentence given in it runs now. */
-  /** Whether a window of Play's is up that the dialogue would open under: Menu Mode or a modal dialog, a video, a load. */
+  /** Whether the dialogue has to wait: a video or a load screen covers the view. */
   held(){
-    return !!((typeof WgMenus==='object' && WgMenus.holds()) || (typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers())
+    return !!((typeof WgVideo==='object' && WgVideo.covers && WgVideo.covers())
       || (typeof WgPlay==='object' && WgPlay.loadingScreen && WgPlay.loadingScreen()));
   },
   _later:null,

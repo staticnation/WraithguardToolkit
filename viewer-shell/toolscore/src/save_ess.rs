@@ -123,11 +123,11 @@ pub fn stolen(save: &SaveFile) -> Vec<(String, bool, String)> {
 }
 
 /// The factions the player has joined, (id, rank): the player record's (`PCDT`) `FNAM`s, 44 bytes
-/// each, one a faction: the rank at +0 (a byte), the reputation at +4, the player's flags for that
-/// faction at +8 (0x1 joined, 0x2 expelled) and the faction's id in the 32 bytes at +12. The layout is
-/// OpenMW's save importer's and the flag bits are MWSE's faction fields (facts only); not yet checked
-/// on a real save (M). A faction listed without the joined bit (a reputation only) is left out; an
-/// expelled member stays in, at its rank.
+/// each, one a faction: three ints, the rank at +0 (from 0; the game takes one under 0 as 0), the
+/// reputation at +4 and the player's flags for that faction at +8 (0x1 joined, 0x2 expelled), then the
+/// faction's id in the 32 bytes at +12 (Morrowind.exe 0x4ad8c0 and 0x4ad910; real saves agree). A
+/// faction listed without the joined bit (a reputation only) is left out; an expelled member stays in,
+/// at its rank.
 pub fn factions(save: &SaveFile) -> Vec<(String, i32)> {
     let Some(player) = save.player() else { return vec![] };
     player
@@ -136,7 +136,7 @@ pub fn factions(save: &SaveFile) -> Vec<(String, i32)> {
         .filter(|s| &s.tag == b"FNAM" && s.data.len() >= 44 && (s.data[8] & 0x1) != 0)
         .filter_map(|s| {
             let id = tes3::esp::save::RawSubrecord::new(*b"FNAM", s.data[12..44].to_vec()).string();
-            (!id.is_empty()).then(|| (id, i32::from(s.data[0])))
+            (!id.is_empty()).then(|| (id, i32::from_le_bytes([s.data[0], s.data[1], s.data[2], s.data[3]]).max(0)))
         })
         .collect()
 }
@@ -157,22 +157,31 @@ fn player_base(save: &SaveFile, out: &mut PlayerStats) {
     }
 }
 
+/// A (current, maximum) pair of the player's `ACDT`.
+fn actor_pair(save: &SaveFile, at: usize) -> Option<(f32, f32)> {
+    let acdt = &save.player_reference()?.find(b"ACDT")?.data;
+    let float = |o: usize| Some(f32::from_le_bytes(acdt.get(o..o + 4)?.try_into().ok()?));
+    Some((float(at)?, float(at + 4)?))
+}
+
 /// The player's stats for the walking body and Play's start: the 27 skills and 8 attributes as
-/// they are now (current values: `CHRD`, `ACDT` +80), health, magicka and fatigue (current,
+/// they are now (current values: `CHRD`, `ACDT` +80), health, fatigue and magicka (current,
 /// maximum: `ACDT` +40, +48, +56), from the player's `REFR`; level, race, class and sex from the
-/// player's `NPC_` record.
+/// player's `NPC_` record. Fatigue comes before magicka (Morrowind.exe 0x51ffc0, 0x5213c0; in real
+/// saves +52 is strength + willpower + agility + endurance): the fork's `fatigue()` and `magicka()`
+/// have the two the wrong way round, so they are read here.
 pub fn player_stats(save: &SaveFile) -> Result<PlayerStats, String> {
     let r = save.player_reference().ok_or("the save has no player reference (REFR)")?;
-    let (Some(skills), Some(attributes), Some(fatigue)) = (r.skills(), r.attributes(), r.fatigue()) else {
+    let (Some(skills), Some(attributes), Some(fatigue)) = (r.skills(), r.attributes(), actor_pair(save, 48)) else {
         return Err("the save's player reference is missing its skills (CHRD) or statistics (ACDT)".into());
     };
     let mut out = PlayerStats {
         name: save.game_data().map(|g| g.player_name.to_string()).unwrap_or_default(),
         skills: skills.iter().map(|s| s.current.max(0) as f32).collect(),
         attributes: attributes.iter().map(|a| a.current.max(0.0)).collect(),
-        fatigue: (fatigue.current, fatigue.base),
-        health: r.health().map(|s| (s.current, s.base)),
-        magicka: r.magicka().map(|s| (s.current, s.base)),
+        fatigue,
+        health: actor_pair(save, 40),
+        magicka: actor_pair(save, 56),
         ..Default::default()
     };
     player_base(save, &mut out);
@@ -376,8 +385,8 @@ mod tests {
     fn player_records() -> Vec<u8> {
         let mut acdt = vec![0u8; 144];
         acdt[40..48].copy_from_slice(&floats(&[31.5, 80.0]));
-        acdt[48..56].copy_from_slice(&floats(&[12.0, 90.0]));
-        acdt[56..64].copy_from_slice(&floats(&[150.0, 200.0]));
+        acdt[48..56].copy_from_slice(&floats(&[150.0, 200.0]));
+        acdt[56..64].copy_from_slice(&floats(&[12.0, 90.0]));
         for i in 0..8 {
             let at = 80 + i * 8;
             acdt[at..at + 8].copy_from_slice(&floats(&[40.0 + i as f32, 30.0]));
@@ -414,7 +423,7 @@ mod tests {
         let stln = [sub(b"NAME", b"iron dagger\0"), sub(b"ONAM", b"arrille\0"), sub(b"FNAM", b"Fighters Guild\0")].concat();
         let mut npdt = vec![0u8; 52];
         npdt[..2].copy_from_slice(&7u16.to_le_bytes());
-        let base = [sub(b"NAME", b"player\0"), sub(b"RNAM", b"Khajiit\0"), sub(b"CNAM", b"Thief\0"), sub(b"NPDT", &npdt), sub(b"FLAG", &0x19u32.to_le_bytes()), sub(b"NPCS", &fixed("fireball", 32)), sub(b"NPCS", &fixed("Troll Strength", 32))].concat();
+        let base = [sub(b"NAME", b"player\0"), sub(b"RNAM", b"Khajiit\0"), sub(b"CNAM", b"Thief\0"), sub(b"NPDT", &npdt), sub(b"FLAG", &0x9u32.to_le_bytes()), sub(b"NPCS", &fixed("fireball", 32)), sub(b"NPCS", &fixed("Troll Strength", 32))].concat();
         [rec(b"NPC_", &base), rec(b"REFR", &refr), rec(b"NPCC", &npcc), rec(b"GAME", &sub(b"GMDT", &gmdt)), rec(b"CELL", &cell), rec(b"STLN", &stln)].concat()
     }
 

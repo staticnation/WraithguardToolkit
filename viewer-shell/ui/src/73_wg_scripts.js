@@ -599,10 +599,11 @@ const WgScripts={
     return null;
   },
   /** A reference's lock now: what a script or a spell left (`locks`: over 0 locked at it, 0 or less unlocked with that
-   *  size kept), else the plugins' (`lock`, cs-ghidra/archive/r52_misc.md 9). `data`: whether it has lock data at all. */
+   *  size kept; `LOCK_0`, a half, locked at level 0), else the plugins' (`lock`, cs-ghidra/archive/r52_misc.md 9). `data`: whether it has lock data at all. */
+  LOCK_0:0.5,
   lockState(t){
     const r=this.refOf(t), l=(r && r.lock) || (t && t._ref && t._ref.lock) || null;
-    if(t && this.locks.has(t.key)){ const v=this.locks.get(t.key); return {locked:v>0, level:Math.abs(v), data:true}; }
+    if(t && this.locks.has(t.key)){ const v=this.locks.get(t.key); return {locked:v>0, level:Math.trunc(Math.abs(v)), data:true}; }
     return l? {locked:!!l.locked, level:Math.abs(l.level|0), data:true} : {locked:false, level:0, data:false};
   },
   unlockRef(t){ const lv=this.lockState(t).level; const prev=this.locks.get(t.key); const mag=lv || (typeof prev==='number'? Math.abs(prev) : 0); this.locks.set(t.key, -mag); },
@@ -812,7 +813,8 @@ const WgScripts={
       case 'onpcadd': if(t && t._pcAdded){ t._pcAdded=false; return 1; } return 0;
       case 'onactivate': if(t && t._activate){ t._activate=false; return 1; } return 0;
       case 'cellchanged': { const was=ctx.run._cellSeen, now=this._sceneKey||''; ctx.run._cellSeen=now; return was!==undefined && was!==now? 1 : (was===undefined? 1 : 0); }
-      case 'getdisabled': return t && this.disabled.has(t.key) && !this._away.has(t.key)? 1 : 0;
+      // One whose cell is not loaded: what a script last gave it (`_idOff`).
+      case 'getdisabled': if(!t && e.ref) return this._idOff.get(e.ref)? 1 : 0; return t && this.disabled.has(t.key) && !this._away.has(t.key)? 1 : 0;
       case 'getdistance': {
         if(!t) return 0;
         const other=this.target(String(a[0]).toLowerCase(), ctx);
@@ -930,9 +932,11 @@ const WgScripts={
     // Choice, Goodbye and the disposition in Play's dialogue window (95_wg_play_talk.js).
     if(typeof WgTalk==='object' && WgTalk.CMDS[fn] && WgTalk.command(fn, a, t, ctx, did)) return;
     if((fn==='enable' || fn==='disable') && !t && s.ref && s.ref!=='player'){
-      /* A reference of a cell not loaded: the game binds `ref->` to any placed reference, loaded or not (CharGenClassNPC
-         disables the ship and dock objects from inside the Census Office, cs-ghidra/player_and_progress.md 12.1 row 5).
-         Kept by id and put on its first reference when a scene holding it is bound (`bindScene`). */
+      /* A reference of a cell not loaded: the game binds every script's `ref->` once, at a new game or a load, to the first
+         reference of the id that is not deleted, going through every cell in the plugins' order, loaded or not
+         (`findFirstInstanceOfObjectId` 0x4b8f50 from 0x40fc40), and acts on that one at once (CharGenClassNPC disables
+         the ship and dock objects from inside the Census Office). Kept by id here and put on its reference when a scene
+         holding it is bound (`bindScene`): with several placed that is the first one met, which may be another. */
       this._idOff.set(s.ref, fn==='disable'); did((fn==='enable'? 'Enable ' : 'Disable ')+s.ref+' (not loaded: kept for when its cell is)'); return;
     }
     switch(fn){
@@ -1125,8 +1129,10 @@ const WgScripts={
         let add=Math.abs(n);
         if(fn==='additem' && n===0){ add=1; this.say(ctx.run.script, 'warn', 'Count of 0 not allowed on items'); }
         const was=A.items.get(id)||0, now=fn==='additem'? was+add : Math.max(0, was-Math.max(0, n));
-        // The last one gone is no longer worn either (a lockpick left in `equipped` took the player's Use: code audit 2026-12-27).
-        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); if(A.equipped && A.equipped.delete(id)) A._gearSig=null; }
+        // RemoveItem takes a worn one off before each it removes (`Actor::removeItem` 0x4965d0, silently), so what is left of
+        // the stack is not worn; an actor does not dress again by it.
+        if((!now || (fn==='removeitem' && n>0 && was>0)) && A.equipped && A.equipped.delete(id)) A._gearSig=null;
+        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); }
         did((fn==='additem'? 'AddItem ' : fn==='drop'? 'Drop ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
         if(fn==='drop' && was>0){ const p=this.posOf(t); this.placed.push({id:String(a[0]), pos:[p[0]+40, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++this._placeN), cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0}); this._dirtyScene=true; }
         this.drawState(); return;
@@ -1258,7 +1264,8 @@ const WgScripts={
         // A door whose script an NPC asked by walking into it (95_wg_play.js `npcDoor`): it swings.
         if(t && typeof WgPlay==='object' && WgPlay.npcActivated && WgPlay.npcActivated(t)){ did('Activate: '+(t.id||'it')+' (asked by an NPC)'); return; }
         if(t) did('Activate: the game activates '+(t.id||'it')+' here (its door, pickup or dialogue)'); return;
-      case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : this.lockState(t).level; this.locks.set(t.key, lv||100); did('Lock '+(a[0]==null? '' : a[0])); } return;
+      // Lock writes the level given and the locked bit, 0 too: locked at level 0 (0x50c54f). Without a level: the one it had.
+      case 'lock': if(t && !t.player){ const lv=a.length? Math.max(0, this.num(a[0])|0) : this.lockState(t).level; this.locks.set(t.key, lv||(a.length? this.LOCK_0 : 100)); did('Lock '+(a[0]==null? '' : a[0])); } return;
       case 'enablelevelupmenu': if(typeof WgPlayFight==='object' && typeof WgPlay==='object' && WgPlay.on) WgPlayFight.levelMenu(); did('EnableLevelupMenu'); return;
       case 'unlock': if(t && !t.player){ this.unlockRef(t); did('Unlock'); } return;
       case 'setfight': case 'setflee': case 'sethello': case 'setalarm': case 'modfight': case 'modflee': case 'modhello': case 'modalarm': {
@@ -1394,7 +1401,7 @@ const WgScripts={
       // The class of the boots it wears (0 none, 1 Light, 2 Medium, 3 Heavy: its footsteps,
       // 91_wg_animsound.js) and whether it flies (the fight score's vertical term, 77_wg_ai.js).
       boots:(def && def.boots)|0, flies:!!(def && def.flies),
-      // A creature with the Biped flag opens swinging doors it walks into, as an NPC does (95_wg_play.js `opensDoors`).
+      // A creature with the Biped or Weapon and Shield flag opens swinging doors it walks into, as an NPC does (95_wg_play.js `opensDoors`).
       biped:!!(def && def.biped),
       // Whether its class id is "guard": the fight score's rule against a werewolf or a creature fighting an NPC (cs-ghidra/archive/r27.md 4).
       guard:!!(def && def.guard)};
@@ -1464,7 +1471,7 @@ const WgScripts={
     const walk=150, run=300, W=typeof WgAI==='object'? WgAI : null;
     for(const A of this.actors.values()){
       // The player has no AI: Play's fight takes its step (its tick, swing and death, 95_wg_play_fight.js).
-      if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); if(this.god) this.godFill(A); continue; }
+      if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); if(this.god) this.godHold(A); continue; }
       // A container's or an activator's state (a PlayGroup, an item count): no AI, no settling, no walk or idle (`isBody`).
       if(!this.isBody(A)) continue;
       A._moved=false; A._running=false;
@@ -1483,6 +1490,8 @@ const WgScripts={
           else if(!A.combat && this.warming(A.key)){ /* waits for its walk mesh (`warm`) */ }
           // The console's ToggleAI (95_wg_play_options.js): no actor thinks or moves; the player and the scripts go on.
           else if(this.aiOff){ /* held */ }
+          // Running out of an opening door's way (95_wg_play.js `asideStep` moves it): its own walk waits.
+          else if(typeof WgPlay==='object' && WgPlay.on && WgPlay.asideNow && WgPlay.asideNow(A)) A._moved=A._running=true;
           else this.actorStep(A, dt, pace.walk, pace.run, W);
         }
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
@@ -1523,14 +1532,25 @@ const WgScripts={
     this._onScene=sc; this._onN=cells.length;
     return (this._onCells=new Set(cells.map(c=>this.cellKeyOf(c))));
   },
-  /** The cells loaded changed (`scriptCells`, null meanwhile): on a change of cell that keeps none of them (a door, a teleport,
-   *  a jump), the looping sounds stop (0x48c720 with its loops-only switch, r67_teleports 4); a script starts its own again. */
+  /** The cells loaded changed (`scriptCells`, null meanwhile). A door, a teleport or travel (`jumped`, or no cell kept) stops
+   *  every looping sound but the player's own: `removeSounds` 0x48c720 runs from `cellChangeToInterior` 0x489050 and
+   *  `cellChangeToExterior` 0x4897e0 only, not from a walk into the next square. A script starts its own again. Whatever
+   *  the references and actors of a cell left were playing stops too (0x483410, 0x484d80). */
   cellsChanged(on){
-    if(!on || on===this._onSeen) return;
-    const was=this._onSeen; this._onSeen=on;
-    // TODO.md: whether 0x48c720 also runs on a 3x3 shift (0x486620); Play stops the loops only when no cell stays.
-    if(was && ![...on].some(k=>was.has(k))) for(const k of [...this.loops.keys()]) this.loopStop(k);
+    if(!on || (on===this._onSeen && !this.jumped)) return;
+    const was=this._onSeen, jumped=this.jumped; this._onSeen=on; this.jumped=false;
+    // A jump into the room one is in already changes no cell.
+    const same=was && on.size===was.size && [...on].every(k=>was.has(k)), room=![...on].some(k=>this.isGrid(k));
+    if(was && !(same && room) && (jumped || ![...on].some(k=>was.has(k)))) for(const k of [...this.loops.keys()]) if(!k.startsWith('player|')) this.loopStop(k);
+    if(!was || same) return;
+    const ix=this.sceneIx();
+    for(const k of new Set([...this.playing.keys()].map(x=>x.slice(0, x.lastIndexOf('|'))))){
+      if(!k || k==='player' || ix.byKey.has(k) || !(this.inst.has(k) || this.actors.has(k))) continue;
+      if(this.placedOf(k) && on.has(this.cellNow(k, '', ''))) continue;
+      this.oneShotsStop({key:k});
+    }
   },
+  jumped:false,   // the player went through a load door, teleported or travelled since the last `cellsChanged` (95_wg_play.js)
   /** A thing placed by a script or a spawn, by key (an index, as the scripts ask every frame). */
   placedOf(key){
     if(!this.placed.length) return null;
@@ -1549,8 +1569,8 @@ const WgScripts={
    *  - Position and PositionCell move it between cells (0x50edd0 with 0x4dc030: an exterior by the new position's square,
    *    PositionCell to the interior of that name); SetPos, Move and MoveWorld do not (script_runtime.md 10.4).
    *  - A placed thing is in its interior, or in the exterior square it stands in.
-   *  - An NPC or creature outdoors is in the square it stands in (TODO.md: the game's walk moving a mobile between cells is
-   *    not read; 0x4dc030's callers).
+   *  - An NPC or creature outdoors is in the square it stands in (`updateScenegraph` 0x523da0:
+   *    once it is over the border it leaves its cell's list for the new one's, persistent or not).
    *  - Anything else stays in the cell that lists it. */
   cellNow(key, home, id){
     const c=this._cellNow.get(key); if(c!=null) return c;
@@ -1646,7 +1666,7 @@ const WgScripts={
    *  the striker is the player or of its group (cs-ghidra/archive/r39_settle.md 7). */
   struck(A, by){
     if(!A || !by || !by.t || A===by || A.dead) return;
-    // The HUD's bar for the one the player struck (95_wg_play.js `noteFoe`; which blows show it is OpenMW's rule, TODO.md).
+    // The HUD's bar for the one the player struck (95_wg_play.js `noteFoe`; its misses too: 92_wg_combat.js `foeSeen`).
     if(by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);
     const mine=this.allies({player:true}), none=this.alertOf(A.t)==null;
     if(none && (by.key==='player' || mine.includes(by)) && A.tag!=='CREA' && A.key!=='player') A.attacked=true;
@@ -1822,9 +1842,8 @@ const WgScripts={
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);
-    // A pickpocket's victim is its first witness: it caught the player (`crimeWitnessed` 0x530fb0 gives the victim of a
-    // Pickpocket its own Fight change, r48_crimes.md 4.3; who fills the list is not read, `checkAlarmRadius` from the
-    // Contents menu takes everyone near, 1.3).
+    // A pickpocket is known to everyone within the alarm's reach of the player, no one's notice tested (0x5b4d70, 0x5b7330 into
+    // `checkAlarmRadius` 0x5704b0); the victim, who is one of them, comes first here.
     else if(type==='Pickpocket' && V && V.tag==='NPC_' && !V.dead){ if(wit.includes(V)) wit.splice(wit.indexOf(V), 1); wit.unshift(V); }
     else if(V && V.tag==='NPC_' && !V.dead && wit.includes(V)) wit.splice(wit.indexOf(V), 1);
     if(!wit.length) return [];
@@ -2235,18 +2254,23 @@ const WgScripts={
         // stays and rolls again). No timer between them.
         if(!ai.goal){
           if((W? W.wanderTick(A, ai) : 'walk')!=='walk' || !ai.range){ A._state='waiting'; break; }
-          ai.goal=W? W.wanderPoint(ai.home, ai.range, this.posOf(A.t), ai.fails>=6) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
+          ai.goal=W? W.wanderPoint(ai.home, ai.range, this.posOf(A.t), !!(W && ai.fails>=W.PATH_FAILS)) : (()=>{ const r=Math.random()*ai.range, th=Math.random()*Math.PI*2; return [ai.home[0]+r*Math.cos(th), ai.home[1]+r*Math.sin(th), ai.home[2]]; })();
           ai.homing=ai.goal.every((x, i)=>x===ai.home[i]);
+          // A point the grid has no way to is a path failure: no walk, and it picks again; a way found clears the count. The
+          // seventh in a row drops the grid for this wander, for good (`selectNextWanderPoint` 0x533d00). A leg given up
+          // against a wall is none.
+          if(W && W.grid && W.route && !(ai.fails>=W.PATH_FAILS)){
+            const pts=W.route(this.posOf(A.t), ai.goal);
+            if(pts.failed){
+              ai.fails=(ai.fails||0)+1; ai.goal=null; A._state='waiting';
+              if(ai.fails>=W.PATH_FAILS) this.say(A.id, 'do', A.id+' gives up its path grid after '+ai.fails+' points with no way to them');
+              break;
+            }
+            ai.fails=0; A._route={to:ai.goal.slice(), pts}; A._routeAge=0;
+          }
         }
         A._state='walking';
-        A._legFailed=false;
-        if(this.go(A, ai.goal, walk, 32, dt, false)){
-          // Six path failures in a row drop the grid for this wander (cs-ghidra/ai_and_actors.md 3.1). Play's guess
-          // (TODO.md): a failure is a leg given up against a wall or a point the grid has no way to.
-          if(!(ai.fails>=6)) ai.fails=A._legFailed? (ai.fails||0)+1 : 0;   // dropped for good
-          if(ai.fails===6) this.say(A.id, 'do', A.id+' gives up its path grid after six failed walks');
-          ai.goal=null;
-        }
+        if(this.go(A, ai.goal, walk, 32, dt, false)) ai.goal=null;
         // Out to its distance and it stops there, wherever the point was (cs-ghidra/archive/r58_open.md 10); not on the way home.
         else if(!ai.homing && W && W.strayed(this.posOf(A.t), ai.home, ai.range, W.flying && W.flying(A))){
           ai.goal=null; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false;
@@ -2298,7 +2322,6 @@ const WgScripts={
     A._routeAge=(A._routeAge||0)+dt;
     if(!R || Math.hypot(R.to[0]-dest[0], R.to[1]-dest[1])>(moving? 150 : 1) || (moving && A._routeAge>2)){
       R=A._route={to:dest.slice(), pts:W? W.route(this.posOf(A.t), dest) : [dest.slice()]};
-      R.failed=!!R.pts.failed;
       A._routeAge=0;
     }
     if(moving) R.pts[R.pts.length-1]=dest.slice();
@@ -2333,30 +2356,32 @@ const WgScripts={
     for(let n=0;n<64;n++){
       const last=R.pts.length===1;
       // The walk to a point ends by the game's arrival (`onWalkToTarget` 0x53ed30, `WgAI.arrived`;
-      // cs-ghidra/animation_and_nif.md 9.4): |dx| + |dy| within max(64, speed x frame time x rate), the rate taken as the
-      // speed scale `sc` (a guess, TODO.md). Only for a fixed point it was sent to within 64 (travel, wander, flee, its
-      // post, an escort's goal); a follower or a fighter keeps its own distance. A creature's own rule (less half its
+      // cs-ghidra/animation_and_nif.md 9.4): |dx| + |dy| within max(64, speed x frame time x the walk clip's rate). Every
+      // walk of the AI asks it at each point of its way (Travel 0x534740, Escort 0x534b40, Follow 0x535b30, Wander 0x5333b0, a path 0x5464e0), so a corner is
+      // passed by it too. For the end only of a walk to a fixed point it was sent to within 64 (travel, wander, flee, its
+      // post, an escort's goal): a follower or a fighter keeps its own distance. A creature's own rule (less half its
       // bound height) the Preview has not got.
-      if(last && gameArrival){
-        const p=this.posOf(A.t);
-        if(W.arrived(R.pts[0][0]-p[0], R.pts[0][1]-p[1], sp, dt, sc)){
-          A._legFailed=!!R.failed; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true;
+      if((last? gameArrival : W && W.arrived)){
+        const p=this.posOf(A.t), own=A.key && W.own? W.own(A.key) : null;
+        if(W.arrived(R.pts[0][0]-p[0], R.pts[0][1]-p[1], sp, dt, own && own.speed>0? own.speed : 1)){
+          if(!last){ R.pts.shift(); continue; }
+          A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true;
         }
       }
-      // A corner is taken early (a turn begun a stride before the point), not walked into.
+      // Without that test a corner is taken early (a turn begun a stride before the point), not walked into.
       const st=this.stepTo(A.t, R.pts[0], sp*sc*dt, last? near : Math.max(48, sp*sc*0.6));
       if(st==='blocked'){
         // Held by a wall or an object: a moment, then this leg is given up - a wanderer
         // picks somewhere else, anything else plans its way again.
         A._blockedT=(A._blockedT||0)+dt;
-        if(A._blockedT>0.75){ A._blockedT=0; A._route=null; A._legFailed=true; return true; }
+        if(A._blockedT>0.75){ A._blockedT=0; A._route=null; return true; }
         return false;
       }
       A._blockedT=0;
       // Waiting for a door it opened, or out of a moving one's way: it stands, the leg kept.
       if(st==='door'){ A._moved=false; A._moving=false; return false; }
       if(!st){ A._moved=true; A._moving=true; return false; }
-      if(last){ A._legFailed=!!R.failed; A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
+      if(last){ A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true; }   // arrived: it stands (its idle, or one the AI plays)
       R.pts.shift();
     }
     return false;
@@ -2444,12 +2469,17 @@ const WgScripts={
   },
   /** A blow (or a health change): at 0 an actor dies, lies down, and stops fighting; the one
    *  struck fights back. */
-  /** God mode's player: health, magicka and fatigue held at their full (OpenMW's tgm; the game's own is not read, TODO.md). */
-  godFill(A){ if(!A || A.dead || !A.max) return; for(let i=0; i<3; i++){ const f=['hp','mp','fp'][i]; if(+A[f]<+A.max[i]) A[f]=+A.max[i]; } },
+  /** God mode's player loses no health and no fatigue; nothing is filled up, and magicka is spent as ever (0x557d0d, 0x5276d3,
+   *  0x514e59). `_godV`: what it had last. */
+  godHold(A){
+    if(!A || A.dead) return;
+    const g=this._godV; if(g && g.A===A){ if(+A.hp<g.hp) A.hp=g.hp; if(+A.fp<g.fp) A.fp=g.fp; }
+    this._godV={A, hp:+A.hp||0, fp:+A.fp||0};
+  },
   hurt(A, n, by, ctx){
     if(A.dead) return;
     // The console's ToggleGodMode (95_wg_play_options.js): the player is hit but loses nothing and does not die.
-    if(this.god && A.key==='player'){ if(by && by!==A) this.struck(A, by); this.godFill(A); return; }
+    if(this.god && A.key==='player'){ if(by && by!==A) this.struck(A, by); return; }
     if(n){ A.hp-=n; this.say(by? by.id : '', 'do', (by? by.id : '?')+' hits '+A.id+' for '+n+' ('+Math.max(0, Math.round(A.hp))+' left)'); }
     if(n>0 && typeof WgTalk==='object') WgTalk.onHurt(A, A.hp<=1);   // the Hit voice (r52 4)
     if(n>0 && by && by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);   // a killing blow shows the bar too
@@ -2889,7 +2919,7 @@ const WgScripts={
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     // Options' Voice slider (95_wg_play_options.js `voiceVolume`) scales every spoken line.
     const vol=typeof WgPlayOptions==='object' && WgPlayOptions.voiceVolume? WgPlayOptions.voiceVolume()/100 : 1;
-    this.playAt({file:path, gain:1, min:100, max:2000}, vol, at && !at.player? at : null, k);
+    this.playAt({file:path, gain:1, min:100, max:2000, own:true}, vol, at && !at.player? at : null, k);
   },
   /** StopSound's other half: every one-shot sound and voice playing on `t` (`playAt`'s), stopped, so GetSoundPlaying
    *  and SayDone see them ended. Its loops are `loopStop`'s. */
@@ -2916,7 +2946,8 @@ const WgScripts={
         try{ pan.positionX.value=p[0]-o[0]; pan.positionY.value=p[1]-o[1]; pan.positionZ.value=p[2]; }catch(_){ }
         g.connect(pan); out=pan;
       }
-      src.connect(g); out.connect(S.place.fx); src.start();
+      // A voice and a footstep have their own volumes in Options, beside Effects and not under it (`own`; 0x528f80, 0x46f4e0).
+      src.connect(g); out.connect(d.own && S.place.master || S.place.fx); src.start();
       // Kept until it ends, for StopSound (`oneShotsStop`).
       const all=(this._oneShots=this._oneShots||new Map());
       if(!all.has(k)) all.set(k, []);
@@ -2983,8 +3014,8 @@ const WgScripts={
     for(const [k, v] of this.loops){
       if(!v.pan) continue;
       if(this.disabled.has(v.t.key)){ this.loopStop(k); continue; }
-      // A reference whose cell was left: its script has stopped and would never stop the sound (TODO.md: the game's sound of
-      // a reference whose cell is still in the cache is not read; Play stops it, and the script starts it again on return).
+      // A reference whose cell was left: its script has stopped and would never stop the sound (the game stops
+      // it as the cell leaves the 3x3, cached or not: 0x483410; the script starts it again on return).
       if(on && v.t.key && v.t.key!=='player'){ const it=this.inst.get(v.t.key); if(it && !on.has(this.cellNow(it.key, it.cell, it.id))){ this.loopStop(k); continue; } }
       const p=this.posOf(v.t);
       try{ v.pan.positionX.value=p[0]-o[0]; v.pan.positionY.value=p[1]-o[1]; v.pan.positionZ.value=p[2]; }catch(_){ }

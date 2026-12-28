@@ -120,7 +120,7 @@ Sources: [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r53_re
 - A click is ignored while unanswered choices are on screen. Otherwise pick with disposition tested; with no passing response fall back to persuasion-table entry 0, "Info Refusal" (FUN_004b2c00(3,0)), same picker with flag 1. If the text is not empty: the topic name as a header, the text, then the result script, then the topic list is rebuilt. Empty text shows nothing. [settled; r14 §2, r52_dialogue §3]
 - Persuasion table at 0x7932d0: Info Refusal, Admire Success/Fail, Intimidate Success/Fail, Taunt Success/Fail, Service Refusal, Bribe Success/Fail. [settled; r14 §2]
 - Service Refusal (held at 0x793308, entry 7) has the disposition test reversed in FUN_004b0190: a response is skipped when the INFO disposition is <= the NPC's disposition. Every other topic skips when the NPC's disposition < the INFO's. [settled; r14 §2]
-- /Morrowind.exe: Code Patch fix 84 changes the Service Refusal test at one site (0x4b1242), taking the service type choice into it. [open (M); r40_mcp_a]
+- /Morrowind.exe: Code Patch fix 84 changes the Service Refusal test at one site (0x4b1242), taking the service type choice into it. [settled; Play 2026-12-28, r40_mcp_a]
 
 ### 6.4 Result scripts
 - INFO result text (BNAM) runs through `DialogueInfo::runScript` 0x4b1e40 -> FUN_0050e588/0050e5a0 as "Dialogue CompileAndRun" (compiler mode 2; name table 0x7a91c8: Default / SysWindow / Dialogue CompileAndRun), compiled from source each time (FUN_004f7350) and executed (FUN_005028a0), at once after the text is on screen, with the speaker as the reference and the speaker's script locals. The speaker is also stored on the response (the journal's "who said it"). A compile failure prints "...CompileAndRun problem was found in topic ..." and nothing runs. [settled; r10 §4, r52_dialogue §3]
@@ -218,6 +218,10 @@ Sources: [r66_books](archive/r66_books.md)
 
 ## 13. Other game facts settled in the r53 review
 These were settled while reviewing the Play commits; their subjects live in other topic files.
+- Nothing turns the one spoken to: an activation (0x4e9610) and ForceGreeting (0x509f59) call `MACT::greeting` 0x529260 at
+  once, which opens the window; no facing is set and the camera is not touched, and the AI does not run in menu mode. An NPC
+  faces the player because its Hello turned it before (0x5268f0: only when 45 degrees or more off, then 15 a frame).
+  [settled; Play 2026-12-28]
 - Air control: the game steers in the air. `movementPhysics` 0x53e270 adds the held keys' move, scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100), to the kept momentum, and the input handler 0x568910 sets the direction bits while airborne. The keys cannot brake or turn the momentum itself. Slow Fall (0x45f840) scales the momentum only. [corrected; r53_review §"The unconfirmed list, settled" over the first Play note (partly wrong)]
 - Walk slow-down: `movementPhysics` multiplies the speed by the scale (controller +0x34), so the movement slows too. [settled; r53_review §"The unconfirmed list, settled"]
 - Hit voice asks on fatigue blows too (section 8). [settled; r53_review §"The unconfirmed list, settled"]

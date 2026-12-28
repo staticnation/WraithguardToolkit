@@ -62,6 +62,10 @@ module.exports = async (t) => {
   learn('lk', 'short a\nshort b\nLock 50\nset a to GetLocked\nUnlock\nset b to GetLocked');
   const g5 = run('lk', box);
   t.ok(L(g5, 'a') === 1 && L(g5, 'b') === 0, 'Lock 50 then GetLocked 1; Unlock then 0');
+  learn('lk0', 'short a\nLock 0\nset a to GetLocked');
+  t.ok(L(run('lk0', box), 'a') === 1 && S.lockState(box).locked && S.lockState(box).level === 0, 'Lock 0: locked, at level 0: ' + JSON.stringify(S.lockState(box)));
+  learn('ulk', 'Unlock'); run('ulk', box);
+  t.ok(!S.lockState(box).locked, 'and Unlock opens it');
 
   // Position keeps X and Y rotation.
   S.place(box, { rot: [0.1, 0.2, 0.3] });

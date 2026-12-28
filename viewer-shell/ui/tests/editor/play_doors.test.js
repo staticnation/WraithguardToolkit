@@ -1,6 +1,6 @@
 /* Swinging doors and the bodies round them (src/95_wg_play.js `inDoorWay`, `stepAside`, `npcDoor`, `npcActivated`;
-   cs-ghidra/archive/r67_teleports.md 3): a leaf waits, silent, for whoever stands on the side it turns to, and one it touches
-   steps out of its way; an NPC (or a creature with the Biped flag) with a package that is no wander opens the door it walks
+   cs-ghidra/archive/r67_teleports.md 3): a leaf waits, silent, for whoever stands on the side it turns to, and one an opening
+   leaf touches runs out of its way; an NPC (or a creature with the Biped flag) with a package that is no wander opens the door it walks
    into, a locked one only with its key, a scripted one by asking its script first, an open one it shuts. */
 'use strict';
 const { page } = require('./harness');
@@ -45,15 +45,28 @@ module.exports = async (t) => {
   t.ok(P.inDoorWay(d, 0.05).length === 0, 'above the leaf: not in its way');
   pos.a = [32, -20, 0];
 
-  // ---- the leaf waits for them, silent, and they step aside (away from the middle of the leaf).
-  const r0 = rot.d1[2];
-  t.ok(P.swingStep(0.1) && d.jam && rot.d1[2] === r0, 'a door with someone in its way goes no further');
+  // ---- the leaf waits for them, silent, and they run out of its way: square to the shut leaf, at their run.
+  w.WgAI = { speeds: () => ({ walk: 100, run: 200 }) };
+  const r0 = rot.d1[2], near1 = (a, b) => Math.abs(a - b) < 1e-6;
+  t.ok(P.swingStep(0.05) && d.jam && rot.d1[2] === r0, 'a door with someone in its way goes no further');
   t.ok(stopped.includes('door open') && stopped.includes('door close'), 'its sounds stop: ' + J(stopped));
-  t.ok(P.asideNow(A) && Math.abs(rot.a[2] - Math.PI) < 1e-6, 'the one it touched turns away from the leaf: ' + rot.a[2]);
-  P.swingStep(0.1);
-  t.ok(Math.abs(pos.a[1] + 30) < 1e-6 && Math.abs(pos.a[0] - 32) < 1e-6 && d.jam, 'and steps that way, still in reach: ' + J(pos.a));
-  t.ok(P.swingStep(0.1) && !d.jam && rot.d1[2] > r0 && Math.abs(pos.a[1] + 40) < 1e-6, 'out of reach: the door turns on: ' + J([rot.d1[2], pos.a]));
-  t.ok(!P.asideNow(B), 'the one behind it was never touched');
+  t.ok(P.asideNow(A), 'the one it touched steps aside');
+  const out = P.doorOut(d, pos.a, { b: box, s: 1 });
+  t.ok(out[1] < -0.99 && near1(Math.hypot(...out), 1) && near1(rot.a[2], Math.atan2(out[0], out[1])), 'turned square to the shut leaf, to the side it opens to: ' + J([out, rot.a[2]]));
+  P.swingStep(0.05);
+  t.ok(near1(pos.a[1], -20 + 10 * out[1]) && near1(pos.a[0], 32 + 10 * out[0]) && d.jam, 'it runs that way, still in reach: ' + J(pos.a));
+  P.swingStep(0.05);
+  t.ok(!d.jam && rot.d1[2] > r0, 'out of reach: the door turns on: ' + J([rot.d1[2], pos.a]));
+  // The way out turns with the door's own facing, and is the same whatever the leaf's hinge corner is.
+  const o90 = P.doorOut({ t: { key: 'd1' }, base: Math.PI / 2, a: 0 }, pos.a, { b: box, s: 1 });
+  t.ok(o90[0] < -0.99 && Math.abs(o90[1]) < 0.2, 'a door placed a quarter turn round: ' + J(o90));
+  const oL = P.doorOut({ t: { key: 'd1' }, base: 0, a: 0 }, pos.a, { b: { x0: -64, x1: 0, y0: -4, y1: 4 }, s: 1 });
+  t.ok(oL[1] > 0.99, 'a leaf hinged at its other end opens the other way: ' + J(oL));
+  // A closing leaf only waits: nobody steps aside for it.
+  P._asides.clear(); d.dir = -1; d.a = 1; rot.d1[2] = 1; pos.b = [20, -10, 0];
+  t.ok(P.inDoorWay(d, 0.95).some(x => x.key === 'b') && P.swingStep(0.05) && d.jam && !P.asideNow(B), 'a closing door waits, and no one steps aside');
+  pos.b = [32, 20, 0];
+  t.ok(!P.asideNow(B), 'the one behind it was never made to');
   P._asides.clear(); S.actors.clear();
 
   // ---- an NPC opens the door it walks into.
@@ -61,7 +74,9 @@ module.exports = async (t) => {
   const C = actor('c', [32, 30, 0]);
   t.ok(P.npcDoor(C, pos.c, 0, -1) === true && heard[0] === 'Door Open' && P._doors.get('d1').dir === 1, 'an NPC with a travel package opens the door it walks into');
   t.ok(P.npcDoor(C, pos.c, 0, -1) === true && heard.length === 1, 'and waits while it swings, not opening it twice');
-  C._doorWait = 0;
+  P._doors.get('d1').dir = 0;
+  t.ok(P._doors.get('d1') && (P.npcDoor(C, [500, 500, 0], 0, -1) === false) && !C._doorWait, 'and goes on once the leaf stands');
+  P._doors.get('d1').dir = 1;
   t.ok(P.npcDoor(C, pos.c, 0, -1) === false, 'a door already opening is left to swing');
   // Who opens doors.
   P._doors.clear(); rot.d1 = [0, 0, 0]; heard.length = 0;
@@ -72,7 +87,7 @@ module.exports = async (t) => {
   const rat = actor('r', [32, 30, 0], { tag: 'CREA' }), goblin = actor('g', [32, 30, 0], { tag: 'CREA', biped: true });
   t.ok(!P.opensDoors(rat) && P.opensDoors(goblin), 'a creature only with the Biped flag');
   t.ok(P.npcDoor(C, [500, 500, 0], 0, -1) === false && !heard.length, 'a door out of reach is not opened');
-  t.ok(P.npcDoor(C, [32, 30, 0], 1, 0) === false && !heard.length, 'nor one it walks past');
+  t.ok(P.npcDoor(C, [32, 40, 0], 1, 0) === false && !heard.length, 'nor one it walks past');
 
   // A lock record: only locked, and with its key; then unlocked.
   const locked = doorOf('d2', { lock: { level: 30, locked: true, key: 'key_d2' } });
@@ -93,6 +108,16 @@ module.exports = async (t) => {
   t.ok(P.npcActivated({ key: 'd4' }) && heard[0] === 'Door Open' && !P.npcActivated({ key: 'd4' }), 'its Activate swings it, once');
   t.ok(!P.npcActivated({ key: 'd1' }), 'a door no NPC asked is not swung');
   delete w.WgMenus; S.inst.clear();
+
+  // The key takes the trap off with the lock; a creature's key opens nothing; one walking back to its post opens doors.
+  const trapped = doorOf('d5', { lock: { level: 30, locked: true, key: 'key_d2', trap: 'trap_x' } }), noTrap = new Set(), snd = [];
+  w.App.R.pickables = [trapped]; P._doors.clear(); rot.d5 = [0, 0, 0]; pos.d5 = [0, 0, 0]; heard.length = 0; C._doorWait = 0;
+  w.WgPlayFight = { peek: () => null, _noTrap: noTrap, trapOf: o => (o.lock.trap && !noTrap.has(o.refKey) ? o.lock.trap : '') };
+  const orc = actor('o', [32, 30, 0], { tag: 'CREA', biped: true, items: new Map([['key_d2', 1]]) });
+  t.ok(P.npcDoor(orc, pos.o, 0, -1) === false && !heard.length && !S.locks.has('d5'), 'a creature with the key does not open it');
+  t.ok(P.npcDoor(C, pos.c, 0, -1) === true && noTrap.has('d5') && S.locks.get('d5') === -30 && heard.join() === 'Disarm Trap,Door Open', 'an NPC with it does, the trap off: ' + J(heard));
+  delete w.WgPlayFight;
+  t.ok(P.opensDoors(actor('g2', [0, 0, 0], { ai: { kind: 'wander', done: false }, _back: true })), 'one going back to its post after a fight opens doors');
 
   // An open door it bumps into, it shuts (a normal activation).
   w.App.R.pickables = [door]; P._doors.clear(); rot.d1 = [0, 0, 0]; heard.length = 0; C._doorWait = 0;

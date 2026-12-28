@@ -38,8 +38,8 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
   can also export a save as a Morrowind `.ess` (the load list's "Export as Morrowind save", stack 79, step 1 of the
   plan Static said go to on 2026-12-26: the player and the globals, loading you where you stand; `toolscore/src/save_ess_write.rs`).
   Step 2 is the world's changes (changed and disabled references, containers, the dead), step 3 the rest (the journal's
-  info ids, kills, stolen items, active spells, script locals, made potions and spells, the map). Its layout guesses are
-  TODO.md "Play's .ess export"; the real test is loading one in Morrowind.
+  info ids, kills, stolen items, active spells, script locals, made potions and spells, the map). Its layouts are read in the
+  game (cs-ghidra/records_and_files.md 11, with what the next step needs in 11.5); the real test is loading one in Morrowind.
 
 **Which rules.** The app serves both games' data. Play keeps this split:
 
@@ -114,13 +114,11 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   (r52_followups 6, r58_open 8). First person draws the game's arms and weapon from the first-person skeleton; third person draws the player's own body
   (`95_wg_play_body.js`, r62_first_person).
 - **Open:**
-  - Joystick: in (stack 76), the game's joystick bindings on a game controller; how the game reads the axes is a guess
+  - Joystick: in (stack 76), the game's joystick bindings on a game controller; the left stick's pace and Run as the game's (player_and_progress 2.2)
     (TODO.md).
   - The view's sway with the first-person clip (r62 1: the eye rides the skeleton's camera node; there is no separate
-    head bob). (The idle camera after `fVanityDelay`: in 2026-12-26, its start and turn a guess in TODO.md.)
-  - To read in Ghidra: the cycling order (0x56c090 to 0x56c690), what a quick key does (0x6085c0), the registry type of the
-    mouse values (0x4293a0) and the swing's own camera code (`TODO.md`, "Guesses to confirm or correct in Ghidra (Play's controls)").
-  - Swinging doors wait for whoever is in the way and NPCs open doors (r67_teleports 3); the reach, the step aside and the waits are guesses (`TODO.md`).
+    head bob). (The idle camera after `fVanityDelay`: in 2026-12-26, as read since, player_and_progress 7.4.)
+  - Swinging doors wait for whoever is in the way and NPCs open doors (r67_teleports 3); who opens, the step aside, keys and traps as the game's (world_and_cells 8.2, 8.3).
   - The swim surface transition (not checked against the exe). Getting out when stuck in geometry: the console's FixMe
     (2026-12-26, its rule a guess in TODO.md); nothing gets the player out by itself.
 
@@ -139,7 +137,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **Notes:** r14, q3_q6, r52_dialogue (filter, disposition terms, voice, lip sync), r66_books.
 - **Open:**
   - The mouth moves with the voice on the head's Talk keys (stack 76); the clock's form is a guess (TODO.md).
-  - The speaker turns to face the player (`face`, 2026-12-26); its pace, and that the camera stays, are guesses (TODO.md).
+  - The speaker stays as it stands, as in the game (dialogue_and_journal 13); its Hello turned it before.
   - The topics a save knows are not read; each game starts with none. Whether a new game's start adds any is unread
     (r52_dialogue 6).
   - Whether the disposition's "lowest reaction toward a joined faction" skips factions you were expelled from is inferred
@@ -161,19 +159,18 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   spell's Touch and Target area reaches the other actors around the impact, a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
   script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). Items used from the pack (`95_wg_play_items.js`): a potion drunk
-  as the NPCs drink one; an ingredient eaten (its first effect; Play's guess, the routine 0x5d1ea8 unread).
-  Pickpocketing: Activate on a living NPC while sneaking opens its pockets in the Contents window; each stack taken and
-  the closing roll against being caught (Play's guess, 0x52afd0 unread); caught is the Pickpocket crime with the victim as
-  its witness (r48_crimes 4); what is taken is stolen from the victim (r61 1).
+  as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
+  Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
+  the closing roll against being caught (0x52afd0, cs-ghidra/crime_and_stealth.md 4.3); caught is the Pickpocket crime, known to
+  everyone near (r48_crimes 4); what is taken is stolen from the victim (r61 1).
 - **Open:**
-  - Read in Ghidra: eating an ingredient (0x5d1ea8) and the pickpocket roll (0x52afd0), now Play's guesses (TODO.md).
   - Diseases and blights: their Fortify and Drain Attribute and Skill are on the player's numbers (`95_wg_play_fight.js`
     `illApply`, 2026-12-25); their Damage effects (Corprus's worsening) are not applied yet, waiting on how the game
     ticks a constant Damage effect (TODO.md).
   - The other enemies' `isTargetAttackable` in the target choice (reach, path); a fighter with no target for a frame
     stands it out (not read).
   - (Done 2026-12-26: timed Fortify and Drain of spells and items, magic 5.4-5.5; Stunted Magicka in jail's recovery; Always Use Best
-    Attack in Options, its rule a guess in TODO.md.)
+    Attack in Options, as the game's, player_and_progress 2.4.)
   - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
 
 ### P4: Menus
@@ -185,13 +182,12 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
   message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
-  `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Credits playing `mw_credits.bik`, Exit
-  with a question; Shift+Esc lets the mouse go), Options from it (the Preview's three volumes, difficulty, Always Run,
-  Subtitles, and Wraithguard's all topics and videos switches; its Return goes back to the main menu) and
+  `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Exit
+  with a question; Credits only on the first menu, before a game; Shift+Esc lets the mouse go), Options from it (the game's Preferences and Audio pages, and Wraithguard's own; its OK goes back to the main menu) and
   the console on the key left of 1 (a line runs as a one-line script with the clicked object as its reference). The
-  HUD's active-effects row and the target's health bar (fNPCHealthBarTime, then fNPCHealthBarFade). Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
+  HUD's active-effects row and the target's health bar (fNPCHealthBarTime, its end fading over fNPCHealthBarFade). Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
   it with the best of each kind; the potion made is the player's own record, drunk from the pack, kept with the session
-  (its numbers Play's guess after OpenMW, 0x59c030 unread). New game and character creation (`95_wg_play_chargen.js`): the load
+  (the game's numbers, cs-ghidra/player_and_progress.md 14). New game and character creation (`95_wg_play_chargen.js`): the load
   order's CharGen scripts, the name, race (with the 3D head, framed as it is drawn), class with the quiz, birthsign and
   stat review windows. Only the player, NPCs and creatures walk, settle, block and are hit: a container's or activator's
   state is kept beside theirs but is no body (`isBody`). A script's Enable or Disable of an object not loaded is done when
@@ -199,13 +195,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).
-  - (Pinned windows: in 2026-12-26, a pin on each of the four; the ini's docked flag not read.) Where the HUD's effects row and target bar stand, and the Options window's parts
-    and words, as the game builds them (OpenMW's for now; `TODO.md`, "Guesses ... (Play's menus)").
-  - The save and load lists, QuickSave's and QuickLoad's messages and when saving is refused, read in the game (guesses
-    now, `TODO.md` "Play's saves"); a Morrowind `.ess` written; the main menu's own layout and art read in the game (its buttons' order,
-    words, questions and pictures are guesses, `TODO.md`); the console-only commands Play lacks (tw, ts, tcb and
-    the rest; coc, coe, tgm, tcl, tai, ra, tm, sv, qqq, tfow, fillmap, fixme, savegame and loadgame run, after OpenMW's).
-  - Read in Ghidra: Alchemy's numbers (`AttemptPotionBrew` 0x59c030), now Play's guesses (TODO.md).
+  - (Pinned windows: in 2026-12-26, a pin on each of the four; the ini's docked flag not read.)
+  - (The main menu, the save and load lists, QuickSave and QuickLoad: read 2026-12-28, ui_menus_and_video.md 14.) The console's commands were
+    read the same day (14.6); filljournal, the view switches and the stats are not run yet.
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).
 
 ### P5: Services, rest and wait, starting from a save
@@ -213,9 +205,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **In:** Persuasion, Barter (prices by wear, merchants sell out and restock), Training, Travel (followers come along),
   Spells and Repair (by an NPC and with a tool, each copy mended on its own) in the game's parts and sizes
   (`95_wg_play_services.js`, r52_services 1-10). Spellmaking and Enchanting (`95_wg_play_craft.js`): the effects of the
-  spells known, the exe's running cost and prices (r52_services 9, M), the made spell known and cast as any; one's own
-  enchanting from a filled soul gem in the pack, its chance trunc(Enchant - fEnchantmentChanceMult x cost); the item's
-  capacity its points x fEnchantmentMult; the made item strikes, casts or is worn as the load order's. Soultrap fills
+  spells known, the game's values, costs, prices, chances, checks and records
+  (cs-ghidra/items_services_and_lists.md 12), the made spell known and cast as any; one's own enchanting from a filled soul
+  gem in the pack; the made item strikes, casts or is worn as the load order's. Soultrap fills
   the smallest gem that holds the soul (cs-ghidra/magic.md 8.9); a filled gem sells at its value x the soul. Guild
   commands: join, rank, expulsion, faction reputation. Rest and wait (`95_wg_play_rest.js`, r52_rest_level 2-3, read in the exe in R53): the checks, the hourly pass, recovery, the
   interruption roll and spawn, effects run on, level-up after a sleep.
@@ -226,8 +218,6 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   inventory.
 - **Open:**
   - (The Companion Share window: in 2026-12-26, its profit a guess in TODO.md.)
-  - Read in Ghidra: the spell and enchantment success (0x5c3d90), which effects and values the two windows allow, the cast
-    types an item takes, the made item's value and charge (TODO.md).
   - Whether intimidate or taunt start a fight on the spot (r52_services, unread).
   - From a save: the cells and references the save changed, active effects, the weather, the explored map, a save's
     own made spells and enchantments, a save's spawns and corpses; an OpenMW save's place, equipped items and spells.
@@ -237,7 +227,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **In:** the `wg-bink` crate (video checked byte for byte on three of the game's videos, audio within 8e-7), the
   program's `video_list`, `video_open`, `video_frames`, `video_close`, and the page's player (`96_wg_video.js`): full
   window, Esc only when allowed, the world held, the game's sound paused, queued videos chained, `PlayBink` waiting and
-  going on from the next statement. The logos play when Play opens, then the first main menu with `menu_morrowind.tga` behind it (`title`; its buttons are a guess, TODO.md), the intro on Start when `[PreLoad]` names a first
+  going on from the next statement. The logos play when Play opens, then the first main menu with `menu_morrowind.tga` behind it (`title`), the intro on Start when `[PreLoad]` names a first
   cell (the retail INI writes `Cell 0`; the exe's format is `Cell %d`). Load screens (`95_wg_play_splash.js`,
   `splash_list`): a random `Splash\*.tga` on a new game or a start from a save, swapped every 5 seconds; a door or cell
   change shows only the fade and the loading bar (r50_play_research 2.4).
@@ -254,14 +244,13 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   locals are kept), and a door or a teleport stops the looping sounds. The game's cell cache: Morrowind.ini's Exterior
   and Interior Cell Buffer (25, at least 16; 5, at least 1), the oldest cell the ring does not want let go with the page's
   record of it (r44_cells 1.1, `WgCellCache` in `95_wg_play_spawn.js`); a room's dead are looked at on each entry, an
-  exterior cell's when it comes into the cache. References move between cells: an NPC or creature outdoors is in the
+  exterior cell's each time it comes into the 3x3. References move between cells: an NPC or creature outdoors is in the
   square it stands in, Position and PositionCell send a thing to another cell (script_runtime 10.4), and each is drawn,
   and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`. An actor walking to a
   point stops by the game's arrival test, |dx| + |dy| within 64 (animation_and_nif 9.4). A wanderer drops
-  its path grid after six failed walks in a row (ai_and_actors 3.1; what counts as a failure is Play's guess, TODO.md).
+  its path grid after seven points in a row with no way to them (ai_and_actors 3.1).
 - **Open:** Seyda Neen sends 283 MB of textures; a merchant's stock is rolled apart from what lies on its body; spawns
-  and the cells' rules not yet run on a real install; the guesses in TODO.md "Play's cells" (the walk between cells, a
-  cached cell's dead, which change of cell stops the loops).
+  and the cells' rules not yet run on a real install.
 
 ### Lua mods (Static's 5.3 answer)
 

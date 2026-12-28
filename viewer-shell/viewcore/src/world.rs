@@ -92,8 +92,9 @@ pub struct World {
     /// The creatures whose record has the Flies flag (CREA FLAG 0x20), lowercased
     /// (`scene_scripts`' `actor_flies`; the fight score's vertical term, cs-ghidra/archive/r16.md 1c).
     pub flyers: std::collections::HashSet<String>,
-    /// The creatures whose record has the Biped flag (CREA FLAG 0x1), lowercased (`scene_scripts`' `actor_bipeds`): they open
-    /// swinging doors they walk into, as NPCs do (`WalkingVsActivator` 0x550df0, cs-ghidra/archive/r67_teleports.md 3).
+    /// The creatures whose record has the Biped or the Weapon and Shield flag (CREA FLAG 0x1, 0x4), lowercased (`scene_scripts`'
+    /// `actor_bipeds`): they open swinging doors they walk into, as NPCs do (`WalkingVsActivator` 0x550df0,
+    /// cs-ghidra/world_and_cells.md 8.3).
     pub bipeds: std::collections::HashSet<String>,
     /// The containers and creatures (`FLAG` 0x2) and NPCs (0x4) with the Respawns flag, by lowercased id (`scene_scripts`' `actor_respawns`).
     pub respawning: std::collections::HashSet<String>,
@@ -468,7 +469,7 @@ fn extras_of(buf: &[u8]) -> Extras {
                     if let Some(x) = creature_flies(rec.body) {
                         e.flyers.push(x);
                     }
-                    if let Some(x) = flagged(rec.body, 0x1) {
+                    if let Some(x) = flagged(rec.body, 0x1 | 0x4) {
                         e.bipeds.push(x);
                     }
                 }

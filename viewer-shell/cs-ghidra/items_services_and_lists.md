@@ -30,7 +30,7 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 - Boots and shoes unequip each other, and so do gauntlets and gloves: of two items of the other kind, the later one equipped replaces the earlier. [settled; r27 §2, r37 §3]
 - Light against shield: both use the left hand. Equipping a LIGH first removes any equipped light, then the equipped shield (slot 8), and a weapon unless its animation group is 0x8c or 0x8d. Equipping a shield removes an equipped light. The last one equipped wins. These rules are the same in the unpatched game: the Code Patch's changes in 0x4958b0 (two jumps made unconditional at 0x495bb6 and 0x495c54, and the ring and gauntlet searches, slots 6 and 9) are the gauntlet-and-bracer and ring fixes. [settled; r30 §5, r34] The weapon clause is less certain. [open (M-L); r30 §5] r39_settle reads groups 0x8c and 0x8d as the thrown-weapon groups, in the rule that keeps the shield equipped (0x52d5b0). [settled; r39_settle §6]
 - The shield stays equipped only while a one-handed weapon, a thrown weapon or no weapon is drawn. A two-handed weapon, bow or crossbow takes off the shield and any torch (0x52d5b0). [settled; r39_settle §6, r37 §3]
-- Rings: the game counts equipped rings, and two rings block more. [open (M); r37 §3, r40_mcp_a fix 66] Unequipping the lower of two identical rings removes both. [open (M); r40_mcp_a fix 23]
+- Rings: an actor wears two; putting on a third takes off the first of the two found on the worn list (0x495a48-0x495aa6). [settled; Play 2026-12-28 over r37 §3] Of two identical rings, taking one off finds the tile by the item alone, so the other can lose its mark. [open (M); Play 2026-12-28, r40_mcp_a fix 23]
   App (as of r37): `auto_equip` (commands.rs) allows one ring.
 - Every equipped item whose enchantment is constant effect has its effects activated by 0x4958b0 (`ActiveMagicManager::activateMagic` 0x454a60, called at 0x4964ce). There is no combat or player test. Unequip (0x496710, 0x4968a1) removes them item by item. [settled; r52_followups §1, r39_settle §8]
 
@@ -96,7 +96,7 @@ Read in the game with Astra names; GMSTs are named only and take their values fr
   - Price: multiplier below 1, `trunc(base*mult)`; otherwise `base + trunc((mult-1)*base)`. At least 1.
   [settled; r52_services §1]
 - Callers: barter tiles, training, travel, spells, repair, spellmaking, enchanting. [settled; r52_services §1]
-- The Code Patch's Mercantile fix changes 0x52aa50 (0 for a 0-value item, modifiers halved, the cap branch removed). [open (M-H); r40_mcp_a fix 2]
+- The Code Patch's Mercantile fix changes 0x52aa50 (0 for a 0-value item, modifiers halved, the cap branch removed). [settled; Play 2026-12-28, r40_mcp_a fix 2]
 
 ### 5.3 Haggling (`game_barterOffer` 0x5a66c0, `barterBargainAdjust` 0x52ad30)
 - An offer no worse for the merchant than the asking total is accepted without a roll. [settled; r52_services §2]
@@ -145,13 +145,15 @@ The arithmetic is read instruction by instruction. [settled; r52_services §3]
 - Fight and flee are held to 0..100 and are not undone at Goodbye. [settled; r52_services §3]
 - Practice: success gives Speechcraft use 0, failure use 1. A successful bribe gives Speechcraft use 0, then Mercantile receives Speechcraft's use-1 amount (not a Mercantile value). Gold moves only when the bribe succeeds. [settled; r52_services §3]
 - The reply is the Persuasion-type dialogue for that outcome (persuasion table at 0x7932d0: Info Refusal, Admire Success/Fail, Intimidate S/F, Taunt S/F, Service Refusal, Bribe Success/Fail), and its result script runs. [settled; r52_services §3, r14]
-- Not read: whether intimidate or taunt start combat on the spot. [open (unread); r52_services Unread]
+- Neither intimidate nor taunt starts a fight on the spot: `persuade` 0x529d10 and `ui_onPersuade` 0x600230 change
+  disposition, Flee and Fight only. A fight comes from the reply's result script or from the actor's next look round (once
+  a second, ai_and_actors 5.2), after the window. [settled; Play 2026-12-28]
 
 Sources: [r52_services](archive/r52_services.md), [r14](archive/r14.md)
 
 ## 7. Service refusal
 - Each service button first filters the "service refusal" persuasion dialogue (index 7) for the speaker. A passing response with text is shown, its script runs, and the window does not open. [open (M); r52_services §4]
-- The Code Patch (fix 84) changes the Service Refusal choice test in `TestInfoConditions` 0x4b0190 (site 0x4b1242) to take the service type as the choice. [open (M); r40_mcp_a fix 84]
+- The Code Patch (fix 84) changes the Service Refusal choice test in `TestInfoConditions` 0x4b0190 (site 0x4b1242) to take the service type as the choice. [settled; Play 2026-12-28, r40_mcp_a fix 84]
 
 Sources: [r52_services](archive/r52_services.md), [r40_mcp_a](archive/r40_mcp_a.md)
 
@@ -159,6 +161,7 @@ Sources: [r52_services](archive/r52_services.md), [r40_mcp_a](archive/r40_mcp_a.
 - Offered: the trainer's three highest skills. [settled; r52_services §5]
 - Price: section 5.2 (paying) applied to `trunc(iTrainingMod * player's current skill)`. Too dear: greyed, and a click does nothing. [settled; r52_services §5]
 - Refused in this order: the player's skill above the trainer's (equal is allowed); not enough gold; the player's skill not below the governing attribute. [settled; r52_services §5]
+- Every value in the three lines above is the CURRENT one, fortified and drained parts counted (0x617b20, 0x618213-0x61831a), the trainer's too; the Code Patch's fix 33 takes base ones. [settled; Play 2026-12-28]
 - Effect: base skill +1. Level progress and the attribute's counter rise by the class settings swapped (test at 0x61835f): `iLevelupMajorMult` for the class's minor skills (the first of each pair), `iLevelupMinorMult` for its major ones; a misc skill adds only `iLevelupMiscMultAttriubte` to the counter. No specialization count, and the skill's experience is kept. With the exe defaults (2 and 1) a trained minor skill gives 2, a trained major 1; with both 1 (the usual data) nothing shows. [corrected; r52_rest_level §0 over the first reading of r52_services §5, which applied the class settings unswapped]
 - Gold goes to the trainer's barter gold. The dialogue closes, the screen fades, 2 hours pass as waiting, and the level-up message shows if progress reached `iLevelupTotal`. [settled; r52_services §5, r52_rest_level]
 
@@ -190,16 +193,53 @@ Sources: [r52_services](archive/r52_services.md)
 
 Sources: [r52_services](archive/r52_services.md)
 
-## 12. Spellmaking and enchanting prices
-The running sum was read in assembly; the rest in the decompiler. [open (M); r52_services §9]
+## 12. Spellmaking and enchanting
+Read in /Morrowind.Original.exe, the sums in the disassembly. Spellmaking 0x620b30-0x623350, enchanting 0x5c18d0-0x5c72e0,
+the values window 0x61a690-0x61c830. [settled; Play 2026-12-28, over r52_services §9 where it was M]
 
-- Per effect, with area A, duration D, magnitudes lo and hi (each 0 counts as 1) and `b` the effect's base cost:
-  - spellmaking: `add = (b*0.05*A + b*0.1*(lo+hi)*0.5*(D+1)) * fEffectCostMult`
-  - enchanting: the same with `D` instead of `D+1`. For constant effect, D is 100 when A, lo and hi are all 1, else `trunc(fEnchantmentConstantDurationMult)`.
-  [open (M); r52_services §9]
-- After adding each effect the running total is at least 1, and if that effect's range is target (`sRangeTarget`) the whole running total is multiplied by 1.5. [settled; r52_services §9]
-- Spellmaking price: section 5.2 (paying) on `trunc(fSpellMakingValueMult * total)`. Enchanting by an NPC: section 5.2 (paying) on `trunc(fEnchantmentValueMult * total)`. Self-enchant shows `trunc(Enchant - fEnchantmentChanceMult * total)` as the chance. [open (M); r52_services §9]
-- The enchanting and spell-creation success rolls were not read. [open (unread); r52_services Unread]
+- Effects offered (0x621ce0, 0x5c3500): every effect with MGEF flag 0x200 (spells) or 0x400 (enchantments) that a type-0
+  spell of the player or its race has, once, sorted by name. At most eight chosen (sNotifyMessage28); an effect without a
+  skill or attribute only once (sOnetypeEffectMessage), one with a skill or attribute again, even for the same one.
+- Values (0x61a9c0): both magnitudes 0 to 100 x the effect's size (record +0x104), starting at 0; duration 1 to 1440,
+  starting at 1; area 0 to 50, shown only for an effect that can be on Touch or Target. OK refuses a first magnitude above the
+  second (sSetValueMessage01). Range starts on Touch unless the effect can only be on Self, and goes Self, Target, Touch by the
+  effect's fixed flags; on Self the area goes to 0. For a constant enchantment the range is Self, whatever the effect allows,
+  the duration is hidden and the area stays. The memory order of MEDT's last three floats is size (+0x104), speed (+0x108),
+  size cap (+0x10c), as in the file (24, 28, 32: read whole into +0xec).
+- The running sum R (0x622020, 0x5c3840), with area A, duration D, magnitudes lo and hi (each 0 counts as 1), b the base cost:
+  - spellmaking: `R += (b*0.05*A + b*0.1*(lo+hi)*0.5*(D+1)) * fEffectCostMult`
+  - enchanting: the same with `D`; constant effect: D is 100 when A, lo and hi are all 1, else
+    `trunc(fEnchantmentConstantDurationMult)`.
+  - then R at least 1, then R x 1.5 when that effect is on Target.
+- A spell: cost trunc(R); price section 5.2 (paying) on trunc(fSpellMakingValueMult * R). Chance shown (0x6224e0): 2 x the lowest
+  skill among its effects' schools - trunc(R) + 0.2 Willpower + 0.1 Luck; no fatigue, no limits.
+- Buy (0x622740), checks in order: no effect sNotifyMessage30, no name sNotifyMessage10, cost or price 0 sEnchantmentMenu8,
+  gold sNotifyMessage12. The speaker's gold grows by the price. The record: type 0, no flags, magnitudes 1 for an effect without
+  one, duration 1 for one without. Sound `spellmake success`; the window closes.
+- An enchantment's points are not R but the sum of R after each effect, cut to a whole number each time: an early effect counts
+  once more for each one after it. They must fit the item: trunc(its enchantment points * fEnchantmentMult) (0x5c5490). The
+  cast cost shown (0x5c6510) is max(1, trunc((110 - Enchant) * 0.01 * points)); the soul must hold that much.
+- Cast types (0x5c6050): a scroll cast once; ammunition and thrown weapons on strike; other weapons on strike or when used;
+  armor and clothing when used; constant after these with a soul of iSoulAmountForConstantEffect or more (not for a scroll,
+  ammunition or a thrown weapon).
+- Choosing an item writes its name in the name box; only scrolls of the books, nothing enchanted already (0x5c6b40).
+- Create or Buy (0x5c3d90), in order: at a service, an item or gem stolen from that NPC or its faction is kept, reported as a
+  theft (sNotifyMessage49), and the talk ends (0x5c6ca0); no gem sNotifyMessage52; points over the item's (0 with no item)
+  sNotifyMessage29; no effect sEnchantmentMenu11; no name sNotifyMessage10; no item sNotifyMessage11; cast cost 0
+  sEnchantmentMenu8; the soul below the cast cost sEnchantmentMenu10; gold sNotifyMessage12, and the window starts over empty.
+  Price at a service: section 5.2 on trunc(fEnchantmentValueMult * R).
+- A service always succeeds. One's own rolls once for each effect (0x5c6280), the first failure ending it: rand % 100 below
+  trunc((trunc(Enchant - fEnchantmentChanceMult * R at that effect) + trunc(0.2 Intelligence) + trunc(0.1 Luck)) * fatigue
+  term), for a constant effect x fEnchantmentConstantChanceMult and cut again. The window does not show it. Failure
+  (0x5c6390): sNotifyMessage34, sound `enchant fail`, the gem used, the item kept.
+- The gem goes made or failed; Azura's Star only loses its soul (and then no success message comes). OnPCSoulGemUse in the
+  gem's script is set to 1.
+- The records: the enchantment has the type, cost = points, charge = the soul's value (a constant one too), duration 0 and
+  range Self for a constant one, magnitudes 0 kept. The item is a copy of the old record with the new name, no script and the
+  enchantment, its value unchanged; one of a stack; the old copy's condition and state are dropped, so it comes whole.
+  Sound `enchant success`, sEnchantmentMenu12, Enchant use 2 (one's own only, call 0x5c4cb6). The window closes.
+- The exe's own defaults: fSpellMakingValueMult 1, fEnchantmentValueMult 1, fEnchantmentMult 1, fEnchantmentChanceMult 3,
+  fEnchantmentConstantDurationMult 100, fEnchantmentConstantChanceMult 0.5, iSoulAmountForConstantEffect 400, fSoulGemMult 3.
 
 Sources: [r52_services](archive/r52_services.md)
 

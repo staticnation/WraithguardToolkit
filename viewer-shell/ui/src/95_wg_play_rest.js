@@ -152,7 +152,14 @@ const WgPlayRest={
     // The game's slider: an arrow at each end moves it by one.
     const arrow=(cls, by, text)=>{ const b=wgEl('button', {class:'gm-arrow '+cls, 'aria-label':text}, by<0? '<' : '>'); b.onclick=()=>{ slider.value=Math.max(1, Math.min(24, hours+by)); slider.oninput(); }; return b; };
     const button=(el, text, go)=>{ const b=wgEl('button', {'data-el':el}, text); b.onclick=go; return b; };
-    const start=(sleeping, n)=>{ M.undialog('MenuRestWait'); this.start(sleeping, n); };
+    let gone=false;
+    // Options' Quick save: Autosave is written before the hours pass (0x610490, 0x610640, 0x6107d0).
+    const start=async(sleeping, n)=>{
+      if(gone) return; gone=true;
+      const Sv=typeof WgPlaySave==='object'? WgPlaySave : null;
+      if(Sv && Sv.restSave && typeof WgPlayOptions==='object' && WgPlayOptions.quickSaveRest()) try{ await Sv.restSave(); }catch(_){}
+      M.undialog('MenuRestWait'); this.start(sleeping, n);
+    };
     const buttons=[];
     if(allowRest){
       const heal=this.healHours();

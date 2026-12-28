@@ -749,7 +749,10 @@ Sources: [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r
   scale = (d / 64 + 2) x 0.1, held within 0.7 to 1.0 (x 0.5 before the hold if the old scale was above 2). So 0.7 up to
   320 units out, rising to 1.0 at 512; d <= 64 or >= 512 leaves it as it was. [settled; r52_anim §2]
 - `onWalkToTarget` counts the actor as arrived when |dx| + |dy| <= max(64, speed x frame time x rate) (creatures:
-  distance less half the bound height). [settled; r52_anim §2]
+  distance less half the bound height, only where the walk may slow). [settled; r52_anim §2] The rate is the animation's
+  own (`movementSpeed`, the walk clip's playback rate), not the speed scale. Every AI walk asks it at each point of its
+  way: Travel 0x534740, Escort 0x534b40, Follow 0x535b30, Wander 0x5333b0, a path 0x5464e0, after a fight 0x52f010, a
+  pursuit 0x576b30. [settled; Play 2026-12-28]
 
 ### 9.5 The weapon rate (anim +0x4dc)
 

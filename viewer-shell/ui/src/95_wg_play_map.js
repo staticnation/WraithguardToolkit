@@ -343,14 +343,13 @@ const WgPlayMap={
     const icon=6;
     for(const d of this.doors()) if(this.shown(d.u, d.v, P)) this.icon(g, 'textures/door_icon.tga', d===hot? this.color('normal_over', [223, 201, 159]) : this.color('normal', [202, 165, 96]), X(d.u), Y(d.v), icon);
     for(const [k, list] of this.notes) if(this.isHere(k, at)) for(const n of list) this.icon(g, 'icons/map_marker_red.tga', '255,255,255', X(n.u), Y(n.v), 16*Math.max(0.5, Math.min(1, s*16)));
-    const mk=this.markAt(P); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', X(mk.u), Y(mk.v), 12*Math.max(0.5, Math.min(1, s*16)));
+    const mk=this.markAt(P); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', X(mk.u), Y(mk.v), 8);
     const M=typeof WgMenus==='object'? WgMenus : null;
     for(const d of this._detect){ const r=M && M.rec('effects', d.e); this.icon(g, this.DETECT[d.e], (r && r.rgb? r.rgb : [255, 255, 255]).join(','), X(d.u), Y(d.v), icon, 0.8); }
   },
   /** The Mark spell's mark (95_wg_play.js `teleport`, kept in the session and its saves) on the local map: where it stands
-   *  in map units when it is in the room or the outside shown, else null. GUESS: its picture, the install's
-   *  `menu_map_smark.dds` as OpenMW draws it (a small square in the map's colour while that is not read); the game's map
-   *  marker for Mark is not read (TODO.md). */
+   *  in map units when it is in the room or the outside shown, else null. The picture is the install's `menu_map_smark.tga`,
+   *  8 x 8 round the spot, on the map window's local map and the HUD's box; the world map shows no mark (0x5eb8c0). */
   MARK_ICON:'textures/menu_map_smark.dds',
   markAt(P){
     const m=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.mark; if(!m || !Array.isArray(m.pos)) return null;
@@ -358,16 +357,6 @@ const WgPlayMap={
     const room=String(m.cell||'').trim().toLowerCase();
     if(P.inside? room!==String(P.name||'').trim().toLowerCase() : !!room) return null;
     const [u, v]=this.uv(m.pos, P); return {u, v};
-  },
-  /** The Mark on the world map, in cells: an outside mark where it stands; one in a room where that room's door out leads
-   *  while the player is in that room (`outside`), else not shown (another room's doors are not loaded). GUESS: as OpenMW
-   *  places an interior's marks; the game's world map is not read for the Mark (TODO.md). */
-  worldMarkAt(){
-    const m=typeof WgPlay==='object' && WgPlay.session && WgPlay.session.mark; if(!m || !Array.isArray(m.pos)) return null;
-    const room=String(m.cell||'').trim().toLowerCase(), P=this.place();
-    if(!room) return [(+m.pos[0]||0)/this.CELL, (+m.pos[1]||0)/this.CELL];
-    if(!P.inside || room!==String(P.name||'').trim().toLowerCase()) return null;
-    const o=this.outside(); return [o[0]/this.CELL, o[1]/this.CELL];
   },
   isHere(k, sq){ const a=k.lastIndexOf('|'), b=sq.key.lastIndexOf('|'); return k.slice(0, a+1)===sq.key.slice(0, b+1); },
   arrow(g, x, y, turn){
@@ -395,7 +384,6 @@ const WgPlayMap={
       const b=this._base; if(!b) this.loadWorld();
       if(b){ g.imageSmoothingEnabled=false; g.drawImage(b.cv, Math.round(w/2+(b.box[0]-k.u)*k.s), Math.round(h/2-(b.box[3]+1-k.v)*k.s), b.cv.width*k.s/9, b.cv.height*k.s/9); g.imageSmoothingEnabled=true; }
       k.p=[k.p[0]/this.CELL, k.p[1]/this.CELL];
-      const mk=this.worldMarkAt(); if(mk) this.icon(g, this.MARK_ICON, '255,255,255', w/2+(mk[0]-k.u)*k.s, h/2-(mk[1]-k.v)*k.s, 12);
     }
     this.arrow(g, w/2+(k.p[0]-k.u)*k.s, h/2-(k.p[1]-k.v)*k.s, this.heading()-(world? 0 : this.north()));
     return true;
@@ -516,8 +504,12 @@ const WgPlayMap={
   leave(){ if(this._dirty) this.keep(); if(this._click){ window.removeEventListener('pointerdown', this._click, true); this._click=null; } this._last=null; this._cv=null; },
   /** ToggleFogOfWar: on and off; true when the fog is now off. */
   toggleFog(){ this.noFog=!this.noFog; for(const t of this.tiles.values()) this.uncover(t); this._hudAt=null; this.repaint(); return this.noFog; },
-  /** FillMap: the whole outside counted as explored, kept. */
-  fillAll(){ this.allSeen=true; for(const t of this.tiles.values()) this.uncover(t); this._hudAt=null; this.repaint(); this.keep(); },
+  /** FillMap: every named exterior cell marked on the world map (0x4c8480, 0x4c8540), kept; how many. The ground stays unseen. */
+  markAll(){
+    let n=0; this.load();
+    if(typeof GameData==='object' && GameData.grid) for(const [k, c] of GameData.grid) if(c && c.name){ this.mark(k); n++; }
+    this.repaint(); if(n) this.keep(); return n;
+  },
   /** Another character: nothing is explored. */
   forget(){
     this.allSeen=false;

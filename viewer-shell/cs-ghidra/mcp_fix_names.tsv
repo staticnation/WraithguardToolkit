@@ -1,0 +1,6 @@
+# Proposed names for changed functions the project still names by address (/Morrowind.Original.exe). None of the 307 is FUN_ or GUESS_ there any more (2026-12-28); these four keep a placeholder. Not written to Ghidra.
+address	old_name	new_name	why
+0x0042c1e0	ui_videoResolution_42C1E0	ui_videoResolution_linearInsert	fix 136: moves a mode's text down the list past every greater one, comparing width, height and depth: the sort's insertion step (0x42bea0 is its compare)
+0x0059ac20	ui_MenuAlchemy_sub_59AC20	ui_MenuAlchemy_placeItemInSlot	puts the dragged or given tile (apparatus or ingredient) in its slot, with sNotifyMessage19 / 20 when it cannot
+0x005c5490	ui_MenuEnchantment_sub_5C5490	ui_MenuEnchantment_onSlotClicked	fix 43: the callback of the item and soul gem slots: takes out what is there or puts in what the cursor holds
+0x00628de0	ui_MenuStat_sub_628DE0	ui_MenuStat_updateSizeLimits	fix 261: works out the stats menu's least width and height and its most height from its parts

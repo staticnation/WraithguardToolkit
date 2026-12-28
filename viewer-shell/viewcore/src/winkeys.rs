@@ -41,9 +41,9 @@ pub struct Mouse {
 pub const SENSITIVITY: f32 = 0.002;
 
 /// The mouse settings from one key's raw values (`value` answers a value's bytes, whatever its registry type), or `None`
-/// when the key has none of them. A rate is the value's four bytes as a little-endian float (a guess: the type the game
-/// writes them with was not read); one that is not a usable rate (not above 0, not finite, a radian or more a count) is
-/// the game's 0.002.
+/// when the key has none of them. A rate is the value's four bytes as a little-endian float (the game writes them as a
+/// REG_DWORD holding the float, 0x4293a0); one that is not a usable rate (not above 0, not finite, a radian or more a
+/// count) is the game's 0.002.
 #[cfg(any(windows, test))]
 fn mouse_from_values(value: impl Fn(&str) -> Option<Vec<u8>>) -> Option<Mouse> {
     let (v, h, f) = (value("Mouse Sensitivity"), value("Horizontal Sensitivity"), value("Mouse Flip Y"));

@@ -73,6 +73,11 @@ module.exports = async (t) => {
     t.ok(J(got) === J(['keydown Space']), 'button 0 is Activate: its key pressed: ' + J(got));
     P.pad(pad([], [0, -0.9, 0, 0]), 0.016);
     t.ok(J(got.slice(1)) === J(['keyup Space', 'keydown KeyW']), 'let go; the stick forward is Forward\'s key: ' + J(got));
+    const more = got.length; P.pad(pad([], [0, -1, 0, 0]), 0.016);
+    t.ok(got.slice(more).join() === 'keydown ShiftLeft' && P.stickSpeed === 1, 'pushed all the way: Run too: ' + J(got.slice(more)));
+    P.pad(pad([], [0, -0.28, 0, 0]), 0.016);
+    t.ok(got[got.length - 1] === 'keyup ShiftLeft' && P.stickSpeed === 0.4 && P._padHeld.has('forward'), 'a little: slower, at twice the axis: ' + P.stickSpeed);
+    t.ok(P.joyAxis(0.1) === 0 && P.joyAxis(-1) === -100 && P.joyAxis(0.55) === 50, 'a tenth of the axis is dead');
     P.padRelease();
     t.ok(got[got.length - 1] === 'keyup KeyW' && !P._padHeld.size, 'everything let go when the pad stops driving');
     t.ok(!P.padOwns(), 'with no game under way the pad keeps its own modes');

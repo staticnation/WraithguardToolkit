@@ -422,6 +422,8 @@ const WgMenus={
 .wg-pin{position:absolute;right:4px;top:2px;z-index:2;font:inherit;font-size:11px;line-height:1;padding:1px 4px;background:transparent;color:inherit;border:1px solid currentColor;opacity:.55;cursor:pointer}
 .wg-pin.on{opacity:1}
 .wg-dlg-back{display:flex;align-items:center;justify-content:center;gap:8px;z-index:320}
+.wg-dlg-back:is([data-dlg^=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-dlg=MenuInputSave],[data-dlg=MenuLoad]){z-index:330}
+body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-dlg=MenuLoad]) :is(#wgMenus,#wgTalk,[data-dlg=MenuContents]),body:has([data-dlg=MenuOptions]) #wgPlayHud{visibility:hidden!important}
 .wg-win{user-select:none;-webkit-user-select:none;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;background:var(--gm-background,#000);color:var(--gm-normal,#caa560);border:4px solid #8b7a4f;padding:4px 6px}
 #wgMenus .wg-win{position:absolute}
 .wg-win .mt[data-move]{cursor:move;touch-action:none}
@@ -548,7 +550,9 @@ const WgMenus={
     if(r.v!=null) out.push(W('sValue', 'Value')+': '+r.v);
     const soul=A && A._soul && A._soul.get(String(id).toLowerCase());
     if(soul) out.push(W('sSoulGem', 'Soul')+': '+this.nameOf(soul, soul)+(typeof WgPlayCraft==='object'? ' ('+WgPlayCraft.soulOf(soul)+')' : ''));
-    if(r.t==='ALCH') for(const e of r.fx||[]) out.push(this.effectText(e));
+    // A potion shows its first 2, 4, 6 or 8 effects by the player's Alchemy, '?' for the rest (0x590d90, fWortChanceValue).
+    if(r.t==='ALCH'){ const P=this.player(), n=P? 2*Math.floor(this.skill(P, 16)/(this.gm('fWortChanceValue', 15)||15)) : 8; (r.fx||[]).forEach((e, i)=>out.push(i<n? this.effectText(e) : W('sQuestionMark', '?'))); }
+    if(r.t==='INGR' && typeof WgPlayCraft==='object') out.push(...WgPlayCraft.ingredientTip(this.player(), id));
     const en=r.ench && this.rec('ench', r.ench);
     if(en){
       out.push([W('sItemCastOnce', 'Cast Once'), W('sItemCastWhenStrikes', 'Cast When Strikes'), W('sItemCastWhenUsed', 'Cast When Used'), W('sItemCastConstant', 'Constant Effect')][en.type|0]||'');
@@ -801,6 +805,8 @@ const WgMenus={
   inForce(A){
     const ids=new Set([...((A && A._mg)||[]), ...((A && A.dots)||[])].map(x=>+x.e).filter(e=>e>=0));
     for(const k of (A && A.spells)||[]){ const sp=this.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) for(const e of sp.fx||[]) ids.add(e[0]); }
+    // What is worn with a constant effect is in force too: its enchantment is one of the active magics (0x5e2480).
+    for(const id of (A && A.equipped)||[]){ const it=this.item(id), en=it && it.ench && this.rec('ench', it.ench); if(en && en.type===3) for(const e of en.fx||[]) ids.add(e[0]); }
     return [...ids].filter(e=>this.rec('effects', e));
   },
   magic(style){
@@ -934,7 +940,7 @@ const WgMenus={
   /** The default activation (also a script's `Activate` on itself): the container, the body or the item taken. */
   open_(o){
     const k=this.kindAt(o);
-    // A living NPC activated while sneaking: its pockets (95_wg_play_items.js); else it is someone to talk to.
+    // A living NPC activated while sneaking, or knocked out: its pockets (95_wg_play_items.js); else it is someone to talk to.
     if(k==='actor') return typeof WgPlayItems==='object' && !!WgPlayItems.canPick(o) && (WgPlayItems.pickpocket(o), true);
     if(!k) return false;
     if(typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)){ this.say('Locked'); return true; }
@@ -1075,14 +1081,19 @@ const WgMenus={
     // Pickpocketing: what the victim wears is not offered (95_wg_play_items.js `worn`).
     const worn=c.pick && typeof WgPlayItems==='object'? WgPlayItems.worn(c.C) : null;
     const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
-      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id))).map(it=>{   // an id the load order's records lack is left out
+      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id) && (it.r.t!=='CLOT' || (it.count-=1)<1))).map(it=>{   // an id the load order's records lack is left out
         const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
         this.draggable(cell, it, take? 'cont' : 'pack');
-        cell.onclick=e=>{ if(this.justDragged()) return; this.hideTip(); this.move(it.key, e.ctrlKey? 1 : it.count, take); this.drawContainer(); };
+        // A stack asks how many; Shift takes it all and Ctrl one (0x5b4bd0, 0x5b4d70, 0x5cb530).
+        cell.onclick=e=>{
+          if(this.justDragged()) return; this.hideTip();
+          const go=n=>{ if(!(n>0) || this._cont!==c) return; this.move(it.key, n, take); if(this._cont) this.drawContainer(); };
+          if(e.shiftKey || it.count<=1) go(it.count); else if(e.ctrlKey) go(1); else this.askCount(it).then(go);
+        };
         return cell;
       }));
     const all=wgEl('button', {'data-el':'MenuContents_takeallbutton'}, W('sTakeAll', 'Take All'));
-    all.onclick=()=>{ for(const [id, n] of [...c.C.items]) if(!this.item(id).unknown) this.move(id, Math.abs(n), true); this.closeContainer(); };
+    all.onclick=()=>{ c.all=true; for(const [id, n] of [...c.C.items]) if(!this.item(id).unknown) this.move(id, Math.abs(n), true); this.closeContainer(); };
     // A body's own button takes everything first, whether or not the body can go (`ui_MenuContents_disposeCorpse` 0x5b7b60).
     const P=typeof WgPlaySpawn==='object'? WgPlaySpawn : null, rid=c.body && P && c.C.dead? wgEl('button', {'data-el':'MenuContents_removebutton', style:'margin-right:auto'}, W('sDisposeofCorpse', 'Dispose of Corpse')) : null;
     if(rid) rid.onclick=()=>{ all.onclick(); if(!P.dispose(c.C) && typeof WgPlay==='object') WgPlay.say(W('sDisposeCorpseFail', 'This body stays where it is.')); };
@@ -1096,7 +1107,7 @@ const WgMenus={
     const share=c.share? wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_CompanionEncumbrance', c.C),
       wgEl('span', {'data-el':'MenuContents_Profit'}, W('sProfitValue', 'Profit')+': '+Math.round(c.profit||0))) : null;
     wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, share, pane(c.C.items, true, 'MenuContents_scrollpane'),
-      wgEl('div', {class:'gm-end'}, rid, c.pick? null : all, close));
+      wgEl('div', {class:'gm-end'}, rid, all, close));
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
     const d=this.dialog('MenuContents', '', null, '', [mine.el, its.el]);
     [...d.el.querySelectorAll('[data-keep]')].forEach((p, i)=>{ p.scrollLeft=at[i]||0; });
@@ -1122,7 +1133,7 @@ const WgMenus={
         if(!this._drag) return;
         const under=document.elementFromPoint? document.elementFromPoint(ev.clientX, ev.clientY) : null;
         if(drop){ const d=this._drag; this._drag=null; this._dragEnd=performance.now(); if(d && d.ghost) d.ghost.remove(); drop(under, ev.shiftKey); return; }
-        this.letGo(this.targetOf(under), ev.shiftKey);
+        this.letGo(this.targetOf(under), ev.shiftKey, ev.ctrlKey);
       };
       window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
     });
@@ -1146,16 +1157,16 @@ const WgMenus={
   },
   /** The dragged item let go over `to` (`targetOf`): to the world it drops, into the container it goes in, out of it
    *  into the pack, onto the figure it is worn (or used, as a click would). A stack asks how many first (`askCount`),
-   *  unless Shift is held, which moves it all. Nothing happens over another window, or dropped where it came from. */
-  async letGo(to, all){
+   *  unless Shift is held, which moves it all, or Ctrl, which moves one. Nothing happens over another window, or dropped where it came from. */
+  async letGo(to, all, one){
     const d=this._drag; this._drag=null; this._dragEnd=performance.now();
     if(d && d.ghost) d.ghost.remove();
     if(!d || !to) return false;
     const it=d.it, c=this._cont;
-    let act=null, verb='';
+    let act=null;
     if(d.from==='pack'){
-      if(to==='world' && !(c && c.pick)){ act=n=>this.drop(it.key, n); verb='Drop'; }
-      else if(to==='cont' && c){ act=n=>this.move(it.key, n, false); verb='Put in'; }
+      if(to==='world' && !(c && c.pick)){ act=n=>this.drop(it.key, n); }
+      else if(to==='cont' && c){ act=n=>this.move(it.key, n, false); }
       else if(to==='figure'){
         // Worn, or used, one at a time: no count is asked.
         if(it.equipped) return false;
@@ -1165,40 +1176,40 @@ const WgMenus={
         else return false;
         this.redrawItems(); return true;
       }
-    }else if(d.from==='cont' && c && (to==='pack' || to==='figure')){ act=n=>this.move(it.key, n, true); verb='Take'; }
+    }else if(d.from==='cont' && c && (to==='pack' || to==='figure')){ act=n=>this.move(it.key, n, true); }
     else if(d.from==='cont' && c && !c.pick && to==='world'){
       // Out of a container straight to the ground: taken (a theft, if it is owned, as any take) and dropped at the feet.
-      // GUESS: the game may refuse this or do it in one step without the pack; not read (TODO.md).
+      // As the game's: what is picked up is the player's from then on, then the world takes it (0x5b4d70, 0x58f810).
       act=n=>{ const before=this.player().items.get(this.stack(WgCopies.split(it.key)[0])[0])|0; if(!this.move(it.key, n, true)) return false;
         const [id]=this.stack(WgCopies.split(it.key)[0]), got=(this.player().items.get(id)|0)-before; return got>0? this.drop(id, got) : false; };
-      verb='Drop';
     }
     if(!act) return false;
-    const n=it.count>1 && !all? await this.askCount(it, verb) : it.count;
+    const n=it.count>1 && !all? (one? 1 : await this.askCount(it)) : it.count;
     if(!(n>0)) return false;
     const ok=act(n);
     this.redrawItems();
     return ok;
   },
   redrawItems(){ if(this._cont) this.drawContainer(); this.draw(); },
-  /** The game's quantity window (MenuQuantity): a slider and the number from 1 to the stack, OK and Cancel; the count
-   *  chosen, or 0. It starts at the whole stack, as OpenMW's count window does (the game's own start and words are not read, TODO.md). */
-  askCount(it, verb){
+  /** The game's quantity window (MenuQuantity, 0x602d70, 0x603170): the heading, the thing's name with the count beside it,
+   *  a slider that starts at the whole stack, Cancel and OK. Enter and the space bar are OK (0x6037c0, 0x603910). The count
+   *  chosen, or 0. `head`: a trade's own heading. */
+  askCount(it, head){
     return new Promise(done=>{
-      const max=Math.max(1, it.count|0), W=(k, d)=>this.word(k, d);
-      const range=wgEl('input', {type:'range', min:1, max, value:max, 'data-el':'MenuQuantity_Scrollbar', style:'flex:1'});
-      const num=wgEl('input', {type:'number', min:1, max, value:max, 'data-el':'MenuQuantity_Count', style:'width:5em'});
+      const max=Math.max(1, it.count|0), W=(k, d)=>this.word(k, d), name=/^gold_\d+$/i.test(it.id||'')? W('sGold', 'Gold') : it.name;
+      const num=wgEl('span', {'data-el':'MenuQuantity_amount'}, String(max));
+      const range=wgEl('input', {type:'range', min:1, max, step:1, value:max, 'data-el':'MenuQuantity_scrollbar', 'aria-label':name, style:'width:100%;margin:3px 0'});
       const end=n=>{ this.undialog('MenuQuantity'); done(n); };
-      range.oninput=()=>{ num.value=range.value; };
-      num.oninput=()=>{ const v=Math.max(1, Math.min(max, Math.round(+num.value||1))); range.value=String(v); };
-      const ok=wgEl('button', {'data-el':'MenuQuantity_buttonOk'}, W('sOK', 'OK')), no=wgEl('button', {'data-el':'MenuQuantity_buttonCancel'}, W('sCancel', 'Cancel'));
-      ok.onclick=()=>end(Math.max(1, Math.min(max, Math.round(+num.value||1))));
+      range.oninput=()=>{ num.textContent=range.value; };
+      const ok=wgEl('button', {'data-el':'MenuQuantity_buttonok'}, W('sOK', 'OK')), no=wgEl('button', {'data-el':'MenuQuantity_buttoncancel'}, W('sCancel', 'Cancel'));
+      ok.onclick=()=>end(Math.max(1, Math.min(max, +range.value||1)));
       no.onclick=()=>end(0);
-      num.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok.onclick(); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); end(0); } };
-      const dlg=this.dialog('MenuQuantity', (verb? verb+' ' : '')+it.name, [wgEl('div', {class:'gm-row', style:'gap:6px;align-items:center'}, range, num), wgEl('div', {class:'gm-end'}, ok, no)],
-        'min-width:280px');
+      // Esc as Cancel is Play's own: the game's does nothing here (0x603244).
+      range.onkeydown=e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); e.stopPropagation(); ok.onclick(); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); end(0); } };
+      const dlg=this.dialog('MenuQuantity', '', [wgEl('div', {style:'text-align:center;margin:3px'}, head||W('sPickUp', 'Pick up')),
+        wgEl('div', {style:'display:flex;gap:20px;margin:3px;padding:0 10px'}, wgEl('span', null, name), num), range, wgEl('div', {style:'display:flex;justify-content:center;gap:10px'}, no, ok)], 'min-width:300px');
       dlg.el._done=end;
-      setTimeout(()=>{ try{ num.focus(); num.select(); }catch(_){} }, 0);
+      setTimeout(()=>{ try{ range.focus(); }catch(_){} }, 0);
     });
   },
   closeContainer(){
@@ -1220,8 +1231,16 @@ const WgMenus={
    *  script's or the dialogue's), the console, Options. The game takes one menu's input at a time (duet_plans/REVIEW.md 17); a
    *  string says which, '' for none. */
   /** Whether something stands over Menu Mode and takes the keys: a modal dialog (MessageBox, Container, rest, quick keys)
-   *  or a video. */
-  over(){ return this._dlg.length>0 || !!(typeof WgVideo==='object' && WgVideo._cur); },
+   *  or a video, or a dialogue a script forced while a menu was up. */
+  over(){ return this._dlg.length>0 || (this.open && typeof WgTalk==='object' && !!WgTalk.open) || !!(typeof WgVideo==='object' && WgVideo._cur); },
+  /** Whether a container that is no companion's is on top: Esc and the menu button pass it, the others hold them back
+   *  (`ui_MenuContents_onUnfocus` 0x5b6fe0). */
+  plainContainer(){ const top=this._dlg[this._dlg.length-1]; return !!top && top.name==='MenuContents' && !(this._cont && this._cont.share); },
+  /** The menu button: Menu Mode shut or opened, and an open container shut with it (`ui_toggleInventory` 0x594c10). */
+  button(){
+    if(this.plainContainer()){ this.closeContainer(); if(this.open) this.close(); else if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook(); return; }
+    this.toggle();
+  },
   /** A Lua mod's own window open over the game's (95_wg_play_lua.js `virtual`): its Esc comes first. */
   modOver(){ const L=typeof WgPlayLua==='object'? WgPlayLua : null; return !!(L && L.virtual && L.virtual.length && (!L.running || L.running())); },
   blocked(){
@@ -1430,19 +1449,19 @@ const WgMenus={
       const b=button();
       if(!WgPlay.on || b<0 || e.button!==b || !(e.buttons&[1, 4, 2][b])) return;
       const inUi=e.target && e.target.closest && e.target.closest('#wgPlayCard, #wgTalk, .wg-dlg-back, header, #toolbar');
-      if(inUi || this.over()) return;
+      if((inUi && !this.plainContainer()) || (this.over() && !this.plainContainer())) return;
       e.preventDefault(); e.stopPropagation();
-      if(!this.tooSoon(e)) this.toggle();
+      if(!this.tooSoon(e)) this.button();
     };
     this._cm=e=>{ if(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started) e.preventDefault(); };
     this._key=e=>{
       const t=e.target; if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA')) return;
       // One key, one window: what stands over Menu Mode takes it (a book or the journal before this listener, a dialog, a
-      // mod's own window or a video after it), and Esc shuts only the windows, never them and what is over them too.
-      if(e.defaultPrevented || this.over()) return;
-      if(e.code==='Escape' && this.open && !this.modOver()){ e.preventDefault(); e.stopImmediatePropagation(); this.close(); return; }
+      // mod's own window or a video after it). Esc is not the windows': it opens the main menu over them, which stand
+      // hidden until it shuts (`ui_handleEscapeKey` 0x597f20; 95_wg_play_options.js `begin`).
+      if(e.defaultPrevented || (this.over() && !this.plainContainer())) return;
       const code=(typeof WgPlay==='object' && WgPlay.codeOf)? WgPlay.codeOf('menu') : null;
-      if(code && e.code===code && !e.repeat){ e.preventDefault(); if(!this.tooSoon(e)) this.toggle(); }
+      if(code && e.code===code && !e.repeat){ e.preventDefault(); if(!this.tooSoon(e)) this.button(); }
     };
     window.addEventListener('pointerdown', this._md, true); window.addEventListener('pointermove', this._md, true);
     window.addEventListener('contextmenu', this._cm, true);

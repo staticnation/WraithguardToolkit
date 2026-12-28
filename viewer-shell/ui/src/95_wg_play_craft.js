@@ -6,22 +6,17 @@
      `Alchemy` mode. The window has the game's parts (the element names of its UI id stubs
      0x598d00-0x599020, cs-ghidra/archive/r46_tables.md Table A): the four apparatus slots, the
      ingredient slots, the created effects, the potion's name, Create and Cancel.
-   - `AttemptPotionBrew` 0x59c030 is NOT read (cs-ghidra/player_and_progress.md 8.4 names it and
-     its Alchemy use at 0x59d187): the numbers below are Play's guess after OpenMW's
-     AlchemyManager and UESP, each marked on the Fidelity card and in TODO.md's Ghidra list.
-     The strength x = (Alchemy + 0.1 Intelligence + 0.1 Luck) x the mortar's quality x
-     fPotionStrengthMult; each effect two ingredients share gets magnitude x / fPotionT1MagMult /
-     its base cost and duration x / fPotionT1DurMult / its base cost, the retort (good effects),
-     alembic (harmful ones) and calcinator adding or dividing; the value x x iAlchemyMod; the
-     roll a d100 over Alchemy + 0.1 Intelligence + 0.1 Luck fails.
+   - The brewing is the game's own (`AttemptPotionBrew` 0x59c030, the roll 0x59d610, the window 0x599040-0x59eb90:
+     cs-ghidra/player_and_progress.md 14): the chance is Alchemy + 0.1 Intelligence + 0.1 Luck, the strength that x the
+     mortar's quality x fPotionStrengthMult; an effect's magnitude is the strength / fPotionT1MagMult / its base cost, its
+     duration the strength / fPotionT1DurMult / its base cost, then the retort, alembic and calcinator (`applyTools`).
    - A potion made is a record of Play's own (`made`): in the menus' tables, drunk through the pack
      as any potion (95_wg_play_items.js), and kept with the Play session.
    - Spellmaking and Enchanting are services in a conversation (95_wg_play_services.js); one's own
      enchanting opens from a filled soul gem clicked in the pack. The windows have the game's parts
-     (`MenuSpellmaking` 0x6205d0, `MenuEnchantment` 0x5c1390, `MenuSetValues` 0x61a3d0). The running
-     cost, the prices and one's own chance are the exe's as read (cs-ghidra/items_services_and_lists.md
-     12, M); the success roll, the effect list, the sliders' ranges, the cast types and the made
-     item's numbers are guesses after OpenMW (TODO.md). Made spells cast, and made enchantments cast,
+     (`MenuSpellmaking` 0x6205d0, `MenuEnchantment` 0x5c1390, `MenuSetValues` 0x61a3d0) and its rules: the effects
+     offered, their values, the running cost, the prices, the chances, the checks and the records made
+     (cs-ghidra/items_services_and_lists.md 12, read in the exe). Made spells cast, and made enchantments cast,
      strike and are worn, through the fight as the load order's do.
    - Soultrap: a creature dying under it fills its caster's smallest empty gem that holds its soul
      (cs-ghidra/magic.md 8.9); the soul rides on that copy (`WgCopies` `s`).
@@ -81,21 +76,38 @@ const WgPlayCraft={
 
   /** APPA's type (AADT +0): 0 mortar and pestle, 1 alembic, 2 calcinator, 3 retort. */
   TOOLS:['mortar', 'alembic', 'calcinator', 'retort'],
-  /** The apparatus the window takes: of each type the best quality carried, by quality then id (Play's guess after OpenMW,
-   *  which fills each slot with the best; how the game fills them is not read). [{id, q} or null] x 4. */
-  tools(A){
-    const M=this.M(), out=[null, null, null, null];
+  /** What the player last had in each slot (the game keeps the last used mortar, alembic, calcinator and retort). */
+  last:[null, null, null, null],
+  /** The apparatus carried of one type, best quality first; of two alike the one first in the pack: [{id, q}]. */
+  toolsOf(A, t){
+    const M=this.M(), out=[];
     for(const [id, n] of (A && A.items)||[]){
       if(!Math.abs(n|0)) continue;
-      const k=String(id).toLowerCase(), r=M.item(k); if(r.t!=='APPA') continue;
-      const t=r.st|0, q=+r.quality||0; if(!(t>=0 && t<4)) continue;
-      const b=out[t]; if(!b || q>b.q || (q===b.q && k<b.id)) out[t]={id:k, q};
+      const k=String(id).toLowerCase(), r=M.item(k);
+      if(r.t==='APPA' && (r.st|0)===t) out.push({id:k, q:+r.quality||0});
     }
-    return out;
+    return out.sort((a, b)=>b.q-a.q);
   },
-  /** How many of an ingredient's effects the player knows: Alchemy / fWortChanceValue, cut down (OpenMW's rule; the
-   *  game's is not read). */
-  known(A){ return Math.max(0, Math.floor(this.skill(A, 16)/(this.gm('fWortChanceValue', 15)||15))); },
+  /** The apparatus the window takes: of each type the one last used if it is still carried, else the best quality (0x59d730,
+   *  0x49b770). A slot emptied in the open window stays empty (`alch.out`). [{id, q} or null] x 4. */
+  tools(A){
+    const off=(this.alch && this.alch.out)||[];
+    return [0, 1, 2, 3].map(t=>{
+      if(off[t]) return null;
+      const list=this.toolsOf(A, t), at=list.find(x=>x.id===this.last[t]);
+      return at || list[0] || null;
+    });
+  },
+  /** A click on an apparatus slot: the next one carried of that type, after the last an empty slot, then the first again.
+   *  (The game empties the slot, and asks from a list when an empty one is clicked.) */
+  cycleTool(A, t){
+    const list=this.toolsOf(A, t), now=this.tools(A)[t], i=now? list.findIndex(x=>x.id===now.id)+1 : 0;
+    if(!this.alch || !list.length) return;
+    this.alch.out[t]=i>=list.length; this.last[t]=i<list.length? list[i].id : null;
+  },
+  /** How many steps of fWortChanceValue the player's Alchemy has, 0 to 4: that many of an ingredient's effects are known, and
+   *  twice as many of a potion's or of the created effects (0x590d90, 0x59e120). */
+  known(A){ return Math.max(0, Math.min(4, Math.floor(this.skill(A, 16)/(this.gm('fWortChanceValue', 15)||15)))); },
   /** An ingredient's effects, in order: {e, skill, attr, key}. The key tells two effects apart by their skill or attribute
    *  where the effect names one (MGEF flags 0x1 skill, 0x2 attribute; without MGEF, by what the ingredient gives). */
   effectsOf(id){
@@ -109,69 +121,91 @@ const WgPlayCraft={
     }
     return out;
   },
-  /** The effects the potion would have: each one at least two different ingredients share, in the order first met. Every
-   *  shared effect counts, known or not (Play's guess after OpenMW: whether the game leaves out the unknown is not read). */
+  /** The effects the potion would have, known to the player or not, in the game's order (0x59c030): each ingredient against
+   *  each later one, effect by effect. An effect with a skill or attribute must name the same one in both, and one effect
+   *  goes in once: a second Drain Attribute on another attribute is left out. */
   common(ids){
-    const seen=new Map(), order=[];
-    for(const id of [...new Set(ids.map(x=>String(x).toLowerCase()))]) for(const x of this.effectsOf(id)){
-      if(!seen.has(x.key)){ seen.set(x.key, {x, n:0}); order.push(x.key); }
-      seen.get(x.key).n++;
-    }
-    return order.filter(k=>seen.get(k).n>=2).map(k=>seen.get(k).x);
+    const L=ids.map(id=>this.effectsOf(id)), out=[];
+    for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++) for(const x of L[i]) for(const y of L[j])
+      if(x.key===y.key && !out.some(o=>o.e===x.e)) out.push(x);
+    return out;
   },
-  /** Alchemy + 0.1 Intelligence + 0.1 Luck: the roll's chance, and the strength before the mortar (OpenMW's
-   *  `getAlchemyFactor`; no fatigue term). */
+  /** Alchemy + 0.1 Intelligence + 0.1 Luck: the roll's chance, and the strength before the mortar (0x59d610; no fatigue
+   *  term). */
   factor(A){ return this.skill(A, 16)+0.1*this.attr(A, 1)+0.1*this.attr(A, 7); },
-  /** The retort (a good effect) or alembic (a harmful one, MGEF flag 0x10) and the calcinator on a magnitude or duration
-   *  (OpenMW's `applyTools`): the retort adds its quality; the alembic alone divides by twice its quality; the calcinator
-   *  alone adds its quality; the calcinator with either adds both. */
-  applyTools(flags, v, T){
-    const neg=!!(flags&0x10), tool=neg? T[1] : T[3], calc=T[2];
-    const setup=(tool? 1 : 0)+(calc? 2 : 0); if(!setup) return v;
-    const tq=tool? tool.q : 0, cq=calc? calc.q : 0;
-    const q=setup===1? (neg? 2*tq : tq) : setup===2? cq : cq+tq;
-    if(setup===3 || !neg) return v+q;
-    return q>0? v/q : v;
+  /** The retort (R), alembic (A) and calcinator (C) on a magnitude or duration `v` (0x59c030). A harmful effect (0x10): both
+   *  A and C divide by 2A + 3C, A alone by A + 1. Any other: R and C add 2R + C, R alone adds R. C alone adds C to either.
+   *  `one`: the effect has only a magnitude or only a duration; then R and C add 2/3 (R + C) + 0.5, and R or C alone (C for
+   *  a harmful one too) multiplies by itself + 0.5. */
+  applyTools(flags, v, T, one){
+    const q=i=>(T[i]? +T[i].q||0 : 0), C=q(2), side=(flags&0x10)? q(1) : q(3);
+    if((flags&0x10) && side) return C? v/(2*side+3*C) : v/(side+1);
+    if(side && C) return one? v+(C+side)*(2/3)+0.5 : v+2*side+C;
+    const n=side || C;
+    return n? (one? v*(n+0.5) : v+n) : v;
   },
   /** The potion these ingredients and apparatus make for this player: {value, weight, effects} with each effect as playdata
    *  keeps a potion's ([effect, skill, attribute, range 0 (self), area 0, duration, magnitude, magnitude]); an effect whose
-   *  magnitude or duration rounds to 0 is left out. Null with no mortar. Pure but for the records it reads. */
-  brew(A, ids, T){
+   *  magnitude or duration comes to 0 is left out, one without them has 1. The weight is all the ingredients' over `icons`,
+   *  how many the window has counted (`alch.icons`; else theirs). Null with no mortar. */
+  brew(A, ids, T, icons){
     T=T||this.tools(A);
     if(!T[0]) return null;
     const x=this.factor(A)*T[0].q*this.gm('fPotionStrengthMult', 0.5);
-    const magMult=this.gm('fPotionT1MagMult', 1.5)||1.5, durMult=this.gm('fPotionT1DurMult', 0.5)||0.5;
+    const magMult=this.gm('fPotionT1MagMult', 3)||3, durMult=this.gm('fPotionT1DurMult', 2)||2;
     const effects=[];
     for(const fx of this.common(ids)){
       const m=this.mgef(fx.e), base=m? +m.cost||0 : 0, flags=m? m.flags|0 : 0;
-      if(!(base>0)) continue;   // OpenMW skips an effect with no cost (it would divide by 0)
-      const noMag=!!(flags&0x8), noDur=!!(flags&0x4);
-      let mag=noMag? 1 : x/magMult/base, dur=noDur? 1 : x/durMult/base;
-      if(!noMag) mag=this.applyTools(flags, mag, T);
-      if(!noDur) dur=this.applyTools(flags, dur, T);
-      mag=Math.round(mag); dur=Math.round(dur);
+      if(!(base>0)) continue;   // the game would divide by 0
+      const noMag=!!(flags&0x8), noDur=!!(flags&0x4), one=noMag!==noDur;
+      const n=mult=>Math.floor(this.applyTools(flags, x/mult/base, T, one)+0.5);
+      const mag=noMag? 1 : n(magMult), dur=noDur? 1 : n(durMult);
       if(mag>0 && dur>0) effects.push([fx.e, fx.skill, fx.attr, 0, 0, dur, mag, mag]);
     }
-    const M=this.M(), list=ids.map(id=>M.item(id)), weight=list.length? list.reduce((s, r)=>s+(+r.w||0), 0)/list.length : 0;
-    return {value:Math.trunc(x*this.gm('iAlchemyMod', 2)), weight:Math.round(weight*100)/100, effects};
+    const M=this.M(), weight=ids.reduce((s, id)=>s+(+M.item(id).w||0), 0)/(icons || ids.length || 1);
+    return {value:Math.trunc(x*this.gm('iAlchemyMod', 10))&0xffff, weight:Math.round(weight*10000)/10000, effects};
   },
-  /** The potion's look by its value (Play's guess: OpenMW picks one of the six vanilla potions; the game's rule is not read). */
-  LOOKS:[[5, 'Bargain'], [15, 'Cheap'], [35, 'Fresh'], [80, 'Standard'], [175, 'Quality'], [Infinity, 'Exclusive']],
-  look(value){
-    const g=(this.LOOKS.find(([top])=>value<=top)||this.LOOKS[0])[1];
+  /** The potion's look: one of six, whichever its value (0x59c030 rolls 0 to 5). */
+  LOOKS:['Standard', 'Bargain', 'Cheap', 'Exclusive', 'Fresh', 'Quality'],
+  look(n){
+    const g=this.LOOKS[n]||this.LOOKS[0];
     return {icon:'m\\tx_potion_'+g.toLowerCase()+'_01.tga', model:'m\\Misc_Potion_'+g+'_01.nif'};
   },
-  /** The potion's record: one made before with the same name, numbers and effects is used again, so the two stack. */
+  /** Whether a potion there is already is this one (0x4ac1a0): the same value and weight, and each effect of the new one
+   *  there with its duration and magnitude. A skill's effect is only taken in the old one's eighth place, as in the game:
+   *  such potions do not stack. */
+  samePotion(r, p){
+    if(r.v!==p.value || Math.abs((+r.w||0)-p.weight)>1e-4) return false;
+    let same=p.effects.length>0;
+    for(const e of p.effects){
+      if(!same) break;
+      const f=((this.mgef(e[0])||{}).flags)|0;
+      for(let i=0;i<8;i++){
+        const x=(r.fx||[])[i];
+        same=!!(x && x[0]===e[0] && x[5]===e[5] && x[7]===e[7]);
+        if(!same) continue;
+        if(f&1) same=x[1]===e[1];
+        else if((f&2) && x[2]!==e[2]) same=false;
+        else break;
+      }
+    }
+    return same;
+  },
+  /** The potion's record: a potion of the game that is the same already (the load order's too) is given instead, and takes
+   *  the new name (0x59d1b6-0x59d1df); else a new one. */
   potionRecord(name, p){
-    const fx=JSON.stringify(p.effects);
-    for(const [k, r] of Object.entries(this.made.items)) if(r.t==='ALCH' && r.n===name && r.v===p.value && r.w===p.weight && JSON.stringify(r.fx)===fx) return k;
-    const id=this.newId('potion'), L=this.look(p.value);
+    const M=this.M(), all=Object.assign({}, (M && M.D && M.D.items)||{}, this.made.items);
+    for(const [k, r] of Object.entries(all)) if(r && r.t==='ALCH' && this.samePotion(r, p)){
+      if(r.n!==name) this.remember('items', k, Object.assign({}, r, {n:name}));
+      return k;
+    }
+    const id=this.newId('potion'), L=this.look(typeof WgCombat==='object' && WgCombat.r100? WgCombat.r100()%6 : Math.floor(Math.random()*6));
     return this.remember('items', id, {t:'ALCH', id, n:name, w:p.weight, v:p.value, fx:p.effects.map(e=>e.slice()), icon:L.icon, model:L.model, made:true});
   },
 
   /* ---- Alchemy: the window ------------------------------------------------------------------- */
 
-  alch:null,            // the window's state while it is up: {slots: ingredient ids (4), name}
+  alch:null,            // the window's state while it is up: {slots: ingredient ids (4), name, out: slots of apparatus emptied (4), icons: ingredients counted}
   SLOTS:4,
   /** The window up, from an apparatus clicked in the pack (or a mod's mode). False before the records are read or with no
    *  player. */
@@ -179,7 +213,7 @@ const WgPlayCraft={
     const M=this.M(); if(!M) return false;
     await M.load();
     const A=M.player(); if(!A || !M.D) return false;
-    if(!this.alch) this.alch={slots:new Array(this.SLOTS).fill(null), name:''};
+    if(!this.alch) this.alch={slots:new Array(this.SLOTS).fill(null), name:'', out:[false, false, false, false], icons:0};
     this.drawAlchemy();
     this.escape(true);
     return true;
@@ -206,46 +240,50 @@ const WgPlayCraft={
     const s=this.alch && this.alch.slots; if(!s) return false;
     const k=String(id).toLowerCase(); if(s.includes(k)) return false;
     const i=s.indexOf(null); if(i<0) return false;
-    s[i]=k; return true;
+    s[i]=k; this.alch.icons++; this.suggest(); return true;
   },
-  removeIngredient(i){ const s=this.alch && this.alch.slots; if(!s || !s[i]) return false; s[i]=null; return true; },
+  removeIngredient(i){ const s=this.alch && this.alch.slots; if(!s || !s[i]) return false; s[i]=null; this.alch.icons=Math.max(0, this.alch.icons-1); this.suggest(); return true; },
+  /** The name box gets the first created effect's name, known or not, or nothing, at every change of the ingredients
+   *  (0x59e120). */
+  suggest(){ const c=this.common(this.alch.slots.filter(Boolean))[0]; this.alch.name=c? this.effectWord(c) : ''; },
+  /** An effect's name alone, with its skill or attribute. */
+  effectWord(x){ return this.M().effectText([x.e, x.skill, x.attr, 0, 0, 0, 0, 0]).replace(/ on \S+$/, ''); },
   /** The ingredients in the slots that are still carried. */
   chosen(A){ const s=(this.alch && this.alch.slots)||[]; return s.filter(k=>k && Math.abs((A.items.get(k))|0)>0); },
-  /** Create: the checks in OpenMW's order and the game's words, then the roll (Play's guess). `roll`: for a test. Answers
-   *  'noname', 'nomortar', 'few', 'noeffect', 'failed' or the potion's id. */
+  /** Create (0x59c010): the brewing, then the player's Invisibility ends whatever came of it. */
   create(name, roll){
     const M=this.M(), A=M.player(); if(!A) return null;
-    name=String(name==null? (this.alch && this.alch.name)||'' : name).trim();
-    const T=this.tools(A), ids=this.chosen(A);
-    if(!name){ this.say(this.word('sNotifyMessage37', 'You must name the potion.')); return 'noname'; }
-    if(!T[0]){ this.say(this.word('sNotifyMessage45', 'You need a mortar and pestle to make a potion.')); return 'nomortar'; }
-    if(ids.length<2){ this.say(this.word('sNotifyMessage6a', 'You need at least two ingredients to make a potion.')); return 'few'; }
-    const p=this.brew(A, ids, T);
-    if(!p || !p.effects.length){ this.sound('potion fail'); this.say(this.word('sNotifyMessage8', 'You failed to make a potion.')); return 'noeffect'; }
-    // One of each ingredient goes, made or not.
-    for(const k of ids) WgCopies.take(A, k, 1, '');
-    const n=roll!=null? roll : this.r100();
-    let out;
-    if(this.factor(A)<n){ this.sound('potion fail'); this.say(this.word('sNotifyMessage8', 'You failed to make a potion.')); out='failed'; }
-    else{
-      const id=this.potionRecord(name, p);
-      WgCopies.give(A, id, 1, null);
-      this.sound('potion success'); this.say(this.word('sPotionSuccess', 'You created a potion.'));
-      this.used(16, 0);   // Alchemy, use 0 (the call at 0x59d187: which use is not read)
-      out=id;
-    }
-    if(this.alch) this.alch.slots=this.alch.slots.map(k=>k && Math.abs((A.items.get(k))|0)>0? k : null);
+    const out=this.attempt(A, name, roll), S=this.S();
+    if(this.alch){ this.alch.slots=this.alch.slots.map(k=>k && Math.abs((A.items.get(k))|0)>0? k : null); this.suggest(); }
+    if(S && typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(S, A, 'it makes a potion');
     M.encumber(A);
     return out;
   },
-  /** One effect as the window lists it: its words, or '?' when the player does not know it on any ingredient in the slots. */
-  effectLine(A, e, ids){
-    const M=this.M(), n=this.known(A);
-    const knew=ids.some(id=>this.effectsOf(id).some(x=>x.at<n && x.e===e[0] && x.skill===e[1] && x.attr===e[2]));
-    return knew? M.effectText(e).replace(/ on \S+$/, '') : '?';
+  /** The attempt (0x59c030): a mortar, a name, two ingredients, else a message and nothing used. Then one of each ingredient
+   *  goes, and a roll of 0 to 99 over the chance fails. With no shared effect a roll that succeeds says nothing; one where
+   *  every effect came to 0 says it failed. `roll`: for a test. Answers 'nomortar', 'noname', 'few', 'failed', 'noeffect' or
+   *  the potion's id. */
+  attempt(A, name, roll){
+    const T=this.tools(A), ids=this.chosen(A);
+    name=String(name==null? (this.alch && this.alch.name)||'' : name);
+    if(!T[0]){ this.say(this.word('sNotifyMessage45', 'You need a mortar and pestle to make a potion.')); return 'nomortar'; }
+    if(!name){ this.say(this.word('sNotifyMessage37', 'You must name the potion.')); return 'noname'; }
+    if(ids.length<2){ this.say(this.word('sNotifyMessage6a', 'You need at least two ingredients to make a potion.')); return 'few'; }
+    this.last=T.map(t=>t && t.id);
+    const p=this.brew(A, ids, T, this.alch && this.alch.icons), shared=this.common(ids).length;
+    for(const k of ids) WgCopies.take(A, k, 1, '');
+    const fail=()=>this.say(this.word('sNotifyMessage8', 'You failed to make a potion.'));
+    if(this.factor(A)<(roll!=null? roll : this.r100())){ fail(); this.sound('potion fail'); return 'failed'; }
+    if(!shared) return 'noeffect';
+    if(!p.effects.length){ fail(); return 'noeffect'; }
+    this.used(16, 0);   // Alchemy, use 0 (0x59d187)
+    const id=this.potionRecord(name, p);
+    WgCopies.give(A, id, 1, null);
+    this.say(this.word('sPotionSuccess', 'You created a potion.')); this.sound('potion success');
+    return id;
   },
   /** An ingredient's tooltip lines past the item's: its effects the player knows, '?' for the rest. */
-  ingredientTip(A, id){ const M=this.M(), n=this.known(A); return this.effectsOf(id).map(x=>x.at<n? M.effectText([x.e, x.skill, x.attr, 0, 0, 0, 0, 0]).replace(/ on \S+$/, '') : '?'); },
+  ingredientTip(A, id){ const n=this.known(A), W=this.word('sQuestionMark', '?'); return this.effectsOf(id).map(x=>x.at<n? this.effectWord(x) : W); },
   drawAlchemy(){
     const M=this.M(), A=M.player(), st=this.alch; if(!M || !A || !st) return;
     const W=(k, d)=>this.word(k, d), T=this.tools(A), ids=this.chosen(A);
@@ -257,16 +295,16 @@ const WgPlayCraft={
       return r? M.tip(c, ()=>[label, r.n||id].concat(r.t==='APPA'? [W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))] : this.ingredientTip(A, id))) : c;
     };
     const names=[['sMortarPestle', 'Mortar and Pestle'], ['sAlembic', 'Alembic'], ['sCalcinator', 'Calcinator'], ['sRetort', 'Retort']];
-    const tools=wgEl('div', {style:'display:flex;gap:4px'}, T.map((t, i)=>slot('MenuAlchemy_'+this.TOOLS[i]+'_slot', t && t.id, W(names[i][0], names[i][1]))));
+    const tools=wgEl('div', {style:'display:flex;gap:4px'}, T.map((t, i)=>slot('MenuAlchemy_'+this.TOOLS[i]+'_slot', t && t.id, W(names[i][0], names[i][1]), ()=>{ this.cycleTool(A, i); this.drawAlchemy(); })));
     const ingr=wgEl('div', {style:'display:flex;gap:4px'}, st.slots.map((k, i)=>slot('MenuAlchemy_ingredient_'+['one', 'two', 'three', 'four'][i], k, W('sIngredients', 'Ingredients'),
       ()=>{ if(this.removeIngredient(i)) this.drawAlchemy(); })));
-    const p=T[0] && ids.length>=2? this.brew(A, ids, T) : null;
+    const know=2*this.known(A);   // the first ones by their place in the list, whatever they are (0x59e120)
     const fx=wgEl('div', {class:'gm-box', 'data-el':'MenuAlchemy_effectarea', style:'min-height:70px;padding:2px 4px'},
-      (p? p.effects : []).map(e=>wgEl('div', null, this.effectLine(A, e, ids))));
+      this.common(ids).map((x, i)=>wgEl('div', null, i<know? this.effectWord(x) : W('sQuestionMark', '?'))));
     const name=wgEl('input', {'data-el':'MenuAlchemy_potion_name', value:st.name, style:'flex:1;font:inherit;background:#000;color:var(--wgt-normal,#caa560);border:1px solid #6d5f3d'});
     name.oninput=()=>{ st.name=name.value; };
     const list=M.rows(A, 'all', {by:'name'}).filter(it=>it.r.t==='INGR').map(it=>{
-      const c=M.tile('MenuAlchemy_thing', it, {'data-in':st.slots.includes(it.id)? '1' : '0'}, A, ()=>this.ingredientTip(A, it.id));
+      const c=M.tile('MenuAlchemy_thing', it, {'data-in':st.slots.includes(it.id)? '1' : '0'}, A);
       c.onclick=()=>{ M.hideTip(); if(this.addIngredient(it.id)) this.drawAlchemy(); };
       return c;
     });
@@ -319,60 +357,70 @@ const WgPlayCraft={
   /* ---- Spellmaking and Enchanting: the pure parts ------------------------------------------------------------ */
 
   /** The effects the player can put in a spell (MGEF flag 0x200) or an enchantment (0x400): those of the spells (type 0) it
-   *  knows, in the order met (OpenMW's rule; the game's list is not read). Effect ids. */
+   *  or its race knows, by name (0x621ce0, 0x5c3500). Effect ids. */
   knownEffects(A, flag){
-    const M=this.M(), out=[];
-    for(const k of (A && A.spells)||[]){
+    const M=this.M(), out=[], race=M.rec('races', String((A && A.race)||'').toLowerCase());
+    for(const k of [...((A && A.spells)||[]), ...((race && race.spells)||[])]){
       const sp=M.rec('spells', k); if(!sp || (sp.type|0)!==0) continue;
       for(const e of sp.fx||[]){ const m=this.mgef(e[0]); if(m && ((m.flags|0)&flag) && !out.includes(+e[0])) out.push(+e[0]); }
     }
-    return out;
+    return out.sort((a, b)=>this.effectName(a).toLowerCase()<this.effectName(b).toLowerCase()? -1 : 1);
   },
-  /** The ranges an effect allows (MGEF 0x40 self, 0x80 touch, 0x100 target), less what the cast type refuses: a constant
-   *  effect is on self only, one cast on strike never on self (OpenMW's rule, a guess). */
+  /** The ranges an effect allows (its fixed flags 0x40 self, 0x80 touch, 0x100 target); a constant enchantment is on self,
+   *  whatever the effect allows (0x61be10). */
   ranges(e, castType){
+    if(castType===3) return [0];
     const m=this.mgef(e), f=m? m.flags|0 : 0x1c0;
-    let out=[0, 1, 2].filter(r=>f&(0x40<<r));
-    if(castType===3) out=out.filter(r=>r===0);
-    if(castType===1) out=out.filter(r=>r!==0);
-    return out;
+    return [0, 1, 2].filter(r=>f&(0x40<<r));
   },
-  /** An effect as the window starts it: the first range it allows, magnitude 1, duration 1, area 0. */
+  /** Whether the effect takes an area at `range`: one that can reach others, not when set on self; a constant one does
+   *  (0x61a9c0, 0x61be10). */
+  hasArea(f, castType){ const m=this.mgef(f.e), fl=m? m.flags|0 : 0; return !!(fl&0x180) && (castType===3 || f.range!==0); },
+  /** An effect as the window starts it: on Touch unless it can only be on self, magnitude 0 to 0, duration 1, area 0. */
   newEffect(e, castType){
     const m=this.mgef(e), f=m? m.flags|0 : 0, r=this.ranges(e, castType);
-    return {e:+e, skill:(f&1)? 0 : -1, attr:(f&2)? 0 : -1, range:r.length? r[0] : 0, area:0, dur:(f&4) || castType===3? 0 : 1, lo:(f&8)? 0 : 1, hi:(f&8)? 0 : 1};
+    return {e:+e, skill:(f&1)? 0 : -1, attr:(f&2)? 0 : -1, range:r.includes(1)? 1 : r.length? r[0] : 0, area:0, dur:1, lo:0, hi:0};
   },
-  /** An effect kept to what the windows allow: magnitude 1 to 100, duration 1 to 1440, area 0 to 50 (OpenMW's sliders, a
-   *  guess), none for an effect without them, low at most high. */
+  /** The magnitude sliders' top: 100 x the effect's size (0x61b14f). */
+  magTop(e){ const m=this.mgef(e); return m && m.size!=null? Math.trunc(m.size*100) : 100; },
+  /** An effect kept to the sliders' ranges (0x61a9c0): magnitude 0 to `magTop`, duration 1 to 1440, area 0 to 50. */
   clamp(f, castType){
     const m=this.mgef(f.e), fl=m? m.flags|0 : 0, n=(v, lo, hi)=>Math.max(lo, Math.min(hi, Math.trunc(+v||0)));
     const r=this.ranges(f.e, castType);
-    const o=Object.assign({}, f, {range:r.includes(f.range)? f.range : (r[0]||0), area:n(f.area, 0, 50)});
-    if(fl&8){ o.lo=0; o.hi=0; } else{ o.lo=n(f.lo, 1, 100); o.hi=n(f.hi, o.lo, 100); }
-    o.dur=(fl&4) || castType===3? 0 : n(f.dur, 1, 1440);
+    const o=Object.assign({}, f, {range:r.includes(f.range)? f.range : (r[0]||0)});
+    o.area=this.hasArea(o, castType)? n(f.area, 0, 50) : 0;
+    const top=this.magTop(f.e); o.lo=(fl&8)? 0 : n(f.lo, 0, top); o.hi=(fl&8)? 0 : n(f.hi, 0, top);
+    o.dur=(fl&4)? 1 : n(f.dur, 1, 1440);
     if(!(fl&1)) o.skill=-1; else o.skill=n(f.skill, 0, 26);
     if(!(fl&2)) o.attr=-1; else o.attr=n(f.attr, 0, 7);
     return o;
   },
-  /** The running sum the Spellmaking and Enchanting windows show (cs-ghidra/items_services_and_lists.md 12, read in assembly,
-   *  M): per effect (b*0.05*A + b*0.1*(lo+hi)*0.5*D) x fEffectCostMult, with area, magnitudes 0 counting as 1; D the
-   *  duration + 1 for a spell, the duration (0 as 1) for an enchantment, and for a constant one 100 when area and both
-   *  magnitudes are 1, else trunc(fEnchantmentConstantDurationMult); after each effect the total at least 1, and the whole
-   *  running total x 1.5 when that effect's range is Target. `castType`: null for a spell. */
-  cost(list, castType){
-    const mult=this.gm('fEffectCostMult', 0.5);
+  /** The running sum after each effect (0x622020, 0x5c3840; cs-ghidra/items_services_and_lists.md 12): per effect
+   *  (b*0.05*A + b*0.1*(lo+hi)*0.5*D) x fEffectCostMult, with area, magnitudes and duration 0 counting as 1; D the duration
+   *  + 1 for a spell, the duration for an enchantment, and for a constant one 100 when area and both magnitudes are 1, else
+   *  trunc(fEnchantmentConstantDurationMult); after each effect the total at least 1, and the whole running total x 1.5
+   *  when that effect's range is Target. `castType`: null for a spell. */
+  running(list, castType){
+    const mult=this.gm('fEffectCostMult', 0.5), out=[];
     let total=0;
     for(const f of list){
       const m=this.mgef(f.e), b=m? +m.cost||0 : 0, A=+f.area||1, lo=+f.lo||1, hi=+f.hi||1;
-      let D;
-      if(castType==null) D=(+f.dur||0)+1;
+      let D=+f.dur||1;
+      if(castType==null) D+=1;
       else if(castType===3) D=A===1 && lo===1 && hi===1? 100 : Math.trunc(this.gm('fEnchantmentConstantDurationMult', 100));
-      else D=+f.dur||1;
       total=Math.max(1, total+(b*0.05*A+b*0.1*(lo+hi)*0.5*D)*mult);
       if(f.range===2) total*=1.5;
+      out.push(total);
     }
-    return total;
+    return out;
   },
+  /** The running sum after the last effect: a spell's cost, and what an enchantment's price is on. */
+  cost(list, castType){ const r=this.running(list, castType); return r.length? r[r.length-1] : 0; },
+  /** An enchantment's points: the running sums added up, cut to a whole number after each (0x5c3b6c). So the first of three
+   *  effects counts three times. What the item must hold, and the record's cost. */
+  points(list, castType){ return this.running(list, castType).reduce((n, r)=>Math.trunc(n+r), 0); },
+  /** What one use takes from the charge, by the player's Enchant (0x5c6510): shown as the cast cost; the soul must hold it. */
+  useCost(A, points){ return points? Math.max(1, Math.trunc((110-this.skill(A, 9))*0.01*points)) : 0; },
   /** An effect as playdata keeps it: [effect, skill, attribute, range, area, duration, least, most]. */
   fx(f){ return [f.e, f.skill, f.attr, f.range, f.area, f.dur, f.lo, f.hi]; },
   /** The same as the fight keeps it: [effect, attribute, range, area, duration, least, most, skill]. */
@@ -402,13 +450,14 @@ const WgPlayCraft={
       if(A && A._asked) A._asked.add(k);   // the program has no such record to ask about
     }
   },
-  /** The spell chance the window shows for a draft: the fight's own (92_wg_combat.js `castChance`) on it, 0..100. */
+  /** Each school's skill (0x7bac2c): Alteration, Conjuration, Destruction, Illusion, Mysticism, Restoration. */
+  SCHOOL_SKILL:[11, 13, 10, 12, 14, 15],
+  /** The spell chance the window shows for a draft (0x6224e0): twice the lowest skill among its effects' schools, less the
+   *  whole cost, + 0.2 Willpower + 0.1 Luck. No fatigue and no limits: it can be below 0 or over 100. */
   chance(A, list, cost){
-    const S=this.S(), M=this.M(); if(!S || !S.spellDefs || typeof WgCombat!=='object' || !list.length) return 0;
-    if(typeof WgPlayItems==='object') for(const f of list) WgPlayItems.effectInfo(f.e);
-    const k='\u0001draft';
-    S.spellDefs.set(k, {kind:0, cost:Math.trunc(cost), flags:0, effects:list.map(f=>this.fightFx(f))});
-    try{ return Math.floor(M.castChance(A, k)); }finally{ S.spellDefs.delete(k); }
+    if(!list.length) return 0;
+    const low=Math.min(...list.map(f=>this.skill(A, this.SCHOOL_SKILL[((this.mgef(f.e)||{}).school)|0])));
+    return Math.trunc(2*low-Math.trunc(cost)+0.2*this.attr(A, 2)+0.1*this.attr(A, 7));
   },
   /** The services' price (95_wg_play_services.js `price`, the speaker's barter formula) of `base` gold, paying. */
   price(base){ return typeof WgPlaySvc==='object' && WgPlaySvc.price? WgPlaySvc.price(base, true) : Math.max(1, Math.trunc(base)); },
@@ -420,40 +469,46 @@ const WgPlayCraft={
   /** The window's state: {fx: effects, name, edit: the effect being set or null}. */
   sm:null,
   smStart(){ this.sm={fx:[], name:'', edit:null}; },
-  /** Buy: the checks (OpenMW's order and words), the price paid to the speaker, the spell known. `who`: the merchant's gold
-   *  holder (95_wg_play_services.js `merchant`), or null. Answers 'noeffect', 'noname', 'gold' or the spell's id. */
+  /** Buy (0x622740): the checks in order, the price paid to the speaker, the spell known. `who`: the merchant's gold
+   *  holder (95_wg_play_services.js `merchant`), or null. Answers 'noeffect', 'noname', 'nocost', 'gold' or the spell's id. */
   makeSpell(A, st, who){
-    const name=String(st.name||'').trim();
+    const name=String(st.name||'');
     if(!st.fx.length){ this.say(this.word('sNotifyMessage30', 'You must choose at least one effect.')); return 'noeffect'; }
     if(!name){ this.say(this.word('sNotifyMessage10', 'You must give it a name.')); return 'noname'; }
-    const total=this.cost(st.fx, null), price=this.price(Math.trunc(this.gm('fSpellMakingValueMult', 7)*total));
-    if(this.gold(A)<price){ this.say(this.word('sNotifyMessage18', 'You do not have enough gold.')); return 'gold'; }
+    const total=this.cost(st.fx, null), price=this.price(Math.trunc(this.gm('fSpellMakingValueMult', 1)*total));
+    if(!Math.trunc(total) || !price){ this.say(this.word('sEnchantmentMenu8', 'It would cost nothing.')); return 'nocost'; }
+    if(this.gold(A)<price){ this.say(this.word('sNotifyMessage12', 'You do not have enough gold.')); return 'gold'; }
     this.pay(A, price);
     if(who){ who.gold=(+who.gold||0)+price; if(typeof WgPlaySvc==='object' && WgPlaySvc.hours) who.stamp=WgPlaySvc.hours(); }
+    // The record: an effect with no magnitude or no duration has 1 there.
+    const fx=st.fx.map(f=>{ const fl=((this.mgef(f.e)||{}).flags)|0; return this.fx(Object.assign({}, f, (fl&8)? {lo:1, hi:1} : null, (fl&4)? {dur:1} : null)); });
     const id=this.newId('spell');
-    this.remember('spells', id, {id, n:name, type:0, cost:Math.trunc(total), flags:0, fx:st.fx.map(f=>this.fx(f)), made:true});
+    this.remember('spells', id, {id, n:name, type:0, cost:Math.trunc(total), flags:0, fx, made:true});
     this.fight();
     (A.spells||(A.spells=new Set())).add(id);
-    this.sound('item gold down');
+    this.sound('spellmake success');
     st.fx=[]; st.name=''; st.edit=null;
     return id;
   },
 
   /* ---- Enchanting (a service, or the player's own with a filled gem; `MenuEnchantment` 0x5c1390-0x5c18b0) ---------- */
 
-  /** The cast types an item takes: a scroll cast once; arrows, bolts and thrown weapons cast on strike; another weapon on
-   *  strike, when used or constant; armor and clothing when used or constant (OpenMW's rule, a guess). */
-  castTypes(r){
+  /** The cast types an item takes with a soul of `soul` in the gem (0x5c6050): a scroll cast once; arrows, bolts and thrown
+   *  weapons cast on strike; another weapon on strike or when used; armor and clothing when used; those two also constant
+   *  with a soul of iSoulAmountForConstantEffect or more. */
+  castTypes(r, soul){
     if(!r) return [];
     if(r.t==='BOOK') return r.scroll? [0] : [];
-    if(r.t==='WEAP') return (r.st|0)>=11? [1] : [1, 2, 3];
-    if(r.t==='ARMO' || r.t==='CLOT') return [2, 3];
+    const full=(+soul||0)>=this.gm('iSoulAmountForConstantEffect', 400)? [3] : [];
+    if(r.t==='WEAP') return (r.st|0)>=11? [1] : [1, 2].concat(full);
+    if(r.t==='ARMO' || r.t==='CLOT') return [2].concat(full);
     return [];
   },
-  /** What can be enchanted: carried, not enchanted yet, with enchantment points (its record's `charge`) and a cast type. */
+  /** What can be enchanted (the filter 0x5c6b40): a scroll, weapon, armor or clothing not enchanted yet, whatever it can hold.
+   *  GUESS: worn things are left out; whether the game's list has them is not read. */
   enchantable(A){
     const M=this.M();
-    return M.rows(A, 'all', {by:'name'}).filter(it=>!it.r.ench && (+it.r.charge||0)>0 && this.castTypes(it.r).length && !it.equipped);
+    return M.rows(A, 'all', {by:'name'}).filter(it=>!it.r.ench && this.castTypes(it.r).length && !it.equipped);
   },
   /** The filled soul gems carried: one row for each soul ({key, id, soul: creature id, value}). */
   gems(A){
@@ -462,51 +517,60 @@ const WgPlayCraft={
     return out;
   },
   /** The item's capacity: its enchantment points x fEnchantmentMult (the one use of that setting, 0x5c5490; cs_editor.md). */
-  capacity(r){ return Math.trunc((+((r && r.charge)||0))*this.gm('fEnchantmentMult', 0.1)); },
-  /** The chance the player's own enchanting shows: trunc(Enchant - fEnchantmentChanceMult x the total) (r52_services 9, M). */
-  selfChance(A, total){ return Math.trunc(this.skill(A, 9)-this.gm('fEnchantmentChanceMult', 3)*total); },
+  capacity(r){ return Math.trunc((+((r && r.charge)||0))*this.gm('fEnchantmentMult', 1)); },
+  /** The chance of each effect of the player's own enchanting (0x5c3bae, 0x5c6280), which the game does not show:
+   *  trunc(Enchant - fEnchantmentChanceMult x the running sum there) + trunc(0.2 Intelligence) + trunc(0.1 Luck), x the
+   *  fatigue term, for a constant effect x fEnchantmentConstantChanceMult too, whole each time. */
+  selfChances(A, list, castType){
+    const ft=typeof WgCombat==='object' && WgCombat.ft? WgCombat.ft(A) : 1;
+    return this.running(list, castType).map(r=>{
+      const c=Math.trunc(this.skill(A, 9)-this.gm('fEnchantmentChanceMult', 3)*r)+Math.trunc(0.2*this.attr(A, 1))+Math.trunc(0.1*this.attr(A, 7));
+      const n=Math.trunc(c*ft); return castType===3? Math.trunc(n*this.gm('fEnchantmentConstantChanceMult', 0.5)) : n;
+    });
+  },
   en:null,               // the window's state: {self, item: key, gem: key, type, fx, name, edit}
   enStart(self, gem){ this.en={self:!!self, item:null, gem:gem||null, type:null, fx:[], name:'', edit:null}; },
-  /** Create (self) or Buy (a service): the checks, the roll for one's own (a guess: a d100 under the shown chance succeeds;
-   *  `AttemptCreateEnchantedItem` 0x5c3d90 unread), the gem used up (Azura's Star kept, empty: UESP), the item made anew
-   *  with its copy's condition. Answers 'noeffect', 'noname', 'nogem', 'noitem', 'toomuch', 'gold', 'failed' or the new
-   *  item's id. `roll`: for a test. */
-  makeEnchantment(A, st, who, roll){
-    const M=this.M(), name=String(st.name||'').trim();
-    if(!st.fx.length){ this.say(this.word('sEnchantmentMenu11', 'You must choose at least one effect.')); return 'noeffect'; }
-    if(!name){ this.say(this.word('sNotifyMessage10', 'You must give it a name.')); return 'noname'; }
+  /** An item chosen: the name box takes its name (0x5c5490). */
+  enItem(st, it){ st.item=it? it.key : null; if(it) st.name=it.name; },
+  /** Create (self) or Buy (a service), 0x5c3d90: the checks in order; the price paid; for one's own a roll for each effect,
+   *  the first that fails ending it; the gem used up either way (Azura's Star comes back empty); the item made anew, whole
+   *  and with none of its old copy's state. Answers 'nogem', 'toomuch', 'noeffect', 'noname', 'noitem', 'soul', 'gold',
+   *  'failed' or the new item's id. `rolls`: for a test. */
+  makeEnchantment(A, st, who, rolls){
+    const M=this.M(), name=String(st.name||''), bad=(k, d, r)=>{ this.say(this.word(k, d)); return r; };
     const gem=st.gem && this.gems(A).find(g=>g.key===st.gem);
-    if(!gem){ this.say(this.word('sNotifyMessage52', 'You must choose a soul gem with a soul.')); return 'nogem'; }
-    const it=st.item && this.enchantable(A).find(x=>x.key===st.item);
-    if(!it){ this.say(this.word('sNotifyMessage11', 'You must choose an item.')); return 'noitem'; }
-    const type=this.castTypes(it.r).includes(st.type)? st.type : this.castTypes(it.r)[0];
-    const total=this.cost(st.fx, type);
-    if(total>this.capacity(it.r)){ this.say(this.word('sNotifyMessage29', 'The enchantment is too powerful for this item.')); return 'toomuch'; }
-    const price=st.self? 0 : this.price(Math.trunc(this.gm('fEnchantmentValueMult', 25)*total));
-    if(this.gold(A)<price){ this.say(this.word('sNotifyMessage18', 'You do not have enough gold.')); return 'gold'; }
-    // The gem goes whatever comes of it; Azura's Star comes back empty.
-    const [gid]=WgCopies.split(gem.key), g=WgCopies.take(A, gid, 1, WgCopies.split(gem.key)[1]);
-    if(!g.n) return 'nogem';
-    if(gid==='misc_soulgem_azura') WgCopies.give(A, gid, 1, null);
+    if(!gem) return bad('sNotifyMessage52', 'You must choose a soul gem with a soul.', 'nogem');
+    const it=st.item && this.enchantable(A).find(x=>x.key===st.item), types=it? this.castTypes(it.r, gem.value) : [];
+    const type=!it || types.includes(st.type)? st.type : types[0], points=this.points(st.fx, type);
+    if(points>(it? this.capacity(it.r) : 0)) return bad('sNotifyMessage29', 'The enchantment is too powerful for this item.', 'toomuch');
+    if(!st.fx.length) return bad('sEnchantmentMenu11', 'You must choose at least one effect.', 'noeffect');
+    if(!name) return bad('sNotifyMessage10', 'You must give it a name.', 'noname');
+    if(!it) return bad('sNotifyMessage11', 'You must choose an item.', 'noitem');
+    if(gem.value<this.useCost(A, points)) return bad('sEnchantmentMenu10', 'The soul is too weak for this enchantment.', 'soul');
+    const price=st.self? 0 : this.price(Math.trunc(this.gm('fEnchantmentValueMult', 1)*this.cost(st.fx, type)));
+    if(this.gold(A)<price){ this.enStart(false, null); return bad('sNotifyMessage12', 'You do not have enough gold.', 'gold'); }   // the window starts over
     if(price){ this.pay(A, price); if(who){ who.gold=(+who.gold||0)+price; if(typeof WgPlaySvc==='object' && WgPlaySvc.hours) who.stamp=WgPlaySvc.hours(); } }
-    if(st.self){
-      const n=roll!=null? roll : this.r100();
-      if(!(n<this.selfChance(A, total))){
-        this.sound('enchant fail'); this.say(this.word('sNotifyMessage34', 'You failed to enchant the item.'));
-        st.gem=null; M.encumber(A);
-        return 'failed';
-      }
+    const [gid, gat]=WgCopies.split(gem.key), star=gid==='misc_soulgem_azura';
+    const useGem=()=>{ const g=WgCopies.take(A, gid, 1, gat); if(star && g.n) WgCopies.give(A, gid, 1, null); };
+    if(st.self) for(const c of this.selfChances(A, st.fx, type)){
+      const n=Array.isArray(rolls) && rolls.length? rolls.shift() : this.r100();
+      if(n<c) continue;
+      this.say(this.word('sNotifyMessage34', 'You failed to enchant the item.')); this.sound('enchant fail');
+      useGem(); st.gem=null; M.encumber(A);
+      return 'failed';
     }
     const [bid, at]=WgCopies.split(it.key), got=WgCopies.take(A, bid, 1, at);
     if(!got.n) return 'noitem';
     const eid=this.newId('ench');
-    this.remember('ench', eid, {id:eid, type, cost:Math.trunc(total), charge:type===3? 0 : gem.value, fx:st.fx.map(f=>this.fx(f)), made:true});
+    this.remember('ench', eid, {id:eid, type, cost:points, charge:gem.value, fx:st.fx.map(f=>this.fx(type===3? Object.assign({}, f, {dur:0, range:0}) : f)), made:true});
     const id=this.newId('item'), base=M.item(bid);
     this.remember('items', id, Object.assign({}, base, {id, n:name, ench:eid, made:true, base:bid}));
     this.fight();
-    WgCopies.give(A, id, 1, got.ds.map(d=>Object.assign({}, d, {q:null})));
-    this.sound('enchant success'); this.say(this.word('sEnchantmentMenu12', 'You have made an enchanted item.'));
-    if(st.self) this.used(9, 2);   // Enchant, use 2 (the call at 0x5c4cb6: which use is not read)
+    WgCopies.give(A, id, 1, null);
+    this.sound('enchant success');
+    useGem();
+    if(!star) this.say(this.word('sEnchantmentMenu12', 'You have made an enchanted item.'));   // Azura's Star is put back without it
+    if(st.self) this.used(9, 2);   // Enchant, use 2 (0x5c4cb6)
     st.fx=[]; st.name=''; st.edit=null; st.item=null; st.gem=null; st.type=null;
     M.encumber(A);
     return id;
@@ -520,13 +584,14 @@ const WgPlayCraft={
    *  `st` its state, `castType` null for a spell, `redraw` draws the window again. */
   effectsPane(body, pre, st, A, flag, castType, redraw){
     const M=this.M(), W=(k, d)=>this.word(k, d), max=8;
-    const avail=this.knownEffects(A, flag).filter(e=>this.ranges(e, castType).length);
+    const avail=this.knownEffects(A, flag);
+    const taken=e=>st.fx.some(f=>f.e===e) && !((((this.mgef(e)||{}).flags)|0)&3);   // a skill's or attribute's effect goes in again
     const pick=wgEl('div', {class:'gm-pane', 'data-el':pre+'_EffectsScroll', style:'flex:1;min-height:90px;max-height:24vh'}, avail.map(e=>{
-      const a=wgEl('a', {class:'row'+(st.fx.some(f=>f.e===e) || st.fx.length>=max? ' off' : ''), 'data-el':pre+'_Effect', 'data-e':e, style:'display:block;cursor:pointer'}, this.effectName(e));
+      const a=wgEl('a', {class:'row'+(taken(e) || st.fx.length>=max? ' off' : ''), 'data-el':pre+'_Effect', 'data-e':e, style:'display:block;cursor:pointer'}, this.effectName(e));
       a.onclick=()=>{
-        // The same effect once (OpenMW's sOnetypeEffectMessage), eight at most (the window's eight effect slots).
-        if(st.fx.some(f=>f.e===e)){ this.say(W('sOnetypeEffectMessage', 'This effect has already been added.')); return; }
-        if(st.fx.length>=max) return;
+        // 0x621990, 0x5c2e50: the same effect once, eight at most.
+        if(taken(e)){ this.say(W('sOnetypeEffectMessage', 'This effect has already been added.')); return; }
+        if(st.fx.length>=max){ this.say(W('sNotifyMessage28', 'No more effects fit.')); return; }
         st.edit={i:-1, f:this.newEffect(e, castType)}; redraw();
       };
       return a;
@@ -543,17 +608,17 @@ const WgPlayCraft={
   editPane(pre, st, castType, redraw){
     const M=this.M(), W=(k, d)=>this.word(k, d), ed=st.edit, f=ed.f, m=this.mgef(f.e), fl=m? m.flags|0 : 0;
     const num=(key, el, lo, hi)=>{ const i=wgEl('input', {type:'number', min:lo, max:hi, value:f[key], 'data-el':'MenuSetValues_'+el, 'data-v':key, style:'width:64px;font:inherit;background:#000;color:inherit;border:1px solid #6d5f3d'}); i.oninput=()=>{ f[key]=+i.value; }; return i; };
-    const sel=(key, el, opts)=>{ const s=wgEl('select', {'data-el':'MenuSetValues_'+el, 'data-v':key}, opts.map(([v, t])=>wgEl('option', Object.assign({value:v}, +f[key]===v? {selected:true} : {}), t))); s.onchange=()=>{ f[key]=+s.value; }; return s; };
+    const sel=(key, el, opts)=>{ const s=wgEl('select', {'data-el':'MenuSetValues_'+el, 'data-v':key}, opts.map(([v, t])=>wgEl('option', Object.assign({value:v}, +f[key]===v? {selected:true} : {}), t))); s.onchange=()=>{ f[key]=+s.value; if(key==='range') redraw(); }; return s; };
     const rows=[wgEl('div', {class:'gh'}, this.effectName(f.e))];
     const row=(label, ...x)=>rows.push(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:90px'}, label), ...x));
     if(fl&1) row(W('sSkill', 'Skill'), sel('skill', 'Skills', M.SKILL_IDS.map((_, i)=>[i, M.skillName(i)])));
     if(fl&2) row(W('sAttribute', 'Attribute'), sel('attr', 'Attribute', M.ATTR_NAMES.map((_, i)=>[i, M.attrName(i)])));
     row(W('sRange', 'Range'), sel('range', 'Range', this.ranges(f.e, castType).map(r=>[r, [W('sRangeSelf', 'Self'), W('sRangeTouch', 'Touch'), W('sRangeTarget', 'Target')][r]])));
-    if(!(fl&8)) row(W('sMagnitude', 'Magnitude'), num('lo', 'MagLow', 1, 100), wgEl('span', null, W('sTo', 'to')), num('hi', 'MagHigh', 1, 100));
+    if(!(fl&8)) row(W('sMagnitude', 'Magnitude'), num('lo', 'MagLow', 0, this.magTop(f.e)), wgEl('span', null, W('sTo', 'to')), num('hi', 'MagHigh', 0, this.magTop(f.e)));
     if(!(fl&4) && castType!==3) row(W('sDuration', 'Duration'), num('dur', 'duration', 1, 1440));
-    row(W('sArea', 'Area'), num('area', 'area', 0, 50));
+    if(this.hasArea(f, castType)) row(W('sArea', 'Area'), num('area', 'area', 0, 50));
     const b=(label, el, go)=>{ const x=wgEl('button', {'data-el':'MenuSetValues_'+el}, label); x.onclick=go; return x; };
-    const ok=b(W('sOK', 'OK'), 'OkButton', ()=>{ const c=this.clamp(f, castType); if(ed.i<0) st.fx.push(c); else st.fx[ed.i]=c; st.edit=null; redraw(); });
+    const ok=b(W('sOK', 'OK'), 'OkButton', ()=>{ const c=this.clamp(f, castType); if(c.lo>c.hi){ this.say(W('sSetValueMessage01', 'The first magnitude is above the second.')); return; } if(ed.i<0) st.fx.push(c); else st.fx[ed.i]=c; st.edit=null; redraw(); });
     const del=ed.i>=0? b(W('sDelete', 'Delete'), 'Deletebutton', ()=>{ st.fx.splice(ed.i, 1); st.edit=null; redraw(); }) : null;
     const no=b(W('sCancel', 'Cancel'), 'Cancelbutton', ()=>{ st.edit=null; redraw(); });
     rows.push(wgEl('div', {style:'display:flex;gap:6px;justify-content:flex-end;margin-top:4px'}, ok, del, no));
@@ -571,9 +636,9 @@ const WgPlayCraft={
     const st=this.sm, redraw=()=>svc.draw();
     body.appendChild(this.nameRow('MenuSpellmaking', st));
     this.effectsPane(body, 'MenuSpellmaking', st, A, 0x200, null, redraw);
-    const total=this.cost(st.fx, null), price=st.fx.length? this.price(Math.trunc(this.gm('fSpellMakingValueMult', 7)*total)) : 0;
+    const total=this.cost(st.fx, null), price=st.fx.length? this.price(Math.trunc(this.gm('fSpellMakingValueMult', 1)*total)) : 0;
     const buy=wgEl('button', {'data-el':'MenuSpellmaking_Buybutton'}, W('sBuy', 'Buy'));
-    buy.onclick=()=>{ this.makeSpell(A, st, svc.merchant? svc.merchant() : null); redraw(); };
+    buy.onclick=()=>{ const id=this.makeSpell(A, st, svc.merchant? svc.merchant() : null); if(M.rec('spells', id) && svc.hide) svc.hide(); else redraw(); };   // bought: back to the talk
     body.appendChild(wgEl('div', {class:'gm-row', style:'display:flex;gap:12px;align-items:center;margin-top:6px'},
       wgEl('span', {'data-el':'MenuSpellmaking_SpellPointCost'}, W('sMagickaCost', 'Magicka Cost')+': '+Math.trunc(total)),
       wgEl('span', {'data-el':'MenuSpellmaking_SpellChance'}, W('sSpellChance', 'Spell Chance')+': '+this.chance(A, st.fx, total)),
@@ -586,7 +651,7 @@ const WgPlayCraft={
     if(!this.en) this.enStart(!svc, null);
     const st=this.en, redraw=()=>svc? svc.draw() : this.drawSelf();
     const items=this.enchantable(A), item=items.find(x=>x.key===st.item)||null, gems=this.gems(A), gem=gems.find(g=>g.key===st.gem)||null;
-    const types=item? this.castTypes(item.r) : [];
+    const types=item? this.castTypes(item.r, gem && gem.value) : [];
     if(item && !types.includes(st.type)){ st.type=types[0]; st.fx=st.fx.map(f=>this.clamp(f, st.type)); }
     const pickRow=(el, list, cur, label, set)=>{
       const s=wgEl('select', {'data-el':'MenuEnchantment_'+el, style:'flex:1'}, [wgEl('option', {value:''}, '\u2014')].concat(list.map(x=>wgEl('option', Object.assign({value:x.key}, x.key===cur? {selected:true} : {}), label(x)))));
@@ -595,23 +660,29 @@ const WgPlayCraft={
     };
     const tnames=[W('sItemCastOnce', 'Cast Once'), W('sItemCastWhenStrikes', 'Cast When Strikes'), W('sItemCastWhenUsed', 'Cast When Used'), W('sItemCastConstant', 'Constant Effect')];
     const type=wgEl('select', {'data-el':'MenuEnchantment_casttype'}, types.map(t=>wgEl('option', Object.assign({value:t}, t===st.type? {selected:true} : {}), tnames[t])));
-    type.onchange=()=>{ st.type=+type.value; st.fx=st.fx.map(f=>this.clamp(f, st.type)).filter(f=>this.ranges(f.e, st.type).length); redraw(); };
+    type.onchange=()=>{ st.type=+type.value; st.fx=st.fx.map(f=>this.clamp(f, st.type)); redraw(); };
     body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sItem', 'Item')),
-      pickRow('Item', items, st.item, x=>x.name+(x.count>1? ' ('+x.count+')' : ''), v=>{ st.item=v; })));
+      pickRow('Item', items, st.item, x=>x.name+(x.count>1? ' ('+x.count+')' : ''), v=>{ this.enItem(st, items.find(x=>x.key===v)); })));
     body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sSoulGem', 'Soul Gem')),
       pickRow('SoulGem', gems, st.gem, g=>g.it.name+' ('+M.nameOf(g.soul, g.soul)+', '+g.value+')', v=>{ st.gem=v; })));
     if(types.length) body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sCastType', 'Cast Type')), type));
     body.appendChild(this.nameRow('MenuEnchantment', st));
     this.effectsPane(body, 'MenuEnchantment', st, A, 0x400, item? st.type : 2, redraw);
-    const total=this.cost(st.fx, item? st.type : 2), cap=item? this.capacity(item.r) : 0;
-    const price=svc && st.fx.length? this.price(Math.trunc(this.gm('fEnchantmentValueMult', 25)*total)) : 0;
+    const ct=item? st.type : 2, total=this.cost(st.fx, ct), points=this.points(st.fx, ct), cap=item? this.capacity(item.r) : 0;
+    const price=svc && st.fx.length? this.price(Math.trunc(this.gm('fEnchantmentValueMult', 1)*total)) : 0;
     const make=wgEl('button', {'data-el':'MenuEnchantment_Buybutton'}, svc? W('sBuy', 'Buy') : W('sCreate', 'Create'));
-    make.onclick=()=>{ this.makeEnchantment(A, st, svc && svc.merchant? svc.merchant() : null); redraw(); };
+    make.onclick=()=>{
+      // Something stolen from this enchanter or its faction is kept, and the talk is over (0x5c6ca0, before every check).
+      if(svc && svc.keepStolen) for(const k of [st.item, st.gem]) if(k && svc.keepStolen(A, k, 1)){ if(typeof WgTalk==='object' && WgTalk.close) WgTalk.close(); return; }
+      const id=this.makeEnchantment(A, st, svc && svc.merchant? svc.merchant() : null);
+      if(id==='failed' || M.rec('items', id)){ if(svc) svc.hide && svc.hide(); else this.closeSelf(); return; }   // the window goes, made or failed
+      redraw();
+    };
     body.appendChild(wgEl('div', {class:'gm-row', style:'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px'},
-      wgEl('span', {'data-el':'MenuEnchantment_EnchantmentCost'}, W('sEnchantmentPoints', 'Enchantment')+': '+Math.trunc(total)+' / '+cap),
-      wgEl('span', {'data-el':'MenuEnchantment_soulcharge'}, W('sCharge', 'Charge')+': '+(gem? gem.value : 0)),
-      svc? wgEl('span', {'data-el':'MenuEnchantment_Cost'}, W('sBarterDialog7', 'Price')+': '+price)
-        : wgEl('span', {'data-el':'MenuEnchantment_chance'}, W('sChance', 'Chance')+': '+Math.max(0, this.selfChance(A, total))),
+      wgEl('span', {'data-el':'MenuEnchantment_EnchantmentCost'}, W('sEnchantmentMenu3', 'Enchantment')+': '+points+' / '+cap),
+      wgEl('span', {'data-el':'MenuEnchantment_CastCost'}, W('sCastCost', 'Cast Cost')+': '+this.useCost(A, points)),
+      wgEl('span', {'data-el':'MenuEnchantment_soulcharge'}, W('sCharges', 'Charge')+': '+(gem? gem.value : 0)),
+      svc? wgEl('span', {'data-el':'MenuEnchantment_Cost'}, W('sBarterDialog7', 'Price')+': '+price) : null,
       wgEl('span', {style:'margin-left:auto'}), make));
   },
   /** One's own enchanting: a filled soul gem clicked in the pack (`gemKey`: that copy). */
@@ -636,5 +707,5 @@ const WgPlayCraft={
   },
 };
 if(typeof WgPlay==='object' && Array.isArray(WgPlay.FIDELITY)) WgPlay.FIDELITY.push(
-  'Alchemy: an apparatus clicked in the pack opens the window with the best of each kind you carry. The potion\'s strength, magnitudes, durations, value, weight and look, the apparatus\' parts in it, which effects count and the roll that fails are a guess after OpenMW: the game\'s own routine is not read yet.',
-  'Spellmaking and Enchanting: the cost, the prices and your own chance follow the game as read; which effects you can choose (those of the spells you know), the sliders\' ranges, which cast types an item takes, your own enchanting\'s roll, the made item\'s value and charge, and Azura\'s Star kept empty are a guess after OpenMW. Soultrap fills the smallest gem that holds the soul; a soul from a save is not read.');
+  'Alchemy: an apparatus clicked in the pack opens the window. The chance, the potion\'s strength, effects, value, weight and look, the apparatus and what you know of the effects follow the game as read. A click on an apparatus slot goes through those you carry; the game has a list for it.',
+  'Spellmaking and Enchanting follow the game as read: the effects of the spells you know, their values, the cost, prices, chances, cast types, and the soul the item needs. Soultrap fills the smallest gem that holds the soul; a soul from a save is not read.');

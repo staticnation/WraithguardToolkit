@@ -89,47 +89,60 @@ module.exports = async (t) => {
   P.povDown(); P.povUp();
   t.ok(J(thirds) === '[[true,0],[false,0]]', 'and back');
   P.povDown(); await new Promise(res => setTimeout(res, 300));
-  t.ok(P._swing && P._swing.first && camR.walkAz === 1 && J(thirds[2]) === '[true,140]' && camR.cam.el === 0, 'held: the swing, 140 behind, the player keeping its heading');
+  t.ok(P._swing && P._swing.first && camR.walkAz === 1 && J(thirds[2]) === '[true,140]' && Math.abs(camR.cam.az - Math.PI / 2) < 1e-9 && Math.abs(camR.cam.el - Math.atan2(24 * 1.06 + 33.25, 140)) < 1e-9, 'held: the swing, 140 behind, the player keeping its heading');
   const b = P.swingBounds(140);
-  t.ok(Math.abs(b.lo - Math.atan2(-0.5 * 106, 140)) < 1e-9 && Math.abs(b.hi - Math.atan2(106, 140)) < 1e-9 && Math.abs(b.up - (106 - 116)) < 1e-9, 'between half the look height under and the look height over it: ' + J(b));
+  t.ok(Math.abs(b.lo - Math.atan2(-26 * 1.06, 140)) < 1e-9 && Math.abs(b.hi - Math.atan2(124 * 1.06, 140)) < 1e-9 && Math.abs(b.up - (106 - 116)) < 1e-9, 'the camera from 74 to 224 x race height, the look at 100: ' + J(b));
+  const rates = P.lookRates(1, 1);
+  t.ok(Math.abs(rates[0] - 1 / 120) < 1e-9 && rates[1] > 0 && rates[1] <= 0.25 / 140, 'its own mouse rates: ' + J(rates));
   const wheel = (dy) => w.dispatchEvent(new w.WheelEvent('wheel', { deltaY: dy, cancelable: true }));
-  for (let i = 0; i < 40; i++) wheel(100);
+  const high = Math.tan(camR.cam.el) * 140; wheel(100);
+  t.ok(P._swing.dist === 148 && Math.abs(Math.tan(camR.cam.el) * 148 - high) < 1e-6, 'a notch is 8, the height kept: ' + P._swing.dist);
+  for (let i = 0; i < 60; i++) wheel(100);
   t.ok(P._swing.dist === 500, 'the wheel takes it out to 500');
-  for (let i = 0; i < 40; i++) wheel(-100);
+  for (let i = 0; i < 60; i++) wheel(-100);
   t.ok(P._swing.dist === 75, 'and in to 75');
   camR.cam.az = 2.5; P.povUp();
   t.ok(!P._swing && camR.walkAz === null && camR.cam.az === 1 && camR.cam.el === 0.2 && J(thirds[3]) === '[false,0]', 'let go: back to the first person, looking where it did');
   // ---- the idle camera (vanity): after fVanityDelay (30 s) of nothing, the swing turns slowly round the player.
-  { const inWorld = P.inWorld; P.inWorld = () => true;
+  { P.povDown(); await new Promise(res => setTimeout(res, 300));
+    t.ok(P._swing.dist === 75 && Math.abs(Math.cos(camR.cam.az - 2.5) - 1) < 1e-9, 'the next swing begins where the last one stood, at its distance: ' + J([P._swing.dist, camR.cam.az])); P.povUp();
+    const inWorld = P.inWorld; P.inWorld = () => true;
     P.active();
     for (let i = 0; i < 299; i++) P.vanityStep(0.1);
     t.ok(!P._vanity && !P._swing, 'not before 30 s');
     P.vanityStep(0.1);
     t.ok(P._vanity && P._swing && P._swing.first, 'at 30 s idle the camera swings out');
     const az = camR.cam.az; P.vanityStep(1);
-    t.ok(Math.abs(camR.cam.az - az - 0.05) < 1e-9, 'turning 0.05 radians a second: ' + (camR.cam.az - az));
-    w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyZ' }));
-    if (P._idle) P._idle(); else P.active();
-    t.ok(!P._vanity && !P._swing && camR.cam.az === az, 'any input ends it, the view back where it was');
+    t.ok(Math.abs(camR.cam.az - az + 0.05) < 1e-9, 'turning 0.05 radians a second, clockwise from above: ' + (camR.cam.az - az));
+    P.idleEvent({ type: 'keydown', code: 'KeyZ' }); P.idleEvent({ type: 'keydown', code: 'Digit1' }); P.idleEvent({ type: 'keydown', code: 'Space' }); P.idleEvent({ type: 'pointerdown', button: 0 });
+    t.ok(P._vanity, 'a key of nothing, a quick key, Activate, Use with nothing drawn: it goes on');
+    P.idleEvent({ type: 'keydown', code: 'KeyE' });
+    t.ok(!P._vanity && !P._swing && camR.cam.az === 1, 'Jump ends it, the view back where it was');
+    P._idleT = 20; P.idleEvent({ type: 'pointermove', movementX: 1, movementY: 0 }); t.ok(P._idleT === 0, 'the mouse moving counts');
+    P._idleT = 20; P._autoRun = true; P.vanityStep(0.1); t.ok(P._idleT === 0, 'so does walking on'); P._autoRun = false;
     w.WgChargen = { off: new Set(['vanity']) };
     for (let i = 0; i < 400; i++) P.vanityStep(0.1);
     t.ok(!P._vanity, 'DisableVanityMode keeps it off');
     delete w.WgChargen; P.inWorld = inWorld; }
   P.third = third;
 
-  // ---- Next and Previous Weapon: the weapons carried by name, no arrows, wrapping round
+  // ---- Next and Previous Weapon: the weapons in the order they were taken, no arrows, wrapping round
   for (const [id, n] of [['sword', 1], ['axe', 1], ['arrow', 20], ['book', 1], ['wand', 1]]) A.items.set(id, n);
-  t.ok(J(Q.weapons(A)) === '["axe","sword","wand"]', 'by name, arrows left out: ' + J(Q.weapons(A)));
+  t.ok(J(Q.weapons(A)) === '["sword","axe","wand"]', 'in the order they were taken, arrows left out: ' + J(Q.weapons(A)));
+  { const it = M.item, cd = M.condition; M.item = id => Object.assign({}, it.call(M, id), id === 'axe' ? { health: 100 } : {}); M.condition = (a, id, h) => (id === 'axe' ? 1 : h);
+    t.ok(J(Q.weapons(A)) === '["sword","wand"]', 'one worn out is passed over: ' + J(Q.weapons(A))); M.item = it; M.condition = cd; }
   t.ok(Q.step(['a', 'b', 'c'], null, 1) === 'a' && Q.step(['a', 'b', 'c'], null, -1) === 'c' && Q.step(['a', 'b', 'c'], 'c', 1) === 'a' && Q.step(['a', 'b', 'c'], 'a', -1) === 'c' && Q.step([], 'a', 1) === null, 'the step wraps round');
-  t.ok(Q.cycleWeapon(1) && A.equipped.has('axe'), 'none in hand: the first');
-  t.ok(Q.cycleWeapon(1) && A.equipped.has('sword') && !A.equipped.has('axe'), 'then the next, the one before taken off');
-  t.ok(Q.cycleWeapon(-1) && A.equipped.has('axe'), 'Previous goes back');
+  t.ok(Q.cycleWeapon(1) && A.equipped.has('sword'), 'none in hand: the first');
+  t.ok(Q.cycleWeapon(1) && A.equipped.has('axe') && !A.equipped.has('sword'), 'then the next, the one before taken off');
+  t.ok(Q.cycleWeapon(-1) && A.equipped.has('sword'), 'Previous goes back');
   t.ok(Q.cycleWeapon(-1) && A.equipped.has('wand'), 'and round to the last');
   w.WgAI = { playerWerewolf: true }; t.ok(!Q.cycleWeapon(1) && A.equipped.has('wand'), 'a werewolf: refused'); delete w.WgAI;
 
   // ---- Next and Previous Spell: powers, spells, then items, each by name; chosen, not readied
   A.spells = new Set(['fire', 'frost', 'power']);
   t.ok(J(Q.magicList(A)) === J([{ kind: 'spell', id: 'power' }, { kind: 'spell', id: 'fire' }, { kind: 'spell', id: 'frost' }, { kind: 'item', id: 'wand' }]), 'the magic window\'s order: ' + J(Q.magicList(A)));
+  A.readyMagic = null; A.readySpell = null;
+  t.ok(Q.cycleSpell(-1) && A.readyMagic.id === 'power', 'none chosen: Previous begins at the first too');
   A.readyMagic = null; A.readySpell = null;
   t.ok(Q.cycleSpell(1) && A.readyMagic.id === 'power', 'none chosen: the first');
   t.ok(Q.cycleSpell(1) && A.readyMagic.id === 'fire' && A.readySpell === 'fire', 'the next');
@@ -139,7 +152,7 @@ module.exports = async (t) => {
   const st = { magic: false, drawn: false }, did = [];
   // Quick keys read busy state from the player's combat state (A._cb).
   A._cb = st;
-  w.WgPlayFight = { state: () => st, refusal: () => '', toggleMagic() { st.magic = true; did.push('magic'); return true; }, toggle() { st.drawn = !st.drawn; did.push('draw'); return true; } };
+  const said = []; w.WgPlayFight = { say: x => said.push(x), gmst: (k, d) => k, state: () => st, refusal: () => '', toggleMagic() { st.magic = true; did.push('magic'); return true; }, toggle() { st.drawn = !st.drawn; did.push('draw'); return true; } };
   t.ok(Q.set(0, { type: 'magic', kind: 'spell', id: 'Frost' }) && P.session.quick[0].id === 'frost', 'a slot set, kept with the session');
   t.ok(!Q.set(10, { type: 'item', id: 'sword' }) && !Q.set(1, { type: 'thing', id: 'x' }), 'no eleventh slot, nothing that is neither');
   Q.set(1, { type: 'item', id: 'sword' }); Q.set(2, { type: 'item', id: 'book' });
@@ -148,12 +161,16 @@ module.exports = async (t) => {
   const read = []; w.WgPlayBooks = { use: id => read.push(id) };
   t.ok(Q.use(2) && J(read) === '["book"]', 'a book: read');
   t.ok(!Q.use(5), 'an empty slot: nothing');
-  A.items.delete('sword'); t.ok(!Q.use(1), 'what is no longer carried: nothing');
+  A.items.delete('sword'); t.ok(!Q.use(1) && /^sQuickMenu5 /.test(said[0]), 'what is no longer carried: said: ' + J(said));
+  A.items.set('sword', 1); A.equipped.clear(); A.equipped.add('sword'); st.drawn = false;
+  t.ok(!Q.set(9, { type: 'item', id: 'sword' }) && Q.press(9) && !A.equipped.has('sword') && st.drawn, 'the tenth is bare hands: the weapon off, the fists up');
+  { const g = w.WgScripts; w.WgScripts = { state: { globals: new Map([['chargenstate', { v: 10 }]]) } }; t.ok(!Q.press(0), 'not before character creation is over'); w.WgScripts = g; }
   st.swing = { t: 0 }; t.ok(Q.press(0) && Q._queue.length === 1, 'the player busy: it waits');
   for (let i = 0; i < 6; i++) Q.press(0);
   t.ok(Q._queue.length === 4, 'four wait at most');
   st.swing = null; st.magic = false; P.inWorld = () => true; Q.drain();
-  t.ok(Q._queue.length === 3 && st.magic, 'free again: the first one runs');
+  t.ok(!Q._queue.length && st.magic, 'free again: all of them run');
+  A.down = 1; t.ok(Q.press(0) && Q._queue.length === 1, 'knocked down: it waits'); A.down = 0;
   Q._queue.length = 0;
 
   // ---- the window: ten slots, a slot's choices, and it holds the world

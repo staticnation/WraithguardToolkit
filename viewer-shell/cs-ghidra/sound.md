@@ -64,8 +64,8 @@ Sources: [r45_classes](archive/r45_classes.md), [r46_mwse](archive/r46_mwse.md),
   §2.3, r52_dialogue §4]
 - Morrowind.ini [General] "PC Footstep Volume" (global 0x788a20) scales the player's steps; the exe's default is 1.0,
   the retail INI sets 0.7. [settled; r16 §5d, r58_open §27, r58_open §31]
-- Code Patch (/Morrowind.exe, fix 7): `TES3Game_initialize` 0x417880 also writes the master byte +0x290 and keeps +0x30
-  from being reset, so the master volume is remembered. [open (M); r40_mcp_a §D]
+- Unpatched, `initialize` 0x417880 does not take the saved master volume (+0x290) over; the Code Patch's fix 7 does (its
+  other store there, +0x30, is fix 267's, the interface). [settled; Play 2026-12-28 over r40_mcp_a §D]
 
 Sources: [r43_script](archive/r43_script.md), [r44_anim](archive/r44_anim.md), [r9](archive/r9.md), [r45_magic](archive/r45_magic.md), [r50_play_research](archive/r50_play_research.md), [r50_ui](archive/r50_ui.md), [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md)
 
@@ -87,12 +87,13 @@ Sources: [r43_script](archive/r43_script.md), [r44_anim](archive/r44_anim.md), [
   the Code Patch's fix 95 text says) is not shown; it sits behind a virtual call that could not be resolved statically.
   [open (L); r52_misc §7, r39_settle, r37]
 - Changing the active cell (0x489050) tears down the old cell's sounds with its 3D. Looping sounds are stopped at a change
-  of cell (0x48c720 with its loops-only switch); a script starts its own again. [settled; r44_cells, r67_teleports §4]
+  of cell (0x48c720 with its loops-only switch); a script starts its own again. [settled; r44_cells, r67_teleports §4] Not at a
+  walk into the next square, and not the player's own (world_and_cells 4). [settled; Play 2026-12-28]
 - Sound events of animations while the camera is far are gated by the sound manager's distance. [open (M); r44_anim §1f]
-- Code Patch (fix 109): in 0x48c720 a hit-fader pointer left set after deletion is cleared. [open (L); r40_mcp_a §D]
-- A wider pitch/volume pick FUN_0060ee80, which the Code Patch changes to (rand % 41 + 60) percent x a constant, clamped
-  (fix 38 or 103), and FUN_005620d0, which plays damage/flag sounds scaled by stats / 250 on a state switch: both are low
-  confidence. [open (L); r40_mcp_b]
+- 0x48c720 is fix 116 (the near-water loop's pointer stays set after the sound is deleted). 0x60ee80 and 0x5620d0 are no
+  sound picks: a soul gem's recharge (`game_rechargeWithSoulgem`) and an actor meeting the water (`waterImpact`, which
+  plays the world controller's sound +0x31c when it was falling or jumping). [corrected; Play 2026-12-28 over r40_mcp_a
+  §D, r40_mcp_b]
 
 Sources: [r43_script](archive/r43_script.md), [r46_mwse](archive/r46_mwse.md), [r58_open](archive/r58_open.md), [r37](archive/r37.md), [r9](archive/r9.md), [r52_misc](archive/r52_misc.md), [r39_settle](archive/r39_settle.md), [r44_cells](archive/r44_cells.md), [r67_teleports](archive/r67_teleports.md), [r44_anim](archive/r44_anim.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](archive/r40_mcp_b.md)
 
@@ -188,8 +189,8 @@ Damage`, +0x300 `Drown`, +0x304 `Drowning Damage`, +0x308 `Hand To Hand Hit`, +0
   axes share the bow's case), 10 `Crossbow`, the rest `Blunt`; a lockpick `Item Lockpick`, a probe `Item Probe`.
   [settled; r55_weapon_sounds]
 - Code Patch (fix 113, /Morrowind.exe): 0x411050's item-type table (names 0x7768xx, jump table moved to 0x411214) is
-  rewritten: unpatched, axes use bow sounds, thrown weapons blunt, potions share the swallow sound. [open (M);
-  r40_mcp_a §D]
+  rewritten: unpatched, axes use bow sounds, thrown weapons blunt, potions share the swallow sound. [settled
+  for the fix; open (M) for the table; Play 2026-12-28, r40_mcp_a §D]
 - The swing's timing (Start, Min Attack, Max Attack, Min Hit, Hit; follow-through stretches) is in the combat file.
 
 Sources: [r55_weapon_sounds](archive/r55_weapon_sounds.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r10](archive/r10.md), [r40_mcp_a](archive/r40_mcp_a.md)
@@ -289,8 +290,12 @@ Sources: [r43_script](archive/r43_script.md), [r37](archive/r37.md), [r32](archi
   frame's turn and its sounds stop. [settled; r52_misc §9, §14, r67_teleports §3]
 - Inventory: taking a worn item off the paper doll plays its Down sound (0x5cb740). [settled; r63_paper_doll]
 - Books and the journal play `book open`, `book page`, `scroll`. [settled; r66_books]
-- A skill raise plays `skillraise` with no owner reference (0x56bbe0); the Code Patch (fix 38, "loud sounds") passes the
-  player reference. [settled; r52_rest_level; the patch part open (L), r40_mcp_c]
+- A skill raise plays `skillraise` with no owner reference (0x56bbe0); the Code Patch's change there is
+  fix 113's and 110's. [settled; r52_rest_level, Play 2026-12-28 over r40_mcp_c]
+- An armor hit's volume (`applyAR` 0x54d8e0-0x54d970): 250 (full, whatever the sliders) when what the armor took is at
+  least twice what was left, else the sliders' product x (200 + a part of the swing's strength) / 250. A blocked blow's
+  (0x557502): the sliders' product less a part by the swing, less 10, as a byte that wraps round under 0. The Code
+  Patch's fix 38 changes the three. [settled; Play 2026-12-28]
 
 Sources: [r52_misc](archive/r52_misc.md), [r61_stolen_goods](archive/r61_stolen_goods.md), [r67_teleports](archive/r67_teleports.md), [r63_paper_doll](archive/r63_paper_doll.md), [r66_books](archive/r66_books.md), [r52_rest_level](archive/r52_rest_level.md), [r40_mcp_c](archive/r40_mcp_c.md)
 
@@ -310,7 +315,8 @@ Sources: [r52_misc](archive/r52_misc.md), [r61_stolen_goods](archive/r61_stolen_
 - Code Patch (fixes 183/116, sea water sound): unpatched, 0x48a560 takes a linear volume from two byte volumes and the INI's
   NearWaterRadius and NearWaterPoints as given; patched, the volume is in dB (a log2 term via stub 0x402b42; GMST offset
   +0x90 -> +0x70 at 0x48a63c), the INI values are raised to at least 2000 and 10 (0x51bb30), and the water sound pointer is
-  cleared after delete (0x48c720). [open (M-H); r40_mcp_a §D]
+  cleared after delete (0x48c720). The +0x90 / +0x70 and the pointer are fix 116's. [settled; Play 2026-12-28,
+  r40_mcp_a §D]
 - Weather sounds' wind, particles and flash lighting are in the sky file.
 
 Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cells](archive/r44_cells.md), [r40_mcp_a](archive/r40_mcp_a.md)
@@ -318,8 +324,8 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
 ## 11. Music, and sound during movies
 
 - StreamMusic and the game's music go through 0x45c930. Unpatched, StreamMusic sets the music to full volume and cuts the
-  old track; the Code Patch (fix 7) fades the old one out over 1000 ms (stub 0x403b14) and sets a music state byte
-  (+0x350) to 2. [open (M); r40_mcp_a §D]
+  old track; the Code Patch (fix 87) fades over 1000 ms (stub 0x403b14) and sets a music state byte
+  (+0x350) to 2. [settled for the fix; open (M) for the byte's meaning; Play 2026-12-28 over r40_mcp_a §D]
 - Level-up: after the last hour of a rest (0x634d40) with enough progress, the music `Data Files/Music/Special/
   MW_Triumph.MP3` plays (call to the music change 0x410fa0 at 0x634e92) with the level-up menu. [settled; r52_rest_level]
 - Title music: while a movie plays without pause-music, `decodeFrame` 0x4252e0 gives the music system a turn each frame

@@ -6,17 +6,16 @@
      plain Esc is the game's and the mouse stays the game's mouse. Its buttons are the game's (cs-ghidra/r47_ida_names.tsv,
      `UIId_MenuOptions_*` 0x5faa60..0x5fab20): Return, New (a new game, asked first, after a clean end of the session: 95_wg_play_save.js
      `wipe`), Save and Load (the save and load lists of 95_wg_play_save.js), Options (the window below, which goes back to this menu), Credits (`mw_credits.bik`, as
-     `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 plays it) and Exit (leaves Play, asked first). The buttons' order, their
-     words, the two questions and the install's button pictures (`menu_<name>_idle.dds`, `_over`) are guesses (TODO.md).
-   - Options: from the main menu's Options. The sound sliders are the Preview's own three (master, effects, music), the difficulty is the
-     fight's (95_wg_play_fight.js), Always Run the one its key turns, Subtitles Morrowind.ini's [General] Subtitles for the
-     session; the "all topics" switch and the videos' switch are Wraithguard's own. The world holds while it is up.
-     The window's parts and words are a guess after OpenMW's settings window (the game's MenuPrefs builder is not read).
+     `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 plays it) and Exit (leaves Play, asked first). Which of them show, the
+     questions and the pictures are the game's (`ui_mainMenu` 0x5fc540, `ui_buildMainMenu` 0x5fb660; `MAIN`, `hides`).
+   - Options: from the main menu's Options. The game's pages Preferences and Audio (0x600fd0, 0x5a10d0; the last one used
+     opens first), and Wraithguard's own page. The master, effects and music sliders are the Preview's own three, the
+     difficulty is the fight's (95_wg_play_fight.js), Subtitles Morrowind.ini's [General] Subtitles for the session.
+     Controls, Video, the help delay, the menus' transparency and the AI distance are not here (cs-ghidra 14.3).
    - Console: the key left of 1 (scan code 0x29, one of the three fixed keys, cs-ghidra/archive/r50_ui.md 5) shows or hides
      it. A line runs as a one-line script (73_wg_scripts.js), with the object clicked in the view as its reference, as the
-     game's console takes the picked one; `player->` and any id work as in a script. A function that answers a value
-     prints it. Of the console-only commands Play runs coc, coe, tgm, tcl, tai, ra, tm, sv, help and qqq (`COMMANDS`, after
-     OpenMW's); the rest say they are not run yet.
+     game's console takes the picked one (0x5b29b0); `player->` and any id work as in a script. A function that answers a value
+     prints it. Of the console-only commands Play runs those in `COMMANDS`; the rest say they are not run yet.
    - Neither opens over a load screen, a video, the death panel or a message box.
 
    Copyright (c) 2026 StaticNation, GPL-2.0 as part of this page.
@@ -58,23 +57,25 @@ const WgPlayOptions={
     if(which==='master') WgSound.placeVolume(v/100); else if(which==='effects') WgSound.placeEffects(v/100); else WgSound.placeMusicVolume(v/100);
     return true;
   },
-  /** Voice and Footsteps, the game's two other sound sliders (MenuAudio's five: Master, Voice, Effects, Footsteps, Music):
-   *  Play's own, 0 to 100. Voice scales every spoken line (73_wg_scripts.js `voice`), kept in the browser; Footsteps is the
-   *  walking body's steps volume (71_wg_walk.js `footVol`, its panel's slider too). GUESS: the order of the rows and their
-   *  GMST words (sVoice, sFootsteps) after OpenMW's; the game's MenuAudio builder is not read (TODO.md). */
-  voiceVolume(){ let v=100; try{ const x=localStorage.getItem('wgPlayVoiceVol'); if(x!=null && x!=='') v=+x; }catch(_){} return Math.max(0, Math.min(100, Math.round(isFinite(v)? v : 100))); },
+  /** Voice and Footsteps, the game's two other sound sliders, 0 to 100, kept in the browser. Voice (100) scales every line
+   *  spoken, a Say and a dialogue's Voice alike (0x50b97e, 0x528f80); Footsteps (65, the exe's 163 of 250) every step
+   *  (0x46f4e0). Neither is under Effects; Master is over all but the music. */
+  OWN:{voice:['wgPlayVoiceVol', 100], footsteps:['wgPlayFootVol', 65]},
   OWN_SOUND:['voice', 'footsteps'],
   ownVolume(k){
-    if(k==='voice') return this.voiceVolume();
-    const W=typeof WgWalk==='object' && WgWalk.st; return W? Math.max(0, Math.min(100, Math.round(+W.footVol||0))) : 0;
+    const [key, dflt]=this.OWN[k]; let v=dflt;
+    try{ const x=localStorage.getItem(key); if(x!=null && x!=='') v=+x; }catch(_){}
+    return Math.max(0, Math.min(100, Math.round(isFinite(v)? v : dflt)));
   },
-  setOwnVolume(k, v){
-    v=Math.max(0, Math.min(100, Math.round(+v||0)));
-    if(k==='voice'){ try{ localStorage.setItem('wgPlayVoiceVol', String(v)); }catch(_){ return false; } return true; }
-    if(typeof WgWalk!=='object' || !WgWalk.st) return false;
-    WgWalk.st.footVol=v; if(WgWalk.keep) WgWalk.keep(); if(WgWalk.draw && WgWalk._el && !WgWalk._el.hidden) WgWalk.draw();
-    return true;
-  },
+  voiceVolume(){ return this.ownVolume('voice'); },
+  setOwnVolume(k, v){ try{ localStorage.setItem(this.OWN[k][0], String(Math.max(0, Math.min(100, Math.round(+v||0))))); }catch(_){ return false; } return true; },
+  /** A switch of the window's kept in the browser: Quick save (before a rest or a wait) and the crosshair, both on at first
+   *  (the constructor 0x40dac0). */
+  kept(k){ try{ return localStorage.getItem(k)!=='0'; }catch(_){ return true; } },
+  quickSaveRest(){ return this.kept('wgPlayRestSave'); },
+  crosshair(){ return this.kept('wgPlayCross'); },
+  /** The crosshair as Options has it. */
+  drawCross(){ const h=typeof WgPlay==='object' && WgPlay._hud; if(h) h.classList.toggle('nox', !this.crosshair()); },
   /** The window's settings, as {id: value}: what the rows show and change. */
   values(){
     const P=typeof WgPlay==='object'? WgPlay : null, F=typeof WgPlayFight==='object'? WgPlayFight : null, T=typeof WgTalk==='object'? WgTalk : null;
@@ -84,6 +85,7 @@ const WgPlayOptions={
     out.difficulty=F? F.difficulty() : 0;
     out.alwaysRun=!!(P && P._alwaysRun);
     out.bestAttack=!!(F && F.bestAttack && F.bestAttack());
+    out.restSave=this.quickSaveRest(); out.crosshair=this.crosshair();
     out.subtitles=!!(T && T.subtitles && T.subtitles());
     out.allTopics=!!(T && T.allTopics && T.allTopics());
     out.videos=!!(P && P.videosOn && P.videosOn());
@@ -97,49 +99,63 @@ const WgPlayOptions={
     if(k==='difficulty'){ if(!F) return false; F.setDifficulty(Math.max(-100, Math.min(100, +v||0))); return true; }
     if(k==='bestAttack'){ if(!F || !F.setBestAttack) return false; F.setBestAttack(!!v); return true; }
     if(k==='alwaysRun'){ if(!P) return false; P._alwaysRun=!!v; if(P._held) P._held.alwaysRun=!!v; return true; }
+    if(k==='restSave' || k==='crosshair'){
+      try{ localStorage.setItem(k==='restSave'? 'wgPlayRestSave' : 'wgPlayCross', v? '1' : '0'); }catch(_){ return false; }
+      if(k==='crosshair') this.drawCross();
+      return true;
+    }
     if(k==='subtitles'){ if(!T) return false; T._subs=!!v; return true; }
     if(k==='allTopics'){ try{ localStorage.setItem('wgTalkAllTopics', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videos'){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
-  show(){
+  _page:'prefs',        // the page shown last, which opens first (`global_MenuOptions_selectedTab`, 0x5fd4f0)
+  /** The window up; `again`: another page of it, already open. */
+  show(again){
     const M=typeof WgMenus==='object'? WgMenus : null;
-    if(!M || this.shown() || !this.free()) return false;
+    if(!M || this.shown() || !(again || this._fromTitle || this.free())) return false;
     const W=(k, d)=>this.word(k, d), v=this.values();
-    const slider=(k, label, min, max)=>{
-      const out=wgEl('span', {class:'wg-val', style:'min-width:3em;text-align:right'}, String(v[k]));
-      const s=wgEl('input', {type:'range', 'data-opt':k, min, max, step:1, value:v[k], style:'flex:1'});
-      s.oninput=()=>{ this.set(k, s.value); out.textContent=String(this.values()[k]); };
-      return wgEl('div', {class:'wg-row', 'data-el':'MenuPrefs_'+k, style:'align-items:center;margin:3px 0'}, wgEl('span', {style:'min-width:7em'}, label), s, out);
+    const slider=(k, label, o)=>{
+      o=o||{}; const to=o.to||(x=>x), head=wgEl('div', null, o.head? o.head(v[k]) : label);
+      const s=wgEl('input', {type:'range', 'data-opt':k, 'aria-label':label, min:0, max:o.max||100, step:1, value:o.at? o.at(v[k]) : v[k], style:'width:100%'});
+      s.oninput=()=>{ this.set(k, to(+s.value)); if(o.head) head.textContent=o.head(this.values()[k]); };
+      return wgEl('div', {'data-el':'Menu'+k, style:'margin:4px 0 8px'}, head, s, o.ends? wgEl('div', {style:'display:flex;justify-content:space-between'}, wgEl('span', null, o.ends[0]), wgEl('span', null, o.ends[1])) : null);
     };
-    const check=(k, label, title)=>{
-      const c=wgEl('input', {type:'checkbox', 'data-opt':k, checked:!!v[k]});
-      c.onchange=()=>this.set(k, c.checked);
-      return wgEl('label', {'data-el':'MenuPrefs_'+k, title:title||'', style:'display:flex;align-items:center;gap:6px;margin:3px 0;cursor:pointer'}, c, label);
+    // The game's switches: a button saying On or Off, then the name.
+    const sw=(k, label, title)=>{
+      const b=wgEl('button', {'data-opt':k, 'aria-label':label}), say=()=>{ const on=!!this.values()[k]; b.textContent=on? W('sOn', 'On') : W('sOff', 'Off'); b.setAttribute('aria-pressed', on? 'true' : 'false'); };
+      b.onclick=()=>{ this.set(k, !this.values()[k]); say(); }; say();
+      return wgEl('div', {title:title||'', style:'display:flex;align-items:center;gap:8px;margin:2px 4px'}, b, wgEl('span', null, label));
     };
-    const ret=wgEl('button', {'data-el':'MenuPrefs_return'}, W('sReturn', 'Return'));
-    ret.onclick=()=>this.close(true);
-    M.dialog('MenuPrefs', W('sOptions', 'Options'), [
-      wgEl('div', {class:'wg-head', style:'margin:2px 0'}, W('sAudio', 'Audio')),
-      [['master', 'sMaster', 'Master'], ['voice', 'sVoice', 'Voice'], ['effects', 'sEffects', 'Effects'], ['footsteps', 'sFootsteps', 'Footsteps'], ['music', 'sMusic', 'Music']]
-        .map(([k, w, d])=>slider(k, W(w, d), 0, 100)),
-      wgEl('div', {class:'wg-head', style:'margin:8px 0 2px'}, W('sPrefs', 'Preferences')),
-      slider('difficulty', W('sDifficulty', 'Difficulty'), -100, 100),
-      check('alwaysRun', W('sAlwaysRun', 'Always Run')),
-      check('bestAttack', W('sBestAttack', 'Always Use Best Attack'), 'A weapon swings its strongest attack whatever the movement held'),
-      check('subtitles', W('sSubtitles', 'Subtitles'), 'Morrowind.ini\'s [General] Subtitles, for this session (the file is only read)'),
-      wgEl('div', {class:'wg-head', style:'margin:8px 0 2px'}, 'Wraithguard'),
-      check('allTopics', 'All topics in dialogue', 'Not the game\'s rule: the game lists only the topics the player has learned'),
-      check('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game'),
-      wgEl('div', {style:'display:flex;justify-content:flex-end;margin-top:10px'}, ret)],
-      'min-width:340px;max-width:min(92vw,460px);max-height:86vh');
+    const PAGES={
+      prefs:[W('sPrefs', 'Prefs'), ()=>[
+        // 0 to 180 round 90, the difficulty -1 to 1, shown out of 100 (0x602300).
+        slider('difficulty', W('sDifficulty', 'Difficulty'), {max:180, at:x=>Math.round(x*0.9)+90, to:x=>Math.trunc((x-90)/0.9), head:x=>W('sDifficulty', 'Difficulty')+' ('+x+')', ends:[W('sEasy', 'Easy'), W('sHard', 'Hard')]}),
+        sw('restSave', W('sQuick_Save', 'Quick save'), 'A save called Autosave is written before every rest and wait'),
+        sw('bestAttack', W('sBestAttack', 'Always Use Best Attack'), 'A weapon swings its strongest attack whatever the movement held'),
+        sw('subtitles', W('sSubtitles', 'Subtitles'), 'Morrowind.ini\'s [General] Subtitles, for this session (the file is only read)'),
+        sw('crosshair', W('sCursorOff', 'Crosshair'))]],
+      audio:[W('sAudio', 'Audio'), ()=>[...[['master', 'sMaster', 'Master'], ['voice', 'sVoice', 'Voice'], ['effects', 'sEffects', 'Effects'], ['footsteps', 'sFootsteps', 'Footsteps'], ['music', 'sMusic', 'Music']]
+        .map(([k, w, d], i)=>slider(k, W(w, d), i===4? {ends:[W('sLow', 'Low'), W('sHigh', 'High')]} : null))]],
+      own:['Wraithguard', ()=>[
+        sw('alwaysRun', 'Always Run', 'As its key turns it'),
+        sw('allTopics', 'All topics in dialogue', 'Not the game\'s rule: the game lists only the topics the player has learned'),
+        sw('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game')]],
+    };
+    if(!PAGES[this._page]) this._page='prefs';
+    const tabs=Object.entries(PAGES).map(([k, [name]])=>{ const b=wgEl('button', {'data-page':k, 'aria-pressed':k===this._page? 'true' : 'false'}, name); b.onclick=()=>{ this._page=k; M.undialog('MenuPrefs'); this.show(true); }; return b; });
+    const ok=wgEl('button', {'data-el':'MenuPrefs_Okbutton'}, W('sOK', 'OK'));
+    ok.onclick=()=>this.close(true);
+    M.dialog('MenuPrefs', '', [wgEl('div', {style:'display:flex;justify-content:center;margin-bottom:10px'}, tabs), wgEl('div', {style:'min-height:250px'}, PAGES[this._page][1]()),
+      wgEl('div', {style:'display:flex;justify-content:flex-end;margin-top:10px'}, ok)], 'width:min(92vw,360px);max-height:86vh');
     return true;
   },
-  /** Options shut; `back`: its Return or Esc, which goes back to the main menu when it was opened from there. */
+  /** Options shut; `back`: its OK or Esc, which goes back to the main menu when it was opened from there. */
   close(back){
     if(!this.shown()) return false;
     WgMenus.undialog('MenuPrefs');
-    const main=this._fromMain; this._fromMain=false;
+    const main=this._fromMain, title=this._fromTitle; this._fromMain=this._fromTitle=false;
+    if(title){ const c=this._title && this._title.querySelector('[data-el=MenuOptions_col]'); if(c) c.style.visibility=''; return true; }
     if(back && main && this.main()) return true;
     if(typeof WgPlay==='object' && WgPlay.syncLook) WgPlay.syncLook();
     if(typeof WgTalk==='object' && WgTalk.open && WgTalk.draw) WgTalk.draw();
@@ -148,9 +164,21 @@ const WgPlayOptions={
 
   /* ---- the main menu (MenuOptions) --------------------------------------------------------------- */
 
-  /** The buttons, top to bottom: [id, word]. The order and the English words are a guess (TODO.md "Play's menus"). */
-  MAIN:[['return', 'Return'], ['new', 'New'], ['save', 'Save'], ['load', 'Load'], ['options', 'Options'], ['credits', 'Credits'], ['exit', 'Exit']],
-  _fromMain:false,      // Options was opened from the main menu: its Return goes back to it
+  /** The buttons, top to bottom, as `ui_buildMainMenu` 0x5fb660 stacks them: [id, our word while its picture is not there, the
+   *  picture's name]. Each is a picture 120 x 50 with no frame: `menu_<name>.tga`, `_over` under the pointer, `_pressed` held. */
+  MAIN:[['return', 'Return', 'return'], ['new', 'New', 'newgame'], ['save', 'Save', 'savegame'], ['load', 'Load', 'loadgame'],
+    ['options', 'Options', 'options'], ['credits', 'Credits', 'credits'], ['exit', 'Exit', 'exitgame']],
+  /** Whether the main menu leaves a button out (0x5fc540, 0x5feb30): Credits once a game is on, and in a game Return for the
+   *  dead, and Save for the dead, in dialogue, before character creation is over and when the menu was opened over Menu Mode. */
+  hides(k){
+    if(k==='credits') return true;
+    const Sv=typeof WgPlaySave==='object'? WgPlaySave : null, why=Sv && Sv.whyNot? Sv.whyNot() : '';
+    if(k==='return') return why==='dead';
+    if(k==='save') return why==='dead' || why==='dialogue' || why==='chargen' || !!(typeof WgMenus==='object' && WgMenus.open);
+    return false;
+  },
+  _fromMain:false,      // Options was opened from the main menu: its OK goes back to it
+  _fromTitle:false,     // the same for the first main menu, before a game
   mainShown(){ return !!(typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuOptions')); },
   askShown(){ return !!(typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuOptions_ask')); },
   /** Why a button cannot be used now, or '' when it can. */
@@ -163,29 +191,45 @@ const WgPlayOptions={
     if(k==='new' && !(typeof WgChargen==='object' && WgChargen.newGame)) return 'A new game needs character creation, which is not loaded';
     return '';
   },
+  /** Whether Esc opens the main menu over what is up (0x597f20): Menu Mode, or a container that is no companion's. The other
+   *  windows (dialogue, barter, rest, questions, the quick keys, a quantity) turn it away. */
+  overMenus(){
+    const M=typeof WgMenus==='object'? WgMenus : null;
+    if(!M || (M.modOver && M.modOver())) return false;
+    return M._dlg && M._dlg.length? !!(M.plainContainer && M.plainContainer()) : !!M.open;
+  },
   /** The main menu up: true when it opened. */
   main(){
     const M=typeof WgMenus==='object'? WgMenus : null;
     if(!M || this.mainShown() || this.shown() || !this.free()) return false;
-    const col=wgEl('div', {style:'display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:180px'});
+    const col=wgEl('div', {style:'display:flex;flex-direction:column;align-items:center'});
     for(const [k, w] of this.MAIN){
-      const off=this.mainOff(k);
-      const b=wgEl('button', {'data-el':'MenuOptions_'+k, 'data-main':k, title:off, disabled:off? '' : null, style:'min-height:2em'}, w);
-      if(off) b.disabled=true;
+      if(this.hides(k)) continue;
+      const off=this.mainOff(k), b=this.mainButton(k, w, off);
       b.onclick=()=>this.mainPick(k);
-      this.mainArt(b, k);
       col.appendChild(b);
     }
-    M.dialog('MenuOptions', '', [col], 'min-width:200px;max-width:min(92vw,300px)');
+    // No frame and no backing: only the pictures, in the middle of the screen (0x5fb660 empties the frame's picture; 0.5, 0.5).
+    M.dialog('MenuOptions', '', [], '', col);
     return true;
   },
-  /** The install's picture for a button, when it has one (a guess at the game's names, TODO.md): the word until then. */
+  /** One main menu button: its word, and its picture once the install's is read. */
+  mainButton(k, w, off){
+    const b=wgEl('button', {'data-el':'MenuOptions_'+k, 'data-main':k, title:off, disabled:off? '' : null, style:'width:120px;height:50px;flex:none'}, w);
+    if(off) b.disabled=true;
+    this.mainArt(b, k);
+    return b;
+  },
+  /** The install's pictures for a button (0x5fb660), when it has them: the word until then. */
   mainArt(b, k){
-    const P=typeof WgPlay==='object'? WgPlay : null; if(!P || !P.art || typeof Engine!=='object' || !Engine.bytes) return;
-    Promise.all(['idle', 'over'].map(s=>Promise.resolve(P.art('textures/menu_'+k+'_'+s+'.dds')).catch(()=>null))).then(([idle, over])=>{
+    const P=typeof WgPlay==='object'? WgPlay : null, m=this.MAIN.find(x=>x[0]===k); if(!P || !P.art || !m) return;
+    const one=async n=>{ for(const x of ['.tga', '.dds']){ const u=await Promise.resolve(P.art('textures/menu_'+n+x)).catch(()=>null); if(u) return u; } return null; };
+    Promise.all(['', '_over', '_pressed'].map(s=>one(m[2]+s))).then(([idle, over, down])=>{
       if(!idle || !b.isConnected) return;
-      const img=wgEl('img', {src:idle, alt:b.textContent, style:'display:block;margin:auto;max-height:2em'});
-      if(over){ b.onpointerenter=()=>{ img.src=over; }; b.onpointerleave=()=>{ img.src=idle; }; }
+      const img=wgEl('img', {src:idle, alt:b.textContent, draggable:'false', style:'display:block;width:120px;height:50px'});
+      const show=u=>()=>{ if(!b.disabled) img.src=u||idle; };
+      b.onpointerenter=show(over); b.onpointerleave=show(idle); b.onpointerdown=show(down); b.onpointerup=show(over);
+      b.style.cssText+=';padding:0;border:0;background:none'; if(b.disabled) b.style.opacity='.5';
       wgSet(b, img);
     });
   },
@@ -198,9 +242,8 @@ const WgPlayOptions={
   },
   /* ---- the first main menu, before a game (`ui_mainMenu` 0x5fc540) ------------------------------- */
 
-  /** Its buttons: the game's with no game going (Return and Save have nothing to act on), then Wraithguard's Start, the
-   *  start form. Which buttons the game shows with no game is a guess (TODO.md "Play's menus"). */
-  TITLE:[['new', 'New'], ['load', 'Load'], ['start', 'Start'], ['credits', 'Credits'], ['exit', 'Exit']],
+  /** Its buttons: the game's with no game going (0x5fc540: no Return and no Save), and Wraithguard's Start, the start form. */
+  TITLE:[['new', 'New'], ['load', 'Load'], ['options', 'Options'], ['start', 'Start'], ['credits', 'Credits'], ['exit', 'Exit']],
   _title:null,          // the first main menu's element while it is up
   titleShown(){ return !!(this._title && this._title.isConnected); },
   /** Why a first-menu button cannot be used now, or ''. */
@@ -211,11 +254,12 @@ const WgPlayOptions={
     return '';
   },
   /** The game's main menu as it first opens, after the logos: the static `Textures\menu_morrowind.tga` fills the window
-   *  behind the buttons (cs-ghidra/ui_menus_and_video.md 12.5, settled). Black when the install has none. True when up. */
+   *  behind the buttons (cs-ghidra/ui_menus_and_video.md 12.5, settled), which stand in the middle, 95 % of the room left
+   *  above them (`positionYProportional` 0x5fb660). Black when the install has none. True when up. */
   title(){
     const P=typeof WgPlay==='object'? WgPlay : null;
     if(!P || !P.on || this.titleShown()) return false;
-    const back=wgEl('div', {id:'wgPlayTitle', 'data-el':'MenuOptions', style:'position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:flex-end;justify-content:center'});
+    const back=wgEl('div', {id:'wgPlayTitle', 'data-el':'MenuOptions', style:'position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center'});
     const img=wgEl('img', {alt:'', style:'position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:none'});
     back.appendChild(img);
     if(P.art) (async()=>{
@@ -224,16 +268,14 @@ const WgPlayOptions={
         if(u){ if(back.isConnected){ img.src=u; img.style.display='block'; } return; }
       }
     })();
-    const col=wgEl('div', {style:'position:relative;display:flex;flex-direction:column;gap:4px;min-width:180px;margin-bottom:12vh'});
+    const col=wgEl('div', {'data-el':'MenuOptions_col', style:'position:relative;display:flex;flex-direction:column;align-items:center'});
     for(const [k, w] of this.TITLE){
-      const off=this.titleOff(k);
-      const b=wgEl('button', {'data-el':'MenuOptions_'+k, 'data-main':k, title:off, style:'min-height:2em'}, w);
-      if(off) b.disabled=true;
+      const b=this.mainButton(k, w, this.titleOff(k));
       b.onclick=()=>this.titlePick(k);
-      if(k!=='start') this.mainArt(b, k);
       col.appendChild(b);
     }
-    back.appendChild(col);
+    const room=n=>wgEl('div', {style:'flex:'+n+' 1 0'});
+    back.append(room(95), col, room(5));
     document.body.appendChild(back);
     this._title=back;
     return true;
@@ -248,14 +290,17 @@ const WgPlayOptions={
       Promise.resolve(WgVideo.list? WgVideo.list().catch(()=>null) : null).then(info=>WgVideo.play(WgVideo.nameOf('credits', info), {esc:true, pauseMusic:false}));
       return true;
     }
+    // The game asks before it ends here too (0x5fda70); New does not, with no game to lose (0x5fcc40).
+    if(k==='exit') return this.ask(this.word('sMessage2', 'Leave Play?'), ()=>{ this.closeTitle(); P.leave(); });
+    // Options stands over the splash with the buttons away, as the game hides the menu under it (0x5fd4f0).
+    if(k==='options'){ this._fromTitle=true; if(!this.show()){ this._fromTitle=false; return false; } this._title.querySelector('[data-el=MenuOptions_col]').style.visibility='hidden'; return true; }
     this.closeTitle();
     if(k==='new') return WgChargen.newGame();
     if(k==='load') return WgPlaySave.loadMenu(()=>this.title());
     if(k==='start') return P.card();
-    if(k==='exit') return P.leave();
     return false;
   },
-  /** A question over the main menu with the game's Yes and No; `yes` runs on Yes. */
+  /** A question over the main menu with the game's Yes and No; `yes` runs on Yes (the game's MenuMessage takes no Esc). */
   ask(text, yes){
     const M=WgMenus, W=(k, d)=>this.word(k, d);
     const y=wgEl('button', {'data-el':'MenuOptions_ask_yes'}, W('sYes', 'Yes')), n=wgEl('button', {'data-el':'MenuOptions_ask_no'}, W('sNo', 'No'));
@@ -272,15 +317,10 @@ const WgPlayOptions={
     if(k==='save'){ this.closeMain(); return WgPlaySave.saveMenu(); }
     if(k==='load'){ this.closeMain(); return WgPlaySave.loadMenu(); }
     if(k==='options'){ this.closeMain(); this._fromMain=true; if(!this.show()){ this._fromMain=false; this.main(); return false; } return true; }
-    if(k==='new') return this.ask('Start a new game? What is not saved will be lost.', ()=>{ this.closeMain(); WgChargen.newGame(); });
-    if(k==='exit') return this.ask('Leave Play?', ()=>{ this.closeMain(); if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); });
-    if(k==='credits'){
-      this.closeMain();
-      const V=typeof WgVideo==='object'? WgVideo : null; if(!V) return false;
-      // The credits play with the game's sound on and Esc skipping (cs-ghidra/ui_menus_and_video.md 12.5, its Esc open).
-      Promise.resolve(V.list? V.list().catch(()=>null) : null).then(info=>V.play(V.nameOf('credits', info), {esc:true, pauseMusic:false}));
-      return true;
-    }
+    // The questions' words are the game's: sNotifyMessage54 (0x5fcc40) and sMessage2 (0x5fda70). The dead are not asked.
+    if(k==='new' && this.hides('return')){ this.closeMain(); WgChargen.newGame(); return true; }
+    if(k==='new') return this.ask(this.word('sNotifyMessage54', 'Start a new game? What is not saved will be lost.'), ()=>{ this.closeMain(); WgChargen.newGame(); });
+    if(k==='exit') return this.ask(this.word('sMessage2', 'Leave Play?'), ()=>{ this.closeMain(); if(typeof WgPlay==='object' && WgPlay.leave) WgPlay.leave(); });
     return false;
   },
 
@@ -290,24 +330,29 @@ const WgPlayOptions={
   _sel:null,            // the reference picked: {key, id}
   _out:[],              // the lines shown: {text, kind}
   _hist:[],             // the lines typed
-  /** The game's console abbreviations of script functions it also takes (the console-only ones are not run). */
-  CONSOLE_ONLY:new Set(['coc', 'coe', 'centeroncell', 'centeronexterior', 'tgm', 'togglegodmode', 'tcl', 'togglecollision', 'tai', 'toggleai',
-    'tcb', 'togglecombatstats', 'tm', 'togglemenus', 'twf', 'togglewireframe', 'tb', 'toggleborders', 'tfh', 'togglefullhelp',
-    'tfow', 'togglefogofwar', 'tg', 'togglegrid', 'tkm', 'togglekillstats', 'tmg', 'togglemenugrid', 'tw', 'togglewater',
-    'twa', 'togglewaterawareness', 'ts', 'togglesky', 'tst', 'togglestats', 'tcg', 'togglecollisiongrid', 'tct', 'toggleloadfade',
-    'ra', 'resetactors', 'fixme', 'sv', 'show', 'showvars', 'sva', 'showscenegraph', 'ssg', 'help', 'fillmap', 'filljournal',
-    'bc', 'betacomment', 'tpg', 'togglepathgrid', 'qqq', 'quitgame', 'savegame', 'loadgame']),
-  /** The console-only commands Play runs: name -> its function, given the words after it (quotes taken off). Their effects follow
-   *  OpenMW's console (the game's own console handlers are not read, TODO.md "Play's console commands"). */
+  /** The game's console words that are not script functions (its own help list, 0x504a00, and 0x5028a0's switch); those not in
+   *  `COMMANDS` are said not to be run. */
+  CONSOLE_ONLY:new Set(['bc', 'betacomment', 'pt', 'purgetextures', 'sa', 'showanimation', 'tb', 'toggleborders', 'tg', 'togglegrid', 'tl', 'togglelights',
+    'ts', 'togglesky', 'tw', 'toggleworld', 'sct', 'stopcelltest', 'ssg', 'showscenegraph', 't3d', 'testthreedmodels', 'tcb', 'togglecollisionboxes',
+    'tcg', 'togglecollisiongrid', 'tcs', 'togglecombatstats', 'tfh', 'togglefullhelp', 'tds', 'toggledialoguestats', 'tdt', 'toggledebugtext',
+    'tks', 'togglekillstats', 'tlf', 'toggleloadfade', 'tms', 'togglemagicstats', 'tpg', 'togglepathgrid', 'tso', 'togglescriptoutput',
+    'tst', 'togglestats', 'tts', 'toggletexturestring', 'tvm', 'togglevanitymode', 'twa', 'togglewater', 'twf', 'togglewireframe',
+    'moto', 'moveonetoone', 'testcells', 'testinteriorcells', 'togglescripts', 'filljournal', 'menutest', 'outputrefcounts', 'outputobjcounts']),
+  /** The console-only commands Play runs: name -> its function, given the words after it (quotes taken off), as the game's
+   *  handlers do them (cs-ghidra/ui_menus_and_video.md 14.6). SaveGame, LoadGame and QuitGame take Play's own saves and page. */
   COMMANDS:{
     coc(a){ return this.centerOn(a.join(' ')); }, centeroncell(a){ return this.centerOn(a.join(' ')); },
     coe(a){ return this.centerOnExterior(a); }, centeronexterior(a){ return this.centerOnExterior(a); },
-    tgm(){ return this.flip('god', 'God mode'); }, togglegodmode(){ return this.flip('god', 'God mode'); },
+    tgm(){ return this.flip('god', 'God Mode'); }, togglegodmode(){ return this.flip('god', 'God Mode'); },
     tcl(){ return this.collision(); }, togglecollision(){ return this.collision(); },
     tai(){ return this.flip('aiOff', 'AI', true); }, toggleai(){ return this.flip('aiOff', 'AI', true); },
     ra(){ return this.resetActors(); }, resetactors(){ return this.resetActors(); },
     tm(){ return this.toggleMenus(); }, togglemenus(){ return this.toggleMenus(); },
     sv(){ return this.showVars(); }, showvars(){ return this.showVars(); },
+    show(a){ return this.showOne(a[0]); },
+    sg(){ return this.showGroup(false); }, showgroup(){ return this.showGroup(false); },
+    st(){ return this.showGroup(true); }, showtargets(){ return this.showGroup(true); },
+    ori(){ return this.refInfo(); }, outputrefinfo(){ return this.refInfo(); },
     help(){ this.print('Console commands Play runs: '+[...new Set(Object.keys(this.COMMANDS).filter(k=>k.length<=4))].join(', ')+'. Any script line runs too.'); return true; },
     tfow(){ return this.fog(); }, togglefogofwar(){ return this.fog(); },
     fillmap(){ return this.fillMap(); },
@@ -339,11 +384,11 @@ const WgPlayOptions={
     if(P && P.on && P.session && P.session.started) return P;
     this.print('Only in a Play session.', 'error'); return null;
   },
-  /** A switch of the scripts' (`god`, `aiOff`) turned, said as the game says it ("God mode -> On"; `inverted`: On when off). */
+  /** A switch of the scripts' (`god`, `aiOff`) turned, said as the game says it ("God Mode -> On"; `inverted`: On when off). */
   flip(key, label, inverted){
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S){ this.print('The scripts are not running.', 'error'); return true; }
     S[key]=!S[key];
-    if(key==='god' && S[key] && S.actors && S.godFill) S.godFill(S.actors.get('player'));
+    if(key==='god') S._godV=null;
     this.print(label+' -> '+((inverted? !S[key] : S[key])? 'On' : 'Off'));
     return true;
   },
@@ -356,8 +401,7 @@ const WgPlayOptions={
     return true;
   },
   /** CenterOnCell: the cell of that name, an interior or a named exterior (the install's cell list, `resolveName`; an
-   *  exact name first). Indoors the player stands just inside a door of the room that leads out, else at the middle of what
-   *  is in it; outdoors at the middle of the cell, on the land. */
+   *  exact name first), or the square of an exterior (`game_centerOnCell` 0x45d2d0). */
   centerOn(name){
     const P=this.playing(); if(!P) return true;
     const q=String(name||'').trim(); if(!q){ this.print('CenterOnCell needs a cell name.', 'error'); return true; }
@@ -384,60 +428,53 @@ const WgPlayOptions={
     const C=8192, named=typeof GameData==='object' && GameData.grid? GameData.grid.get(x+','+y) : null;
     this.print(said+(named && named.name? ' ('+named.name+')' : ''));
     this.closeConsole();
-    // The facing is kept (OpenMW's coe turns no one); the height is the land's once it is in.
-    const R=typeof App==='object' && App.R, rot=R && R.cam && P.headingFor? P.headingFor(R.cam.az) : 0, pos=[(x+0.5)*C, (y+0.5)*C, null];
+    // Facing north, on the land or on the water over it (0x45d2d0).
+    const rot=0, pos=[(x+0.5)*C, (y+0.5)*C, null];
     P.goCell({kind:'ext', x, y, name:named? named.name||'' : '', label:(named && named.name? named.name+'  ' : '')+'('+x+', '+y+')'}, ()=>({pos, rot}));
     return true;
   },
-  /** Where CenterOnCell stands the player in a room `sc`: 96 units in from its first door that leads out, toward the middle
-   *  of the room's things; with no such door, that middle. A guess (OpenMW goes to the far side's door marker that leads in,
-   *  which needs that other cell read; TODO.md). */
+  /** Where CenterOnCell stands the player in a room `sc`: at its first DoorMarker, else at its first reference, facing north
+   *  (0x45d2d0). */
   inside(sc){
     const refs=[]; for(const c of (sc && sc.cells)||[]) for(const r of c.refs||[]) if(r && r.pos) refs.push(r);
-    if(!refs.length) return {pos:[0, 0, 0], rot:0};
-    const mid=[0, 1, 2].map(i=>refs.reduce((s, r)=>s+(+r.pos[i]||0), 0)/refs.length);
-    const door=refs.find(r=>r.door && r.door.pos);
-    if(!door) return {pos:mid, rot:0};
-    const dx=mid[0]-door.pos[0], dy=mid[1]-door.pos[1], d=Math.hypot(dx, dy)||1, k=Math.min(96, d)/d;
-    // Facing the room: the game's heading is clockwise from north (+y).
-    return {pos:[door.pos[0]+dx*k, door.pos[1]+dy*k, +door.pos[2]||0], rot:Math.atan2(dx, dy)};
+    const at=refs.find(r=>String(r.id||'').toLowerCase()==='doormarker') || refs[0];
+    return {pos:at? [0, 1, 2].map(i=>+at.pos[i]||0) : [0, 0, 0], rot:0};
   },
-  /** ResetActors: every actor of the cells loaded back where its reference stands in the plugins, its fight and its walk
-   *  dropped (the dead stay dead). Those a script sent to another cell stay there (a guess, TODO.md). */
   /** ToggleFogOfWar: the maps show all of every square they have, explored or not (for the session). */
   fog(){
     const W=typeof WgPlayMap==='object'? WgPlayMap : null; if(!W || !W.toggleFog){ this.print('No map to show.', 'error'); return true; }
-    this.print('Fog of war -> '+(W.toggleFog()? 'Off' : 'On'));
+    this.print('Fog of War -> '+(W.toggleFog()? 'Off' : 'On'));
     return true;
   },
-  /** FillMap: every outside square counted as explored, kept with the map and its saves. */
+  /** FillMap: every named outside cell marked on the world map, as ShowMap marks one (0x5028a0 case 0x13e, 0x4c8480). */
   fillMap(){
-    const W=typeof WgPlayMap==='object'? WgPlayMap : null; if(!W || !W.fillAll){ this.print('No map to fill.', 'error'); return true; }
-    W.fillAll(); this.print('FillMap: the world map is explored');
+    const W=typeof WgPlayMap==='object'? WgPlayMap : null; if(!W || !W.markAll){ this.print('No map to fill.', 'error'); return true; }
+    this.print('FillMap: '+W.markAll()+' places marked');
     return true;
   },
-  /** FixMe: the player moved out of what holds it, to the nearest place round it where it can stand and step away (rings
-   *  of 64 units out to 512, 16 ways each, a floor under it within 128 units up or down). Play's guess until read
-   *  (TODO.md: the game's own FixMe handler). */
+  /** FixMe: the player put 128 units off, on the first side of four that is free: ahead at first, then right, behind, left,
+   *  each call going on from the side the last one took; the facing stays, and with no side free nothing moves (0x5028a0 case
+   *  0x131, 0x45d490). The game tries a side with a ray at the eye's height; Play asks that the body can stand there. */
+  _fixSide:2,
   fixMe(){
     const R=typeof App==='object' && App.R, P=this.playing(); if(!P) return true;
     if(!R || !R._floorAt || !R._blocked || !R._eye || typeof WALK!=='object'){ this.print('No view to walk in.', 'error'); return true; }
-    const e=R._eye(), feet=e[2]-WALK.eye, at=this.freeSpot(R, e, feet);
-    if(!at){ this.print('FixMe: nowhere free within 512 units.', 'error'); return true; }
+    const e=R._eye(), feet=e[2]-WALK.eye, at=this.freeSpot(R, e, feet, P.headingFor && R.cam? P.headingFor(R.cam.az) : 0);
+    if(!at){ this.print('FixMe: no side is free.', 'error'); return true; }
     R._moveEye([at[0]-e[0], at[1]-e[1], at[2]+WALK.eye-e[2]]);
     if(R.walkSt){ R.walkSt.vz=0; R.walkSt.mom=null; R.walkSt.ground=true; }
     R.dirty=true;
     this.print('FixMe: moved '+Math.round(Math.hypot(at[0]-e[0], at[1]-e[1]))+' units');
     return true;
   },
-  /** The nearest spot round `e` (the eye; `feet` its feet) the body can stand on and step away from: [x, y, floor]. */
-  freeSpot(R, e, feet){
-    for(let r=64; r<=512; r+=64) for(let k=0; k<16; k++){
-      const a=k*Math.PI/8, x=e[0]+r*Math.cos(a), y=e[1]+r*Math.sin(a);
-      const f=R._floorAt(x, y, feet+128);
-      if(f==null || Math.abs(f-feet)>128+WALK.step) continue;
+  /** The first free side of `e` (the eye; `feet` its feet) for a body facing `az` (clockwise from north): [x, y, floor]. */
+  freeSpot(R, e, feet, az){
+    const NEXT=[3, 2, 0, 1], DEG=[0, 180, 270, 90];   // the sides' order and angles (0x45d5f0, 0x78847c)
+    for(let k=0, side=NEXT[this._fixSide]; k<4; k++, side=NEXT[side]){
+      const a=(+az||0)+DEG[side]*Math.PI/180, x=e[0]+128*Math.sin(a), y=e[1]+128*Math.cos(a), f=R._floorAt(x, y, feet+128);
+      if(f==null || feet-f>=300) continue;   // a drop of fFallDamageDistanceMin
       const eye=[x, y, f+WALK.eye];
-      if([[16, 0], [-16, 0], [0, 16], [0, -16]].every(([dx, dy])=>!R._blocked(eye, f, dx, dy))) return [x, y, f];
+      if([[16, 0], [-16, 0], [0, 16], [0, -16]].every(([dx, dy])=>!R._blocked(eye, f, dx, dy))){ this._fixSide=side; return [x, y, f]; }
     }
     return null;
   },
@@ -460,18 +497,17 @@ const WgPlayOptions={
     if(!rec || !(await V.load(rec))) this.print('That save would not load.', 'error');
     return true;
   },
+  /** ResetActors: every actor loaded put back at the place its plugin gives it, stopped; it is not turned, healed or raised,
+   *  and a fight goes on (`ProcessManager::resetActor` 0x570f40). */
   resetActors(){
     const S=typeof WgScripts==='object'? WgScripts : null; if(!S || !S.actors){ this.print('The scripts are not running.', 'error'); return true; }
-    let n=0;
     for(const A of S.actors.values()){
       if(A.key==='player' || A.dead || !A.t || (S.here && !S.here(A))) continue;
       const r=S.refOf? S.refOf(A.t) : null; if(!r || !r.pos) continue;
-      if(S.combatEnd && A.combat) S.combatEnd(A);
-      A.combat=null; A._route=null; A._post=null; A._back=false;
-      S.place(A.t, {pos:r.pos.slice(), rot:(r.rot||[0, 0, 0]).slice()});
-      n++;
+      A._route=null; A._post=null; A._back=false;
+      S.place(A.t, {pos:r.pos.slice()});
     }
-    this.print('ResetActors: '+n+' put back.');
+    this.print('Actors Reset');
     return true;
   },
   /** ToggleMenus: the HUD hidden or shown (the windows Menu Mode opens still show). */
@@ -479,23 +515,67 @@ const WgPlayOptions={
     const P=typeof WgPlay==='object'? WgPlay : null, h=P && P._hud;
     if(!h){ this.print('No HUD to hide.', 'error'); return true; }
     const off=h.classList.toggle('wg-tm');
+    if(off && typeof WgTalk==='object' && WgTalk.open && WgTalk.close) WgTalk.close();   // 0x5be5b0
     this.print('Menus -> '+(off? 'Off' : 'On'));
     return true;
   },
-  /** ShowVars: the picked object's script and its local variables, as the game lists them. */
-  showVars(){
-    const S=typeof WgScripts==='object'? WgScripts : null, x=this._sel;
-    if(!x){ this.print('Pick an object in the view first.', 'error'); return true; }
-    const it=S && S.inst && S.inst.get(x.key);
-    if(!it || !it.locals){ this.print(x.id+' has no script running.'); return true; }
+  /** A number as the console shows a variable: a short or a long whole, a float to four places (0x5028a0). */
+  num4(l){ const v=l && typeof l==='object'? +l.v||0 : +l||0, k=String((l && l.kind)||'').charAt(0); return k==='s' || k==='l'? String(Math.trunc(v)) : v.toFixed(4); },
+  /** The running script of the picked object, or null. */
+  picked(){ const S=typeof WgScripts==='object'? WgScripts : null, x=this._sel, it=x && S && S.inst && S.inst.get(x.key); return it && it.locals? it : null; },
+  /** One script's variables, a line each. */
+  listVars(it, id){
     // The locals as 73_wg_scripts.js keeps them: a Map of name -> {kind, v}, made at the script's first run.
-    const vars=typeof it.locals.entries==='function'? [...it.locals.entries()] : Object.entries(it.locals);
-    const val=l=>{ const v=l && typeof l==='object'? l.v : l; return typeof v==='number'? +v.toFixed(4) : v; };
-    this.print((it.script||x.id)+': '+(vars.length? vars.map(([k, l])=>k+' = '+val(l)).join(', ') : 'no local variables'));
+    const name=it.script||id||'', vars=typeof it.locals.entries==='function'? [...it.locals.entries()] : Object.entries(it.locals), at=l=>'slf'.indexOf(String((l && l.kind)||'f').charAt(0));
+    if(!vars.length){ this.print('No variables in script '+name); return; }
+    for(const [k, l] of vars.slice().sort((a, b)=>at(a[1])-at(b[1]))) this.print(name+'->'+k+' = '+this.num4(l));
+  },
+  /** ShowVars: the picked object's script's variables, shorts, longs, then floats; with none picked, or one with no script,
+   *  every global and the running global scripts' variables (0x5028a0 case 0x10e). */
+  showVars(){
+    const S=typeof WgScripts==='object'? WgScripts : null, it=this.picked();
+    if(it){ this.listVars(it, this._sel.id); return true; }
+    if(!S || !S.state || typeof (S.state.globals||{}).entries!=='function'){ this.print('The scripts are not running.', 'error'); return true; }
+    this.print('--- Globals');
+    for(const [k, g] of S.state.globals) this.print((g.name||k)+' = '+this.num4(g));
+    this.print('--- Global scripts');
+    for(const [k, run] of S.globalRun||[]) if(run && run.locals) this.listVars(run, k);
+    return true;
+  },
+  /** Show x: one variable of the picked object's script, or a global (case 0x10d). */
+  showOne(name){
+    const S=typeof WgScripts==='object'? WgScripts : null, k=String(name||'').toLowerCase(), it=this.picked();
+    if(!k){ this.print('Show needs a variable.', 'error'); return true; }
+    const l=it && it.locals.get && [...it.locals].find(([n])=>String(n).toLowerCase()===k);
+    if(l){ this.print((it.script||this._sel.id)+'->'+l[0]+' = '+this.num4(l[1])); return true; }
+    const g=S && S.global? S.global(k) : null;
+    if(g) this.print((g.name||name)+' = '+this.num4(g)); else this.print('No variable '+name+'.', 'error');
+    return true;
+  },
+  /** ShowGroup, ShowTargets: the ids of the picked actor's friends, or of those it fights (cases 0x133, 0x134). */
+  showGroup(foes){
+    const S=typeof WgScripts==='object'? WgScripts : null, x=this._sel, A=x && S && S.actors && S.actors.get(x.key);
+    if(!A){ this.print('Pick an actor in the view first.', 'error'); return true; }
+    const ids=foes? (A.enemies||[]).map(e=>e.player? 'player' : e.id) : S.allies(A.t).filter(B=>B!==A).map(B=>B.key==='player'? 'player' : B.id);
+    for(const id of ids) this.print(String(id));
+    if(!ids.length) this.print('None.', 'quiet');
+    return true;
+  },
+  /** OutputRefInfo: the picked object, its file and its cell (case 0x13b; the game also gives its two file indexes). */
+  refInfo(){
+    const S=typeof WgScripts==='object'? WgScripts : null, x=this._sel;
+    if(!x){ this.print('OutputRefInfo needs a picked object.', 'error'); return true; }
+    const r=S && S.refByKey? S.refByKey(x.key) : null;
+    this.print('Reference - '+x.id);
+    this.print('  key - '+x.key);
+    this.print('  cell - '+(S && S.cellOf? S.cellOf(this.self())||'outside' : '?'));
+    if(r && r.pos) this.print('  at - '+r.pos.map(v=>(+v||0).toFixed(2)).join(', '));
     return true;
   },
   /** A line's value printed: a function that answers one. */
   answers(fn){ return /^get/.test(fn) || fn==='menumode' || fn==='cellchanged' || fn==='onactivate' || fn==='onpcadd' || fn==='onpcequip' || fn==='onpcdrop' || fn==='ondeath' || fn==='onknockout' || fn==='onmurder' || fn==='samefaction' || fn==='hasitemequipped' || fn==='isactor' || fn==='isfemale' || fn==='isguard' || fn==='iswerewolf' || fn==='playerisinjail'; },
+  /** The functions whose answer the game prints whole ("%s >> %0.0f"); the others have two places (0x505770). */
+  WHOLE:new Set(['xbox', 'pcget3rdperson', 'getmasserphase', 'getsecundaphase', 'getattacked', 'getcommondisease', 'getblightdisease', 'getdetected']),
   print(text, kind){
     this._out.push({text:String(text), kind:kind||''});
     if(this._out.length>200) this._out.splice(0, this._out.length-200);
@@ -527,7 +607,7 @@ const WgPlayOptions={
     try{
       if(s.k==='call' && this.answers(s.fn)){
         const v=S.fn({k:'fn', name:s.fn, ref:s.ref, args:s.args}, ctx);
-        this.print((s.ref? s.ref+'->' : '')+s.raw.replace(/^\S+->/, '').split(/\s+/)[0]+' >> '+(typeof v==='number'? +v.toFixed(4) : v));
+        this.print(s.raw.replace(/^.*?->\s*/, '').split(/[\s,]+/)[0]+' >> '+(typeof v==='number'? v.toFixed(this.WHOLE.has(s.fn)? 0 : 2) : v));
       }else S.block(st, ctx);
     }catch(e){ if(e!==S.RETURN) this.print(String((e && e.message)||e), 'error'); }
     for(const l of (S.log||[]).slice(logFrom)) if(l.script===name) this.print(l.text, l.kind);
@@ -590,7 +670,7 @@ const WgPlayOptions={
   /* ---- Play's hooks (95_wg_play.js `begin`, `unlisten`) ------------------------------------------- */
 
   begin(){
-    this.end();
+    this.end(); this.drawCross();
     const P=WgPlay, typing=t=>t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.isContentEditable);
     // After the windows' own Esc (each closes itself first): a plain Esc no one took opens the main menu, and shuts what of
     // it is up (the question, Options back to the menu, the menu). Shift+Esc is Play's, which lets the mouse go.
@@ -602,12 +682,13 @@ const WgPlayOptions={
         return;
       }
       if(e.code!=='Escape' || e.shiftKey || e.defaultPrevented || typing(e.target)) return;
-      if(this.askShown()){ e.preventDefault(); WgMenus.undialog('MenuOptions_ask'); return; }
+      // The game's Esc does nothing while a question or the save's name is up (0x41b00f: MenuMessage, MenuInputSave).
+      if(this.askShown() || (typeof WgMenus==='object' && WgMenus._dlg && WgMenus._dlg.some(x=>x.name==='MenuInputSave'))){ e.preventDefault(); return; }
       // The save and load lists go back to the main menu (95_wg_play_save.js), as their Cancel does.
       if(typeof WgPlaySave==='object' && WgPlaySave.shown()){ e.preventDefault(); if(WgMenus._dlg.some(x=>x.name==='MenuLoad')) WgPlaySave.cancel(); else WgPlaySave.back(); return; }
       if(this.shown()){ e.preventDefault(); this.close(true); return; }
       if(this.mainShown()){ e.preventDefault(); this.closeMain(); return; }
-      if(P.inWorld && !P.inWorld()) return;
+      if(P.inWorld && !P.inWorld() && !this.overMenus()) return;
       if(this.main()) e.preventDefault();
     };
     window.addEventListener('keydown', this._kd);

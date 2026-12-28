@@ -183,8 +183,17 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
 - Name notices (`MenuMulti_weapon_magic_notify`, `MenuMulti_map_notify`, timers `MenuMulti_weapon_magic_timer`,
   `MenuMulti_map_timer`): the selected weapon's or spell's name shows for 4 seconds (0x5f4cde, 0x5f51eb; tick 0x5f5602);
   the cell name for 4 seconds when it changes (0x5f536b). [settled; r52_misc §11 (r50_ui §2 had the durations untraced)]
-- The target's health bar shows for fNPCHealthBarTime, fading over fNPCHealthBarFade (from OpenMW's HUD). [open (M);
-  r52_misc §11]
+- The target's health bar (`MenuMulti_npc_health_bar`, 65 x 12) has a line of its own above the three bars, under the
+  weapon and spell name; hidden, it leaves no room. It shows when the player's blow, shot or spell takes health
+  (0x557cf0) and when the player's attack roll misses (0x555290): base and current health at that moment (0x5f73d0). It
+  lasts fNPCHealthBarTime (exe 3); in the last fNPCHealthBarFade (exe 0.5) of them its alpha is (left / fade + 1) / 2, so
+  it goes at half (0x5f74c0). [settled; Play 2026-12-28, over r52_misc §11 (OpenMW's 5 and 1, fading after)]
+- Active effects (0x5e2480): one icon a magic effect however many spells give it, in the order they came, 16 x 16. They
+  stand right-aligned between the slots and the map: as many a row as fit (width / 16), the first row at the bottom,
+  three at most, each in `menu_thin_border` (padding 2). [settled; Play 2026-12-28]
+- Bare hands: the slot shows `Icons\k\Stealth_HandToHand.tga` and no name (0x5f3a85, 0x5f48a0). An enchanted weapon or
+  readied item has `Textures\menu_icon_magic_mini.tga`, 32 x 32, centered under its icon; a spell has none (0x5f3a2a,
+  0x5f4e70). The sneak box stands right of the magic slot. [settled; Play 2026-12-28]
 - Help box: `MenuMulti_help_box` with a left, center and right help line (`MenuMulti_left_help` ...); the tooltip delay is
   the registry `Help Delay` (0x785454; GMST `sMenu_Help_Delay`). [settled; r50_ui §2]
 - Crosshair: a NIF, `<Meshes>\menu_target.nif` (format 0x777080, scene node "Center Target" 0x777040, load failure text
@@ -629,7 +638,9 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
 - `writeRegistrySettings` 0x4293a0 saves the other settings in the same key: Screen X / Y, Render Distance, Master /
   Voice / Effect / Footsteps / Media Volume, 3D Sound Quality, Shadows, Use Best Attack, Quick Save Rest, Help Delay, HUD
   Style, Menu Alpha, Mouse Flip Y, Cursor Off, AIDistance, Difficulty, Subtitles, Mouse Sensitivity, Horizontal
-  Sensitivity. OpenMW and a clean Morrowind.ini carry none of it. [settled; r50_ui §5]
+  Sensitivity. OpenMW and a clean Morrowind.ini carry none of it. [settled; r50_ui §5] Mouse Sensitivity and Horizontal
+  Sensitivity are written as REG_DWORD holding the float's four bytes, as are Render Distance and Media Volume; Mouse Flip Y
+  as REG_BINARY of one byte. The reader asks for no type. [settled; Play 2026-12-28]
 
 ### 13.3 Mouse look
 
@@ -647,3 +658,116 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
   sets PC Footstep Volume to 0.7. [settled; r58_open §31] Its `[Movies]` and `[PreLoad]`: 12.5, 12.6.
 
 Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
+
+## 14. The main menu, saves and Options (Play 2026-12-28)
+
+All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a game, above 0 in character creation, -1 after.
+
+### 14.1 The main menu (`ui_mainMenu` 0x5fc540, built by 0x5fb660, shown again by 0x5feb30)
+
+- The buttons, top to bottom: Return, New, Save, Load, Options, Credits, Exit, each a picture 120 x 50 with nothing between
+  them and no frame round them: `menu_return`, `menu_newgame`, `menu_savegame`, `menu_loadgame`, `menu_options`,
+  `menu_credits`, `menu_exitgame` (`.tga` in `Textures`), with `_over` and `_pressed`. [settled; Play 2026-12-28, 0x5fb660]
+- Centered across; down the screen at 0.95 of the room left before a game, at 0.5 once `CharGenState` is not 0.
+  [settled; Play 2026-12-28, 0x5fc540]
+- Left out: Credits once `CharGenState` is not 0; Return before a game and for the dead or dying; Save unless
+  `CharGenState` is -1, for the dead or dying, in dialogue, and when Menu Mode was on before the menu opened. Options is
+  always there. The splash is shown only before a game. [settled; Play 2026-12-28, 0x5fc540, 0x5feb30]
+- New asks sNotifyMessage54 unless `CharGenState` is 0 or the player is dead (0x5fcc40); Exit always asks sMessage2
+  (0x5fda70); both with sYes and sNo. Credits returns to the menu. [settled; Play 2026-12-28]
+- Esc (`mainLoop` 0x41afa0, then 0x597f20): nothing while a question (MenuMessage), the save's name (MenuInputSave) or the
+  race menu is up. In Options, the save list or the load list it goes back to the main menu; with the main menu up it
+  shuts it; none of this before a game. [settled; Play 2026-12-28]
+
+### 14.2 Saving and loading
+
+- Both lists are 312 x 390 fixed frames: a heading (sSaveGame, sLoadGame), a scroll pane of names sorted by the file's
+  time, and sCancel at the right. A save's tooltip: the cell, the picture (168 x 128), the player, sDay, sHealth, and
+  the time of writing. No delete on the PC. [settled; Play 2026-12-28, 0x611350, 0x5dce20, 0x6122b0, 0x5dde80]
+- The load list: a click loads, after sMessage1 (sYes, sNo) unless there is no game or the player is dead.
+  [settled; Play 2026-12-28, 0x5dd1e0]
+- The save list's first row is sSaveMenu1. Any row opens MenuInputSave: a text box 280 x 30 of at most 31 characters
+  (empty for a new save, else the save's name), sOK, sCancel. A new save with no name gets sNotifyMessage65; writing over
+  one asks sMessage4; Cancel shuts the list too. A failure shows sSaveGameFailed.
+  [settled; Play 2026-12-28, 0x611950, 0x5c89b0, 0x5c8d70, 0x611a60, 0x5c9070]
+- The Save button tests `CharGenState` -1, no dialogue, alive; else sSaveGameDenied (0x5fcf90). QuickSave's key works only
+  outside Menu Mode and tests `CharGenState` alone (0x41b0d3). It writes `Quiksave.ess` over, named by `[SaveNames]`
+  `Quiksave` ("Quicksave"). Every save shows the loading window with sNotifyMessage4 (0x4bbc30); no line follows.
+  QuickLoad asks nothing and does nothing when there is no file (0x4c4800, 0x4c4530). [settled; Play 2026-12-28]
+
+### 14.3 Options (four windows, `ui_buildPrefsMenu` 0x600fd0, `ui_buildAudioMenu` 0x5a10d0)
+
+- Not one window but four fixed frames, 390 high, each with the same row of tabs: sPrefs, sAudio, sControls, sVideo. The
+  tab used last opens first (0x5ff260, 0x5fd4f0); sOK and Esc save the registry and go back to the main menu. Always Run is
+  not among them. [settled; Play 2026-12-28]
+- Preferences, top to bottom: sDifficulty with its value in brackets, a slider 0 to 180 for -1 to 1 (shown x 100,
+  0x602300), sEasy and sHard under it; sMenu_Help_Delay (0 to 100, sFast, sSlow); sTransparency_Menu (sFull, sNone);
+  sAIDistance (sNear, sFar); then buttons saying sOn or sOff: sQuick_Save, sBestAttack, sSubtitles, sCursorOff. Defaults
+  (0x40dac0): difficulty 0, help delay 0, menu alpha 0.8, AI distance 1/6, quick save on, the crosshair on, the other two
+  off. [settled; Play 2026-12-28]
+- sQuick_Save writes a save named `[SaveNames]` `Autosave` before every sleep, rest until healed and wait, once
+  `CharGenState` is -1 (0x610490, 0x610640, 0x6107d0). [settled; Play 2026-12-28]
+- Audio: sMaster (0 to 250), sVoice, sEffects, sFootsteps, sMusic (0 to 100), sLow and sHigh, then s3dAudio. Kept as bytes
+  of 250; defaults 250, 250, 250, 163 (65 %), music 0.8 (0x4288a0). Voice, Effects and Footsteps are each x Master / 250
+  and not over each other; music has no Master. [settled; Play 2026-12-28]
+- What each scales: Voice every voice line (Hello, Idle, Hit, Attack, Flee and the rest go through 0x528f80) and a
+  script's Say; Footsteps the left and right foot sound generators (x 0.95 while sneaking, x the INI's `PC Footstep
+  Volume` for the player, 0x46f4e0) and a jump's end in water (0x5620d0); Effects every other sound, the moan, roar,
+  scream and land generators too. [settled; Play 2026-12-28]
+
+### 14.4 The Mark on the map (`ui_MenuMap_updateMarkLocation` 0x5eb8c0)
+
+- `Textures\menu_map_smark.tga` (a 4 x 4 square when the install has none), its corner 4 up and 4 left of the spot, in the
+  Mark effect's color; on the map window's local map and the HUD's box, when the marked cell is among those drawn. The
+  world map shows no mark. [settled; Play 2026-12-28]
+
+### 14.5 Quantities, Esc over a menu, a forced greeting
+
+- MenuQuantity (0x602d70, 0x603170): at least 300 wide; a centered heading (sPickUp; in a trade sQuanityMenuMessage01 for
+  the player's goods, 02 for the merchant's), the thing's name (sGold for gold) with the count beside it, a slider that
+  starts at the whole stack, sCancel and sOK. Enter and the space bar are sOK (0x6037c0, 0x603910). The count is a label,
+  not a box. [settled; Play 2026-12-28]
+- A click on a stack asks, in the pack (0x5cb530) and in a container (0x5b4bd0, 0x5b4d70) alike; Shift takes it all, Ctrl
+  one. [settled; Play 2026-12-28]
+- What is picked up from a container is put in the player's inventory (and counted as stolen) as it goes on the cursor
+  (0x5b4d70); a click on the world then drops it (0x58f810). So it is a take, then a drop. [settled; Play 2026-12-28]
+- Esc (`ui_handleEscapeKey` 0x597f20) shuts no menu of the game's. In Menu Mode it asks the top menu's unfocus handler
+  (property 0x8043). With none (inventory, stats, map, magic) or a yes, the main menu opens over it, and all the others are
+  hidden until it shuts (0x596610); a no makes Esc do nothing. The menu button asks the same before it leaves Menu Mode
+  (`ui_toggleInventory` 0x594c10). [settled; Play 2026-12-28]
+- Yes: a container (0x5b6fe0), so Esc opens the main menu over it and the menu button shuts it with Menu Mode. No: a
+  companion's things (0x5b6fe0), dialogue (0x5be660), barter (0x5a7640), and all with 0x58f790: message box, quantity,
+  rest, quick keys, book, scroll, alchemy, repair, persuasion, training. [settled; Play 2026-12-28]
+- `MACT::greeting` 0x529260 (ForceGreeting, case 0x509f09) has no test for a menu: it turns Menu Mode on and opens the
+  dialogue at once, over whatever is up. It does nothing for one dead, dying, below 0 fatigue or knocked down, and a
+  werewolf player needs the script's `AllowWerewolfForceGreeting`. [settled; Play 2026-12-28]
+
+### 14.6 The console (`ui_MenuConsole_onKeyEnter` 0x5b29b0; the commands 0x5028a0, opcodes 0x10d to 0x141)
+
+- Enter writes the line in its own color, then compiles and runs it as a script with the picked object
+  (`MenuConsole_current_ref`) as its reference and that object's script variables as its own. [settled; Play 2026-12-28]
+- A function that answers prints `Name >> value` with two decimals; whole for XBox, PCGet3rdPerson, GetMasserPhase,
+  GetSecundaPhase, GetAttacked, GetCommonDisease, GetBlightDisease, GetDetected and a few whose names were not matched
+  (0x507479, 0x5074cb, 0x50751e). The reference is not written. [settled; Play 2026-12-28, 0x505770]
+- Show prints `script->name = value`, a global `name = value`: shorts and longs whole, floats with four decimals.
+  ShowVars (SV) lists the picked object's shorts, longs, then floats; with no object, or one with no script, every global
+  and the running global scripts' variables. [settled; Play 2026-12-28, 0x10d, 0x10e]
+- CenterOnCell (0x45d2d0): an exterior is entered at its middle on the land, not below 0; a room at its first DoorMarker,
+  else at its first reference. Both face 0 (north). CenterOnExterior is the same for a square.
+  [settled; Play 2026-12-28, 0x5064e5, 0x5064f9]
+- ToggleGodMode: the player loses no health (0x557d0d) and no fatigue (0x5276d3), the readied weapon does not wear
+  (0x55840f), and a spell always succeeds even without the magicka for it (0x4aab7c, 0x514e59), which is still spent.
+  Nothing is filled up. [settled; Play 2026-12-28]
+- ToggleCollision turns collision off for everyone and zeroes their speeds (0x118). ToggleAI (0x113), ToggleSky (0x115),
+  ToggleWorld (TW, 0x116: objects, pick objects and land), ToggleWater (TWA, 0x129) and the rest say `Name -> On` or
+  `Off`. TCB is the collision boxes, TCS the combat stats. [settled; Play 2026-12-28]
+- ResetActors (0x13c, `ProcessManager::resetActor` 0x570f40): each actor in the simulation goes to the position its plugin
+  gives, its movement stopped; no turn, no healing, no raising, and no fight ended. [settled; Play 2026-12-28]
+- FixMe (0x131, 0x45d490): tries four sides at 128 units (ahead, right, behind, left, going on from the last
+  one used) with a ray at the eye's height, and needs ground nearer than fFallDamageDistanceMin; the facing is kept, and
+  with none free the player stays. [settled; Play 2026-12-28]
+- FillMap (0x13e) marks every named exterior on the world map as ShowMap does (0x4c8540); it uncovers no ground.
+  FillJournal (0x13d) adds every topic and journal entry. ToggleFogOfWar 0x13a. ToggleMenus (0x11e) also shuts an open
+  dialogue (0x5be5b0). [settled; Play 2026-12-28]
+- ShowGroup (0x133) and ShowTargets (0x134) list the ids of the picked actor's friends and of those it fights; OutputRefInfo
+  (0x13b) its id, file indexes, file, cell and 3D state. [settled; Play 2026-12-28]

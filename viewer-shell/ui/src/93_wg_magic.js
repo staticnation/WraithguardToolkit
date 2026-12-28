@@ -48,7 +48,7 @@ const WgMagic={
   /** The counters (cs-ghidra/archive/r45_magic.md 2: the actor record's +0x32c, +0x328, +0x330, +0x334, slow fall's entry, +0x34c, +0x31c,
    *  +0x2f4, +0x348, +0x340), by effect id. */
   COUNTER:{1:'swiftSwim', 2:'waterWalking', 9:'jump', 10:'levitate', 11:'slowFall', 39:'invisibility', 40:'chameleon',
-    42:'sanctuary', 45:'paralyze', 46:'silence'},
+    42:'sanctuary', 45:'paralyze', 46:'silence', 47:'blind'},
   NOMAG:new Set([2, 39, 45, 46]),   // the effect table's NoMagnitude bit (0x8): the counter takes 1
   /** The spell type each list removal takes (0x4556c0) and its chance: null = the rolled magnitude. */
   BY_TYPE:{57:[0, null], 69:[3, 100], 70:[2, 100], 100:[4, null]},
@@ -148,8 +148,8 @@ const WgMagic={
     }
     return Math.max(0, Math.min(1, Math.max(glare*day, this.sunBlocked()*day)));
   },
-  /** fMagicSunBlockedMult (GMST 1495): the load order's in Play (all its settings), else 0.5. GUESS: 0.5 is taken as the
-   *  value when nothing sets it; the exe's own default is not read (TODO.md: read GMST 1495's default in the table). */
+  /** fMagicSunBlockedMult (GMST 1495): the load order's in Play (all its settings), else the exe's own default, 0.5
+   *  (its settings table, 0x79bccc). */
   sunBlocked(){
     const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g.fmagicsunblockedmult : null;
     return v!=null && v!=='' && isFinite(v)? +v : 0.5;

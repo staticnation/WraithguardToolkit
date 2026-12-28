@@ -5,8 +5,7 @@
      without the scene being built again; so do things dropped, taken, summoned and placed by scripts;
    - a scripted thing whose script can disable it is held back until that script has run once, so it does not flash;
    - the dead lie, and are cleared or live again by the load order's own delays, as their cell comes in: a room each time
-     it is entered, an exterior cell when it comes into the game's cell cache (`WgCellCache`), not when the player walks
-     back into one still cached;
+     it is entered, an exterior cell each time it comes into the 3x3, still cached or not;
    - a reference a script sent to a cell not loaded goes from the picture at once (73_wg_scripts.js `cellNow`). */
 const WgPlaySpawn={
   points:new Map(),   // a list's reference key -> the key of what it gave, null for nothing
@@ -429,15 +428,14 @@ const WgPlaySpawn={
    *  it is enabled. */
   arrived(sc){
     const S=this.S(), keys=new Set(), fresh=[], C=typeof WgCellCache==='object'? WgCellCache : null;
-    // A walk into the next square (some cells stay) or a jump (none do: a door, a teleport, travel).
-    const walked=(sc.cells||[]).some(c=>this._in.has(this.cellKey(c)));
     if(C) C.enter(sc);
     for(const c of sc.cells||[]){
       const k=this.cellKey(c); keys.add(k);
-      // New to the scene: a room is torn down when left and made again when entered (0x489050), so its dead are looked at each
-      // time; an exterior cell walked into while still in the cell cache keeps its 3D, so they are not (TODO.md: 0x485880).
-      const seen=C && C.take(k);
-      if(!this._in.has(k) && (c.kind==='int' || !walked || !C || seen)) fresh.push(c);
+      // New to the scene, a room or an exterior square, its 3D still cached or not: its dead are looked at each time
+      // (`populateCellSceneNodes` 0x486100 begins with `scanClearRespawnCorpses`; only a square that stays in the 3x3 is
+      // passed over, 0x485880).
+      if(C) C.take(k);
+      if(!this._in.has(k)) fresh.push(c);
     }
     this._in=keys;
     for(const c of sc.cells||[]) S.seedDisabled(c);     // a scene built before the scripts ran

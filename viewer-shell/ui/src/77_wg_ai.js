@@ -1125,10 +1125,11 @@ const WgAI={
     path.push(to.slice());
     return path;
   },
+  PATH_FAILS:7,   // points in a row with no way to them that drop a wander's grid (0x533d00: a seventh, the count over 5 before it)
   /** Where a wanderer at `pos` goes next (`AIPackageWander` 0x533d00, cs-ghidra/archive/r58_open.md 10). `range` or more from
    *  `home`: back to it. Else any point of its cell's path grid, with no test of range or height (the walk itself stops
    *  at `range`: `strayed`); with no grid, 128 + rand % (range - 128) off home on x and on y, either way on each.
-   *  `noGrid`: six path failures in a row dropped the grid for this wander, which then goes as without one
+   *  `noGrid`: seven path failures in a row dropped the grid for this wander, which then goes as without one
    *  (cs-ghidra/ai_and_actors.md 3.1). */
   wanderPoint(home, range, pos, noGrid){
     const at=pos||home;

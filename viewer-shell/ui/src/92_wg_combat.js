@@ -115,12 +115,14 @@ const WgCombat={
   /** fatigueTerm (cs-ghidra/archive/r10.md): max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
   ft(A){ const mx=(A.max && +A.max[2])||0; const f=mx>0? (+A.fp||0)/mx : 1; return Math.max(0, this.g('fFatigueBase')-this.g('fFatigueMult')*(1-f)); },
   /** How far it reaches (cs-ghidra/archive/r38.md 1). A weapon's reach under 1 counts as 1 (0x5584c0); the Code Patch's fix 96 takes it as
-   *  it is (cs-ghidra/archive/r40_mcp_b.md). */
+   *  it is. Bare hands reach fHandToHandReach, but 1 while Play's player has a spell chosen (+0x378 at 0x5584f5; the same fix
+   *  drops that test; cs-ghidra/code_patch.md 5.2). */
   reach(A){
     const w=this.weapon(A), d=this.g('fCombatDistance');
-    if(!w) return this.g('fHandToHandReach')*d;
+    const patched=typeof WgCodePatch==='object' && WgCodePatch.on(96);
+    if(!w) return (!patched && A && A.key==='player' && (A.readyMagic || A.readySpell)? 1 : this.g('fHandToHandReach')||1)*d;
     const r=+w.reach||1;
-    return (typeof WgCodePatch==='object' && WgCodePatch.on(96)? r : Math.max(1, r))*d;
+    return (patched? r : Math.max(1, r))*d;
   },
   /** The weapon group it fights with, and its stance suffix (cs-ghidra/archive/r38.md 2): bare hands HandToHand (hh); a creature with no
    *  weapon its own Attack1-3. */
@@ -169,7 +171,15 @@ const WgCombat={
     // The Chameleon and Invisibility terms sit in the same block as the evasion: a target whose fatigue is under 0 has none
     // of the three (game_combatHitRoll 0x555290, cs-ghidra/archive/r48_combat_stats.md 2); a knocked down or paralyzed one keeps them.
     const m=this.g('fCombatInvisoMult'), hid=(+D.fp||0)<0? 0 : Math.min(100, this.resist(D, 11)*m)+Math.min(100, this.resist(D, 23)*m);
-    return Math.round(atk-this.resist(A, 21)-(ev+hid));
+    return Math.round(atk-this.blindTerm(A)-(ev+hid));
+  },
+  /** What Blind (slot 21) takes off the hit roll. Unpatched, the effect adds to the slot with its sign turned round on the
+   *  player (0x4615e8), so a blinded player hits better by it; what a script's Set / Mod put there counts as it is. The Code
+   *  Patch's fix 25 takes the turn out (cs-ghidra/code_patch.md 4). */
+  blindTerm(A){
+    const v=this.resist(A, 21);
+    if(!A || A.key!=='player' || (typeof WgCodePatch==='object' && WgCodePatch.on(25))) return v;
+    return 2*(+(A._ss && A._ss[21])||0)-v;
   },
   /** The block's chance (cs-ghidra/archive/r10.md): the defender's Block against the attacker's skill, clamped to iBlockMin / MaxChance. */
   blockChance(A, D, s, still){
@@ -207,6 +217,8 @@ const WgCombat={
   },
   /** Physical damage after the difficulty (`applyHealthDamage` 0x557cf0): only Play's player has one. */
   scaled(A, D, hp){ return typeof WgPlayFight==='object'? WgPlayFight.scaled(A, D, hp) : hp; },
+  /** The player's miss shows the target's health bar as a hit does (`game_combatHitRoll` 0x555290; 95_wg_play.js `noteFoe`). */
+  foeSeen(A, D){ if(A.key==='player' && typeof WgPlay==='object' && WgPlay.on && WgPlay.noteFoe) WgPlay.noteFoe(D); },
   /** What a swing costs in fatigue (paid at its hit frame, hit or miss). */
   swingCost(A){
     const cap=this.capacity(A), w=this.weapon(A);
@@ -490,12 +502,15 @@ const WgCombat={
     }
     if(!sw.lands){
       if(A.key==='player' && sw.inReach) this.noise(S, A, 'Miss');
+      if(sw.inReach) this.foeSeen(A, D);
       S.say(who, 'do', who+' misses '+on+' ('+sw.type+')'); return;
     }
     const x=this.damage(A, D, sw, sw.s);
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
-    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, Math.trunc(x.absorbed||0));
+    // Only a weapon wears the armor it hits: claws and fists take nothing off it (`applyPhysicalHit` 0x556a5f, the word it
+    // hands to `applyAR`; the Code Patch changes it). The slot is still rolled, for its sound and the player's skill.
+    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, this.weapon(A)? Math.trunc(x.absorbed||0) : 0);
     if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     // A fist's blow on the fatigue bar sounds one of two ways (`applyFatigueDamage` 0x5581b0); health lost, its own
     // (`applyHealthDamage` 0x557cf0).
@@ -970,7 +985,7 @@ const WgCombat={
 
   /* ---- wear (r39.md 4) ---- */
   wear(S, A, n){
-    const gr=A.fight && A.fight.gear; if(!gr || gr.cond==null) return;
+    const gr=A.fight && A.fight.gear; if(!gr || gr.cond==null || (S.god && A.key==='player')) return;   // god mode (0x55840f)
     gr.cond-=n;
     if(gr.cond<=0){
       S.say(A.id, 'do', A.id+'\'s '+gr.weapon+' breaks');
@@ -1176,7 +1191,7 @@ const WgCombat={
     if(A.key!=='player' && !(A.enemies||[]).some(e=>S.sameRef(e, D.t))){ S.say(who, 'do', who+'\'s arrow vanishes into '+D.id); return; }
     // The player's shot at one who has not seen it: no evasion, and the knocked down's multiplier (0x573860).
     const unaware=A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.unaware(S, D);
-    if(this.r100()>=this.hitChance(A, D, unaware)){ S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
+    if(this.r100()>=this.hitChance(A, D, unaware)){ this.foeSeen(A, D); S.say(who, 'do', who+'\'s arrow misses '+D.id); return; }
     this.shieldBurn(S, A, D);
     this.shotCast(S, A, D, a.ammo);
     let d=a.dmg;
@@ -1216,6 +1231,7 @@ const WgCombat={
    *  that of the effect whose 2 x skill - its cost is the least; a spell that always succeeds (flag 4) or a power: 100. */
   castChance(A, k){
     const S=typeof WgScripts==='object'? WgScripts : null, sp=S && S.spellDefs.get(k); if(!sp) return 0;
+    if(S.god && A.key==='player') return 100;   // the console's god mode (0x4aab7c)
     // Silenced (effect 46, the actor's +0x340 non-zero; cs-ghidra/archive/r39_spells.md 2.1): 0, before a power or a sure spell's 100.
     if(sp.kind===10) return 100;   // an enchantment's never fails (r60 1)
     if(typeof WgMagic==='object' && WgMagic.silenced(A)) return 0;
@@ -1239,10 +1255,11 @@ const WgCombat={
    *  SpellCast from the key set of its first effect's range. */
   castStart(S, A, fa, foe){
     const st=A._cb, k=st.spell, sp=S.spellDefs.get(k);
-    if(!sp || (+A.mp||0)<=0){ st.mode=null; return; }
+    const sure=S.god && A.key==='player';   // god mode: cast without the magicka for it, what there is still spent (0x514e59)
+    if(!sp || (!sure && (+A.mp||0)<=0)){ st.mode=null; return; }
     const range=['self', 'touch', 'target'][this.spellRange(k)]||'self';
-    if((+A.mp||0)<sp.cost){ S.say(A.id, 'do', A.id+' tries '+k+': not enough magicka'); st.mode=null; return; }
-    A.mp-=sp.cost;
+    if(!sure && (+A.mp||0)<sp.cost){ S.say(A.id, 'do', A.id+' tries '+k+': not enough magicka'); st.mode=null; return; }
+    A.mp=sure? Math.max(0, (+A.mp||0)-sp.cost) : A.mp-sp.cost;
     const cap=this.capacity(A); A.fp=Math.max(0, (+A.fp||0)-sp.cost*this.g('fFatigueSpellBase')*this.g('fFatigueSpellMult')*(cap>0? this.burden(A)/cap : 0));
     st.cast={k, t:0, range, T:this.castTimes(A, range), target:fa, foe};
   },
@@ -1369,7 +1386,7 @@ const WgCombat={
   /** The effect slots 93_wg_magic.js keeps as counters (cs-ghidra/archive/r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
    *  Chameleon (11), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
    *  Invisibility (23). The hit roll, `GetEffect`-style reads and a script's Get<Effect> take them through `resist`. */
-  SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 22:'paralyze', 23:'invisibility'},
+  SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 21:'blind', 22:'paralyze', 23:'invisibility'},
   /** A counter's running part of its slot (cs-ghidra/archive/r48_combat_stats.md 2): the sum 93_wg_magic.js keeps less what the actor's worn
    *  constant enchantments put on it (`enchApply`), which the slot's enchantment share (`resistEn`) already holds. */
   counterIn(D, slot){
@@ -1650,8 +1667,9 @@ const WgCombat={
   },
   /** Each frame, each effect in force: rolled again and applied x the frame's seconds, the last frame cut to what is left. */
   dotsFrame(S, A, dt){
-    // The player's own Sun Damage (a vampire's ability: 95_wg_play_fight.js `constants` sums it), each second by the sun now.
-    const own=A.fight && +A.fight.sunDamage;
+    // The player's own Sun Damage (a vampire's ability: 95_wg_play_fight.js `constants` sums it), each second by the sun now, its
+    // magnitude rolled again each frame (0x518460: it has no AppliedOnce flag).
+    const own=A.fight && (A.fight.sunRolls && A.fight.sunRolls.length? A.fight.sunRolls.reduce((n, r)=>n+this.roll(r[0], r[1]), 0) : +A.fight.sunDamage);
     if(own>0 && dt>0 && !A.dead){ const v=own*this.sunNow()*dt; if(v>=0.001) this.statChange(S, null, A, 'hp', -v); }
     if(!A.dots || !A.dots.length) return;
     for(const x of A.dots.slice()){

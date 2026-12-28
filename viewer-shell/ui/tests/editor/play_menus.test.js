@@ -229,14 +229,22 @@ module.exports = async (t) => {
   let asked = M.letGo('cont', false);
   await new Promise(r => setTimeout(r, 0));
   const q = pane('MenuQuantity');
-  t.ok(q && pane('MenuQuantity_Count').value === '5' && pane('MenuQuantity_Scrollbar').max === '5', 'a stack of five asks how many, starting at all five');
-  pane('MenuQuantity_Count').value = '2'; pane('MenuQuantity_Count').dispatchEvent(new w.Event('input'));
-  t.ok(pane('MenuQuantity_Scrollbar').value === '2', 'the number moves the slider');
-  pane('MenuQuantity_buttonOk').click();
+  t.ok(q && pane('MenuQuantity_amount').textContent === '5' && pane('MenuQuantity_scrollbar').max === '5' && pane('MenuQuantity_scrollbar').value === '5', 'a stack of five asks how many, starting at all five');
+  pane('MenuQuantity_scrollbar').value = '2'; pane('MenuQuantity_scrollbar').dispatchEvent(new w.Event('input'));
+  t.ok(pane('MenuQuantity_amount').textContent === '2', 'the slider moves the number');
+  pane('MenuQuantity_scrollbar').dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
   t.ok(await asked === true && A.items.get('potion') === 3 && chest.items.get('potion') === 2 && !pane('MenuQuantity'), 'two put in the chest: ' + J([A.items.get('potion'), chest.items.get('potion')]));
   M.pickUp(row('potion'), 'pack', null); asked = M.letGo('world', false); await new Promise(r => setTimeout(r, 0));
-  pane('MenuQuantity_buttonCancel').click();
+  pane('MenuQuantity_buttoncancel').click();
   t.ok(await asked === false && A.items.get('potion') === 3, 'Cancel: nothing dropped');
+  // A click on a container's stack asks as well; Ctrl moves one, Shift all (0x5b4bd0).
+  const pile = take => d.querySelector('[data-el="MenuContents_Thing"][data-id="potion"][data-take="' + take + '"]');
+  const press = (el, more) => el.dispatchEvent(new w.MouseEvent('click', Object.assign({ bubbles: true }, more || {})));
+  M._dragEnd = -Infinity;
+  press(pile(0)); t.ok(pane('MenuQuantity') && A.items.get('potion') === 3, 'a click on a stack asks how many'); pane('MenuQuantity_buttoncancel').click();
+  press(pile(0), { ctrlKey: true }); t.ok(!pane('MenuQuantity') && A.items.get('potion') === 2 && chest.items.get('potion') === 3, 'Ctrl moves one');
+  press(pile(1), { shiftKey: true }); t.ok(!pane('MenuQuantity') && A.items.get('potion') === 5 && !chest.items.has('potion'), 'Shift moves the whole stack');
+  A.items.set('potion', 3);
   const placed = w.WgScripts.placed.length;
   M.pickUp(row('potion'), 'pack', null);
   t.ok(await M.letGo('world', true) === true && !A.items.has('potion') && w.WgScripts.placed.length === placed + 3 && !pane('MenuQuantity'), 'Shift held: all three dropped in the world, no count asked');

@@ -54,6 +54,7 @@ module.exports = async (t) => {
   ctx.App._scene = { cells: [{ kind: 'int', name: 'Census Office', refs: [] }], origin: [0, 0] };
   S.runOne(g, null);
   t.ok(S._idOff.get('chargen boat') === true, 'the Disable is kept by id: ' + J([...S._idOff]));
+  t.ok(S.fn({ name: 'getdisabled', ref: 'chargen boat', args: [] }, { self: null, run: g }) === 1, 'GetDisabled answers for it');
   const boat = { id: 'chargen boat', key: 'k_boat', pos: [0, 0, 0], rot: [0, 0, 0] };
   ctx.App._scene = { cells: [{ kind: 'ext', gx: -2, gy: -9, refs: [boat] }], origin: [0, 0] };
   S.bindScene();

@@ -268,8 +268,13 @@ Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r33](archive/r33.md), [r
   across the data handler's cell list (+0xb264, `dh_cell_List`); for NPC_, CREA and CONT a fallback tries the cloned
   form "<id>00000000". The pointer is written into the compiled code. No ref found: "Unable to find referenced object"
   and the script is killed. [settled; r10 §5, r12 row 21]
-- The resolution happens at BIND time (0x500510 with its second argument non-zero, called from `FUN_004fdb00`); later
-  runs use the cached pointer. [open (M); r12 row 21 (bind timing inferred from the xref and the patch-in-place code)]
+- The resolution happens at BIND time (0x500510 with its second argument non-zero, called from `ScriptRecord::resolveParams`
+  0x4fdb00) and the pointer is kept. `resolveScriptInternalIDs` 0x40fc40 does it for every script at once, at a new game
+  and at a load. The cells are walked in the order of the cell list, loaded or not; in each, an actor's id in the actor
+  list, any other in the persistent list and then the temporary one; the first reference not deleted wins
+  (`findFirstInstanceOfObjectId` 0x4b8f50). So `ref->Enable` / `Disable` acts at once on that one reference, its cell
+  loaded or not. [settled; Play 2026-12-28] A temporary reference is there only once its cell is loaded, so one found this
+  way is a persistent one. [open (M); Play 2026-12-28]
 - The prefix applies to the next statement only: the statement loop restores the executing ref after it. `ref->`
   rebinds the executing ref before the function call. [settled; r10 §5, r12 row 21, r43_script §2]
 - No executing ref (a start or global script) and no `ref->`: functions that need a ref return 0 and do nothing (the
@@ -528,7 +533,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - **DontSaveObject** (op 0x115F, case 0x50cdaf): sets the run's "no save" byte 0x7cebdd (zeroed at each `ExecuteScriptStatements`
   entry); later Enable, Disable, Lock, LoopGroup and ChangeWeather calls in the same run skip the "modified" mark, so
   their change is not saved. [settled; r22 §3, r43_script §2.2, §3]
-- **Lock** (op 0x1136, case 0x50c54f): ref; sets the lock level (int) on the ref's lock attachment (creating it), sets the locked bit, clears the
+- **Lock** (op 0x1136, case 0x50c54f): ref; sets the lock level (int) on the ref's lock attachment (creating it), sets the locked bit whatever the level (`Lock 0`: locked at level 0 [settled; Play 2026-12-28]), clears the
   open / trap event bits (0x100, 0x200, 0x400, 0x800), rebuilds the node, marks modified unless DontSaveObject.
   **Unlock** (op 0x1137, case 0x50c61a): ref with a lock attachment; clears the locked bit (the level stays); ends in the shared tail that marks the
   ref modified. **GetLocked** (op 0x1161, case 0x50cdbb): ref with a lock attachment: 1 when the locked bit is set. [settled; r43_script §3]
@@ -680,7 +685,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   choice re-runs (base vfunc +0x110, 0x4e8b50), so it may put the item on. [corrected; r43_script §2.4 over r12 row 33
   ("for the player a message shows")]
 - **RemoveItem** (op 0x10D5, case 0x508d06): needs a ref. Finds the stack (0x496dd0), then calls remove-one (0x4965d0) `count` times: count <= 0
-  removes nothing, removing more than carried just stops. NPC and creature: equipment refresh (0x4e8b50, animation
+  removes nothing, removing more than carried just stops. Each remove-one first takes a worn one off (`unequipItem` 0x496710,
+  no sound), then takes one off the stack, so RemoveItem 1 of three with one worn leaves two unworn; the actor does not
+  dress again. [settled; Play 2026-12-28] NPC and creature: equipment refresh (0x4e8b50, animation
   update). Player: UI refresh and, with the Dialogue window open, a message (settings 0x23b / 0x23c). [settled; r22 §2,
   r43_script §2.4]
 - **Drop** (op 0x110D, case 0x50b353): actor only. Calls 0x52c460(actor, item, 0, count, 1): the actor drops that many of the item into the world

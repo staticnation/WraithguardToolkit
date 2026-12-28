@@ -87,6 +87,10 @@ module.exports = async (t) => {
   K._hourSeen = 12;
   C.dotsFrame(S, P, 0.5);
   t.ok(near(50 - P.hp, 1), "the player's own Sun Damage 2 at noon for half a second: 1: " + (50 - P.hp));
+  // One from least to most is rolled again each frame.
+  P.hp = 50; P.fight.sunRolls = [[2, 6]]; const roll = C.roll; let n = 0; C.roll = (lo, hi) => (n++ ? hi : lo);
+  C.dotsFrame(S, P, 0.5); C.dotsFrame(S, P, 0.5); C.roll = roll;
+  t.ok(near(50 - P.hp, 4), 'its magnitude rolled each frame: ' + (50 - P.hp));
   K._hourSeen = 2; const pb = P.hp;
   C.dotsFrame(S, P, 1);
   t.ok(P.hp === pb, 'and none at night');

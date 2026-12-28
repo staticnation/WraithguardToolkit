@@ -398,20 +398,26 @@ const WgPlaySvc={
    *  seen by whoever is within the alarm's reach, and the barter closes. */
   offeredStolen(P){
     const F=typeof WgPlayFight==='object'? WgPlayFight : null, T=WgTalk, w=T.who; if(!F || !F.stolenFrom || !w || this.isCreature()) return false;
-    const marks=['n:'+String(w.id||'').toLowerCase()]; const fac=(w.speaker && w.speaker.faction)||(this.data && this.data.speaker && this.data.speaker.faction); if(fac) marks.push('f:'+String(fac).toLowerCase());
-    for(const [key, n] of this.deal.sell){
-      const [id, at]=this.part(key), mark=F.stolenFrom(P, id, marks); if(!mark) continue;
-      const m=this.merchant(), r=F.itemRec(id), S=WgScripts, got=WgCopies.take(P, id, n, at);
-      WgCopies.give(m, id, got.n, got.ds); P._gearSig=null;
-      P._offered={mark, id:w.id, key:w.key};
+    for(const [key, n] of this.deal.sell) if(this.keepStolen(P, key, n)){
       this.deal={buy:new Map(), sell:new Map()}; this.offer=null;
-      if(F.everyone) F.everyone(S);
-      if(S.commitCrime) S.commitCrime('Theft', {value:+(r && r.v)||0, victim:w.t||null, known:true});
-      F.say(T.fmt(this.word('sNotifyMessage49', 'The %s was stolen from this merchant'), (r && r.n)||id));
       this.hide(); if(T.open) T.draw();
       return true;
     }
     return false;
+  },
+  /** `n` of `key` if it was stolen from this speaker or its faction: the speaker keeps it, the theft is reported, and so says
+   *  sNotifyMessage49 (barter, and an enchanter's service 0x5c6ca0). True when it was kept. */
+  keepStolen(P, key, n){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, T=WgTalk, w=T.who; if(!F || !F.stolenFrom || !w || this.isCreature()) return false;
+    const marks=['n:'+String(w.id||'').toLowerCase()]; const fac=(w.speaker && w.speaker.faction)||(this.data && this.data.speaker && this.data.speaker.faction); if(fac) marks.push('f:'+String(fac).toLowerCase());
+    const [id, at]=this.part(key), mark=F.stolenFrom(P, id, marks); if(!mark) return false;
+    const m=this.merchant(), r=F.itemRec(id), S=WgScripts, got=WgCopies.take(P, id, n, at);
+    WgCopies.give(m, id, got.n, got.ds); P._gearSig=null;
+    P._offered={mark, id:w.id, key:w.key};
+    if(F.everyone) F.everyone(S);
+    if(S.commitCrime) S.commitCrime('Theft', {value:+(r && r.v)||0, victim:w.t||null, known:true});
+    F.say(T.fmt(this.word('sNotifyMessage49', 'The %s was stolen from this merchant'), (r && r.n)||id));
+    return true;
   },
   /** The Offer button: `offer` is the net gold (positive: to the player). The gold checks, then the game's haggle. */
   makeOffer(offer){
@@ -477,7 +483,7 @@ const WgPlaySvc={
     const at=(side==='sell')!==!!table? 'mine' : 'theirs', to=this.paneOf(under);
     if(!to || to===at) return false;
     const M=typeof WgMenus==='object'? WgMenus : null;
-    const k=n>1 && !all && M && M.askCount? await M.askCount(Object.assign({}, it, {count:n}), table? this.word('sTake', 'Take') : this.word('sOffer', 'Offer')) : n;
+    const k=n>1 && !all && M && M.askCount? await M.askCount(Object.assign({}, it, {count:n}), side==='sell'? this.word('sQuanityMenuMessage01', 'How many to sell') : this.word('sQuanityMenuMessage02', 'How many to buy')) : n;
     if(!(k>0)) return false;
     return this.pick(side, key, (table? -1 : 1)*k);
   },
@@ -544,7 +550,11 @@ const WgPlaySvc={
   },
   /** The player's skill `i` or attribute without what is fortified or drained on it (95_wg_play_fight.js `modOf`). */
   baseOf(P, kind, i, value){ const F=typeof WgPlayFight==='object'? WgPlayFight : null; return (+value||0)-(F && F.modOf && P? F.modOf(P, kind, i) : 0); },
-  trainingPrice(i){ const P=WgTalk.player(); return this.price(Math.trunc(this.gm('iTrainingMod')*this.baseOf(P, 'skill', i, WgTalk.pcSkills(P)[i])), true); },
+  /** The player's skill `i` as training reads it: as it stands, what is fortified or drained on it counted (0x617b20,
+   *  0x618213); the Code Patch's fix 33 takes that off (cs-ghidra/code_patch.md 7). */
+  trainValue(P, i){ const v=+WgTalk.pcSkills(P)[i]||0; return this.trainBase()? this.baseOf(P, 'skill', i, v) : v; },
+  trainBase(){ return typeof WgCodePatch==='object' && WgCodePatch.on(33); },
+  trainingPrice(i){ return this.price(Math.trunc(this.gm('iTrainingMod')*this.trainValue(WgTalk.player(), i)), true); },
   /** One point of skill `i`, or the game's refusal. The level counters take the class settings swapped (the minor skill
    *  the Major ones), no specialization count, and the skill's experience stays. */
   train(i){
@@ -553,10 +563,11 @@ const WgPlaySvc={
     const refuse=(id, text)=>{ this.note=this.word(id, text); this.draw(); return false; };
     // The governing attribute: the dialogue's skill table, else the menus' records (no Strength for a table not sent).
     const F=typeof WgPlayFight==='object'? WgPlayFight : null, alt=F && F.skillType? F.skillType(P, i).attr : -1;
-    const base=this.baseOf(P, 'skill', i, sk[i]), a=rec.attribute!=null? rec.attribute|0 : alt>=0? alt : 0;
-    if(base>trainer) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
+    const has=this.trainValue(P, i), a=rec.attribute!=null? rec.attribute|0 : alt>=0? alt : 0;
+    if(has>trainer || (has===trainer && this.trainBase())) return refuse('sServiceTrainingWords', 'I cannot train you: you know more of this than I do.');
     if(this.gold()<price) return false;
-    if(!(base<this.baseOf(P, 'attr', a, this.pc().attr[a]))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
+    // The attribute's test is by both as they stand, patched too (0x618314).
+    if(!((+sk[i]||0)<(+this.pc().attr[a]||0))) return refuse('sNotifyMessage17', 'You cannot train a skill above its governing attribute.');
     const m=this.merchant();
     // The point itself, Play's or (with OpenMW's skill scripts on) the Lua's, whose own message says it. TODO(guess): the
     // default level up handler's message and sound (TODO.md, Play's Lua guesses).
@@ -819,14 +830,12 @@ const WgPlaySvc={
   },
   /** One attempt with the tool (`game_attemptRepair` 0x60ecd0): Armorer and a tenth of Strength and Luck, divided by the
    *  fatigue term as the game does, against 0..99; the roll itself sets how much comes back. A use either way. It ends
-   *  the player's Invisibility (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4: repair or recharge, taken to
-   *  be the player's own click, `OnClickRepairOrRecharge` 0x60e260; an NPC's repair for gold, `repairBy`, does not). */
+   *  the player's Invisibility (cancelInvis 0x52d200, called at 0x60e295 in the player's own repair or recharge click; an NPC's
+   *  repair for gold, `repairBy`, does not). */
   useTool(id){
     const P=WgTalk.player(), tool=this.toolId, x=this.info(tool);
     if(!x || !P || !(P.items.get(tool)>0) || !this.damaged().includes(id)) return false;
     const S=typeof WgScripts==='object'? WgScripts : null;
-    // Play's guess (TODO.md "Guesses to confirm or correct in Ghidra (Play's items and pickpocketing)"): which repair ends
-    // Invisibility is not read; the player's own tool (0x60e260) is taken, not an NPC's service (`ui_onRepairService` 0x6155c0).
     if(S && typeof WgMagic==='object' && WgMagic.cancelInvis) WgMagic.cancelInvis(S, P, 'it repairs');
     const a=this.pc().attr, chance=((WgTalk.pcSkills(P)[1]||0)+0.1*(a[0]||0)+0.1*(a[7]||0))/this.pc().fp;
     const roll=Math.floor(this.rand()*100), ok=roll<chance;

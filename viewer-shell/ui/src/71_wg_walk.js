@@ -517,7 +517,13 @@ const WgWalk={
       this._sounds.set(id, d);
     }
     if(!d) return;
-    WgSound.oneShot(Object.assign({}, d, {gain:d.gain*gain*Math.max(0, this.st.footVol)/100}));
+    const P=typeof WgPlay==='object' && WgPlay.on? WgPlay : null;
+    WgSound.oneShot(Object.assign({}, d, {own:!!P, gain:d.gain*gain*this.footLevel()*(P && P._pcFoot!=null? P._pcFoot : 1)}));
+  },
+  /** How loud footsteps are, 0 to 1: this panel's own in the Preview, Options' Footsteps in Play (95_wg_play_options.js). */
+  footLevel(){
+    const O=typeof WgPlayOptions==='object' && typeof WgPlay==='object' && WgPlay.on? WgPlayOptions : null;
+    return Math.max(0, +(O && O.ownVolume? O.ownVolume('footsteps') : this.st.footVol)||0)/100;
   },
 
   /* ---- the panel --------------------------------------------------------------------- */
