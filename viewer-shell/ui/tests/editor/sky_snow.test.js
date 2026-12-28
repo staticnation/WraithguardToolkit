@@ -31,7 +31,7 @@ module.exports = async (t) => {
   Sky.data = { ini: { timing: {}, weathers: { Snow: {} } }, records: { weathers: {} } };
   const d = Sky.snowParams();
   t.ok(near(d.gravityScale, 0.25) && d.highKill === 700 && d.lowKill === 700 && d.gravity === 300, 'the code defaults for the fall and kills');
-  t.ok(d.max === 750 && near(d.threshold, 0.5) && d.diameter === 800 && d.entrance === 6, 'the guessed defaults (the retail ini\'s) for the rest');
+  t.ok(d.max === 200 && near(d.threshold, 0.6) && d.diameter === 300 && d.hMin === 150 && d.hMax === 200 && d.entrance === 5 && d.ripplesPerFlake === 3, 'and for the rest (0x44f710, 0x439f60)');
   t.ok(d.ripples === false && d.rippleRadius === 1000, 'Snow Ripples off, radius 1000 (r43_sky 4)');
   Sky.weather = 'Snow'; Sky.next = null; Sky.blend = 0;
   t.ok(near(Sky.snowNow().fall, 75), '-75 a second at the defaults (r52_sky 8)');

@@ -289,7 +289,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r50_play_research §3.2 | What sets the birthsign OK's flag that moves the player to Seyda Neen (-10198.9, -71534.2, 232) | L | | |
 | r50_play_research §3.2; r52_misc §12 | Class pick list filter (playable flag; the decompiler mistypes the field) and the heads / hairs filter, both from OpenMW | M | 95_wg_play.js chargen (P2) | M |
 | r52_misc §12; r45_magic (effect 84) | Fortify Maximum Magicka adds 0.1 per point to the magicka multiplier (+0x2e4) | M | 95_wg_play.js chargen magicka | M |
-| r50_play_research §3.4, "Unread" | Retail Morrowind.ini `[Question 1]` to `[Question 10]` values | unread | Play reads the user's ini | |
 | r50_play_research §3.5 | The create-class menu's contents and edit buttons (`ui_buildCreateClassMenu` 0x5b8d40) | M | 95_wg_play.js chargen (P2) | |
 | r50_play_research §4; r52_sky §2 | A new game re-reading every plugin global through `resetAlteredData` (so the plugins' GLOB values win) | M | | |
 | r50_play_research §4 | Nothing beyond the `player` record's shirt, pants and shoes is added at the start; the release fee is a dialogue result | M | | |
@@ -375,7 +374,6 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r23 §3 | Unit of dt in the weather transition step (world +0x2c): seconds assumed | M | 25_sky.js (no crossfade yet) | L |
 | r43_sky §2; r52_sky §4 | Per-weather colour blenders 0x443350..0x443df0 vs `lerpSun*`/`lerpFog*` 0x442bd0..0x443ed0: exact roles and names not re-read | M |  | L |
 | r27 §3; r23 §2 | Is the "SunGlare" quad (+-200, tx_sun_flash_grey_05) attached and drawn at all? r27 found no attach call; r23 put it under the sunVisNode with the disc's colour and alpha | M | 25_sky.js glare | L |
-| r27 Status | Vanilla Morrowind.ini value of Sun Glare Fader Angle Max (code default 15; ini may say 30) | open | 25_sky.js glare (`sunGlareFaderAngleMax`) | L |
 | r43_sky §3 | Glare fader fade rate (about 4 per second) after the occlusion test | M | 25_sky.js glare | L |
 | r43_sky §3 | Star vertex alpha 0x43d5f0: halo vertices (grey 245) alpha 0 | M |  | L |
 | r43_sky §3 | Star dome rotation multiplier chain (hour/24 x pi/2 + fmod(daysPassed, 4) x 0.25 x 2pi), read from disassembly only | M-H | 25_sky.js | L |
@@ -392,7 +390,7 @@ answered yes by r65 §7 with r44_cells §2 (see records_and_files.md).
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
 | r58_open §29 | Cell ring bit 0x80 = north-east (by the pattern) | M |  | L |
-| Play 2026-12-25 (TODO.md) | Snow: the code defaults of 0x4502a0's fields +0x318..+0x32c (Diameter, Height Min and Max, Entrance Speed, Max Snowflakes, Threshold, Ripples Per Flake), the spawn chance a frame, where a flake starts (0x452300), a flake past Low Kill (0x4525d0), the flake's draw | unread | `25_sky.js` `SNOW_DEFAULTS`, `44_wg_precip.js` | |
+| Play 2026-12-25 (TODO.md) | Snow: the spawn chance a frame, where a flake starts (0x452300), a flake past Low Kill (0x4525d0), the flake's draw | unread | `25_sky.js` `SNOW_DEFAULTS`, `44_wg_precip.js` | |
 | Play 2026-12-25 (TODO.md) | Snow Ripples: the ring sprite a flake makes in the water (0x4525d0's water test): its texture, size, life, and how Per Flake, Scale and Speed act | unread | `44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit` | L |
 
 ## Menus, HUD, load screens and videos ([ui_menus_and_video.md](ui_menus_and_video.md))

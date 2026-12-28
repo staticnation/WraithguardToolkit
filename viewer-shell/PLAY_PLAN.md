@@ -195,7 +195,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).
-  - (Pinned windows: in 2026-12-26, a pin on each of the four; the ini's docked flag not read.)
+  - (Pinned windows: in 2026-12-26, a pin on each of the four; at first those Morrowind.ini has undocked, [MenuStates] docked 0.)
   - (The main menu, the save and load lists, QuickSave and QuickLoad: read 2026-12-28, ui_menus_and_video.md 14.) The console's commands were
     read the same day (14.6); filljournal, the view switches and the stats are not run yet.
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).

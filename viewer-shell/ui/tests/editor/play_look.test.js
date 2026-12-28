@@ -42,6 +42,13 @@ module.exports = async (t) => {
   const S = M.parseStates('[MenuStates]\nMenuStat=1.7   0.5 0.4 0.5 1.0   0.25 0.5 0.0 0.5  0 1 0\nMenuMap=1.7 0.5 0.4 0.5 1.0 0.25 0.5 0.0 0.5 1 1 1\nMenuMagic=1.6 1 1 1 1 1 1 1 1 0 0 0\nLastMenuUpWas=-1');
   const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
   t.ok(near(S.menustat.place, [0, 0.25, 0.25, 0.5]) && near(S.menumap.place, [0.25, 0.6, 0.5, 0.4]) && S.menumap.hidden && !S.menumagic, 'the game\'s saved places: ' + JSON.stringify(S));
+  t.ok(S.menustat.docked && S.menumap.docked, 'docked 1: shown with Menu Mode only');
+  const U = M.parseStates('[MenuStates]\nMenuMap=1.7 0.5 0.4 0.5 1.0 0.25 0.5 0.0 0.5 0 0 1');
+  t.ok(!U.menumap.docked && !U.menumap.hidden, 'docked 0: pinned, and never hidden (0x5972c0)');
+  { const was = M._pins; M._pins = null; M._states = U; const kept = w.localStorage.getItem('wgPlayPinned'); w.localStorage.removeItem('wgPlayPinned');
+    t.ok([...M.pinned()].join() === 'map', 'the ini\'s undocked window is pinned');
+    M.pin('map', false); t.ok(!M.pinned().size, 'let go in Play: Play\'s own list from then on');
+    w.localStorage.removeItem('wgPlayPinned'); if (kept) w.localStorage.setItem('wgPlayPinned', kept); M._pins = was; }
   M._states = S;
   t.ok(near(M.firstAt('stats', [0, 0, 1, 1]), [0, 0.25, 0.25, 0.5]) && near(M.firstAt('inventory', [0, 0, 1, 1]), [0, 0, 1, 1]), 'used first, ours for the rest');
   // Places that lie over each other (the game's own first ones) are not taken for Menu Mode's windows; the talk's still is.

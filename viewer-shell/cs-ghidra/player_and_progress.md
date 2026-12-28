@@ -674,6 +674,8 @@ L = level - 1 (0 at creation). Attribute order: Str, Int, Wil, Agi, Spd, End, Pe
 - The data is in `.\Morrowind.ini`, not GMSTs: sections `[Question 1]` to `[Question 10]` (format `%s %d`), keys
   `Question`, `AnswerOne`, `AnswerTwo`, `AnswerThree`, `Sound`; `ui_showQuestionAnswerMenu` 0x6049c0 reads them with
   `GetPrivateProfileString`; `Sound` plays on the player at voice volume x master volume. [settled; r50_play_research §3.4]
+  A retail ini has all ten; Play's order of the answers and its class table are those of `ui_showQuestionAnswerMenu` 0x6049c0
+  and 0x605390. [settled; Play 2026-12-28]
 - The retail values of those sections were not read. [open (unread); r50_play_research §3.4, r50_play_research "Unread"]
 - Flow: `ui_openGenerateClassQAMenu` 0x605220 shows question 1; each question shows its three answers in one of six orders
   (random number modulo 6); the category is fixed by the key, not the position: AnswerOne = combat, AnswerTwo = magic,

@@ -56,6 +56,14 @@ Sources: [r5](archive/r5.md), [r39_backlog](archive/r39_backlog.md), [r23](archi
   Fader Max 0.8, Sun Glare Fader Angle Max 15.0, Sun Glare Fader Color "255,255,255". Pre/post window defaults: ambient
   pre-sunrise 0, post-sunrise 2, pre-sunset 2, post-sunset 0; fog the same; sky and sun all 0. [settled; r20 §4, r43_sky §2,
   r27 Status]
+- [Weather Snow] code defaults (`WeatherSnow::ctor` 0x44f710): Snow Diameter 300 (stored halved), Height Min 150, Height Max
+  200, Threshold .6, Entrance Speed 5, Max Snowflakes 200. In [Weather] (0x439f60): Snow Ripples 0, Ripple Radius 1000,
+  Ripples Per Flake 3, Ripple Scale and Speed 1.0, Gravity Scale 0.25, High Kill and Low Kill 700. [settled; Play 2026-12-28]
+- [Water] code defaults: the four Underwater fogs and the indoor one 5, UnderwaterColor "100,175,250", UnderwaterColorWeight
+  0.5 (0x439f60); NearWaterRadius 750, NearWaterPoints 8, NearWaterUnderwaterVolume 0.5, NearWaterUnderwaterFreq 0.75,
+  NearWaterIndoorTolerance 256, NearWaterOutdoorTolerance 512, NearWaterIndoorID and OutdoorID the names of the two loops
+  (`WaterController::readINIData` 0x51bb30). [settled; Play 2026-12-28] The Preview's reader puts the retail ini's values
+  where such a line, or one of the pre/post windows above, is missing (TODO.md).
 - The per-frame driver is `UpdateSkyAndWeatherPerFrame` (MWSE `WorldController::updateEnvironmentLightingWeather`)
   0x4100d0. Its exterior path, in order: blend the sky colours, sky colour, light directions (0x43ede0), ambient, sun, sun
   position, glare occlusion (0x440250), moons (0x440920), stars, sky node positions (the sky is camera-centred), then the
@@ -207,7 +215,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   the fader colour. [settled; r20 §3, r27 §3, r43_sky §3]
 - The angle (FUN_00452f30) is the full 3D angle between the camera's view direction (up and down included) and the line
   from the camera to the sun, not the heading alone. [corrected; r58_open §23 over r27 §3 ("camera's heading")]
-- Whether the vanilla Morrowind.ini sets Sun Glare Fader Angle Max to 15 or 30 was not checked. [open; r27 Status]
+- A retail Morrowind.ini sets Sun Glare Fader Angle Max to 30. [settled; Play 2026-12-28]
 - Occlusion (0x440250): the land counts (a ray of 8,000 units from the player toward the sun, outdoors), then the player's
   own body and the placed objects, each tested only on every second or third call; skipped underwater. [corrected;
   r58_open §20, r43_sky §3 over r27 §3 (no occlusion test found)]

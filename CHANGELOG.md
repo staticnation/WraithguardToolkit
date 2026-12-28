@@ -102,6 +102,10 @@
 
 ### Fixed
 
+- **Play: windows you have undocked in Morrowind stay pinned** (`95_wg_play_menus.js` `pinned`). A window that Morrowind.ini
+  has undocked ([MenuStates]) now stays up in Play from the start, until you pin or let go of one here. Test: `play_look`.
+- **Preview: snow without its lines in Morrowind.ini** (`25_sky.js` `SNOW_DEFAULTS`). A setup whose ini has no snow numbers now
+  gets the game's own instead of a guess: a smaller square, fewer flakes. Test: `sky_snow`.
 - **Play: pickpocketing by the game's own rules** (`95_wg_play_items.js`; read in Morrowind.exe). You can rob someone knocked
   out without sneaking: no roll, but a theft if seen. The roll is on the whole stack, even for one piece of it. Take All is
   there and does not stop when you are caught. Nothing can be put into a pocket. Being caught shuts the window, which rolls

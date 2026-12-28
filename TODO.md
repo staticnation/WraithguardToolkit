@@ -52,15 +52,16 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - The view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1).
 - Guess (joystick, `95_wg_play.js` `JOY_STD`): a DirectInput joystick button N is taken as the standard pad's (0-5 as they
   are, 6 and 7 as Back and Start, 8 and 9 the sticks' clicks). Compare with a real pad in the game. The INI's `Use
-  Joystick`, `Joystick X Turns` and look axes are not read: any pad drives Play, the right stick looks.
+  Joystick` (0 without a line, 0x4061d0), `Joystick X Turns` (1), `Joystick Look Up/Down` (axis 6) and `Joystick Look
+  Left/Right` (axis 3, all 0x565b80) are not read: any pad drives Play, the right stick looks.
 
 **HUD, menus and videos**
 - Bare hands on the HUD's weapon slot show `icons\k\stealth_handtohand.dds` (the skill's icon, OpenMW's choice;
   `95_wg_play.js` `HAND_ICON`), a guess: read the slot's bare-hands path in the HUD builder (0x5f4cde). An enchanted item on a HUD slot stands on the inventory's magic glow
   (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
   an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
-- The maps (`95_wg_play_map.js`): what a save has explored. Pinned windows (`95_wg_play_menus.js` `pin`, 2026-12-26) are
-  Play's own list: Morrowind.ini's [MenuStates] `docked` 0 is not read to pin them, and a map pinned outside Menu Mode
+- The maps (`95_wg_play_map.js`): what a save has explored. Pinned windows (`95_wg_play_menus.js` `pin`, 2026-12-26) start
+  as Morrowind.ini's [MenuStates] has them (`docked` 0) and are Play's own list once one is changed; a map pinned outside Menu Mode
   is drawn again once a second, not live. The Mark on the world map (`worldMarkAt`)
   stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
   keep each room's way out with the mark to show it from anywhere.
@@ -342,11 +343,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Rain and storms (r52_sky 3-6): the rain's tilt is taken as downwind (the note's sign depends on the matrix convention). Blight's disease roll
   lands on the player, whom the Preview does not simulate.
 - The glare occlusion's ray does not test the land.
+- An ini without a pre/post window line or a [Water] underwater line gets the retail ini's value from Gardenfell's reader
+  (`gardenfell-install` weather.rs `ini_json_with`, `water_json`), not the exe's code default (`sky_weather_and_render.md`
+  2.1). Only an ini with lines taken out shows it.
 - Snow (r52_sky 8; `25_sky.js` `SNOW_DEFAULTS`, `snowNow`, `44_wg_precip.js` `_snowStep`, `_drawSnow`): the flake pool
   follows the game, and these are the Preview's guesses until read in Ghidra:
-  - The code defaults of Snow Diameter, Snow Height Min and Max, Snow Entrance Speed, Max Snowflakes, Snow Threshold and
-    Snow Ripples Per Flake are the retail ini's (800, 400, 700, 6, 750, 0.5, 1). Read where 0x4502a0's fields
-    +0x318..+0x32c are set up.
   - How the chance enters the flakes added a frame (up to (wanted - active) x dt / Entrance Speed): taken as that times a
     roll, rounded with the chance of the rest (`_snowSpawnCount`). Read in 0x4502a0.
   - Where a new flake starts: anywhere in the square, Snow Height Min to Max above the eye, as the rain does. Read

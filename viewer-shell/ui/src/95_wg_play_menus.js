@@ -1260,8 +1260,10 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   WINDOWS:[['stats', [0.01, 0.01, 0.34, 0.52]], ['map', [0.36, 0.01, 0.31, 0.52]], ['inventory', [0.01, 0.55, 0.66, 0.44]], ['magic', [0.68, 0.01, 0.31, 0.98]]],
   MIN:[0.16, 0.18],     // no window smaller than this (width, height)
   STATES:{stats:'menustat', map:'menumap', inventory:'menuinventory', magic:'menumagic', talk:'menudialog'},
-  /** [MenuStates] of a Morrowind.ini: {menu (lower case): {home, moved, hidden}}, each place [left, top, width, height] in
-   *  fractions of the screen. The file holds the size, then the share of the room it leaves; `home` 1 uses the first. */
+  /** [MenuStates] of a Morrowind.ini: {menu (lower case): {home, moved, docked, hidden}}, each place [left, top, width, height] in
+   *  fractions of the screen. The file holds the size, then the share of the room it leaves; the three numbers at the end are
+   *  home (1 uses the first place), docked (0: pinned, never hidden) and hidden (`ui_saveMenuPosition` 0x596fa0,
+   *  `ui_loadMenuPosition` 0x5972c0). A line of another version is not read. */
   parseStates(text){
     const out={}; let sec='';
     for(const raw of String(text||'').split(/\r?\n/)){
@@ -1271,7 +1273,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       if(v.length<12 || !v.every(Number.isFinite) || Math.abs(v[0]-1.7)>0.001) continue;
       const at=([w, h, x, y])=>w>0 && h>0 && w<=1 && h<=1? [x*(1-w), y*(1-h), w, h] : null;
       const home=at(v.slice(1, 5)), moved=at(v.slice(5, 9));
-      out[l.slice(0, eq).trim().toLowerCase()]={home, moved, place:v[9]? home : moved, hidden:!!v[11]};
+      out[l.slice(0, eq).trim().toLowerCase()]={home, moved, place:v[9]? home : moved, docked:v[10]!==0, hidden:v[10]!==0 && !!v[11]};
     }
     return out;
   },
@@ -1387,14 +1389,19 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   },
   /* ---- pinned windows ([MenuStates]' docked 0, cs-ghidra/archive/r58_menus.md 2): shown outside Menu Mode too ---- */
 
-  /** The windows pinned (by key: 'stats', 'map', 'inventory', 'magic'), kept in the browser. */
+  /** The windows pinned (by key: 'stats', 'map', 'inventory', 'magic'), kept in the browser. Until one is pinned or let go
+   *  in Play they are the ones Morrowind.ini has undocked ([MenuStates], docked 0). */
   pinned(){
-    if(!this._pins){ let l=[]; try{ l=JSON.parse(localStorage.getItem('wgPlayPinned')||'[]'); }catch(_){} this._pins=new Set((Array.isArray(l)? l : []).filter(k=>this.WINDOWS.some(([w])=>w===k))); }
+    if(!this._pins){
+      let l=null; try{ l=JSON.parse(localStorage.getItem('wgPlayPinned')||'null'); }catch(_){}
+      if(!Array.isArray(l)) return new Set(this.WINDOWS.map(([k])=>k).filter(k=>{ const s=(this._states||{})[this.STATES[k]]; return !!s && !s.docked; }));
+      this._pins=new Set(l.filter(k=>this.WINDOWS.some(([w])=>w===k)));
+    }
     return this._pins;
   },
   /** A window pinned or let go; true when it is now pinned. */
   pin(key, on){
-    const s=this.pinned(); if(on==null) on=!s.has(key);
+    const s=this._pins=new Set(this.pinned()); if(on==null) on=!s.has(key);
     if(on) s.add(key); else s.delete(key);
     try{ localStorage.setItem('wgPlayPinned', JSON.stringify([...s])); }catch(_){}
     if(!this.open) this.draw();
@@ -1402,7 +1409,9 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   },
   /** Outside Menu Mode the pinned windows are drawn again once a second (Play's tick), as what they show changes. */
   pinTick(){
-    if(this.open || !this.pinned().size || !(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started)) return;
+    if(this.open || !(typeof WgPlay==='object' && WgPlay.on && WgPlay.session && WgPlay.session.started)) return;
+    if(!this._states) this.readStates();
+    if(!this.pinned().size) return;
     const now=performance.now(); if(now-(this._pinAt||0)<1000) return;
     this._pinAt=now; this.draw();
   },

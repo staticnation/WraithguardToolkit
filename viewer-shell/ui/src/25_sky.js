@@ -703,13 +703,10 @@ const Sky={
      Scale 0.25 and both kills 700 (r43_sky 4, r47_mwse_ida 6); Snow Ripples off, Ripple Radius
      1000, scale and speed 1 (r43_sky 4). The retail Morrowind.ini sets 0.1, 700 and 150. With Snow Ripples on, a flake
      that falls through the water rings it (44_wg_precip.js `_snowStep`, 43_wg_rain.js `rainHit`). */
-  /* GUESS: the code defaults of Snow Diameter, Snow Height Min / Max, Snow Entrance Speed, Max
-     Snowflakes and Snow Threshold are not in the notes; the retail ini's values (800, 400, 700,
-     6, 750, 0.5) stand in. TODO.md: read their defaults where 0x4502a0's fields +0x318..+0x32c are
-     set up. Ripples Per Flake's default is likewise the retail ini's 1 (the rain's is 3). */
-  SNOW_DEFAULTS:{snowDiameter:800, snowHeightMin:400, snowHeightMax:700, snowEntranceSpeed:6, maxSnowflakes:750,
-                 snowThreshold:0.5, snowGravityScale:0.25, snowHighKill:700, snowLowKill:700,
-                 snowRipples:0, snowRippleRadius:1000, snowRipplesPerFlake:1, snowRippleScale:1, snowRippleSpeed:1},
+  /* Read in `WeatherSnow::ctor` (0x44f710) and `WeatherController::ctor` (0x439f60): what each key is when the ini has no line for it. */
+  SNOW_DEFAULTS:{snowDiameter:300, snowHeightMin:150, snowHeightMax:200, snowEntranceSpeed:5, maxSnowflakes:200,
+                 snowThreshold:0.6, snowGravityScale:0.25, snowHighKill:700, snowLowKill:700,
+                 snowRipples:0, snowRippleRadius:1000, snowRipplesPerFlake:3, snowRippleScale:1, snowRippleSpeed:1},
   /** Immediate weather switches so far (`setImmediate`, the picker's fixed weather): the snow
    *  pool fills at once when this moves. */
   precipSnap:0,

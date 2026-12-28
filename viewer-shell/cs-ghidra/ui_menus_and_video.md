@@ -153,6 +153,9 @@ Sources: [r50_ui](archive/r50_ui.md), [r58_menus](archive/r58_menus.md), [r63_pa
   `top = y * (screenH - height)`; 0 is against the left / top, 1 against the right / bottom. [settled; r58_menus §2]
 - `docked`: shown with Menu Mode only; 0 = pinned (stays up in play). Pinned windows ignore `hidden`. `hidden`: closed by
   hand. [settled; r58_menus §2]
+- The line's end checked in the code: the writer's format (0x7b4320) puts the home, docked and not-shown flags in that order
+  (0x596fa0), the reader's (0x7b4390) takes them back so and sets hidden to 0 when docked is 0; a menu with no line is
+  docked. Only the four HUD-button windows take docked. [settled; Play 2026-12-28] App: `95_wg_play_menus.js` `pinned`.
 - Any version but 1.7, or no line: 0.8 of the screen (the float at 0x749938), held to the menu's limits, centered, and
   saved. With the HUD menu up it is the HUD's middle area instead of the 0.8. [settled; r58_menus §2]
 
