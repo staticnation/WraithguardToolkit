@@ -102,6 +102,10 @@
 
 ### Fixed
 
+- **Fights and Play: a fighter that loses sight of a hidden player** (`73_wg_scripts.js` `actorStep`). When the player,
+  invisible or with Chameleon, goes unnoticed and no one else is there to fight, the fighter no longer stands still for
+  that step. As the game does (`cs-ghidra/combat.md` 2.5, 0x54a7a0), it runs from the player when the player is fighting
+  it, until its next decision, and otherwise its fight is over. Test: `stealth_r50`.
 - **Fights and Play: Disintegrate Weapon and Armor** (`92_wg_combat.js` `disintegrate`; Code Patch switch 112). The two
   effects did nothing; they now wear a worn piece down as the unpatched game does (`cs-ghidra/magic.md` 8.11): each frame
   takes its magnitude x the frame's seconds cut to a whole number, so a small one takes nothing at usual frame rates;

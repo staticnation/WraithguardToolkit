@@ -139,7 +139,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   and the distance is positive; flyers and swimmers get a height test from fCombatDistance and the reach (0x5584c0).
   [settled; r39_settle §1]
 - No valid enemy: fallback 0x54a7a0: if the player is in combat, alive, and the actor is in the player's enemy list,
-  the target becomes the player and the mode is forced to 7 (flee); else the fight ends (forced). [settled; r39_settle §1]
+  the target becomes the player and the mode is forced to 7 (flee); else the fight ends (forced). [settled; r39_settle §1] App: `73_wg_scripts.js` `retarget` (no enemy left) and `actorStep` (the hidden player unnoticed, `hiddenPick`; Ghidra
+  findings 2026-12-28).
 - List order matters only when the target slot is empty: AddEnemy, and `PickFirstValidEnemyAsTarget` 0x558b40 (first
   valid entry in insertion order), whose only caller is the end-of-combat routine called unforced (0x568794 in
   0x568780 when actor flag bit 15 is set; 0x557cbc, the player's kill branch after his list emptied; 0x54e04d in the

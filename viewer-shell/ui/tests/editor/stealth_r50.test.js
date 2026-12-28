@@ -121,5 +121,15 @@ module.exports = async (t) => {
   G.enemies = [ta, P0]; asked = 0; notice = false;
   t.ok(S.hiddenPick(G) === ta && asked === 0, 'Chameleon: a nearer foe is the pick, and the farther player is not rolled for');
   G.enemies = [ta]; t.ok(S.hiddenPick(G) === undefined, 'the player not its enemy: the plain choice');
+
+  // ---- no target found (0x54a7a0, cs-ghidra/combat.md 2.5): the player fighting it, it runs; else the fight is over
+  W.playerStatus = () => ({ invisible: true, chameleon: 0 }); notice = false;
+  reset(); G.enemies = [P0]; G.combat = P0; P.enemies = [tg]; G.rates = [1, 1, 50];
+  // Its first step is a decision of its own, which comes after the forced mode (0x538f00); the next is not.
+  S.actorStep(G, 1 / 60, 100, 200, W); S.actorStep(G, 1 / 60, 100, 200, W);
+  t.ok(G._fleeing && G.combat && G.combat.player && logged.some(s => /loses sight/.test(s)), 'unnoticed, the player fighting it: the player its target, and it flees (' + logged.join(' | ') + ')');
+  reset(); G.enemies = [P0]; G.combat = P0; P.enemies = [];
+  S.actorStep(G, 1 / 60, 100, 200, W);
+  t.ok(!G.combat && !(G.enemies || []).length, 'unnoticed, the player not fighting it: the fight is over');
   W.sneakNoticed = sn; W.playerStatus = status;
 };

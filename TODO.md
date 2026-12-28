@@ -56,17 +56,14 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   Left/Right` (axis 3, all 0x565b80) are not read: any pad drives Play, the right stick looks.
 
 **HUD, menus and videos**
-- Bare hands on the HUD's weapon slot show `icons\k\stealth_handtohand.dds` (the skill's icon, OpenMW's choice;
-  `95_wg_play.js` `HAND_ICON`), a guess: read the slot's bare-hands path in the HUD builder (0x5f4cde). An enchanted item on a HUD slot stands on the inventory's magic glow
-  (`menu_icon_magic`, scaled to the 32 x 32 icon; `95_wg_play.js` `drawSlots`), a guess: read how the HUD's slot draws
-  an enchanted item (its picture and size) in the HUD builder beside the slots (0x5f4cde).
 - The maps (`95_wg_play_map.js`): what a save has explored. Pinned windows (`95_wg_play_menus.js` `pin`, 2026-12-26) start
   as Morrowind.ini's [MenuStates] has them (`docked` 0) and are Play's own list once one is changed; a map pinned outside Menu Mode
   is drawn again once a second, not live. The Mark on the world map (`worldMarkAt`)
   stands where an outside mark is, and for a mark in a room only while you are in that room (where its door out leads):
   keep each room's way out with the mark to show it from anywhere.
-- Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`; the barter window's `dropTile`, 2026-12-26). An item dragged from a container to the world is taken (a theft when owned) and dropped at the
-  player's feet: a guess, read whether the game allows it and whether it goes through the pack.
+- Drag and drop (`95_wg_play_menus.js` `letGo`, `askCount`; the barter window's `dropTile`, 2026-12-26). An item dragged from a container to the world is taken (a theft when owned) and dropped, a take
+  and then a drop as the game's (`cs-ghidra/ui_menus_and_video.md` 14.5); where the game's drop puts it (0x58f810) is not
+  read, Play's goes at the player's feet.
 - Saves (`95_wg_play_save.js`): the Morrowind `.ess` export's later steps (world changes, the journal, the rest: "Play's
   .ess export" below); a picture of the view in
   the save list; an autosave (on rest or a door) if Static wants one; the region weather timers and animations, sounds and
@@ -147,8 +144,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Guesses to confirm or correct in Ghidra (Play's items and pickpocketing).** Each is in the code until its read:
   - Which NPCs refuse with sActorInCombat (`fighting`): Play goes by who it fights; the game asks `getActionWeightFight`
     0x530a20 too, which also refuses for one that would attack on sight.
-  - A fighter whose hidden target went unnoticed (`73_wg_scripts.js` `hiddenPick`, `actorStep`) stands the step out. Read
-    what `aiActorCombat` 0x559120 does when `selectAttackableHostile` 0x549fb0 finds no target (`cs-ghidra/archive/r52_misc.md` 4).
 - **To compare on Windows (Play's controls).**
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.

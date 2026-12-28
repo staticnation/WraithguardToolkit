@@ -2153,10 +2153,16 @@ const WgScripts={
         foe=this.retarget(A); if(!foe) return;
         fa=this.actorOf(foe);
       }
-      // The player hidden by Invisibility or Chameleon: the target is chosen again with the sneak roll each step; unnoticed
-      // and no one else to fight, it stands this step out (r52_misc.md 4; what the game does with no target is not read).
-      const hp=this.hiddenPick(A);
-      if(hp===null){ A._state='lost sight of the player'; return; }
+      // The player hidden by Invisibility or Chameleon: the target is chosen again with the sneak roll each step (r52_misc.md
+      // 4). Unnoticed and no one else to fight, the game's fallback (0x54a7a0, cs-ghidra/combat.md 2.5): when the player is
+      // fighting it, the player is its target and its mode is forced to flee, which holds until its next decision; else
+      // the fight is over.
+      let hp=this.hiddenPick(A);
+      if(hp===null){
+        if(!this.huntedBy(A)){ A._state='lost sight of the player'; this.combatEnd(A); return; }
+        if(!A._fleeing){ A._fleeing=true; A._route=null; A._fleeTo=null; this.say(A.id, 'do', A.id+' loses sight of the player and runs'); }
+        hp={player:true};
+      }
       if(hp){ if(!this.sameRef(A.combat, hp)){ A.combat=hp; A._route=null; } foe=hp; fa=this.actorOf(foe); }
       const d=this.dist(A.t, foe);
       const C=typeof WgCombat==='object'? WgCombat : null;

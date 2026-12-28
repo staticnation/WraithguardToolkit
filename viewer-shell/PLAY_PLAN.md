@@ -155,7 +155,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   `commitCrime` with witnesses for theft, attack, killing and trespass (r48_crimes 1, 3), theft from taking, trespass from
   a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
   the sneak attack is the critical strike; a hidden player (Invisibility or Chameleon) rolled for again on every step of an
-  NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
+  NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4), and unnoticed with no one else to fight, the fighter runs from the player when the player fights it, else its fight ends (combat 2.5, 0x54a7a0); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
   spell's Touch and Target area reaches the other actors around the impact, a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
   script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame (magic 8.11;
@@ -168,8 +168,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - Diseases and blights: their Fortify and Drain Attribute and Skill are on the player's numbers (`95_wg_play_fight.js`
     `illApply`, 2026-12-25); their Damage effects (Corprus's worsening) are not applied yet, waiting on how the game
     ticks a constant Damage effect (TODO.md).
-  - The other enemies' `isTargetAttackable` in the target choice (reach, path); a fighter with no target for a frame
-    stands it out (not read).
+  - The other enemies' `isTargetAttackable` in the target choice (reach, path).
   - (Done 2026-12-26: timed Fortify and Drain of spells and items, magic 5.4-5.5; Stunted Magicka in jail's recovery; Always Use Best
     Attack in Options, as the game's, player_and_progress 2.4.)
   - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
