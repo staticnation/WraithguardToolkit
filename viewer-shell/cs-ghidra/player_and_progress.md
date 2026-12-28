@@ -510,7 +510,7 @@ Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/
   plus, when Fight is not 0, iFightDistanceBase - fFightDistanceMultiplier x distance (height left out for a flying or
   swimming actor), plus for NPCs fFightDispMult x (50 - disposition); below 100 counts as 0. There is no follower, guard
   or range rule beyond that number. [settled; r52_rest_level §2.1, r52_rest_level §0]
-- App (as of r58_open): the lava test is missing in `95_wg_play_rest.js` `key`. [r58_open §12]
+- App: `95_wg_play_rest.js` `onLava`, asked by `key`. [r58_open §12; App line checked 2026-12-28]
 
 ### 10.3 `ShowRestMenu` from a script (0x509583)
 - Enemies (sNotifyMessage2), then feet under water only (sNotifyMessage1); no flying, jumping, lava, no-sleep cell or

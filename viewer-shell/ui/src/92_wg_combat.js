@@ -1294,7 +1294,11 @@ const WgCombat={
     const range=['self', 'touch', 'target'][this.spellRange(k)]||'self';
     if(!sure && (+A.mp||0)<sp.cost){ S.say(A.id, 'do', A.id+' tries '+k+': not enough magicka'); st.mode=null; return; }
     A.mp=sure? Math.max(0, (+A.mp||0)-sp.cost) : A.mp-sp.cost;
-    const cap=this.capacity(A); A.fp=Math.max(0, (+A.fp||0)-sp.cost*this.g('fFatigueSpellBase')*this.g('fFatigueSpellMult')*(cap>0? this.burden(A)/cap : 0));
+    // Its fatigue (0x514380): unpatched the base multiplies, base x mult x burden / capacity x the cost; the Code Patch's
+    // fix 74 adds it, (base + mult x burden / capacity) x the cost (cs-ghidra/code_patch.md, fix 74).
+    const cap=this.capacity(A), ratio=cap>0? this.burden(A)/cap : 0, fb=this.g('fFatigueSpellBase'), fm=this.g('fFatigueSpellMult');
+    const per=(typeof WgCodePatch==='object' && WgCodePatch.on(74))? fb+fm*ratio : fb*fm*ratio;
+    A.fp=Math.max(0, (+A.fp||0)-sp.cost*per);
     st.cast={k, t:0, range, T:this.castTimes(A, range), target:fa, foe};
   },
   /** The cast animation's times by its range ('self', 'touch', 'target'), from its text keys, or a stand-in. */
@@ -1560,7 +1564,7 @@ const WgCombat={
         continue;
       }
       const sign=e>=75 && e<=77? 1 : -1;
-      if(!(dur>=1)){ const v=sign*this.roll(lo, hi)*keep*(sun? this.sunNow() : 1); if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
+      if(!(dur>=1)){ let v=sign*this.roll(lo, hi)*keep*(sun? this.sunNow() : 1); if(e===25) v=this.fatigueFloor(D, v); if(Math.abs(v)>=0.001){ this.statChange(S, A, D, stat, v); if(absorb) this.gain(absorb, stat, -v); } continue; }
       (D.dots=D.dots||[]).push({stat, sign, lo, hi, left:dur, dur, by:A, keep, absorb, e, spell:!!k, k, sun});
     }
     if(src!=null) for(const x of [...(D.dots||[]), ...(D._mg||[])]) if(!before.has(x)){ x.src=src; x.cast=cast; }
@@ -1650,6 +1654,12 @@ const WgCombat={
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
   },
+  /** A loss of fatigue by Damage or Drain Fatigue (25, 20): unpatched it stops at 0, so it never knocks anyone out
+   *  (0x460300; cs-ghidra/code_patch.md, fix 18); with the Code Patch's fix 18 it goes on below 0. A gain is as it is. */
+  fatigueFloor(D, v){
+    if(!(v<0) || (typeof WgCodePatch==='object' && WgCodePatch.on(18))) return v;
+    return Math.max(v, -Math.max(0, +D.fp||0));
+  },
   /** Sun Damage's scale now (93_wg_magic.js `sunScale`), 0 with no magic module. */
   sunNow(){ return typeof WgMagic==='object' && WgMagic.sunScale? WgMagic.sunScale() : 0; },
   /** An Absorb's caster side: the amount the target lost, up to the stat's most (cs-ghidra/archive/r40_combat.md 5). */
@@ -1679,6 +1689,8 @@ const WgCombat={
     if(!(Math.abs(v)>=0.001)) return null;
     if(once.kind==='stat'){
       if(D.dead) return null;
+      // A Drain Fatigue stops at 0 (`fatigueFloor`).
+      if(once.k==='fp'){ v=this.fatigueFloor(D, v); if(!(Math.abs(v)>=0.001)) return null; }
       D[once.k]=(+D[once.k]||0)+v;
       if(once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null);
       return v;
@@ -1721,7 +1733,8 @@ const WgCombat={
       }
       if(t>0 && !A.dead){
         x.mag=this.roll(x.lo, x.hi);
-        const v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t*(x.sun? this.sunNow() : 1);
+        let v=x.sign*x.mag*(x.keep==null? 1 : x.keep)*t*(x.sun? this.sunNow() : 1);
+        if(x.e===25) v=this.fatigueFloor(A, v);
         if(Math.abs(v)>=0.001){ this.statChange(S, x.by, A, x.stat, v); if(x.absorb) this.gain(x.absorb, x.stat, -v); }
       }
       if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);

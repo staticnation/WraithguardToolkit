@@ -102,6 +102,12 @@
 
 ### Fixed
 
+- **Fights and Play: Damage and Drain Fatigue stop at 0** (`92_wg_combat.js` `fatigueFloor`; Code Patch switch 18). As
+  the unpatched game does (`cs-ghidra/code_patch.md`, fix 18, 0x460300), they no longer take fatigue below 0, so they
+  never knock anyone out; a timed Drain gives back exactly what it took. With fix 18 switched on they go on below 0.
+- **Fights and Play: a Code Patch switch for spell-casting fatigue** (fix 74, `castStart`). Unpatched, as before, a cast
+  costs fFatigueSpellBase x fFatigueSpellMult x burden / capacity x its cost; switched on, (base + mult x burden /
+  capacity) x its cost. Tests for both: `codepatch`.
 - **Fights and Play: a fighter that loses sight of a hidden player** (`73_wg_scripts.js` `actorStep`). When the player,
   invisible or with Chameleon, goes unnoticed and no one else is there to fight, the fighter no longer stands still for
   that step. As the game does (`cs-ghidra/combat.md` 2.5, 0x54a7a0), it runs from the player when the player is fighting

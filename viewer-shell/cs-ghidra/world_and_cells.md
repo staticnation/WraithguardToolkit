@@ -30,7 +30,7 @@ are gathered in OPEN.md.
   0x100, the loader adds 2 (has water) when the cell is exterior (bit 0 clear) or behaves like exterior (0x80). If they
   are 0x100 or more, it ORs 1 (interior) and logs "File '%s' contains corrupt data for cell": a cell with a high flag
   becomes an interior. [settled; r23 §5]
-  - App (as of r23): not modelled; Verify was to report a flag above 0xFF as read as an interior.
+  - App: Verify reports it (`editcore/src/verify.rs` `cell_flags_corrupt`). [App line checked 2026-12-28]
 
 ### 1.3 Cell names and regions
 - A cell's region pointer is cell+0x90, used only for exteriors and 0x80 cells (0x4e28d0 returns 0 otherwise). RGNN is

@@ -14,12 +14,14 @@ const WgCodePatch={
   /* [fix, viewport key, label, what it changes]. Only fixes whose behavior the Preview
      actually models are here; a switch that changed nothing would mislead. */
   FIXES:[
+    [18,  'mcp_exhaust',    'Exhaust NPCs with Damage Fatigue', 'Damage and Drain Fatigue go on below 0 fatigue and can knock an actor out (unpatched: they stop at 0).'],
     [20,  'mcp_magnitude',  'Spell magnitude', 'A variable magnitude reaches its top value as often as any other (unpatched: the top value needs one draw in 32768).'],
     [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],
     [25,  'mcp_blind',      'Blind', 'A blinded player hits worse by the magnitude (unpatched: better by it; everyone else hits worse in both).'],
     [33,  'mcp_training',   'Training price and stats', 'Training goes by your skill without what is fortified or drained on it, and a trainer no better than you refuses (unpatched: by the skill as it stands, and an equal trainer still teaches).'],
     [40,  'mcp_fist_str',   'Strength-based hand to hand', 'Hand to hand damage is scaled by Strength / 40 (unpatched: the skill alone).'],
     [73,  'mcp_race_speed', 'Racial variation in speed', 'An NPC\'s walk and run speed no longer carry its race\'s weight (unpatched: a heavier race covers more ground).'],
+    [74,  'mcp_spell_fatigue','Spell-casting fatigue', 'A cast costs (fFatigueSpellBase + fFatigueSpellMult x burden / capacity) x its cost in fatigue (unpatched: the base multiplies, base x mult x burden / capacity x its cost).'],
     [95,  'mcp_stopsound',  'Voiceover script functions', 'StopSound stops only the sound named (unpatched: every sound and voice on the object).'],
     [96,  'mcp_reach',      'Weapon reach issues', 'A weapon\'s reach under 1 counts as it is, and bare hands always have their own reach (unpatched: under 1 counts as 1, and so do your bare hands while a spell is chosen).'],
     [112, 'mcp_disintegrate','Disintegrate', 'Disintegrate Weapon and Armor take magnitude x duration off the piece at once, a weapon as new too (unpatched: a whole number each frame, so a small one takes nothing at usual frame rates, and a weapon as new is never touched).'],

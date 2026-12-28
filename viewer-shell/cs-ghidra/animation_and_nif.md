@@ -759,8 +759,8 @@ Sources: [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r
 - Written by `startAttackAnimation` 0x541346 and at the swing's release from `MACT::getWeaponSpeed` 0x556580: the readied
   weapon record's Speed, 1.0 with none. `startCastAnimation` sets it to 1.0. A rate of 0 is refilled from the weapon.
   r44 / r47 had not found the writer. [settled; r52_anim §3]
-- App (as of r44/r52): the Preview's `playRate` matches the intent (speed over the stretched stride) but lacks the 0.75
-  strafe factor, the clamp at 10, the follower ramp, the 0.7-1.0 near-target scale and the weapon rate. [settled; r44_anim §"Differences", r52_anim §"What to change"]
+- App: `77_wg_ai.js` `gameRate` and `playRate` have the 0.75 strafe factor, the clamp at 10, the follower ramp
+  (`followRate`), the 0.7-1.0 near-target scale and the weapon rate (`weaponRate`). [settled; r44_anim §"Differences", r52_anim §"What to change"; App line checked 2026-12-28]
 
 Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md)
 

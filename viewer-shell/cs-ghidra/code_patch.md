@@ -446,11 +446,11 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   after jumping fix` (5.1). [settled; Play 2026-12-28]
 - **Fix 74, spell-casting fatigue** (0x514380 at 0x51546e / 0x515468): unpatched, fatigue = -(fFatigueSpellBase x
   fFatigueSpellMult x burden / capacity) x cost: the base MULTIPLIES; the patch adds the base (FMUL -> FADD, base +
-  mult x ratio), the formula the settings suggest. App (as of r35): the Preview does not charge spell fatigue.
+  mult x ratio), the formula the settings suggest. App (2026-12-28): `92_wg_combat.js` `castStart`, with a switch.
   [corrected; r35 over r16 §5; r40_mcp_a B]
 - **Fix 18, exhaust NPCs with Damage Fatigue** (0x460300 at 0x460377-0x4603b0; not in Static's full build): unpatched,
   Damage and Drain Fatigue stop at fatigue 0, so they never knock an NPC out. 0x519850 and 0x519110, once tied here,
-  are fixes 9, 13 and 44. [settled; Play 2026-12-28]
+  are fixes 9, 13 and 44. App (2026-12-28): `92_wg_combat.js` `fatigueFloor`, with a switch. [settled; Play 2026-12-28]
 - **Fixes 13 and 44 in `game_attributeSpellEffect` 0x519110**: 13 (0x5194cf) shows the enemy health bar when a spell
   heals an NPC or creature; unpatched only the player's bar is refreshed. 44 (0x5193d5): unpatched, Fortify Health
   (80) from anything but an ability raises the current health only; patched it raises the most too. [settled; Play

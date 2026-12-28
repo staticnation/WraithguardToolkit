@@ -454,7 +454,7 @@ Sources: [r23](archive/r23.md)
 ### 14.3 Apply mode REPLACE
 - With a base map, apply mode REPLACE turns the lighting off and shows the texture alone, with no light and no vertex
   colour (0x6bb200, 0x6b56b0). [settled; r58_open §28]
-  App (as of r58): missing; `nif.rs` never reads the apply mode.
+  App: `gardenfell-nif` `nif.rs` (gardenfell patch 0045) marks such a shape and draws the texture alone. [App line checked 2026-12-28]
 
 ### 14.4 UV sets
 - In 0x6b41b0 the base map always takes UV set 0, whatever it names. Dark, detail, glow and decal maps take the set they

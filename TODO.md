@@ -85,7 +85,8 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
 - Timed Fortify and Drain (`92_wg_combat.js` `onceOn`, 2026-12-26) change the current value only, as the game's spells
   do; left: the vitals an attribute raised by worn things would raise. Guesses until read (0x519850's clamp flags, open
-  in cs-ghidra/magic.md 5.4): an attribute or skill drained stops at 0, and a Drain Health, Magicka or Fatigue has no floor.
+  in cs-ghidra/magic.md 5.4): an attribute or skill drained stops at 0, and a Drain Health or Magicka has no floor. (Drain
+  and Damage Fatigue stop at 0, read with fix 18's exe: `fatigueFloor`.)
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
 
 **Dialogue, factions and services**

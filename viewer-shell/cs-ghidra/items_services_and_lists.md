@@ -305,6 +305,6 @@ Sources: [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r58_open](archive
 - When the month turns (`advanceDay` 0x40ff50, in play and in rest alike) the global `MonthsToRespawn` drops by one; at exactly 0 `respawnContainers` 0x4c3b00 runs and the count goes back to `iMonthsToRespawn` (4). [settled; r58_open §13, r65_leveled_spawns §5, r52_rest_level]
 - The program creates `MonthsToRespawn` as a short of 1 when no plugin defines it (world init 0x40e920), so the first turn of a month fills them. [settled; r65_leveled_spawns §5, r18]
 - It takes every container with the Respawns flag (0x2) that was changed since its record: the changed copy is thrown away and the reference goes back to the record's contents, so what was put in is lost, leveled lists roll again when it is next opened, and taken things return. It covers every cell, loaded or not. The Organic flag is not asked. [settled; r58_open §13]
-- App (as of r58_open): missing in Play.
+- App: `95_wg_play_rest.js` (`respawnContainers` there, the count from MonthsToRespawn and iMonthsToRespawn). [App line checked 2026-12-28]
 
 Sources: [r58_open](archive/r58_open.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md), [r18](archive/r18.md)

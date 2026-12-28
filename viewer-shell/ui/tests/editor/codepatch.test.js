@@ -1,7 +1,7 @@
 /* The Preview's Code Patch switches (19_wg_codepatch.js): every one off by default (the unpatched game), and each,
    switched on, changes only its own behavior - fix 20 (magnitude), 40 (a fist's Strength), 73 (race weight in the
    walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z),
-   96 (reach), 134 (the flee's stand), 24 (potions) - the record-following switch, and a Script Edit note names which
+   96 (reach), 134 (the flee's stand), 24 (potions), 18 (Damage Fatigue's floor), 74 (a cast's fatigue) - the record-following switch, and a Script Edit note names which
    game the Preview is showing. */
 'use strict';
 const vm = require('vm');
@@ -173,4 +173,28 @@ module.exports = async (t) => {
   P.forced[192] = true; const onList = S.areaActors(hit, 10, null); P.forced = {};
   S.actorOf = aO; scene.cells[0].refs.pop();
   t.ok(offList.length === 0 && onList.length === 1, 'fix 192: the area leaves out a knocked-down actor unpatched, takes it patched (' + [offList.length, onList.length] + ')');
+  // ---- fix 18: Damage and Drain Fatigue stop at 0 unpatched, go on below it patched.
+  const tired = () => ({ key: 'n1', id: 'n1', tag: 'NPC_', t: { key: 'n1' }, hp: 50, mp: 50, fp: 10, max: [50, 50, 100], items: new Map(), _cb: { mode: null },
+    fight: { sheet: { attrs: [50, 50, 50, 50, 50, 50, 50, 50], creature: false }, skills: new Array(27).fill(30), gear: { weapon: '', ar: 0 }, armor: [] } });
+  const rngWas = C.rng; C.rng = () => 0.5;
+  let Nf = tired(); C.effects(S, null, Nf, [[25, -1, 0, 0, 0, 30, 30, -1]], null);
+  t.ok(Nf.fp === 0, 'unpatched: Damage Fatigue stops at 0 (' + Nf.fp + ')');
+  Nf = tired(); C.effects(S, null, Nf, [[20, -1, 0, 0, 10, 30, 30, -1]], null);
+  const drained = Nf.fp; C.dotsFrame(S, Nf, 11);
+  t.ok(drained === 0 && Nf.fp === 10, 'unpatched: Drain Fatigue stops at 0 and gives back what it took (' + [drained, Nf.fp] + ')');
+  P.forced[18] = true;
+  Nf = tired(); C.effects(S, null, Nf, [[25, -1, 0, 0, 0, 30, 30, -1]], null);
+  t.ok(Nf.fp === -20, 'fix 18: Damage Fatigue goes below 0 (' + Nf.fp + ')');
+  P.forced = {}; C.rng = rngWas;
+
+  // ---- fix 74: a cast's fatigue, base x mult x ratio unpatched, (base + mult x ratio) patched, x the cost.
+  const cst = tired(); cst.fp = 100; cst._cb = { mode: 'spell', spell: 'zap' };
+  S.spellDefs.set('zap', { kind: 0, cost: 10, flags: 0, effects: [[23, -1, 2, 0, 0, 1, 1, -1]] });
+  const bW = C.burden, cW = C.capacity; C.burden = () => 50; C.capacity = () => 100;
+  C.castStart(S, cst, null, null); const fOff = 100 - cst.fp;
+  P.forced[74] = true; cst.fp = 100; cst.mp = 50; cst._cb = { mode: 'spell', spell: 'zap' };
+  C.castStart(S, cst, null, null); const fOn = 100 - cst.fp; P.forced = {};
+  C.burden = bW; C.capacity = cW;
+  const fB = C.g('fFatigueSpellBase'), fM = C.g('fFatigueSpellMult');
+  t.ok(Math.abs(fOff - 10 * fB * fM * 0.5) < 1e-9 && Math.abs(fOn - 10 * (fB + fM * 0.5)) < 1e-9, 'fix 74: the base multiplies unpatched, adds patched (' + [fOff, fOn] + ')');
 };
