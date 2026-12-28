@@ -50,6 +50,11 @@ impl Ahead {
             loop {
                 let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bink.next_frame()));
                 let mut w = a.lock();
+                // Let go while this frame was decoding: `stop` has already emptied the queue, and pushing the frame now
+                // would hand it to the next batch after the video said it had no more (the CI failure of 2026-12-28).
+                if w.done {
+                    return;
+                }
                 match got {
                     Ok(Some(Ok(f))) => {
                         w.bytes += f.rgba.len();

@@ -121,6 +121,11 @@
 - **CI: Clippy on Rust 1.101** (toolscore `save_ess_write.rs`). Rust 1.101's new `chunks_exact_to_as_chunks` lint failed
   the CI job on the quick keys' 40-byte slots of the `.ess` export; they are now taken as fixed-size chunks. Same bytes
   written. Checked: `cargo clippy --all-targets -D warnings` on every crate CI checks, with Rust 1.101.
+- **Videos: a video let go gives no more frames** (`commands/video.rs` `Ahead::start`). When a video was closed while
+  its thread was decoding a frame, that frame still went into the emptied queue, so the next batch handed it out after
+  the video had stopped. The thread now drops it and ends. This made the CI test
+  `a_video_let_go_answers_no_more_and_its_thread_ends` fail about one run in four. Checked: that test 2,000 times in a
+  row (four loops at once), all passed.
 - **Play: windows you have undocked in Morrowind stay pinned** (`95_wg_play_menus.js` `pinned`). A window that Morrowind.ini
   has undocked ([MenuStates]) now stays up in Play from the start, until you pin or let go of one here. Test: `play_look`.
 - **Preview: snow without its lines in Morrowind.ini** (`25_sky.js` `SNOW_DEFAULTS`). A setup whose ini has no snow numbers now
