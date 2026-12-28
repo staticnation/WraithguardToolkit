@@ -117,9 +117,6 @@ own INI files) and their order in `loadorder.txt`; Wraithguard reads and writes 
 Player rebuilds its `openmw.cfg` from them each time OpenMW is run from MO2. So choose the MO2
 install, not an `openmw.cfg`, to sort a list MO2 manages: a cfg MO2 regenerates is overwritten.
 
-Setup's **Experimental** group has **Play mode**, which shows the Play tab (off by default; see
-[Play](#play-experimental)).
-
 Setup is always one click away in the top bar. It also opens by itself after a start that
 never finished loading, so a broken install can't lock you out; **Restart** starts the
 program again when a load won't finish.
@@ -513,7 +510,7 @@ patch a moment after each stroke. With **Preview first** on, strokes wait for **
 
 ### Play (experimental)
 
-A tab beside Editor, shown once Setup's **Play mode** is on, where the Cell Preview becomes a game
+A tab beside Editor, where the Cell Preview becomes a game
 you walk around in with the game's controls, menus, dialogue, AI and scripts. It reads your own
 install (meshes, textures, fonts, menu art, sounds, voices and videos) and writes nothing to any
 plugin. [PLAY_PLAN.md](viewer-shell/PLAY_PLAN.md) says what it does and what is still open.

@@ -20,7 +20,7 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
 
 ## 1. What Play is
 
-- **Where.** A tab, `#btnPlay` beside `#btnEditor`, shown once Setup's "Play mode" switch is on (off by default).
+- **Where.** A tab, `#btnPlay` beside `#btnEditor`, always there (Static 2026-12-28: no switch).
   `WgPlay.enter` / `leave`, the `wgPlayMode` body class, `GUI_PAGES.play` in `94_wg_mcp.js`. Leaving returns to the
   Preview with nothing written to any plugin.
 - **The files.** `ui/src/95_wg_play.js` (the page, keys, camera, doors, HUD, start card, session, Fidelity card),
@@ -75,7 +75,7 @@ From 2026-12-21 unless dated otherwise.
 - **Two worlds** (2026-12-25): Play and the Preview's Scripts each keep their own world. Entering Play puts the
   Preview's aside (`73_wg_scripts.js` `swapWorld`, `95_wg_play.js` `snapshot`, `restore`) and leaving brings it back as it
   was; Play's waits for the next visit.
-- **Release:** in the next release, off by default behind a setting, as its own tab beside Editor once on.
+- **Release:** in the next release, as its own tab beside Editor (2026-12-28: always shown; Setup's switch is gone).
 - **Fidelity card:** hidden until opened (and in a recorded demo).
 - **Keys:** the game's own key names and bindings. They are in the Windows registry, not in Morrowind.ini (r50_ui 5),
   and Play reads the rebound ones there (2026-12-22).

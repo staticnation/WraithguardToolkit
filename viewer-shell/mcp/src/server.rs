@@ -981,6 +981,8 @@ pub enum GuiPage {
     /// The Cell Preview, every other page closed.
     Preview,
     Editor,
+    /// Play: the Preview as a game (its start card or the session in hand).
+    Play,
     Land,
     LoadOrder,
     Conflicts,
@@ -1017,7 +1019,7 @@ pub struct GuiNavigateArgs {
 #[derive(Debug, Default, serde::Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct GuiState {
-    /// The page open: preview, editor, land, load_order, conflicts, tools, help, report or setup.
+    /// The page open: preview, editor, play, land, load_order, conflicts, tools, help, report or setup.
     pub page: String,
     /// The pages `gui_navigate` opens.
     pub pages: Vec<String>,
@@ -1398,6 +1400,7 @@ impl serde::Serialize for GuiPageName {
         s.serialize_str(match self.0 {
             GuiPage::Preview => "preview",
             GuiPage::Editor => "editor",
+            GuiPage::Play => "play",
             GuiPage::Land => "land",
             GuiPage::LoadOrder => "load_order",
             GuiPage::Conflicts => "conflicts",
@@ -1420,7 +1423,7 @@ impl Wraithguard {
     }
 
     #[tool(
-        description = "Open something in the program's window, as its own buttons and command palette do: a page (preview, editor, land, load_order, conflicts, tools, help, report, setup), a tool of the Tools page, a cell in the Preview (\"x,y\" or an interior's name) or a record in the Editor. Answers the window's state afterwards, as gui_state does. Changes only what the window shows, no file. Only the server the program hosts reaches its window.",
+        description = "Open something in the program's window, as its own buttons and command palette do: a page (preview, editor, play, land, load_order, conflicts, tools, help, report, setup), a tool of the Tools page, a cell in the Preview (\"x,y\" or an interior's name) or a record in the Editor. Answers the window's state afterwards, as gui_state does. Changes only what the window shows, no file. Only the server the program hosts reaches its window.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn gui_navigate(&self, Parameters(a): Parameters<GuiNavigateArgs>) -> Result<Json<GuiState>, Refusal> {

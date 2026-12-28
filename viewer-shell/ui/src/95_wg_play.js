@@ -1,6 +1,6 @@
 /* =====================================================================================
    Wraithguard: Play (PLAY_PLAN.md, phase P1). A tab beside Editor where the Cell Preview becomes a
-   game you walk around in. Off by default: Setup's "Play mode (experimental)" turns the tab on.
+   game you walk around in.
 
    What P1 holds:
    - the tab, `wgPlayMode`, enter and leave (nothing is written to any plugin);
@@ -29,15 +29,6 @@ const WgPlay={
   on:false,
   session:null,          // {form, started, cell}: the Play session in hand
   _hud:null, _card:null, _timer:0,
-
-  /* ---- the setting ---------------------------------------------------------------------- */
-
-  /** Play is off until Setup turns it on. */
-  enabled(){ try{ return localStorage.getItem('wgPlayOn')==='1'; }catch(_){ return false; } },
-  setEnabled(v){
-    try{ localStorage.setItem('wgPlayOn', v? '1' : '0'); }catch(_){}
-    if(v) this.button(); else { if(this.on) this.leave(); const b=$('#btnPlay'); if(b) b.remove(); }
-  },
 
   /* ---- the game's keys (cs-ghidra/archive/r50_ui.md 5) ---------------------------------------------------- */
 
@@ -915,33 +906,22 @@ const WgPlay={
     return !this._sneakSeen;
   },
 
-  /* ---- the button, the tab, the setting -------------------------------------------------- */
+  /* ---- the button, the tab --------------------------------------------------------------- */
 
   button(){
-    if($('#btnPlay') || !this.enabled() || (typeof WgMeshView==='object' && WgMeshView.on)) return;
+    if($('#btnPlay') || (typeof WgMeshView==='object' && WgMeshView.on)) return;
     const after=$('#btnEditor')||$('#btnReport'); if(!after) return;
     const b=document.createElement('button');
     b.className='btn dim'; b.id='btnPlay'; b.textContent='Play';
-    b.title='Walk around in the Cell Preview as a game: the game\'s keys, collision, doors and HUD (experimental)';
+    b.title='Walk around in the Cell Preview as a game: the game\'s keys, collision, doors and HUD';
     b.onclick=()=> this.on? this.leave() : this.enter();
     after.insertAdjacentElement('afterend', b);
-  },
-  /** Setup's card: the one switch. */
-  mountSetup(host){
-    if(!host || host.querySelector('#suPlayOn')) return;
-    const sec=document.createElement('div'); sec.className='su-sec';
-    sec.innerHTML='<h3>Experimental</h3><div class="su-row"><label for="suPlayOn">Play mode</label><div class="su-f"><label style="padding:0"><input type="checkbox" id="suPlayOn"> Show the Play tab beside Editor</label></div>'+
-      '<div class="help">Walk around the Preview as a game, with the game\'s keys, collision rules, doors and HUD. Menus and the HUD use your install\'s own art and colors, read at run time. Off by default.</div></div>';
-    host.appendChild(sec);
-    const c=sec.querySelector('#suPlayOn'); c.checked=this.enabled();
-    c.onchange=()=>this.setEnabled(c.checked);
   },
 
   /* ---- enter and leave ------------------------------------------------------------------- */
 
   async enter(){
     if(this.on) return;
-    if(!this.enabled()){ toast('Play is off: turn it on in Setup','warn',4000); return; }
     if(typeof WgLand==='object' && WgLand.on) await WgLand.leave();
     if(typeof WgEditor==='object' && WgEditor.on) WgEditor.leave();
     this.on=true;

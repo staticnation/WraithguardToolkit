@@ -159,31 +159,23 @@ module.exports = async (t) => {
   const key = code => P.keyHook({ code });
   t.ok(key('KeyW') === 'W' && key('KeyS') === 'S' && key('KeyA') === 'A' && key('KeyD') === 'D' && key('KeyE') === 'J' && key('ControlLeft') === 'C' && key('Space') === null && key('KeyQ') === null, 'the body reads the game\'s map');
 
-  // ---- the tab: off by default, on from Setup, entering and leaving leaves no body class.
-  P.button();
-  t.ok(!d.getElementById('btnPlay') && !P.enabled(), 'no tab until turned on');
-  P.mountSetup(d.getElementById('suExtra'));
-  const box = d.getElementById('suPlayOn');
-  t.ok(box && box.checked === false, 'Setup has the switch, off');
-  box.checked = true; box.onchange();
+  // ---- the tab: always there, whatever the old Setup switch had saved; entering and leaving leaves no body class.
+  w.localStorage.setItem('wgPlayOn', '0');
+  P.button(); P.button();
   const b = d.getElementById('btnPlay');
-  t.ok(P.enabled() && b && b.previousElementSibling.id === 'btnEditor', 'the tab appears beside Editor');
+  t.ok(b && d.querySelectorAll('#btnPlay').length === 1 && b.previousElementSibling.id === 'btnEditor', 'the tab stands beside Editor, once');
   await P.enter();
   t.ok(d.body.classList.contains('wgPlayMode') && d.querySelector('#brand i').textContent === 'Play' && d.getElementById('wgPlayCard') && !d.getElementById('wgPlayCard').hidden, 'entered: the start form is up');
   t.ok(d.getElementById('plFid') && !d.getElementById('plFid').open, 'the Fidelity card is closed until opened');
   t.ok(d.querySelector('#plCell') && d.querySelectorAll('#wgPlayCard [data-a]').length === 8, 'cell field and the eight attributes');
   P.leave();
   t.ok(!d.body.classList.contains('wgPlayMode') && d.querySelector('#brand i').textContent === 'Cell Preview' && d.getElementById('wgPlayCard').hidden && !b.classList.contains('on'), 'left clean');
-  await P.enter();
-  box.checked = false; box.onchange();
-  t.ok(!d.getElementById('btnPlay') && !d.body.classList.contains('wgPlayMode') && !P.on, 'turned off: the tab goes and Play is left');
 
   // ---- a start: the player becomes an actor, the body walks by the game's rules; the session keeps its changes.
   const actors = new Map(), nav = [];
   w.WgScripts = { actors, state: { globals: new Map(), journal: new Map(), day: 16, month: 7, year: 427 }, actorOf() { let A = actors.get('player'); if (!A) actors.set('player', A = { key: 'player' }); return A; } };
   const R = { cam: { tx: 0, ty: 0, tz: 0, az: 0, el: 0, dist: 500 }, setNav: s2 => nav.push(s2), cameraEye() { return [this.cam.tx, this.cam.ty, this.cam.tz]; } };
   w.App.R = R; w.App._scene = { origin: [100, 200], cells: [] };
-  P.setEnabled(true);
   await P.enter();
   await P.start({ spot: 'xyz', x: 150, y: 260, z: 8, attr: [40, 60, 50, 50, 70, 60, 50, 50], person: 'third' });
   const A = actors.get('player');

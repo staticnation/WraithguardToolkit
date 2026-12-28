@@ -77,6 +77,8 @@
 
 ### Changed
 
+- **Play is always a tab beside Editor.** Setup's "Play mode" switch is gone, and what it had saved no longer matters. The
+  MCP's `gui_navigate` lists `play` among its pages. Test: `play`.
 - **Play: the console's commands as the game has them** (`95_wg_play_options.js`). `coc` puts you at the room's door marker,
   facing north. `tgm` stops damage, tiredness and weapon wear, and spells always work; it no longer fills you up. `fixme`
   moves you 128 units to a free side. `fillmap` marks the named places and no longer uncovers the ground. `ra` only puts

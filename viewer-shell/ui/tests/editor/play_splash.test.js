@@ -64,7 +64,6 @@ module.exports = async (t) => {
   w.App.R = R; w.App._scene = { origin: [0, 0], cells: [] };
   const seen = [];
   w.WgNav = { go: async spec => { seen.push([spec, L.shown]); } };
-  P.setEnabled(true);
   await P.enter();
   await P.start({ cell: '-2,-9', carry: { inventory: [], equipped: [] } });
   t.ok(seen.length === 1 && seen[0][1] === true, 'a save\'s cell loads behind the picture');
