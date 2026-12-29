@@ -1,7 +1,7 @@
 /* PlaceAtMe and PlaceAtPC (73_wg_scripts.js `placeSpot`; cs-ghidra/archive/r72_guesses_and_rows.md 5): the copy takes the
    anchor's whole rotation, lands on the surface within its distance over and under the anchor's height (not a steep one),
    and goes in the next direction (0 -> 3 -> 1 -> 2) when a static is in the way or there is no ground; with all four
-   gone, exactly at the anchor. */
+   gone, exactly at the anchor. A spot for every copy; a static's earlier copies block the later ones (r74 2.1). */
 'use strict';
 const { addTables } = require('./harness');
 const vm = require('vm');
@@ -104,6 +104,22 @@ module.exports = async (t) => {
   p = run('post_a->PlaceAtMe "rock" 2 100 2');
   t.ok(near3(p.pos, [0, 0, 120]) && near3(S.placed[S.placed.length - 2].pos, [0, 0, 120]), 'all blocked: its own spot: ' + JSON.stringify(p.pos));
   wall.all = false;
+
+  // A spot for every copy, with the earlier ones in the world (r74 2.1): a static's first copy, 50 in front of post_b (+x),
+  // stands in the way of the second, which goes to the right (-y). Copies of anything else do not block: both in one spot.
+  ctx.App.R.pickables = [{ id: 'pillar_s', refKey: 'p9', visAabb: { x0: -10, y0: -10, z0: 0, x1: 10, y1: 10, z1: 200 } },
+    { id: 'crate_a', refKey: 'c9', visAabb: { x0: -10, y0: -10, z0: 0, x1: 10, y1: 10, z1: 200 } }];
+  S.staticIds.add('pillar_s');
+  p = run('post_b->PlaceAtMe "pillar_s" 2 50 0');
+  const p1 = S.placed[S.placed.length - 2];
+  t.ok(near3(p1.pos.map(v => Math.round(v * 1e6) / 1e6), [1050, 1000, 0]), 'a static\'s first copy in front: ' + JSON.stringify(p1.pos));
+  t.ok(near3(p.pos.map(v => Math.round(v * 1e6) / 1e6), [1000, 950, 0]), 'the second blocked by it: to the right: ' + JSON.stringify(p.pos));
+  p = run('post_b->PlaceAtMe "crate_a" 2 50 0');
+  t.ok(near3(p.pos.map(v => Math.round(v * 1e6) / 1e6), [1050, 1000, 0]) && near3(S.placed[S.placed.length - 2].pos, p.pos), 'a non-static\'s copies share the spot: ' + JSON.stringify(p.pos));
+  // Three of a static: the third is blocked in front and on the right (by the first two), so behind.
+  p = run('post_b->PlaceAtMe "pillar_s" 3 50 0');
+  t.ok(near3(p.pos.map(v => Math.round(v * 1e6) / 1e6), [950, 1000, 0]), 'the third behind: ' + JSON.stringify(p.pos));
+  S.staticIds.clear(); ctx.App.R.pickables = [];
 
   // PlaceAtPC: from the player's feet by its heading (looking along +x), the copy turned that way.
   p = run('PlaceAtPC "rock" 1 100 0');

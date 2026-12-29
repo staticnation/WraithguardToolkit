@@ -623,15 +623,21 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             break;
         }
     }
-    // Random with a maximum of 65, 66, 68, 70, 71, 76, 77, 79 or 82-84: the unpatched game rolls 0 to N + 1023 (Random 70
-    // gives 0 to 1093), not 0 to N - 1 (cs-ghidra/archive/r69_open_rows.md §Random, H). These are the tag letters A B D F G L M O R S T
-    // the expression reader scans (cs-ghidra/code_patch.md 3.1). Only these exact maxima: see TODO.md "Random's maxima".
+    // Random whose maximum's low byte is one of the tag letters A B D F G L M O R S T the expression reader scans
+    // (cs-ghidra/code_patch.md 3.1) and whose high byte is under 0x20 (a maximum up to 8191): the unpatched game's copier
+    // (0x478e90) replaces the high byte by 4, so it rolls 0 to 1023 + the low byte (Random 70 gives 0 to 1093, Random 321
+    // = 0x141 gives 0 to 1088), not 0 to N - 1 (cs-ghidra/archive/r69_open_rows.md §Random; r74_todo_guesses.md §2 5, H).
+    // C (67) is copied unchanged. A high byte of 0x20 or more (8192 up) is left alone, and one of 4 already rolls right.
+    // The Code Patch's fix 141 copies Random's maximum whole (r74 §2 6, H).
     const WIDE: [u64; 11] = [65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84];
     for c in re(&RANDOM, r"(?i)\brandom\s*,?\s*(\d+)").captures_iter(&u) {
         if let Ok(v) = c[1].parse::<u64>()
-            && WIDE.contains(&v)
+            && v < 0x2000
+            && v >> 8 != 4
+            && WIDE.contains(&(v & 0xff))
         {
-            out.push(("warning", format!("Random {v}: the game without the Morrowind Code Patch rolls 0 to {} for this maximum, not 0 to {}; use another maximum", v + 1023, v - 1)));
+            let top = 1023 + (v & 0xff);
+            out.push(("warning", format!("Random {v}: the game without the Morrowind Code Patch (fix 141) rolls 0 to {top} for this maximum, not 0 to {}; use another maximum", v - 1)));
             break;
         }
     }
@@ -2064,10 +2070,19 @@ mod tests {
         // r69 §Random: these maxima roll 0 to N + 1023 unpatched; their neighbors do not.
         for v in [65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84] {
             let f = said(&format!("set a to Random {v}"));
-            assert!(f.len() == 1 && f[0].0 == "warning" && f[0].1.contains(&format!("0 to {}", v + 1023)), "{v}: {f:?}");
+            assert!(f.len() == 1 && f[0].0 == "warning" && f[0].1.contains(&format!("0 to {}", v + 1023)) && f[0].1.contains("fix 141"), "{v}: {f:?}");
         }
         assert!(said("set a to Random 70")[0].1.contains("rolls 0 to 1093") && said("set a to Random 70")[0].1.contains("not 0 to 69"));
-        for v in [64, 67, 69, 72, 75, 78, 80, 81, 85, 321] {
+        for v in [64, 67, 69, 72, 75, 78, 80, 81, 85, 300, 323] {
+            assert!(said(&format!("set a to Random {v}")).is_empty(), "{v}");
+        }
+        // r74 §2 5: a larger maximum with such a low byte and a high byte under 0x20 rolls 0 to 1023 + the low byte.
+        let wide = said("set a to Random 321");
+        assert!(wide.len() == 1 && wide[0].1.contains("rolls 0 to 1088") && wide[0].1.contains("not 0 to 320"), "{wide:?}");
+        let last = said("set a to Random 8020"); // 0x1F54, T
+        assert!(last.len() == 1 && last[0].1.contains("rolls 0 to 1107") && last[0].1.contains("not 0 to 8019"), "{last:?}");
+        // A high byte of 4 already rolls right (0x441 = 1089 rolls 0 to 1088); 0x20 and up (8192 on) are left alone.
+        for v in [1089, 8257, 8276, 12353] {
             assert!(said(&format!("set a to Random {v}")).is_empty(), "{v}");
         }
         let both = said("if ( Random 70 > 3 )\nendif");

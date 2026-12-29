@@ -28,8 +28,10 @@
      blight or curse out of the actor's own spell list; a blight with Corprus is spared. Dispel's and Remove Curse's
      chance is one number each shared by every actor and cast (`dispelChance` 0x7c830c, `removeCurseChance` 0x7c8310,
      cs-ghidra/archive/r70_open_rows.md): 0 as the page starts, never reset (not by a cast, an effect's end, a load or a new game)
-     and not saved; each frame the effect runs adds its magnitude x the frame's seconds cut to a whole number, and rolls
-     (`chanceStep`; cs-ghidra/archive/r52_magic.md: Remove Curse runs every frame). The Code Patch's fix 21 (Dispel only):
+     and not saved; each frame the effect runs adds its magnitude (rolled again each frame) x the frame's seconds cut to a
+     whole number, then rolls when it is over 0 (`chanceStep`; cs-ghidra/archive/r52_magic.md: Remove Curse runs every frame;
+     r74_todo_guesses §1: a Dispel's own spell is not spared, and after each removal the walk starts again at the first
+     spell, so the survivors are rolled again). The Code Patch's fix 21 (Dispel only):
      one try at the rolled magnitude and the number cleared. Cure Poison
      (72) and Cure Paralyzation (73) end every Poison (27) or Paralyze (45) at once;
    - Invisibility ends (`cancelInvis`, cs-ghidra/archive/r52_followups.md 4) while its actor swings down, hits or casts, and as
@@ -170,18 +172,24 @@ const WgMagic={
     if(this.TELEPORT[e]!=null){ if(D.key==='player' && typeof WgPlay==='object' && WgPlay.on && WgPlay.teleport) WgPlay.teleport(this.TELEPORT[e]); return; }
     if(this.BY_EFFECT[e]!=null) return this.removeEffect(S, D, this.BY_EFFECT[e], e);
     if(this.BY_TYPE[e]!=null){
-      const m=C.roll(lo, hi); if(!(m>0)) return;
       const [type, chance]=this.BY_TYPE[e];
+      const fix21=e===57 && typeof WgCodePatch==='object' && WgCodePatch.on(21);
+      // With a duration, Dispel and Remove Curse run every frame (0x461cc0, 0x461d40; cs-ghidra/archive/r52_magic.md,
+      // r70): kept for it, `frame` rolls the magnitude again each frame (neither has AppliedOnce, r74_todo_guesses §1.2),
+      // adds and rolls. Guess (TODO.md "Dispel and Remove Curse"): one whose range is 0 is kept all the same.
+      if(chance==null && !fix21 && dur>=1){
+        const was=(D._mg||[]).find(x=>x.e===e && x.k===k && k!=null && x.by===A);
+        if(was) this.end(S, D, was, 'recast');
+        (D._mg=D._mg||[]).push({e, k, by:A, left:dur, dur, lo, hi});
+        return;
+      }
+      const m=C.roll(lo, hi); if(!(m>0)) return;
       if(chance!=null){ this.removeType(S, D, type, chance, e); return; }   // the cures: 100, once
       // The Code Patch's fix 21 (0x461cc0): a Dispel tries once at its rolled magnitude, and the shared number is cleared.
-      if(e===57 && typeof WgCodePatch==='object' && WgCodePatch.on(21)){ this.removeType(S, D, type, m, e); this.dispelChance=0; return; }
-      // Guess (TODO.md "Dispel and Remove Curse"): with no duration the effect runs as one second, its magnitude whole.
-      if(!(dur>=1)){ this.chanceStep(S, D, e, m, 1); return; }
-      // With a duration, Dispel and Remove Curse run every frame (0x461cc0, 0x461d40; cs-ghidra/archive/r52_magic.md,
-      // r70): kept for it, `frame` adds and rolls.
-      const was=(D._mg||[]).find(x=>x.e===e && x.k===k && k!=null && x.by===A);
-      if(was) this.end(S, D, was, 'recast');
-      (D._mg=D._mg||[]).push({e, k, by:A, left:dur, dur, m});
+      if(fix21){ this.removeType(S, D, type, m, e); this.dispelChance=0; return; }
+      // Guess (TODO.md "Dispel and Remove Curse"): with no duration the effect runs as one second, its magnitude whole
+      // (one roll, r74_todo_guesses §1.2).
+      this.chanceStep(S, D, e, m, 1);
       return;
     }
     // An effect that lasts: no duration, nothing (it starts and ends at once).
@@ -328,8 +336,9 @@ const WgMagic={
   /** Each frame (73_wg_scripts.js): every actor's effects counted down (the last frame cut to what is left) and ended at
    *  0; a summon ends with its caster's death, and follows its caster once the scene has its creature. Invisibility ends
    *  while its actor swings down, hits or casts (0x460d30, cs-ghidra/archive/r52_followups.md 4: the swing past its release, the
-   *  whole cast); a Calm stops its actor's fight; a Dispel or Remove Curse adds to its shared number and rolls again
-   *  (`chanceStep`; cs-ghidra/archive/r52_magic.md, r70). */
+   *  whole cast); a Calm stops its actor's fight; a Dispel or Remove Curse rolls its magnitude again, adds to its shared
+   *  number and rolls against it (`chanceStep`; cs-ghidra/archive/r52_magic.md, r70, r74_todo_guesses §1); a Dispel can take
+   *  its own spell off. */
   frame(S, dt){
     for(const D of S.actors.values()){
       const cb=D._cb;
@@ -340,7 +349,7 @@ const WgMagic={
         if((x.e===49 || x.e===50) && !D.dead && S.inCombat && S.inCombat(D)){
           S.combatEnd(D); S.say(D.id, 'do', this.label(x.e)+': '+this.name(D)+' stops fighting');
         }
-        if(x.e===57 || x.e===100){ this.chanceStep(S, D, x.e, x.m, dt, x.e===57? x : null); if(D._mg.indexOf(x)<0) continue; }
+        if(x.e===57 || x.e===100){ this.chanceStep(S, D, x.e, x.lo!=null? this.C().roll(x.lo, x.hi) : x.m, dt); if(D._mg.indexOf(x)<0) continue; }
         if(x.ref && !x.joined && S.actorDefs.has(x.ref.id)){
           const B=S.actorOf({key:x.ref.key, id:x.ref.id, ref:x.ref}, true);
           if(B){ x.joined=true; B.ai={kind:'follow', who:D.t, left:Infinity, goal:null, repeat:false, done:false, args:[], own:true}; B.summonedBy=D.key; }
@@ -435,30 +444,31 @@ const WgMagic={
   },
   /** One frame of a Dispel (57) or Remove Curse (100) of magnitude `m` on `D` (cs-ghidra/archive/r70_open_rows.md): `m` x `secs`
    *  cut to a whole number is added to the effect's shared number (`dispelChance`, `removeCurseChance`), and the spells
-   *  of its type are rolled against that number (`removeType`: rand%100 <= it). `self`: the running Dispel kept here,
-   *  whose own spell it leaves alone. Guesses (TODO.md "Dispel and Remove Curse"): the add comes before the roll, and
-   *  at 0 nothing is rolled (r45 read the chance as a magnitude over 0). */
-  chanceStep(S, D, e, m, secs, self){
+   *  of its type are rolled against that number (`removeType`: rand%100 <= it). The add comes first, and the remover is
+   *  called only while the number is over 0 (cs-ghidra/archive/r74_todo_guesses.md §1.1: 0x461cc0, 0x461d40, 0x4556c0). */
+  chanceStep(S, D, e, m, secs){
     const key=e===57? 'dispelChance' : 'removeCurseChance';
     this[key]+=Math.trunc((+m||0)*(+secs||0));
-    if(this[key]>0) this.removeType(S, D, this.BY_TYPE[e][0], this[key], e, self);
+    if(this[key]>0) this.removeType(S, D, this.BY_TYPE[e][0], this[key], e);
   },
   /** Dispel, the disease cures and Remove Curse (0x4556c0): each running spell of `type` on `D` (by spell and caster,
    *  one instance as the game keeps it; a spell the page has no record of counts as type 0) goes when rand%100 <=
    *  `chance`, every effect of it ended and taken back; for a disease, blight or curse its own spell list too (a blight
-   *  with Corprus spared). `self`: a running Dispel's own spell is left out (guess, TODO.md "Dispel and Remove Curse"). */
-  removeType(S, D, type, chance, e, self){
+   *  with Corprus spared). A Dispel's own spell is not spared, and after each removal the walk starts again at the first
+   *  spell, so those that stayed are rolled again (cs-ghidra/archive/r74_todo_guesses.md §1.3, §1.4). */
+  removeType(S, D, type, chance, e){
     const C=this.C(), kind=k=>{ const d=k!=null && S.spellDefs? S.spellDefs.get(k) : null; return d? d.kind : 0; };
     const groups=new Map(), key=(k, by)=>k+'|'+(by && by.key);
-    const mine=x=>self && x.k===self.k && x.by===self.by;
-    for(const x of D.dots||[]) if(x.k!=null && kind(x.k)===type && !mine(x)){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).dots.push(x); }
-    for(const x of D._mg||[]) if(x.k!=null && kind(x.k)===type && !mine(x)){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).mg.push(x); }
+    for(const x of D.dots||[]) if(x.k!=null && kind(x.k)===type){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).dots.push(x); }
+    for(const x of D._mg||[]) if(x.k!=null && kind(x.k)===type){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).mg.push(x); }
     let n=0;
-    for(const g of groups.values()){
-      if(!(C.r100()<=chance)) continue;
+    const left=[...groups.values()];
+    for(let i=0; i<left.length; ){
+      if(!(C.r100()<=chance)){ i++; continue; }
+      const g=left.splice(i, 1)[0]; i=0;   // removed: the walk starts again at the first spell
       n++;
-      for(const x of g.dots){ C.dotOff(S, D, x); D.dots.splice(D.dots.indexOf(x), 1); }
-      for(const x of g.mg) this.end(S, D, x, this.label(e));
+      for(const x of g.dots){ const j=D.dots.indexOf(x); if(j<0) continue; C.dotOff(S, D, x); D.dots.splice(j, 1); }
+      for(const x of g.mg) if(D._mg.indexOf(x)>=0) this.end(S, D, x, this.label(e));
     }
     const gone=[];
     if(type>=2 && type<=4){

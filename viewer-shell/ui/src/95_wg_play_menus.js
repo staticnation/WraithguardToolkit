@@ -923,8 +923,13 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     // copy (a dropped one keeps its wear, charge and soul, `drop`), never the player's copy of the same record.
     if(k==='item'){
       const id=String(o.id).toLowerCase(), S=typeof WgScripts==='object'? WgScripts : null, key=o.refKey||o.key;
-      const lay=S && key? (S.placed||[]).find(p=>p.key===key) : null;
-      return this.itemTip(id, 1, WgCopies.view(this.player(), id, (lay && lay.data)||null));
+      const lay=S && key? (S.placed||[]).find(p=>p.key===key) : null, n=this.refCount(o, lay);
+      // The name gets the reference's count for a stack of 2 or more, and a gold pile its amount (0x590d90,
+      // cs-ghidra/archive/r74_todo_guesses.md 8.3, H). The amount is the count times the pile's own size (gold_005: 5), as
+      // `take` gives it, and shows at 1 too (M, TODO.md "Tooltips").
+      const out=this.itemTip(id, n, WgCopies.view(this.player(), id, (lay && lay.data)||null)), [gid, each]=this.stack(id);
+      if(gid==='gold_001') out[0]=(this.item(id).n||id)+' ('+n*each+')';
+      return out;
     }
     const name=o && o.id? this.nameOf(o.id, o.name) : '';
     if(!k) return name && this.D && this.D.names && this.D.names[String(o.id).toLowerCase()]? [name] : null;   // an activator: its name, none without one
@@ -989,6 +994,8 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     if(o.doorDef && !o.door && typeof WgPlay==='object' && WgPlay.useDoor) return WgPlay.useDoor(o);   // a swinging door
     return this.open_(o) || (typeof WgTalk==='object' && !!WgTalk.activate(o));
   },
+  /** A placed reference's stack size: its NAM9 from the cell data (17_cell.js `refs`), else a script's placed copy's, else 1. */
+  refCount(o, lay){ const n=(o && o.count) || (lay && lay.count); return n>1? n|0 : 1; },
   /** Gold's piles all count as gold_001. */
   stack(id){ const m=/^gold_(\d+)$/.exec(id); return m? ['gold_001', Math.max(1, +m[1])] : [id, 1]; },
   /** A thing lying in the world into the pack. */
@@ -999,7 +1006,8 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     if(S.disabled.has(key)) return false;
     S.disabled.add(key); if(S.deleted) S.deleted.add(key); S._dirtyScene=true;
     const lay=(S.placed||[]).find(p=>p.key===key);
-    WgCopies.give(A, id, n, lay && lay.data? [lay.data] : null);
+    // The whole stack (its NAM9 count, as the tooltip names it: cs-ghidra/archive/r74_todo_guesses.md 8.3).
+    WgCopies.give(A, id, n*this.refCount(o, lay), lay && lay.data? [lay.data] : null);
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
     if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
     this.encumber(A);

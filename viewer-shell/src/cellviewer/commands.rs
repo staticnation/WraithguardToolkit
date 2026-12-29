@@ -1105,10 +1105,11 @@ fn rounded(v: f32, places: usize) -> f64 {
    the ground. `CellWire.read` (ui/src/17_cell.js) turns them back into the objects the JSON
    was, so every reader of a reference sees what it saw:
 
-   - `refs` `sdddddddissduddddddsiss`: id, pos x y z, rot x y z, scale, from (the plugin, an
+   - `refs` `sdddddddissduddddddsissi`: id, pos x y z, rot x y z, scale, from (the plugin, an
      index into the page's list; -1 none), key (the mask's name for it), mark ("" none),
      moved, flags (1 still, 2 groundcover, 4 a door, 16 locked), the door's pos x y z and rot x y z,
-     the cell it leads to, then the lock's level (FLTV), key id and trap id.
+     the cell it leads to, then the lock's level (FLTV), key id and trap id, then the stack's count (NAM9, 1 none;
+     the tooltip names a stack of 2 or more with it: cs-ghidra/archive/r74_todo_guesses.md 8.3).
    - `doors` `ssss`: a placed door record's id, name, open sound and close sound.
    - `keys` `ss`: a lock's key id and its name.
    - `hist` `ui`: a reference (its row in `refs`) and one plugin that supplied a version of
@@ -1130,6 +1131,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
         flags: u64,
         door: Option<([f64; 3], [f64; 3], String)>,
         lock: Option<viewcore::esp::RefLock>,
+        count: i32,
     }
     let mut refs: Vec<RefRow> = Vec::new();
     let mut hist: Vec<(usize, i32)> = Vec::new();
@@ -1246,6 +1248,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             flags,
             door,
             lock,
+            count: r.count,
         });
         if !seen.insert(key.clone()) {
             continue;
@@ -1274,7 +1277,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
     }
 
     let mut tb = Tables::new();
-    tb.table("refs", "sdddddddissduddddddsiss", refs.len());
+    tb.table("refs", "sdddddddissduddddddsissi", refs.len());
     for x in &refs {
         tb.s(&x.id);
         for v in x.pos.iter().chain(x.rot.iter()) {
@@ -1293,6 +1296,7 @@ fn refs_tables_marked(w: &viewcore::world::World, items: &[viewcore::review::Ite
             Some(l) => tb.i(i64::from(l.level)).s(&l.key).s(&l.trap),
             None => tb.i(0).s("").s(""),
         };
+        tb.i(i64::from(x.count));
     }
     tb.table("doors", "ssss", doors.len());
     for (id, d) in &doors {
@@ -5114,7 +5118,8 @@ fn script_texts(names: Vec<String>, state: State) -> Result<tauri::ipc::Response
 /// stop, velocity], ...]}`, the window in seconds and how fast the group carries the actor
 /// across the ground (`viewcore::anim::velocity`, units a second; 0 for one that does not), and
 /// fifth the group's `Sound:` and `SoundGen:` text keys (`viewcore::anim::sound_keys_over`), each
-/// `[seconds from the group's start, "sound", id, volume, pitch]` or `[seconds, "gen", type]`. An NPC (`__npc/<id>`) answers the shared
+/// `[seconds from the group's start, "sound", id, volume, pitch]` or `[seconds, "gen", type]`, then its Loop Start and Loop
+/// Stop (seconds from its start, or null). An NPC (`__npc/<id>`) answers the shared
 /// skeleton's, `xbase_anim`; a model with no `.kf` answers an empty list.
 #[tauri::command(async)]
 fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
@@ -5142,7 +5147,12 @@ fn anim_groups(models: Vec<String>, state: State) -> Result<String, String> {
                         viewcore::anim::SoundKey::Gen(ty) => serde_json::json!([t, "gen", ty]),
                     })
                     .collect();
-                serde_json::json!([g, a, b, (v * 100.0).round() / 100.0, keys])
+                // Sixth and seventh, its Loop Start and Loop Stop (seconds from its start; the last line of each, as the
+                // game's parser keeps it), null when it has none: MWScript's PlayGroup flag 2 starts there
+                // (cs-ghidra/archive/r74_todo_guesses.md 2.3).
+                let tk = viewcore::anim::group_keys(&refs, &g);
+                let at = |n: &str| tk.iter().rev().find(|(_, k)| k == n).map(|(t, _)| *t);
+                serde_json::json!([g, a, b, (v * 100.0).round() / 100.0, keys, at("loop start"), at("loop stop")])
             })
             .collect();
         out.insert(m, serde_json::Value::Array(list));

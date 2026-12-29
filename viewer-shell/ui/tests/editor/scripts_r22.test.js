@@ -147,7 +147,7 @@ module.exports = async (t) => {
   t.ok(S.soundOn({ player: true }, 'Door Open') === false && f(box, 'getsoundplaying', [Q('Door Open')]) === 1, 'a global script stops its own PlaySound, no reference\'s sound');
   // PlayGroup and LoopGroup: the unpatched game's first slot alone, the lower body (cs-ghidra/archive/r37.md 1): mask 1.
   const plays = []; const realPlay = S.playAnim;
-  S.playAnim = (key, group, loops, speed, by, o) => { plays.push([key, group, by, o && o.mask, loops, !!(o && o.queued)]); return null; };
+  S.playAnim = (key, group, loops, speed, by, o) => { plays.push([key, group, by, o && o.mask, loops, !!(o && o.queued), !!(o && o.fromLoopStart)]); return null; };
   call(guard, 'playgroup', [W('idle3'), N(1)]); call(guard, 'loopgroup', [W('idle4'), N(2), N(1)]);
   t.ok(plays.length === 2 && plays.every(p => p[3] === 1), 'PlayGroup and LoopGroup on the lower body: ' + JSON.stringify(plays));
   // cs-ghidra/archive/r70_open_rows.md: PlayGroup loops a looping group until something else is asked for; LoopGroup keeps its
@@ -163,6 +163,25 @@ module.exports = async (t) => {
   t.ok(lq[2][1] === 0 && lq[2][2] === true && lq[3][1] === 0 && lq[3][2] === true && lq[4][2] === false, 'PlayGroup with flag 2 on a play-once group: as flag 0 (once, queued); flag 1 at once ' + JSON.stringify(lq.slice(2, 5)));
   t.ok(lq[5][1] === 0 && lq[5][2] === true, 'LoopGroup on a play-once group with flag 2: once, as flag 0 ' + JSON.stringify(lq[5]));
   t.ok(lq[6][1] === Infinity && lq[6][2] === false, 'PlayGroup Torch with flag 2: loops, at once ' + JSON.stringify(lq[6]));
+  t.ok(plays[6][6] === true && plays[0][6] === false && plays[1][6] === true, 'flag 2 on a looping group starts at Loop Start, flag 0 does not (r74 2.3) ' + JSON.stringify(plays.map(p => p[6])));
+  // cs-ghidra/archive/r74_todo_guesses.md 2.4: kinds 2 to 7 have no loop counter; 2, 3, 4 at once whatever the flag; 5 takes
+  // flag 1 alone; 6 (SpellCast) and 7 (HandToHand, the melee weapon groups) take none of flags 0 to 2.
+  plays.length = 0;
+  const realLog = S.log.length;
+  S.playAnim = (key, group, loops, speed, by, o) => { plays.push([group, loops, !!(o && o.queued)]); return null; };
+  call(guard, 'playgroup', [W('attack1')]); call(guard, 'loopgroup', [W('crossbow'), N(3)]); call(guard, 'playgroup', [W('shield'), N(2)]);
+  t.ok(plays.length === 3 && plays.every(p => p[1] === 0 && p[2] === false), 'kinds 2, 3, 4 with flag 0 or 2: once, at once ' + JSON.stringify(plays));
+  plays.length = 0;
+  call(guard, 'playgroup', [W('pickprobe')]); call(guard, 'playgroup', [W('pickprobe'), N(2)]);
+  t.ok(plays.length === 0, 'PickProbe with flag 0 or 2: nothing');
+  call(guard, 'playgroup', [W('pickprobe'), N(1)]);
+  t.ok(plays.length === 1 && plays[0][1] === 0 && plays[0][2] === false, 'PickProbe with flag 1: once, at once ' + JSON.stringify(plays));
+  plays.length = 0;
+  for (const g of ['spellcast', 'handtohand', 'weapononehand', 'weapontwohand', 'weapontwowide']) for (const f of [0, 1, 2]) call(guard, 'playgroup', [W(g), N(f)]);
+  call(guard, 'loopgroup', [W('SpellCast'), N(2), N(1)]);
+  t.ok(plays.length === 0, 'PlayGroup / LoopGroup SpellCast and the melee weapon groups: nothing ' + JSON.stringify(plays));
+  t.ok(S.log.length > realLog, 'and said');
+  S.playAnim = realPlay;
   S.globalRun.clear(); S.frame = realFrame;
   S.frame(0.016);
   t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');

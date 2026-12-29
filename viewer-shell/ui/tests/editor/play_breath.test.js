@@ -1,7 +1,7 @@
 /* Play's breath under water (src/71_wg_walk.js `breathe`, `breathBar`; 95_wg_play.js `drawBreath`; cs-ghidra/archive/r70_open_rows.md, H):
    with the head under water (the feet + 133 x the race's height, r74 6.1) the breath runs down from fHoldBreathTime, at 0
    every frame takes fSuffocationDamage x the frame's time (r74 6.2) with the Drowning Damage sound once a second (Drown when it kills), Water Breathing stops it (a spell's counter, an ability's slot), a knockdown,
-   a knockout or fatigue under 0 empties it at once, surfacing fills it, and the bar shows only under water. */
+   a knockout or fatigue under 0 empties it at once, surfacing fills it, and the bar shows only under water, in a window of its own (r74 6.5). */
 'use strict';
 const { page } = require('./harness');
 
@@ -34,22 +34,39 @@ module.exports = async (t) => {
   W.headUnder = false;
   run(1);
   P.drawBreath(A);
-  t.ok(W.breathBar(A) === null && bar() && bar().hidden && bar().dataset.el === 'MenuSwimFillBar', 'out of the water: no breath bar');
+  t.ok(W.breathBar(A) === null && bar() && bar().hidden && bar().querySelector('span').dataset.el === 'MenuSwimFillBar', 'out of the water: no breath window');
 
   // Under water: the breath runs down at the GMST's rate.
   W.headUnder = true;
   run(5);
   let b = W.breathBar(A);
   t.ok(b && near(b.max, 10) && near(b.cur, 5, 0.01) && near(b.frac, 0.5, 0.01), 'five seconds under: half of fHoldBreathTime left: ' + JSON.stringify(b));
+  M.D.gmst.sbreath = 'Atem';
   P.drawBreath(A);
-  t.ok(!bar().hidden && near(parseFloat(bar().firstChild.style.width), 50, 0.1), 'the bar shows under water, half full: ' + bar().firstChild.style.width);
-  t.ok(bar().firstChild.style.background === 'rgb(0, 205, 205)', 'in color_misc: ' + bar().firstChild.style.background);
+  const fill = () => bar().querySelector('i');
+  t.ok(!bar().hidden && near(parseFloat(fill().style.width), 50, 0.1), 'the bar shows under water, half full: ' + fill().style.width);
+  // r74 6.5: a window of its own, centered at half the width and a twentieth down, sBreath over a 200 x 10 bar, border 5, padding 2.
+  t.ok(bar().firstChild.textContent === 'Atem', 'the label is the load order\'s sBreath: ' + bar().firstChild.textContent);
+  delete M.D.gmst.sbreath; P.drawBreath(A);
+  t.ok(bar().firstChild.textContent === 'Breath', 'unread: Breath');
+  const sheet = [...d.querySelectorAll('style')].map(x => x.textContent).join('\n');
+  t.ok(/#wgPlayHud \.breath\{position:absolute;left:50%;top:5%;transform:translate\(-50%,-50%\);border:5px solid [^;]+;padding:2px;/.test(sheet),
+    'the window\'s center at x = 0.5 width, y = height / 20, border 5, padding 2');
+  t.ok(/#wgPlayHud \.breath span\{[^}]*width:200px;height:10px\}/.test(sheet), 'the bar 200 x 10');
+  t.ok(P.BREATH.size[0] === 200 && P.BREATH.size[1] === 10 && P.BREATH.border === 5 && P.BREATH.pad === 2, 'the sizes as r74 6.5');
+  t.ok(fill().style.background === 'rgba(0, 204, 204, 0.8)', 'the bar 0, 0.8, 0.8 at alpha 0.8: ' + fill().style.background);
+  t.ok(!/\d/.test(bar().textContent), 'no numbers: ' + bar().textContent);
   t.ok(!hurts.length, 'no damage while there is breath');
   run(4.9);
   t.ok(near(W.breathBar(A).cur, 0.1, 0.01) && A.hp === 100, 'nearly out of breath, no damage yet: ' + W.breathBar(A).cur);
   W.breath = 0.05; sounds.length = 0;
   W.breathe(S, A, 0.05);
   t.ok(W.breathBar(A).cur === 0, 'out of breath after fHoldBreathTime');
+  P.drawBreath(A, 1000);
+  t.ok(fill().style.width === '100%' && /^rgba\(255, 0, 0, 0\.667\)$/.test(fill().style.background), 'out of breath: full and red, alpha 0.6666 at first: ' + fill().style.width + ' ' + fill().style.background);
+  P.drawBreath(A, 1000 + 1000 * Math.PI / 48);
+  t.ok(near(P.breathPulse(Math.PI / 16), 0.9999) && /^rgba\(255, 0, 0, 0\.833\)$/.test(fill().style.background), 'a sine advancing 8 a second: 0.6666 + 0.3333 x 0.5 at pi / 48 s, the top at pi / 16 s: ' + fill().style.background);
+  t.ok(near(P.breathPulse(3 * Math.PI / 16), 0.3333), 'its bottom 0.3333');
   t.ok(near(A.hp, 99.8) && sounds.filter(x => x === 'Drowning Damage').length === 1, 'the first frame out of breath: fSuffocationDamage x the frame\'s time, with Drowning Damage: ' + A.hp + ' ' + sounds);
   W.breathe(S, A, 0.02);
   t.ok(near(A.hp, 99.72), 'every frame its share, a short frame less: ' + A.hp);
@@ -124,6 +141,10 @@ module.exports = async (t) => {
   t.ok(near(W.headHeight(), 139.65), 'its woman: 133 x 1.05: ' + W.headHeight());
   A.race = 'short'; A.sex = 'm';
   t.ok(near(W.headHeight(), 119.7), 'a short race\'s man: 133 x 0.9: ' + W.headHeight());
+  // The swim depth is fSwimHeightScale of the same height (player_and_progress 6.2, r74 3.4), so a swimmer's head stays out.
+  M.rec = (k, id) => k === 'races' && id === 'tiny' ? { h: [0.8, 0.8] } : null; A.race = 'tiny';
+  t.ok(near(W.swimDepth(), W.g('fSwimHeightScale') * 133 * 0.8) && W.swimDepth() < W.headHeight(),
+    'a 0.8 race swims at 0.9 x its own 106.4, its head over the surface: ' + W.swimDepth() + ' < ' + W.headHeight());
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../src/06_gl.js'), 'utf8');
   t.ok(/B\.headUnder=water!=null && isFinite\(water\) && feet\+\(B\.headHeight\? B\.headHeight\(\) : WALK\.eye\)<water;/.test(src), 'the walk tests the feet + headHeight, not the eye');
   t.ok(!/sneak/.test(String(W.headHeight)), 'a sneak does not change it');

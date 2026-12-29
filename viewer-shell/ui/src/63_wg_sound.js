@@ -41,7 +41,7 @@ const WgSound={
   },
 
   /** Drop what was read (another install, another set of data folders). */
-  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.place.region=''; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
+  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.regionStop(); this.place.region=''; this.place.regionWait=null; this.place.regionAt=null; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
 
   /** One path's facts and waveform, read once (`fresh` asks again). */
   async infoOf(path, fresh){
@@ -226,7 +226,7 @@ const WgSound={
      default (Preview's "Sounds"). */
   place:{on:false, vol:0.7, scene:null, emit:[], voices:new Map(), raf:0, tick:0, master:null, failed:new Set(), asked:0,
          fx:null, fxVol:1, mus:null, musVol:0.5, musicOn:false, scripts:true,
-         region:'', regionList:null, regionAsk:'', regionWait:0, regionNext:0,
+         region:'', regionList:null, regionAsk:'', regionWait:null, regionT:0, regionAt:null, regionPlay:false, regionSrc:null,
          weatherVoices:new Map(), thunderLast:0,
          music:null},   // {src, file, list, asked}
   BUDGET:16,
@@ -271,7 +271,7 @@ const WgSound={
     for(const k of [...P.voices.keys()]) this.voiceOff(k, true);
     P.scene=null; P.emit=[];
     this.weatherOff(true); this.musicStop();
-    P.region=''; P.regionList=null;
+    this.regionStop(); P.region=''; P.regionList=null; P.regionWait=null; P.regionAt=null;
   },
 
   /** The scene's emitters: every light reference whose record loops a sound. */
@@ -340,8 +340,9 @@ const WgSound={
      (`sound_fallbacks`: openmw.cfg's fallback= lines or Morrowind.ini's sections; the
      values below are Morrowind.ini's, used only where the setup has none).
      - A region's ambient sounds: Weather_Minimum to _Maximum_Time_Between_
-       Environmental_Sounds seconds after the last one ended (the game's, cs-ghidra/archive/r69_open_rows.md),
-       the region's list is walked in order and the first whose chance comes up (a roll of 0-99
+       Environmental_Sounds seconds after the last one ended, the timer running only outdoors or in a room
+       that behaves like outdoors, a new region resetting nothing (the game's, cs-ghidra/archive/r69_open_rows.md,
+       r74_todo_guesses.md §8.1), the region's list is walked in order and the first whose chance comes up (a roll of 0-99
        under it) plays once, flat, at its record's volume (OpenMW's RegionSoundSelector).
      - Each weather's loops in the sky's blend: its Weather_<name>_Ambient_Loop_Sound_ID,
        and when it uses precipitation (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID
@@ -414,35 +415,60 @@ const WgSound={
     return [{weather:String(Sky.weather||'Clear'), ambient:1, rain:1}];
   },
 
+  /** Stops a region sound (going indoors, or Play's sound put away); the timer stays at 0 (r74_todo_guesses.md §8.1). */
+  regionStop(){
+    const P=this.place, src=P.regionSrc;
+    P.regionTok=(P.regionTok|0)+1; P.regionPlay=false; P.regionSrc=null; P.regionT=0;
+    if(src){ src.onended=null; try{ src.stop(); }catch(_){} }
+  },
+
   worldSound(sc, eye){
     const P=this.place, cell=this.cellUnder(sc, eye);
     const now=performance.now()/1000;
     this.loadFallbacks();
     if(!this._fb) return;   // the settings first
     // The region's.
-    const reg=cell? String(cell.region||'').toLowerCase() : '';
+    /* The game's (updateEnvironmentSFX 0x48a9e0, chooseEnvironmentalSFX 0x481250; cs-ghidra/archive/r69_open_rows.md §6,
+       r74_todo_guesses.md §8.1, H): a timer counts up only outdoors, or in a room that behaves like outdoors, and only in a
+       region. At the wait (Minimum + a random part up to Maximum Time Between, the first drawn like the others) the region's
+       list is walked in order and the first whose chance comes up plays; a roll that picks none starts a new wait from 0.
+       While one plays the timer stays at 0, so the wait counts from its end. A new region resets nothing: the wait runs
+       on, and a sound still playing holds the timer until it ends. Going indoors stops the sound; the timer does not run
+       there. */
+    const out=!!cell || !!(sc && sc.centre && sc.centre.kind==='int' && sc.centre.quasi);
+    const rcell=cell || (out? sc.centre : null);
+    const reg=rcell? String(rcell.region||'').toLowerCase() : '';
     const tmin=this.fbNum('Weather_Minimum_Time_Between_Environmental_Sounds', 1);
     const tmax=Math.max(tmin, this.fbNum('Weather_Maximum_Time_Between_Environmental_Sounds', 5));
+    const wait=()=>tmin+Math.random()*(tmax-tmin);
     if(reg!==P.region){
-      P.region=reg; P.regionList=null; P.regionNext=now+tmin; P.regionTok=(P.regionTok|0)+1;
+      P.region=reg; P.regionList=null;   // the new region's list; the timer and its wait are left as they are
       if(reg){
         P.regionAsk=reg;
         Engine.call('region_sounds',{region:reg}).then(l=>{ if(P.regionAsk===reg) P.regionList=Array.isArray(l)? l : []; })
           .catch(()=>{ if(P.regionAsk===reg) P.regionList=[]; });
       }
     }
-    // The wait to the next one is counted from when the last one ends, not from when it started (cs-ghidra/archive/r69_open_rows.md,
-    // H): while one plays the timer holds, and the wait starts at its end. GUESS: a roll that picks nothing waits again
-    // from now, and the wait is even over Min to Max Time Between (TODO.md "Music, region sounds and snow ripples").
-    if(reg && P.regionList && P.regionList.length && now>=P.regionNext){
-      const wait=()=>tmin+Math.random()*(tmax-tmin);
-      const hit=P.regionList.find(x=>Math.floor(Math.random()*100)<x.chance);
-      if(hit && !P.failed.has(hit.file.toLowerCase())){
-        P.regionNext=Infinity;
-        const tok=P.regionTok=(P.regionTok|0)+1;
-        const again=()=>{ if(P.regionTok===tok && P.region===reg) P.regionNext=performance.now()/1000+wait(); };
-        Promise.resolve(this.oneShot(hit)).then(src=>{ if(src) src.onended=again; else again(); }, again);
-      }else P.regionNext=now+wait();
+    if(!out && (P.regionPlay || P.regionSrc)) this.regionStop();   // indoors: the sound stops
+    const dt=P.regionAt==null? 0 : Math.max(0, now-P.regionAt); P.regionAt=now;
+    if(P.regionWait==null) P.regionWait=wait();
+    if(out && reg && !P.regionPlay){
+      P.regionT=(P.regionT||0)+dt;
+      if(P.regionT>=P.regionWait && P.regionList){   // (the list is asked of the engine; until it comes the roll waits)
+        P.regionT=0; P.regionWait=wait();
+        const hit=P.regionList.find(x=>Math.floor(Math.random()*100)<x.chance);
+        if(hit && !P.failed.has(hit.file.toLowerCase())){
+          P.regionPlay=true;
+          // The token keeps a sound that was stopped (indoors) or forgotten from touching the timer when it ends.
+          const tok=P.regionTok=(P.regionTok|0)+1;
+          const again=()=>{ if(P.regionTok===tok){ P.regionPlay=false; P.regionSrc=null; P.regionT=0; } };
+          Promise.resolve(this.oneShot(hit)).then(src=>{
+            if(!src) return again();
+            if(P.regionTok!==tok){ try{ src.stop(); }catch(_){} return; }
+            P.regionSrc=src; src.onended=again;
+          }, again);
+        }
+      }
     }
     // The weather's loops: one voice per weather and loop, at its share of the blend; none indoors.
     this.weatherStep(cell? this.weatherGains() : []);

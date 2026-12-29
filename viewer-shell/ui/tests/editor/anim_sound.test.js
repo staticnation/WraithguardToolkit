@@ -116,4 +116,13 @@ module.exports = async (t) => {
   played.length = 0; S2.anims.get('n1').slots.forEach(p => { p._snd = null; });
   W.frame(S2, 1000); await tick();
   t.ok(played.length === 1 && played[0].id === 'footHeavyLeft', 'water below its feet: the boots again: ' + JSON.stringify(played));
+  // A first pass from part way in (PlayGroup's flag 2 at Loop Start, cs-ghidra/archive/r74_todo_guesses.md 2.3): the keys
+  // before it skipped, the clock from there.
+  played.length = 0;
+  S2.anims.set('n1', { slots: new Array(4).fill(Object.assign(play([[0, 'gen', 0], [0.5, 'gen', 1]], 'Idle2'), { startPoint: 0.5 })), queue: [] });
+  W.frame(S2, 1000); await tick();
+  t.ok(played.length === 1 && played[0].id === 'footHeavyRight', 'from half way in: the key there heard, the one before it not: ' + JSON.stringify(played));
+  played.length = 0;
+  W.frame(S2, 1500); await tick();
+  t.ok(played.length === 1 && played[0].id === 'footHeavyLeft', 'and the next pass from its start: ' + JSON.stringify(played));
 };

@@ -301,7 +301,9 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   from 32 above the feet; the feet go 2 above it. [settled; r71_theft_and_stairs §4]
 - App (as of r71): `71_wg_walk.js` `wallIn` / `aiMove` (NPCs) and `06_gl.js` `_wall` (the player) slide along walls, walk faces under 46
   degrees (an overhang facing down is a wall) and step onto what is under 32; actors slide past each other (`77_wg_ai.js` `room`). The floor
-  is the highest under the middle and four corners 29 out (`bodyFloor`, `_bodyFloorAt`), the corners asked always and a steep one left out.
+  is the middle's, and when that is over 2 from the feet the highest of it and the box's four corners (29.28 by 28.48), turned with the
+  heading and scaled, no slope test on a corner (`bodyFloor`, `_bodyFloorAt`; as of r74_todo_guesses §4.1, was: asked always, axis-aligned
+  29 out, a steep one left out).
   Guesses: TODO.md "Walls, slopes and steps", "The floor from the body's corners", "Actors sliding past each other". Before, NPCs stopped at
   any face and stood on the middle ray alone (r71_theft_and_stairs §5).
 - App (as of r39_backlog): no slope-limit constant in the walk code. [r39_backlog §S3]
@@ -320,7 +322,8 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   [settled; r74_todo_guesses §6]
 - App (as of r74): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the feet + 133 x the
   race's height (`headHeight`; 06_gl.js `_walkStep`), sneaking or not, and takes fSuffocationDamage x the frame's time each frame.
-  Guesses: TODO.md "Breath under water" (the sound's cadence, fHoldBreathEndMult, the bar).
+  The bar is the window of r74 6.5 (`drawBreath`, `BREATH`). Guesses: TODO.md "Breath under water" (the sound's cadence,
+  fHoldBreathEndMult, the window's red and label color).
 
 ### 6.3 Fatigue spent by moving (read in 0x567cb0, 0x524070, 0x527800, 0x527870, 0x565b80)
 - Run (bit 9), each tick: dt x (fFatigueRunBase + fFatigueRunMult x burden/capacity), clamped at 0; the player

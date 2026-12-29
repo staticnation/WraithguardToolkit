@@ -585,8 +585,10 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   group asked again before its Loop Stop is not restarted; only the waiting request is dropped. [settled; r70_open_rows §2, r44_anim §1d]
 - Flag 1 starts a kind 1 group at Start, flag 2 at Loop Start. Kinds 2 to 7 have no loop count: 2 to 4 start at once whatever the flag, 5 takes
   flag 1 only, 6 and 7 ignore flags 0 to 2. [settled; r74_todo_guesses §2]
-- App (as of r70): `73_wg_scripts.js` `playgroup` / `loopgroup`, `groupLoops` (the kind 1 groups), `loopCut`: PlayGroup loops a looping
-  group, LoopGroup keeps its count with flag 2, flag 2 on a once-only group acts as flag 0. Guesses: TODO.md "PlayGroup and LoopGroup".
+- App (as of r74): `73_wg_scripts.js` `playgroup` / `loopgroup`, `groupKind` (the kinds), `sameBeforeLoopStop`, `loopCut`: PlayGroup loops a
+  looping group, LoopGroup keeps its count with flag 2, flag 2 on a once-only group acts as flag 0; flag 2 starts a kind 1 group at
+  its Loop Start (`anim_groups`' sixth, the sound keys before it skipped), the same group before its Loop Stop restarts nothing and
+  drops what waits, kinds 2-4 at once, 5 on flag 1 alone, 6 and 7 not at all. Guesses: TODO.md "PlayGroup and LoopGroup".
 
 ### 7.5 Stored requests and the per-frame reconcile
 

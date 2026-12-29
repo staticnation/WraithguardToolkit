@@ -209,8 +209,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `cs_new_wander`; `cs-ghidra/archive/r68_cs_editor.md`). Each is in the code until its read:
   - "First race and class in their lists" is taken as first by id, case ignored (a sorted combo): read how the NPC
     dialog's init fills its race and class combos (sorted or in load order) and which index it selects.
-  - Head and hair are left empty; the CS picks them at random: read the NPC dialog init's head and hair seeding (which
-    BODY parts it draws from, for the race and sex, and how).
+  - Head and hair (settled by r74 §9 item 2, H: a random Skin part of that part, race and sex, never a vampire's, no
+    Playable test; done in `random_head_part`, MSVC `rand` seeded from the time once, as 0x4029b9's `srand(time)`).
+    Left: the parts are taken in id order and drawn as `rand() % count`: read at 0x530e43-0x530e88 (head) and
+    0x530eab-0x530ef0 (hair) in what order the dialog lists the race's parts and how it turns `rand` into one.
   - The Wander package's reset byte is written 0; the CS's constructor leaves it unset: read what the AI_W writer puts
     there for a package made by that constructor.
   - The Wander package's time of day (`game_hour`) is written 0, which r68 as relayed does not state: read the byte the
@@ -218,15 +220,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Not done yet: r68 reads the NPC writer clamping rank to 0 when there is no faction and writing disposition 50 for an
     auto-calculated NPC. Wraithguard's writer does neither (a new NPC already has rank 0, no faction, disposition 50).
     Read the NPDT write in the NPC save path to see whether an edited NPC should be clamped too.
-- **Guesses to confirm or correct in Ghidra (Random's maxima)** (`viewer-shell/editcore/src/mwscript/check.rs`
-  `game_bugs`; `cs-ghidra/archive/r69_open_rows.md` §Random): Script Edit warns that the unpatched game rolls 0 to N + 1023 only
-  for the exact maxima r69 lists (65, 66, 68, 70, 71, 76, 77, 79, 82-84). Read in the condition reader 0x4ffcc0 and
-  `set`'s reader (0x479903, 0x47912b-0x479164) whether a maximum of 256 or more with one of those as its low byte
-  (321 = 0x141, for instance) rolls wide too, and why 67 (C, a tag letter) is not on the list; and whether the
-  Code Patch's fix 141 is what fixes it (the message says the Code Patch does).
 - **PlaceAtMe's spot, left** (`viewer-shell/ui/src/73_wg_scripts.js` `placeSpot`; `cs-ghidra/archive/r72_guesses_and_rows.md` 5):
-  - All copies of one call share one spot, worked out once: read whether the game's loop calls 0x45d960 for each copy, with
-    the earlier ones in the way.
+  - A spot for each copy, a static's earlier copies in the way (r74 2.1, H; done). The earlier copies are tested by their model
+    box (the drawn one or the mesh read before; none known, they do not block), not their collision shapes; read in 0x6f3050
+    what the level ray meets on a freshly placed static (its NiNode bounds or its collision triangles). The ray down for the
+    surface does not see this call's earlier copies, so items do not stack on them as r74 says they can (M; 0x590c50).
   - The anchor itself is passed through by the ray for something in the way, and a floor is looked for from a unit over the
     anchor's height (M).
 - **NPC torches, a chosen difference** (`viewer-shell/ui/src/18_cellpreview.js` `npcRoll`, `npcNightTenths`): the game rolls about
@@ -237,19 +235,14 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   (+0x2c) for each race and creature. A bolt or an arrow that hits an actor is taken to have hit its middle.
 - **Guesses to confirm or correct in Ghidra (Music, region sounds and snow ripples)** (`viewer-shell/ui/src/63_wg_sound.js`
   `musicPick`, `worldSound`; `viewer-shell/ui/src/44_wg_precip.js` `_snowStep`; `cs-ghidra/archive/r69_open_rows.md`): r69 says the
-  music is a fresh random pick each time (not a shuffle), the region sound timer counts from the end of the last sound,
-  and snow ripples form every frame a flake is under the water. Each of these is in the code until read (M):
+  music is a fresh random pick each time (not a shuffle) and snow ripples form every frame a flake is under the water. Each of these is in the code until read (M):
   - The music pick is even over the folder's tracks and leaves none out, the one just played included (r69 gives no
     exclusion). Read the music change 0x410fa0 and `MusicEvent` 0x403650 for the roll: whether it is `rand() % count`
     (slightly uneven) and whether it rerolls the track just played.
-  - The region sound: a roll that picks no sound waits again from that moment, the wait is even over Weather Minimum to
-    Maximum Time Between Environmental Sounds, and the first after entering a region comes after Minimum Time. Read
-    the region sound update (where REGN SNAM's chances are rolled) for each, and whether one sound stopped early (a
-    cell change) still counts as ended.
   - Snow ripples: `rainHit` keeps at most 256 rings a step, so with many flakes under the water near the eye some of a
     frame's are dropped; the game's ring sprites have a cap of their own. Read 0x4525d0's water test and the ripple pool
     in 0x4502a0 for that cap and what happens past it.
-  - Whether the Code Patch changes any of the three (no fix is noted in `cs-ghidra/code_patch.md`); if it does, give it a
+  - Whether the Code Patch changes either of the two (no fix is noted in `cs-ghidra/code_patch.md`); if it does, give it a
     switch (Play's Options > Wraithguard "Shuffled music" is the non-game shuffle for now).
 - **Lock and Open on an object, left** (`viewer-shell/ui/src/93_wg_magic.js` `lockOpen`; `cs-ghidra/archive/r72_guesses_and_rows.md` 6): one that
   works should also play "Open Lock" and tell the player sMagicLockSuccess or sMagicOpenSuccess; Play only logs it.
@@ -354,28 +347,29 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     0x567cb0 / `applyHealthDamage` 0x557cf0 starts the sound when the damage comes each frame (each frame, not restarted
     while it plays, as sound.md has for Health Damage?).
   - fHoldBreathEndMult (0.5) is not used: r74 6.3 found no use of it (M). Confirm nothing reads it.
-  - The bar (`MenuSwimFillBar`, 65 x 12): put at the top's middle, as OpenMW has it, in `color_misc`. r74 6.5 gives its
-    window (ranked change 11, not made yet).
+  - The breath window (r74 6.5, H, made as the game's: `95_wg_play.js` `drawBreath`, `BREATH`): its place, size, label,
+    border, padding and colors are settled. Guesses: "red" when empty as 255, 0, 0; the sine's 8 a second as radians
+    (alpha 0.6666 + 0.3333 x sin(8 x seconds since it emptied)); the label sBreath in `color_normal`; the frame a plain
+    5 border, not the game's border art. Read 0x62fdb0 / 0x6300e0 / 0x630190 for the red's floats, the sine's argument,
+    the label's color and the frame's NIF; and whether the HUD also builds the fourth 65 x 12 bar of r50_ui §2.
   - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
   - A door, a travel or a load starts with the head out of the water and the breath full (`06_gl.js` arrival branch,
     `95_wg_play_save.js` `wipe`) until the first step finds water. Read whether the game keeps the breath (ACDT +16)
     across a cell change and what a save stores and brings back for it.
 - **Guesses to confirm or correct in Ghidra (The floor from the body's corners)** (`viewer-shell/ui/src/71_wg_walk.js`
-  `bodyFloor`, `FOOT`, `aiFloor` with `body`; `viewer-shell/ui/src/06_gl.js` `_bodyFloorAt`; `viewer-shell/ui/src/73_wg_scripts.js`
-  `floorAt`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H) says the floor height is taken from the body's four corners as well as
-  its middle. Guesses (M):
-  - Which value the five give: here the highest of them that lies within a step (32) over the feet (each is looked for
-    from feet + 32 down, as before). Read `FindDropPoint` and the floor probe under the actor's move (the ground clamp
-    `FUN_00552290`) for whether the game takes the highest, the middle's unless a corner is higher, or another mix, and
-    how a corner whose floor is out of step reach counts.
-  - A corner over a surface steeper than 46 degrees counts for nothing (else a corner on a steep slope lifts the body up
-    it, and the slope rule never stops it); the middle counts whatever its slope. Read whether the game's probe tests
-    each corner's normal.
-  - The corners: the body rays' half-width (`WALK.radius`, 29) out on both axes, the square level with the world's axes,
-    for the player and every actor alike, whatever its size or scale. Read the body box's size (`MACT_setupCollision`
-    0x52b9d0) and whether its corners turn with the actor's heading.
-  - On a slope the body rests on its uphill corners (16.7 over the middle on a 30 degree ramp). Confirm in the game that
-    actors stand that high on slopes.
+  `bodyFloor`, `FOOT`, `BOX`, `aiFloor` with `body`; `viewer-shell/ui/src/06_gl.js` `_bodyFloorAt`; `viewer-shell/ui/src/73_wg_scripts.js`
+  `floorAt`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/archive/r74_todo_guesses.md` 4.1, 3.4): r74 (H) settled that the
+  corners are asked only when the middle's floor is over 2 from the feet, win only when higher, have no slope test, and
+  are the actor's own box turned and scaled. Guesses (M):
+  - The box: 29.28 across and 28.48 along the heading (r74 3.4 gives the two half-widths, not which is which), the same
+    for every creature, and scaled by the reference's scale (r74 4.1 "turned and scaled"; 3.4 says the height is not
+    scaled by the reference). Read in `MACT_setupCollision` 0x52b9d0 which half-width is x and which y, a creature's box,
+    and what scale 0x553180 applies to the corners.
+  - The player's box turns with the look (or with `walkAz` during Play's camera swing). Read which heading 0x552290
+    uses for the player.
+  - The slope rule stays on the step ahead (`wallIn`, `_wall`); "the winner's slope decides" (r74 4.1: up needs under 46
+    degrees and a rise under 64, down stays grounded within 64) is not applied to the floor the corners give. Read in
+    0x552290 how the winner's normal is used after the five rays.
   - Only a walking body's floor (an NPC's step, the player's walk and landing) uses the corners; a spot looked for
     something else (a summon's place, arrivals, the probe ahead in `stepUp`) is still one point. Read whether the game's
     drop point (`FindDropPoint`) uses the corners too.
@@ -407,32 +401,36 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The picture's lamps stay off (as r64_maps 1 has the light: the ambient and one directional, Play draws no lamp
     there), so a light left out takes nothing else away. Read whether the scene's lights are detached for the picture.
 - **Guesses to confirm or correct in Ghidra (Dispel and Remove Curse)** (`viewer-shell/ui/src/93_wg_magic.js` `chanceStep`,
-  `land`, `frame`, `removeType`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/magic.md` 8.8, `cs-ghidra/code_patch.md` fix 21):
-  r70 (H) says Dispel's chance is one number shared by everyone (0x7c830c), Remove Curse's another (0x7c8310), 0 at
-  program start, never reset or saved, each frame adding magnitude x frame time cut to a whole number. Guesses (M):
-  - The number is the chance 0x4556c0 rolls against (rand%100 <= it), added to before that frame's roll, and with it at
-    0 nothing is rolled (r45 read the chance as a magnitude over 0). Read in 0x461cc0 / 0x461d40 the order of the add
-    and the call, what is passed as 0x4556c0's chance, and whether a 0 skips the call.
-  - A Dispel or Remove Curse with no duration runs as one second: its magnitude added whole, one roll (the same reading
-    as Disintegrate's). Read what the updater 0x518460 hands 0x461cc0 / 0x461d40 as the frame time and how long an
-    effect of duration 0 stays in the list (code_patch.md fix 21: a Dispel that succeeded stays in it).
+  `land`, `frame`, `removeType`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/archive/r74_todo_guesses.md` §1,
+  `cs-ghidra/magic.md` 8.8, `cs-ghidra/code_patch.md` fix 21): r70 (H) says Dispel's chance is one number shared by
+  everyone (0x7c830c), Remove Curse's another (0x7c8310), 0 at program start, never reset or saved, each frame adding
+  magnitude x frame time cut to a whole number. r74 §1 (H) settled the add before the roll (the remover only while the
+  number is over 0), the magnitude rolled again every frame with a duration (no AppliedOnce), one whole roll with none,
+  a Dispel's own spell not spared, and the walk started again after each removal. Guesses (M):
+  - A Dispel or Remove Curse with no duration runs once, as one second. Read how long an effect of duration 0 stays in
+    the list after the updater 0x518460 hands it to 0x461cc0 / 0x461d40 (code_patch.md fix 21: a Dispel that succeeded
+    stays in it), and so how many frames it adds and rolls.
   - The frame time is the whole frame's, not the last frame cut to what is left. Read which time 0x518460 passes.
-  - The magnitude is rolled once as the spell lands and kept (not rolled again each frame, magic.md 5.2). Read whether
-    effects 57 and 100 carry the AppliedOnce flag (0x1000) or are rolled every frame.
-  - A running Dispel leaves its own spell alone. Read whether 0x4556c0 walks the Dispel's own active spell.
+  - One with a duration whose magnitude range is 0 is kept and still rolls against the shared number each frame; one
+    with no duration that rolls 0 does nothing. Read whether 0x518460 runs an effect whose roll is 0.
+  - The walk's restart (r74 §1.4) is coded for the running spells only; the disease, blight or curse taken off the
+    actor's own spell list are still rolled once each. Read whether 0x4556c0's spell-list removal restarts too.
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
 - **Guesses to confirm or correct in Ghidra (Weapon choice)** (`viewer-shell/ui/src/92_wg_combat.js` `weaponPick`,
   `takePick`, `condNow`, `decide`, `wear`, `shoot`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/combat.md` 14.2, 11.4, 15.8):
   r70 (H) says an NPC picks no ranged weapon while it is swimming or deep enough under water itself, and never a weapon
-  at condition 0. Guesses (M):
+  at condition 0; r74 §7.4 (H, 0x5375a0) settles that only the best-scoring weapon's copies with data of their own are
+  tested, and when all of them are at 0 no weapon is chosen, not the next best (coded). Guesses (M):
   - "Deep enough under water" is Play's swim depth (WgAI `swimming`: fSwimHeightScale x 128 of water over the feet), no
     test of its own; r39_ranged §1 read "the surface above 0.7 of its height" (M). Read the depth test in the weapon
     score 0x5375a0 (0x5293b0's argument, or the height factor) for the number and what it is measured from.
-  - Condition 0 counts only for a weapon with condition data (health above 0); a thrown weapon or one with no health
-    is never "broken". Read 0x5375a0's condition test (the 0.001 compare) for which items carry the data it reads.
+  - Only a weapon with condition data (health above 0) has copies with data of their own (r74 §7.4: only those are
+    tested); a thrown weapon or one with no health is never "broken". Read which item records 0x5375a0's copy test finds
+    item data on (a thrown stack, a weapon with health 0).
   - A broken NPC weapon's 0, and the wear of a weapon it puts away for another (`takePick`), is kept by its id
-    (`A._cond`), so every copy of the same weapon reads as that one. Read how
+    (`A._cond`), so every copy of the same weapon reads as that one: an id at 0 counts as every copy broken, so no
+    weapon (r74 §7.4), though the game would take a sound copy of it. Read how
     the inventory keeps each copy's item data (0x496710, `items_services_and_lists.md` 1) to keep it per copy.
   - A thrown weapon scores with fAIRangeMeleeWeaponMult and no ammunition added, as the bow branch; r39_ranged §1 names
     no multiplier for it. Read the thrown branch of 0x5375a0 (and its ThrowWeapon group test, 0x470a50).
@@ -447,8 +445,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     unlocked lock with a level, or one a script or spell unlocked), none with no lock data or a level of 0, as
     r52_misc 9 has it. Read the tooltip builder's lock branch (the lock attachment's level and locked flag) for whether
     any lock attachment shows the row, and whether a level-0 lock does.
-  - The world item's stack: always count 1 (no "(N)"), and a gold pile shows its record. Read whether a reference's
-    count (NAM9) or a gold pile's size goes into the name.
+  - The world item's stack (r74 §8 item 3, H, settled and done: a stack of 2 or more gets its NAM9 count in the name, a
+    gold pile its amount; taking it gives the whole stack). Left (M): the amount is coded as the count times the pile's
+    size from its id (gold_005: 5), as `take` gives it, not the record's value; a single gold coin shows "Gold (1)"
+    (OpenMW's rule); gold keeps the sWeight and sValue rows; a taken stack's theft value is one item's. Read 0x590d90's
+    gold branch (what it multiplies, the test for 1, the rows it skips) and the crime value 0x52c010 is given for a stack.
   - The world item's condition, charge and soul come from its own copy (a dropped one's) else the record's full values;
     a plugin reference's own health or charge (XHLT, XCHG) is not read yet. Read whether the tooltip takes them.
   - itemTip's rows against `cs-ghidra/ui_menus_and_video.md` 6.2 (OpenMW's rows, open M; r70's row fixes are not in
@@ -496,22 +497,24 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - After OK the window keeps its choices until a new game (reset). Read whether loading a save or the Back button
     clears them.
 - **Guesses to confirm or correct in Ghidra (PlayGroup and LoopGroup)** (`viewer-shell/ui/src/73_wg_scripts.js`
-  `playgroup` / `loopgroup`, `groupLoops`, `loopCut`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/animation_and_nif.md` 6.3,
-  7.4): r70 (H) says PlayGroup keeps a looping group going until something else is asked for, LoopGroup keeps its
-  count with flag 2, and flag 2 does nothing for a play-once group. Guesses (M):
+  `playgroup` / `loopgroup`, `groupKind`, `sameBeforeLoopStop`, `loopCut`; `cs-ghidra/archive/r70_open_rows.md` 2,
+  `cs-ghidra/archive/r74_todo_guesses.md` 2.2-2.4, `cs-ghidra/animation_and_nif.md` 6.3, 7.4): r70 and r74 (H) settle the
+  flags by kind, flag 2 at Loop Start, no loop counter for kinds 2 to 7, and the same group asked again before its Loop
+  Stop. Guesses (M):
   - "Something else asked for" is taken as another script request on those bones (PlayGroup, LoopGroup, openmw.animation):
     Play's AI walk and wander idles already stand aside while a script's group plays (77_wg_ai.js `scripted`), so its
     AI never takes the loop back. Read whether the game's AI requests (the wander idle, the walk under 0x540a90's
     reconcile) replace a script's stored PlayGroup request, and when.
-  - A queued request (flag 0) for another group ends the loop at the end of the pass it is in (the pending group at Loop
-    Stop, animation_and_nif 7.4); Play loops the whole group, Start to Stop, not Loop Start to Loop Stop, and a queued
-    request for the same group cuts nothing. Read whether a pending request of the same group is dropped or waits.
-  - LoopGroup on a play-once group (KnockDown, Hit1) plays once, its count ignored (kind 0 has no loop counter, 7.4);
-    kinds 2 to 7 (attacks, SpellCast, the weapon groups) are taken as play-once too. Read what the counter does for them.
-  - Flag 2 on a looping group starts at once, as flag 1 does (r44_anim's "start now and keep the clock", read in the Code
-    Patch's routine). Read what flag 2 changes from flag 1 in the unpatched 0x470ae0 (r43_script 2.2).
+  - "Only the waiting request is dropped" (r74 2.2) is taken as every request queued on those bones, of any group, and the
+    loop it would have cut goes on. Read 0x470ae0 / 0x470df0 for whether it is the slot's pending group alone (slot 0).
+  - The same group asked again after its last Loop Stop (a LoopGroup whose count ran out, on to Stop): Play restarts
+    nothing and keeps what waits. Read 0x470ae0 / 0x470df0 for that case, and for a kind 0 group asked again while it plays.
+  - Kinds 6 and 7 (SpellCast, the melee weapon groups) with a flag over 2 (3 and 4 are the Equip / Unequip Start modes):
+    Play plays the whole group once, at once. Read what a script's flag 3 or 4 does for them in 0x470ae0.
   - A group name outside the game's 150 (the compiler refuses it; Play still runs it) counts as play-once for PlayGroup
     and flag 2, and keeps LoopGroup's count.
+  - Play loops the whole group, Start to Stop, not Loop Start to Loop Stop (flag 2's first pass from Loop Start): not a
+    guess about the game, a limit of Play's clips.
 
 ## Security
 

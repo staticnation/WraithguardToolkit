@@ -182,6 +182,14 @@ pub fn parse_refs(body: &[u8], plugin_idx: i32, masters: &[i32], out: &mut Vec<C
                     c.lock.get_or_insert_with(Box::<RefLock>::default).trap = cstring(s.data);
                 }
             }
+            // The stack size (cs-ghidra/archive/r74_todo_guesses.md 8.3: the tooltip names a stack of 2 or more with it).
+            b"NAM9" => {
+                if let Some(c) = cur.as_mut() {
+                    if s.data.len() >= 4 {
+                        c.count = i32le(s.data, 0);
+                    }
+                }
+            }
             b"DATA" => {
                 if let Some(c) = cur.as_mut() {
                     if s.data.len() >= 24 {
@@ -384,5 +392,26 @@ mod znam_tests {
         let mut out = Vec::new();
         parse_refs(&body, 0, &[], &mut out);
         assert_eq!(out.iter().map(|r| (r.id.as_str(), r.disabled)).collect::<Vec<_>>(), vec![("lamp", false), ("ghost", true)]);
+    }
+
+    /// A reference's stack size (`NAM9`, cs-ghidra/archive/r74_todo_guesses.md 8.3), 1 with none.
+    #[test]
+    fn a_nam9_is_its_references_count() {
+        let mut body = Vec::new();
+        let mut sub = |tag: &[u8; 4], data: &[u8]| {
+            body.extend_from_slice(tag);
+            body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            body.extend_from_slice(data);
+        };
+        sub(b"FRMR", &1u32.to_le_bytes());
+        sub(b"NAME", b"iron arrow\0");
+        sub(b"NAM9", &5i32.to_le_bytes());
+        sub(b"DATA", &[0; 24]);
+        sub(b"FRMR", &2u32.to_le_bytes());
+        sub(b"NAME", b"sword\0");
+        sub(b"DATA", &[0; 24]);
+        let mut out = Vec::new();
+        parse_refs(&body, 0, &[], &mut out);
+        assert_eq!(out.iter().map(|r| r.count).collect::<Vec<_>>(), vec![5, 1]);
     }
 }

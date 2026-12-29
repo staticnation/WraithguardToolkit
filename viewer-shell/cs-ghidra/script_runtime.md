@@ -206,8 +206,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
 - Tag letters: the letters that start a tag, with a short length byte after them, are A B C D F G L M O R S T; X
   starts a function; s, l, f start a local. [corrected; r58_open §30 over r37 §2 (the range 0x41-0x54, "65 to 84" in
   the patch notes, medium)]
-- App (as of r69): `check.rs` `game_bugs` warns on a multiple of 256, on the letters' maxima, and on a Random under 256 with something
-  after it, in a condition or a `set`.
+- App (as of r74): `check.rs` `game_bugs` warns on a multiple of 256, on the letters' maxima (up to 8191, with the roll 0 to 1023 + the
+  low byte and fix 141 named), and on a Random under 256 with something after it, in a condition or a `set`.
 
 Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r12](archive/r12.md), [r22](archive/r22.md),
 [r37](archive/r37.md), [r58_open](archive/r58_open.md),
@@ -845,7 +845,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   z >= 0.5; with no hit it keeps the anchor's z. The land lift in 0x4c0e80 is for a null reference only. [corrected;
   r69_open_rows §2 over r46_todo §2 (z unchanged, or a land check)]
 - App (as of r72): `73_wg_scripts.js` `placeSpot`, `placeBlocked`, `placeGround`, `placeFloor` follow the rays above; the engine names the statics
-  (`scene_scripts` `statics`). Left: TODO.md "PlaceAtMe's spot".
+  (`scene_scripts` `statics`). As of r74 a spot is worked out for each copy: a static's earlier copies (their model box, turned
+  as placed, front faces only) block the later ones' level ray; a non-static's copies share the first spot (`placeCopyHit`).
+  Left: TODO.md "PlaceAtMe's spot".
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the
   direction. [settled; r69_open_rows §2]
 - `FUN_004e7050` creates the new ref's script instance right after placement, so its script is active from the next

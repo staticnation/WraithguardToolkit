@@ -1,6 +1,6 @@
 /* The NPC's weapon choice in a fight (92_wg_combat.js `weaponPick` / `takePick`; `ChooseCombatAction` 0x538f00 scoring
    each inventory weapon, 0x5375a0; cs-ghidra/combat.md 14.2, cs-ghidra/archive/r70_open_rows.md): never a weapon at condition 0,
-   no bow, crossbow or thrown weapon while it swims itself, the bow on land as before; a broken weapon stays in the
+   and when the best-scoring weapon is broken no weapon at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4), no bow, crossbow or thrown weapon while it swims itself, the bow on land as before; a broken weapon stays in the
    inventory at 0 and is not picked again; creatures and the player pick nothing. */
 'use strict';
 const vm = require('vm');
@@ -81,27 +81,36 @@ module.exports = async (t) => {
   C.shoot(S, A, { t: tb }, B, { s: 1 });
   t.ok(A.fight.gear.ammoCount === 19 && A.items.get('iron arrow') === 19, 'a shot spends an arrow from the quiver and the inventory: ' + [A.fight.gear.ammoCount, A.items.get('iron arrow')]);
 
-  // ---- condition 0 (r70): never picked.
+  // ---- condition 0 (r70): never picked; the best broken, no weapon at all, not the next best (r74 7.4).
   p = C.weaponPick(S, B);
   t.ok(p && p.id === 'iron longsword', 'the sound longsword first: ' + JSON.stringify(p));
   B.fight.gear.cond = 0;
   p = C.weaponPick(S, B);
-  t.ok(p && p.id === 'iron dagger', 'a longsword at condition 0 in hand is not picked: ' + JSON.stringify(p));
+  t.ok(p && p.id === '', 'the best weapon (longsword) at condition 0 in hand: no weapon, not the dagger (r74 7.4): ' + JSON.stringify(p));
   B._cb = { timer: 0, th: 0, mode: null, drawn: false }; C.decide(S, B, A);
-  t.ok(B.fight.gear.weapon === 'iron dagger' && B._cb.mode === 'melee', 'it fights with the dagger: ' + JSON.stringify(B.fight.gear));
+  t.ok(B.fight.gear.weapon === '' && B._cb.mode === 'melee', 'it fights with its fists: ' + JSON.stringify([B.fight.gear, B._cb.mode]));
+  // A broken weapon that is not the best does not stop the best being taken.
+  B.fight.gear.weapon = 'iron longsword'; B.fight.gear.cond = 400; B._cond = new Map([['iron dagger', 0]]);
+  p = C.weaponPick(S, B);
+  t.ok(p && p.id === 'iron longsword', 'a broken dagger, the sound longsword best: the longsword is taken: ' + JSON.stringify(p));
   // Broken by wear: stays in its inventory at 0 and is never taken again.
   B.fight.gear.weapon = 'iron longsword'; B.fight.gear.cond = 3; B._cond = null;
   C.wear(S, B, 5);
   t.ok(B.fight.gear.weapon === '' && B.items.get('iron longsword') === 1 && B._cond && B._cond.get('iron longsword') === 0, 'worn to 0: off its hand, kept at condition 0: ' + JSON.stringify([B.fight.gear, [...(B._cond || [])]]));
   p = C.weaponPick(S, B);
-  t.ok(p && p.id === 'iron dagger', 'the broken longsword is not picked again: ' + JSON.stringify(p));
+  t.ok(p && p.id === '', 'the broken longsword is not picked again, nor the dagger in its place (r74 7.4): ' + JSON.stringify(p));
   B.items.delete('iron dagger');
   p = C.weaponPick(S, B);
   t.ok(p && p.id === '', 'only a broken weapon: bare hands: ' + JSON.stringify(p));
-  // A weapon with no condition data (no health) is not "broken".
+  // The broken longsword still scores best over a thrown knife: no weapon (r74 7.4).
   B.items.set('iron throwing knife', 5);
   p = C.weaponPick(S, B);
+  t.ok(p && p.id === '', 'a broken best longsword over a thrown knife: no weapon (r74 7.4): ' + JSON.stringify(p));
+  // A weapon with no condition data (no health) is not "broken".
+  B.items.delete('iron longsword');
+  p = C.weaponPick(S, B);
   t.ok(p && p.id === 'iron throwing knife', 'a thrown weapon without condition data is still picked: ' + JSON.stringify(p));
+  B.items.set('iron longsword', 1);
 
   // A weapon put away keeps its wear: taken back later, it is not mended (`takePick` keeps it in `A._cond`).
   B.items.set('iron dagger', 1); B.fight.gear.weapon = 'iron longsword'; B.fight.gear.cond = 150; B._cond = null;

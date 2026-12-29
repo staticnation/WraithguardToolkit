@@ -16,8 +16,13 @@
   (`cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/archive/r74_todo_guesses.md` 6). A
   knockdown, a knockout or fatigue under 0 empties it at once; Water Breathing (a spell, the Argonians' ability, a worn
   ring) stops it, and surfacing fills it. A door, a travel or a load starts with the head out of the water and the
-  breath full, so you no longer drown standing still in a dry cell after leaving one under water. The bar's place and
-  color, and how often the Drowning Damage sound plays, are guesses (TODO.md). Test: `play_breath`.
+  breath full, so you no longer drown standing still in a dry cell after leaving one under water. The breath bar is the
+  game's window of its own (r74 6.5): centered at half the screen's width and a twentieth down, the label sBreath over a
+  200 x 10 bar (border 5, padding 2, no numbers) in 0, 0.8, 0.8 at alpha 0.8, full and pulsing red once the breath is
+  gone. The red, the label's color and how often the Drowning Damage sound plays are guesses (TODO.md). You start to swim when the water is
+  fSwimHeightScale x that same height over your feet (it was x 128 for every race), so a short race's head stays out
+  while it swims along the top (`71_wg_walk.js` `swimDepth`; `cs-ghidra/player_and_progress.md` 6.2, r74 3.4). Tests:
+  `play_breath`, `walk_body`.
 - **Play: Export as Morrowind save** (`95_wg_play_save.js` `essSnapshot`, `exportEss`; toolscore `save_ess_write`;
   the program's `play_write_ess`). The load list has an "Export as Morrowind save…" button: the picked save is written as
   a Morrowind `.ess` with the player and the globals, so the game can load you where you stand. It holds the masters
@@ -91,6 +96,54 @@
 
 ### Changed
 
+- **Play: PlayGroup and LoopGroup by the group's kind** (`73_wg_scripts.js` `playgroup` / `loopgroup`, `groupKind`,
+  `sameBeforeLoopStop`; `91_wg_animsound.js` `frame`; `commands.rs` `anim_groups`; `cs-ghidra/archive/r74_todo_guesses.md`
+  2.2-2.4). As the unpatched game: flag 2 starts a looping group at its Loop Start, the sound keys before it skipped (the
+  engine now sends each group's Loop Start and Loop Stop); the group already playing, asked for again before its Loop Stop,
+  restarts in no mode and only what waits on those bones is dropped; the creature attacks, the ranged weapon groups and
+  Shield start at once whatever the flag; PickProbe plays with flag 1 alone; SpellCast, HandToHand and the melee weapon
+  groups play for no flag 0 to 2 (said once in the log). Tests: `scripts_anim`, `scripts_r22`, `anim_sound`.
+
+- **Editor: a new NPC gets a random head and hair** (`editcore/src/edit.rs` `random_head_part`). New on an NPC now draws
+  its head and its hair, as the Construction Set's NPC dialog does, from the body parts of type Skin of that part, of the
+  NPC's race and sex (male for a new NPC), never a vampire's and with no Playable test
+  (`cs-ghidra/archive/r74_todo_guesses.md` §9 item 2, over r68's "playable"); the draw is the CS's `rand`, seeded from the
+  time once a session. Both stay empty when no part fits. Which order the parts are drawn from is a guess (TODO.md, "New
+  NPCs"). Test: editcore `new_actor_defaults`.
+
+- **Script Edit: Random's wide rolls for larger maxima** (`editcore` `mwscript/check.rs` `game_bugs`;
+  `cs-ghidra/archive/r74_todo_guesses.md` §2 5-6). The warning that the unpatched game rolls wide now covers every
+  maximum up to 8191 whose low byte is one of the letters A B D F G L M O R S T (65, 66, 68, 70, 71, 76, 77, 79, 82-84),
+  not only those exact maxima: the game puts 4 in the high byte, so it rolls 0 to 1023 + the low byte (Random 321 rolls
+  0 to 1088). A high byte of 4 already rolls right, and 8192 up is left alone. The message names the Code Patch's
+  fix 141, which copies the maximum whole. Test: `unpatched_game_bugs`.
+- **Play: region sounds keep their wait across regions and wait indoors** (`63_wg_sound.js` `worldSound`, `regionStop`;
+  `cs-ghidra/archive/r74_todo_guesses.md` §8.1, 0x48a9e0, 0x481250). As in the game, the timer to a region's next ambient
+  sound runs only outdoors, or in a room that behaves like outdoors, and only in a region; entering a new region no
+  longer starts a fresh wait at the minimum, so the running wait carries on (and a sound still playing plays on, its
+  end starting the wait). Going indoors stops the sound. A roll that picks none starts a new wait, and the first wait is
+  drawn like the others. Test: `music_battle`.
+
+- **Play and the Preview: the floor's corners turn with the body and are asked only off level floor**
+  (`71_wg_walk.js` `bodyFloor`, `aiFloor`; `06_gl.js` `_bodyFloorAt`; `73_wg_scripts.js` `floorAt`;
+  `cs-ghidra/archive/r74_todo_guesses.md` §4.1, 0x552290, 0x553180). As in the game, an actor's floor is the ray at its
+  middle, and only when that floor is over 2 from its feet (or there is none) are the four corners of its own box asked
+  (29.28 by 28.48, turned with its heading and scaled with it), a corner winning only when higher. The corners were a
+  square 29 out level with the world, asked always, and one over a steep slope was left out; the game has no slope test
+  on a corner. So on level floor an NPC or the player no longer rises onto a step before its middle reaches it, and a
+  body turned at a ledge's edge stays up as far as its corner reaches. Which half-width is which, a creature's box and
+  the scale are guesses (TODO.md). Tests: `walls_slopes_steps_r71`, `walk_body`, `scripts_collide`.
+- **Play and the Preview: an NPC whose best weapon is broken takes no weapon** (`92_wg_combat.js` `weaponPick`;
+  `cs-ghidra/archive/r74_todo_guesses.md` §7.4, 0x5375a0). The game scores every weapon an NPC carries and tests the
+  condition only of the best one: when every copy of it is at 0, the NPC fights with its fists instead of passing on to
+  the next best weapon, as Wraithguard did. Play keeps one condition per weapon id, so an id at 0 counts as every copy
+  broken (a guess: TODO.md "Weapon choice"). Test: `weapon_pick`.
+- **Play and the Preview: Dispel and Remove Curse roll as the unpatched game** (`93_wg_magic.js` `chanceStep`, `land`,
+  `frame`, `removeType`; `cs-ghidra/archive/r74_todo_guesses.md` §1). One with a duration rolls its magnitude again every
+  frame instead of keeping the first roll; a Dispel can take off its own spell like any other ordinary spell; and after
+  each spell taken off the walk starts again at the first, so the spells that stayed are rolled again in the same frame.
+  The add still comes before the roll. Code Patch fix 21 is unchanged. Guesses left: TODO.md "Dispel and Remove Curse".
+  Tests: `magic`, `codepatch`.
 - **Play: sight runs at the game's heights and the land blocks it** (`73_wg_scripts.js` `headOf`, `modelHeight`, `los`,
   `landIn`; `cs-ghidra/archive/r74_todo_guesses.md` 3.1-3.2). The sight ray runs from 5 over one actor's own height to
   5 over the other's, as the game's: 138 for the player and every NPC, a creature its own model's box + 5, never scaled
@@ -163,8 +216,8 @@
   NPC now gives Auto Calculate on (the short NPDT), level 1, disposition 50, Hello, Fight and Flee 30, Alarm 0, not
   persistent, no faction, the first race and class, and one Wander package (distance 512, duration 5, idles 60, 20 and
   10); a new creature gets the same Wander package. Read in the CS's NPC dialog init
-  (`cs-ghidra/archive/r68_cs_editor.md`). Which race and class come first, and the head and hair (left empty), are
-  guesses until read (TODO.md). Test: editcore `new_actor_defaults`.
+  (`cs-ghidra/archive/r68_cs_editor.md`). Which race and class come first is a guess until
+  read (TODO.md). Test: editcore `new_actor_defaults`.
 - **Editor: an inventory item dropped again adds to its count** (`50_wg_editor_record.js` `dropOnList`). Dropping an
   item or leveled item list from the Object Window on a container's, NPC's or creature's inventory that already holds it
   (its id, case ignored) now gives that row one more instead of a second row, as the Construction Set does
@@ -175,6 +228,19 @@
   as the Construction Set's shared drop filter does (`cs-ghidra/archive/r68_cs_editor.md`). Test: `record_drop`.
 
 ### Fixed
+
+- **Play: a world stack's tooltip shows its count, and gold its amount** (`95_wg_play_menus.js` `tipFor`, `refCount`,
+  `take`; `17_cell.js` `refs`; `src/cellviewer/commands.rs` `refs_tables_marked`; `viewcore/src/rawrec.rs`; gardenfell
+  `esp.rs` `CellRef::count`; `cs-ghidra/archive/r74_todo_guesses.md` §8 item 3, 0x590d90). The program now sends each
+  reference's stack size (NAM9) with the cell. Aimed at in the world, a stack of 2 or more reads "Iron Arrow (5)" as in
+  the game, a single item no count, and a gold pile its amount ("Gold (15)" for three gold_005). Taking a stack gives the
+  whole of it, not one. Tests: `play_tooltips`; Rust `a_nam9_is_its_references_count`,
+  `a_typed_references_count_is_its_nam9`.
+- **Scripts: PlaceAtMe and PlaceAtPC find a spot for every copy** (`73_wg_scripts.js` `placeatme`, `placeSpot`,
+  `placeCopyHit`; `cs-ghidra/archive/r74_todo_guesses.md` §2.1, 0x5097f2 to 0x509943). As in the game, each copy looks for
+  its own spot with the earlier copies already placed: since only statics block the way, the second copy of a static
+  placed in front goes to the next direction when the first is in its way, while copies of anything else still share
+  one spot. Test: `scripts_placeatme`.
 
 - **Edit: an item dropped again on a restocking count goes one further down** (`50_wg_editor_record.js` `dropOnList`;
   `cs-ghidra/archive/r74_todo_guesses.md` §9). A container's, NPC's or creature's inventory row with a negative

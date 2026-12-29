@@ -133,7 +133,7 @@ module.exports = async (t) => {
   run(120, { E: true });
   const e2 = body._eye();
   t.ok(W.headUnder === false, 'swimming at the surface: the head is out: eye ' + Math.round(e2[2]) + ' over water 400');
-  t.ok(near(e2[2] - 116, 400 - W.g('fSwimHeightScale') * W.BODY_H + 0.5) || e2[2] - 116 <= 400 - 115 + 0.6, 'swimming up stops at the surface: feet ' + Math.round(e2[2] - 116));
+  t.ok(near(e2[2] - 116, 400 - W.swimDepth() + 0.5) || e2[2] - 116 <= 400 - W.swimDepth() + 0.6, 'swimming up stops at the surface: feet ' + Math.round(e2[2] - 116));
   run(100, { W: true });
   await new Promise(r => setTimeout(r, 5));
   t.ok(!played.some(d => /Swim/.test(d.id || d.file)), 'no invented swim ids: swimming is silent, as the game is for the player');
@@ -195,17 +195,26 @@ module.exports = async (t) => {
     const e = body._eye();
     t.ok(e[0] + e[1] < 400 && e[1] < -150 && e[0] > 300, 'the body slides along a slanted wall it walks into: ' + e.map(Math.round));
   }
-  /* The floor from the body's middle and four corners (cs-ghidra/archive/r71_theft_and_stairs.md, `_bodyFloorAt`): a ledge at 100 for
-     x < 300 over a floor at 0, and a 30-unit step up at x = -300. Corners 29 (WALK.radius) out, level with the axes. */
+  /* The floor from the body's middle and, when that is over 2 from the feet, its box's four corners, turned with the way it
+     faces (cs-ghidra/archive/r71_theft_and_stairs.md, cs-ghidra/archive/r74_todo_guesses.md 4.1, `_bodyFloorAt`): a ledge at 100
+     for x < 300 over a floor at 0, and a 30-unit step up at x = -300. The box 29.28 across, 28.48 along (r74 3.4). */
   {
     const quad = (x0, x1, z) => [x0, -1000, z, x1, -1000, z, x1, 1000, z, x0, -1000, z, x1, 1000, z, x0, 1000, z];
     const T = [...quad(-300, 300, 100), ...quad(300, 2000, 0), ...quad(-2000, -300, 70)];
     const tris = new Float32Array(T), grid = new Map();
     for (let gx = -12; gx <= 12; gx++) for (let gy = -6; gy <= 6; gy++) grid.set(gx + ',' + gy, [0, 1, 2, 3, 4, 5]);
     Object.assign(W, { _world: { tris, grid, actors: [], count: 6 }, _picksRef: picks, _builtAt: [0, 0], _building: false });
-    t.ok(near(body._bodyFloorAt(-310, 0, 70), 100) && near(body._floorAt(-310, 0, 70), 70), 'middle 10 short of a 30-unit step, its corners over it: on the step, ' + [body._bodyFloorAt(-310, 0, 70), body._floorAt(-310, 0, 70)]);
+    Object.assign(body.cam, { az: Math.PI });   // facing +x
+    t.ok(near(body._bodyFloorAt(-310, 0, 70), 70), 'middle 10 short of a 30-unit step, on the floor at its feet: the corners are not asked, on that floor, ' + body._bodyFloorAt(-310, 0, 70));
+    t.ok(near(body._bodyFloorAt(-290, 0, 70), 100), 'its middle over the step: on it, ' + body._bodyFloorAt(-290, 0, 70));
     t.ok(near(body._bodyFloorAt(320, 0, 100), 100) && near(body._floorAt(320, 0, 100), 0), 'at a ledge\'s edge, middle 20 past it: stays up, ' + body._bodyFloorAt(320, 0, 100));
     t.ok(near(body._bodyFloorAt(340, 0, 100), 0), 'wholly past it: the floor below, ' + body._bodyFloorAt(340, 0, 100));
+    t.ok(near(body._bodyFloorAt(335, 0, 100), 0), 'facing the edge square, 35 past it: the floor below, ' + body._bodyFloorAt(335, 0, 100));
+    Object.assign(body.cam, { az: -3 * Math.PI / 4 });   // facing 45 degrees off it: a corner reaches 41 back
+    t.ok(near(body._bodyFloorAt(335, 0, 100), 100), 'turned 45 degrees, the same spot: a corner still over the ledge, up, ' + body._bodyFloorAt(335, 0, 100));
+    body.walkAz = Math.PI;   // Play's camera swing: the body faces where it did
+    t.ok(near(body._bodyFloorAt(335, 0, 100), 0), 'its box turns with the way the body faces (walkAz), not the swung camera');
+    body.walkAz = null;
     // Standing at the edge it stays on the ledge; a step on, wholly past, it walks off and falls.
     Object.assign(body.cam, { tx: 320, ty: 0, tz: 216, az: Math.PI, el: 0 });
     Object.assign(body.walkSt, { vz: 0, ground: true, mom: null }); body.fly.vel = [0, 0, 0];

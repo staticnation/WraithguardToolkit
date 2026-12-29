@@ -100,8 +100,11 @@ const WgAnimSound={
     for(const [key, st] of S.anims){
       for(const p of this.firing(st.slots)){
         if(!p.keys || !p.keys.length) continue;
-        if(!p._snd) p._snd=this.fresh();
-        const due=this.due(p._snd, p.keys, p.len, Math.max(0, (now-p.t0)/1000*p.speed));
+        // A play whose first pass starts part way in (MWScript's flag 2 at Loop Start, openmw.animation's startPoint):
+        // its clock from there, the keys before it skipped (cs-ghidra/archive/r74_todo_guesses.md 2.3).
+        const off=p.startPoint>0 && p.len>0? p.startPoint*p.len : 0;
+        if(!p._snd){ p._snd=this.fresh(); if(off>0) while(p._snd.idx<p.keys.length && p.keys[p._snd.idx][0]<off-1e-9) p._snd.idx++; }
+        const due=this.due(p._snd, p.keys, p.len, off+Math.max(0, (now-p.t0)/1000*p.speed));
         for(const k of due) this.play(S, key, k);
       }
     }

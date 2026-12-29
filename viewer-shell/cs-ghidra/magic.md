@@ -832,8 +832,10 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   at the first spell, so survivors are rolled again. [settled; r74_todo_guesses §1]
 - The Code Patch (fix 21) clears Dispel's counter after every call, counts the roll once and ends the effect after one try.
   Remove Curse and the Cures are unchanged. [settled; r70_open_rows §1]
-- App (as of r70): `93_wg_magic.js` `chanceStep` keeps Dispel's and Remove Curse's counters (`dispelChance`, `removeCurseChance`) as the
-  unpatched game does; switch 21 is the patch's Dispel. The Cures are still one try at 100. Guesses: TODO.md "Dispel and Remove Curse".
+- App (as of r74): `93_wg_magic.js` `chanceStep` keeps Dispel's and Remove Curse's counters (`dispelChance`, `removeCurseChance`) as the
+  unpatched game does: added first, the magnitude rolled again each frame with a duration, a Dispel's own spell not spared, the walk
+  (`removeType`) started again after each removal; switch 21 is the patch's Dispel. The Cures are still one try at 100. Guesses: TODO.md
+  "Dispel and Remove Curse".
 - Cure Corprus, Cure Poison, Cure Paralyzation (71, 72, 73) use `removeSpellsByEffect` 0x455880 to end every active
   effect 132, 27, 45 at 100% [settled; r45_magic §3].
 

@@ -1061,10 +1061,16 @@ const WgScripts={
         const sc=App._scene, pc=sc && sc.centre? this.cellOf({player:true}) : null;
         const r=this.rotOf(at), cell=pc!=null && (pc || !(sc.centre && sc.centre.kind==='int'))? pc : this.cellOf(at);
         // Out from the anchor, the next direction when the way is blocked, onto the surface (`placeSpot`, cs-ghidra/archive/r69_open_rows.md).
-        const pos=this.placeSpot(at, dist, dir, id);
+        // A spot for every copy, with the earlier copies already in the world (the loop 0x5097f2 to 0x509943 calls 0x45d960 for
+        // each: cs-ghidra/archive/r74_todo_guesses.md 2.1, H). Only statics block the level ray (r72 5), so the copies of a static
+        // stand in the way of the later ones; those of anything else do not, and share the first spot.
+        const rot=[r[0]||0, r[1]||0, r[2]||0], blocks=this.isStaticObj({id}), box=blocks? this.placeBox(id) : null, earlier=[];
+        let pos=null;
         for(let k=0;k<n;k++){
+          if(!pos || box) pos=this.placeSpot(at, dist, dir, id, earlier);
           // The anchor's whole rotation, all three axes (the player's is its heading): cs-ghidra/archive/r69_open_rows.md.
-          this.placed.push({id, pos:pos.slice(), rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+          this.placed.push({id, pos:pos.slice(), rot:rot.slice(), scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+          if(box) earlier.push({pos:pos.slice(), rot, box});
         }
         this._dirtyScene=true; did(fn==='placeatpc'? 'PlaceAtPC '+id : 'PlaceAtMe '+id); return;
       }
@@ -1198,26 +1204,39 @@ const WgScripts={
       }
       case 'playgroup': case 'loopgroup': {
         // Played on the object's mesh (`playAnim`). The unpatched game asks PlayGroup's group with the loop count -1
-        // and LoopGroup's with its count (r43_script 2.2), and a group's kind decides what the count does
-        // (cs-ghidra/archive/r70_open_rows.md, rated H; animation_and_nif 7.4): a looping group (`groupLoops`: the idles, the walks,
-        // Torch...) played by PlayGroup loops until something else is asked for on those bones, by LoopGroup the count's
-        // times more; a play-once group plays once either way. Then back to its idle. The flag: 0 (the default) after
-        // what a script already plays on it (a looping group then ends at the end of its loop, `loopCut`), 1 at once,
-        // 2 at once for a looping group - its count kept (r70: flag 2 does not make LoopGroup loop for ever) - and
-        // nothing for a play-once group (r70), which it plays as flag 0 does.
+        // and LoopGroup's with its count (r43_script 2.2), the flag handed over as the request mode, and the group's kind
+        // (`groupKind`, the game's table 0x78b0a8) decides what both do (cs-ghidra/archive/r70_open_rows.md 2 and
+        // r74_todo_guesses.md 2, rated H; animation_and_nif 7.4):
+        // - kind 1, a looping group (the idles, the walks, Torch...): flag 0 (the default) after what a script already plays
+        //   on it (a looping group then ends at the end of its loop, `loopCut`), 1 at once from Start, 2 at once from Loop
+        //   Start (key index 2), the sound keys before it skipped (r74 2.3). PlayGroup loops it until something else is
+        //   asked for on those bones, LoopGroup the count's times more, in every mode. Asked again for while it plays,
+        //   before its Loop Stop, nothing restarts in any mode; only what waits on those bones is dropped (r74 2.2).
+        // - kind 0 (the hits, deaths, knock-downs): flags 0 and 1; 2 does nothing for it (r70), played as flag 0 does.
+        // - kinds 2 to 7 have no loop counter (r74 2.4): played once. Kinds 2, 3 and 4 (the creature attacks, the ranged
+        //   weapon groups, Shield) start at once whatever the flag; kind 5 (PickProbe) takes flag 1 alone; kinds 6 and 7
+        //   (SpellCast, HandToHand and the melee weapon groups) take none of flags 0 to 2, so a script cannot play them.
         // The unpatched game asks for a script's group on its first slot alone, the lower body (Bip01, the pelvis, spine
         // and legs): an NPC's upper body and arms stay in what they played (cs-ghidra/archive/r37.md 1, against r29: the
         // all-three-slots request it read is the Morrowind Code Patch's own code). A creature whose bones are not Biped
         // is all lower body, so it plays whole. Mask 1, the LowerBody bone group; with fix 132 switched on, the whole body.
         if(!t || t.player) return;
-        const lg=fn==='loopgroup', kind=this.groupLoops(String(a[0])), f0=this.num(a[lg? 2 : 1])|0;
+        const lg=fn==='loopgroup', grp=String(a[0]), kind=this.groupKind(grp), f0=this.num(a[lg? 2 : 1])|0;
+        const mask=this.patched(132)? 15 : 1;
+        if((kind===6 || kind===7) && f0>=0 && f0<=2 || kind===5 && (f0===0 || f0===2)){
+          const said='nokind|'+grp.toLowerCase()+'|'+f0;
+          if(!this._logged.has(said)){ this._logged.add(said); this.say('', 'skip', (lg? 'LoopGroup ' : 'PlayGroup ')+a.join(' ')+': the game plays nothing for '+grp+' with flag '+f0+' (r74)'); }
+          return;
+        }
         // Flag 2 on a play-once group does nothing: flag 0's (r70). A name outside the game's 150 groups (the compiler
         // refuses it; Play still runs it) counts as play-once for PlayGroup and keeps its count for LoopGroup.
-        const flag=f0===2 && kind!==true? 0 : f0;
+        // Kinds 2 to 5 start at once.
+        const flag=kind>=2? 1 : f0===2 && kind!==1? 0 : f0;
+        if(kind===1 && this.sameBeforeLoopStop(t.key, grp, mask)) return;
         // Asked again while it plays (every frame, in some scripts): nothing to do or to say.
-        if(flag!==0 && this.animPlaying(t.key, String(a[0])) && !lg) return;
-        const loops=kind===false? 0 : lg? Math.max(0, this.num(a[1])|0) : kind? Infinity : 0;
-        this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:this.patched(132)? 15 : 1});
+        if(flag!==0 && this.animPlaying(t.key, grp) && !lg) return;
+        const loops=kind!==1 && kind!=null? 0 : lg? Math.max(0, this.num(a[1])|0) : kind===1? Infinity : 0;
+        this.playAnim(t.key, grp, loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask, fromLoopStart:kind===1 && flag===2});
         did((fn==='playgroup'? 'PlayGroup ' : 'LoopGroup ')+a.join(' ')); this.drawLive(); return;
       }
       // SkipAnim (0x507252: every body slot of the reference held, cs-ghidra/archive/r52_anim.md 6): its animation does not
@@ -2567,7 +2586,7 @@ const WgScripts={
          measures (the distance to the goal, or the movement) r71 does not state: the movement (TODO.md, a guess). */
       if(Math.hypot(p[0]-from[0], p[1]-from[1])<s*this.NO_PROGRESS) held=WgAI.lastRoom || {};
     }
-    const z0=p[2], z=this.floorAt(p, goal, s/d);
+    const z0=p[2], z=this.floorAt(p, goal, s/d, t, r[2]);
     p[2]=Math.abs(z-z0)>this.STEP_Z? z : z0+(z-z0)*Math.min(1, dt*14);
     /* Going up it trails the floor by `CLIMB_LAG` at most (Static 2026-11-24: "npcs seem to get
        stuck on stairs? one step and then they stop"): eased on its own, the height fell up to
@@ -2582,14 +2601,18 @@ const WgScripts={
   landAt(p){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0], z=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null; return z==null? NaN : z; },
   /** The height an actor stepping to `p` (world units, its feet's height still the old one)
    *  stands at: on the land and on the objects' collision surfaces, a step up at most, the highest under its middle and
-   *  its four corners (71_wg_walk.js `aiFloor`, `bodyFloor`; r71); with neither under it, the land, else toward the goal's
-   *  height by `frac` of the way, as before. */
-  floorAt(p, goal, frac){
+   *  its box's four corners when the middle is over 2 from the feet (71_wg_walk.js `aiFloor`, `bodyFloor`; r71, r74 4.1); with
+   *  neither under it, the land, else toward the goal's height by `frac` of the way, as before. `t`, `h`: the actor and
+   *  its heading, which turn and scale its box (its reference's scale; none given: heading 0, scale 1). */
+  floorAt(p, goal, frac, t, h){
     const R=App.R, o=(App._scene && App._scene.origin)||[0,0];
     const gz=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null;
     if(typeof WgWalk==='object' && WgWalk.aiFloor){
-      // The floor under the body's middle and its four corners, as the game's (cs-ghidra/archive/r71_theft_and_stairs.md, `bodyFloor`).
-      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz, true);
+      // The floor under the body's middle and its box's corners, as the game's (cs-ghidra/archive/r74_todo_guesses.md 4.1, `bodyFloor`).
+      let sc=1;
+      if(t && !t.player){ const m=this.moved.get(t.key), r=this.refOf(t); sc=(m && m.scale!=null? m.scale : (r && r.scale)) || 1; }
+      if(h==null && t) h=this.rotOf(t)[2];
+      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz, true, h||0, sc);
       // In Play no one steps down onto the sea bed under a dock that has not come in.
       if(typeof WgPlay==='object' && WgPlay.on && WgWalk.floorUnknown && WgWalk.floorUnknown(p[0]-o[0], p[1]-o[1])) return p[2];
       if(f!=null) return f;
@@ -2689,13 +2712,13 @@ const WgScripts={
    *  to its left, 3 to its right) plus its heading alone. A spot with something in the way (`placeBlocked`) or no ground
    *  (`placeGround`) passes to the next direction, 0 -> 3 -> 1 -> 2 -> 0, four tries in all; with all four gone, exactly the
    *  anchor's own position. Then the copy goes onto the surface near it (`placeFloor`). World units. */
-  placeSpot(at, dist, dir, id){
+  placeSpot(at, dist, dir, id, earlier){
     const p=this.posOf(at), h=this.rotOf(at)[2]||0, wide=this.placeWide(id);
     const DEG=[0, 180, 270, 90], NEXT=[3, 2, 0, 1];
     let d=(dir>=0 && dir<=3)? dir : 0;
     for(let i=0;i<4;i++, d=NEXT[d]){
       const a=(DEG[d]*Math.PI/180)+h, u=[Math.sin(a), Math.cos(a)], q=[p[0]+u[0]*dist, p[1]+u[1]*dist, p[2]];
-      if(this.placeBlocked(at, p, u, dist+wide) || !this.placeGround(p, q)) continue;
+      if(this.placeBlocked(at, p, u, dist+wide, earlier) || !this.placeGround(p, q)) continue;
       q[2]=this.placeFloor(q, dist);
       return q;
     }
@@ -2703,14 +2726,34 @@ const WgScripts={
   },
   /** The wider side, x or y, of an object's model: one the scene draws, else its mesh read before; 0 when neither is known. */
   placeWide(id){
+    const v=this.placeBox(id), w=v? Math.max(v.x1-v.x0, v.y1-v.y0) : 0;
+    return w>0 && isFinite(w)? w : 0;
+  },
+  /** An object's model box in its own frame (x0..x1, y0..y1, z0..z1): one the scene draws, else its mesh read before; or null. */
+  placeBox(id){
     const k=String(id||'').toLowerCase(), pk=((App.R && App.R.pickables)||[]).find(o=>String(o.id||'').toLowerCase()===k);
     let v=pk && pk.visAabb;
     if(!v && typeof CellData==='object' && CellData.models && App.meshCache){
       const m=CellData.models.get(k), M=m && typeof meshKey==='function'? App.meshCache.get(meshKey('Meshes\\'+m)) : null;
       v=M && M.visAabb;
     }
-    const w=v? Math.max(v.x1-v.x0, v.y1-v.y0) : 0;
-    return w>0 && isFinite(w)? w : 0;
+    return v && [v.x0, v.x1, v.y0, v.y1, v.z0, v.z1].every(x=>isFinite(x))? v : null;
+  },
+  /** How far along a ray (world units, from `o` along `d`) it meets the front of a placed copy's box (`c.box` at `c.pos`, turned
+   *  by `c.rot`, scale 1), or null. Front faces only: a ray that starts inside the box does not meet it (r74 2.1). */
+  placeCopyHit(c, o, d){
+    const col=[0, 1, 2].map(j=>this.local(c.rot, [0, 1, 2].map(k=>k===j? 1 : 0)));
+    const rel=[o[0]-c.pos[0], o[1]-c.pos[1], o[2]-c.pos[2]];
+    // Into the copy's own frame (the transpose of its turn).
+    const lo=col.map(v=>v[0]*rel[0]+v[1]*rel[1]+v[2]*rel[2]), ld=col.map(v=>v[0]*d[0]+v[1]*d[1]+v[2]*d[2]);
+    const b=c.box, lim=[[b.x0, b.x1], [b.y0, b.y1], [b.z0, b.z1]];
+    let t0=-Infinity, t1=Infinity;
+    for(let i=0;i<3;i++){
+      if(Math.abs(ld[i])<1e-12){ if(lo[i]<lim[i][0] || lo[i]>lim[i][1]) return null; continue; }
+      let a=(lim[i][0]-lo[i])/ld[i], z=(lim[i][1]-lo[i])/ld[i]; if(a>z) [a, z]=[z, a];
+      t0=Math.max(t0, a); t1=Math.min(t1, z);
+    }
+    return t0<=t1 && t0>=0? t0 : null;
   },
   /** Whether a drawn object is one the game keeps under its world object root, the statics: doors, containers, activators,
    *  items and actors hang elsewhere. By the engine's list (`staticIds`), else by what the page can tell. */
@@ -2736,9 +2779,13 @@ const WgScripts={
   },
   /** Whether a static stands in the way: a level ray from the anchor at its height + the player's camera height, `len` (the
    *  distance + the object's wider side) along `u`. The anchor itself is passed through. No view, nothing blocks. */
-  placeBlocked(at, p, u, len){
-    const R=App.R; if(!R || !R.pickRay || !(len>0)) return false;
-    const o=(App._scene && App._scene.origin)||[0,0], eye=(typeof WALK==='object' && WALK.eye)||116, own=at.player? null : at.key;
+  placeBlocked(at, p, u, len, earlier){
+    if(!(len>0)) return false;
+    const eye=(typeof WALK==='object' && WALK.eye)||116;
+    // The earlier copies of this call (statics, already in the world: r74 2.1), not drawn yet.
+    for(const c of earlier||[]){ const t=this.placeCopyHit(c, [p[0], p[1], p[2]+eye], [u[0], u[1], 0]); if(t!=null && t<len) return true; }
+    const R=App.R; if(!R || !R.pickRay) return false;
+    const o=(App._scene && App._scene.origin)||[0,0], own=at.player? null : at.key;
     const h=this.rayPast([p[0]-o[0], p[1]-o[1], p[2]+eye], [u[0], u[1], 0], len, x=>!!x && ((own && x.refKey===own) || !this.isStaticObj(x)));
     return !!h && h.t<len;
   },
@@ -2867,10 +2914,31 @@ const WgScripts={
     'swimdeathknockdown', 'swimdeathknockout', 'swimknockdown', 'spellcast', 'attack1', 'attack2', 'attack3', 'swimattack1',
     'swimattack2', 'swimattack3', 'handtohand', 'crossbow', 'bowandarrow', 'throwweapon', 'weapononehand', 'weapontwohand',
     'weapontwowide', 'shield', 'pickprobe']),
-  /** Whether the game loops `group` (true), plays it once (false), or does not know the name (null). */
-  groupLoops(group){
+  /** The game's kinds 2 to 7 (`AnimationGroupKindTable` 0x78b0a8, cs-ghidra animation_and_nif 6.3; viewcore anim.rs
+   *  `group_kind`): 2 the creature attacks, 3 the ranged weapon groups, 4 Shield, 5 PickProbe, 6 SpellCast, 7 HandToHand and
+   *  the melee weapon groups. */
+  GROUP_KINDS:{attack1:2, attack2:2, attack3:2, swimattack1:2, swimattack2:2, swimattack3:2, crossbow:3, bowandarrow:3,
+    throwweapon:3, shield:4, pickprobe:5, spellcast:6, handtohand:7, weapononehand:7, weapontwohand:7, weapontwowide:7},
+  /** A group's kind in the game's table (0 once, 1 loop, 2 to 7 as `GROUP_KINDS`), null for a name it does not have. */
+  groupKind(group){
     const g=String(group||'').toLowerCase();
-    return this.LOOP_GROUPS.has(g)? true : this.ONCE_GROUPS.has(g)? false : null;
+    return this.LOOP_GROUPS.has(g)? 1 : this.GROUP_KINDS[g]!=null? this.GROUP_KINDS[g] : this.ONCE_GROUPS.has(g)? 0 : null;
+  },
+  /** PlayGroup or LoopGroup of the looping group already playing on those bones of `key`, before its Loop Stop: nothing
+   *  restarts, in any mode, and only what waits on those bones is dropped (cs-ghidra/archive/r74_todo_guesses.md 2.2, H:
+   *  0x470ae0, 0x470df0), the loop then going on for its own count. True when that was so. A play's Loop Stop is its last
+   *  pass's (one that loops for ever is always before it); with the key not known, before it. */
+  sameBeforeLoopStop(key, group, mask){
+    const st=this.anims.get(key), g=String(group).toLowerCase();
+    const p=st && st.slots.find((x, i)=>x && (mask>>i)&1 && x.group.toLowerCase()===g);
+    if(!p) return false;
+    // TODO(r74): after its last Loop Stop (a LoopGroup's count run out, on to Stop) Play keeps what it did before:
+    // nothing restarts and what waits is kept. Read 0x470ae0 / 0x470df0 for a request of the same group past its Loop Stop.
+    if(isFinite(p.loops) && p.len>0 && p.loopStop!=null && p.endsOwn!=null && performance.now()>=p.endsOwn-(p.len-p.loopStop)/p.speed*1000) return true;
+    const before=st.queue.length;
+    st.queue=st.queue.filter(q=>!(q.mask & mask));
+    if(st.queue.length!==before) for(const x of new Set(st.slots.filter(Boolean))){ x.ends=x.endsOwn!=null? x.endsOwn : null; this.loopCut(st, x); }
+    return true;
   },
   /** A looping play that a queued request for another group waits behind on its bones ends at the end of the loop it is in, whatever its
    *  count: the game starts the pending group at a looping group's Loop Stop (cs-ghidra animation_and_nif 7.4, r44_anim 1d;
@@ -2902,7 +2970,7 @@ const WgScripts={
     const same=[0, 1, 2, 3].filter(i=>(mask>>i)&1).map(i=>st.slots[i]);
     if(!o.queued && same[0] && same.every(x=>x===same[0]) && same[0].group.toLowerCase()===String(group).toLowerCase() && same[0].mask===mask) return same[0];
     const p={group:String(group), loops:loops==null? 0 : loops, speed:speed>0? speed : 1, mask, by:by||'animation', at:0, t0:0, ends:null, len:null, quiet:!!o.quiet, onLack:o.onLack||null, fixedAt:o.at,
-      startKey:o.startKey? String(o.startKey).toLowerCase() : null, stopKey:o.stopKey? String(o.stopKey).toLowerCase() : null, startPoint:Math.max(0, Math.min(1, +o.startPoint||0))};
+      startKey:o.startKey? String(o.startKey).toLowerCase() : null, stopKey:o.stopKey? String(o.stopKey).toLowerCase() : null, startPoint:Math.max(0, Math.min(1, +o.startPoint||0)), fromLoopStart:!!o.fromLoopStart};
     if(o.queued && st.slots.some((x, i)=>x && (mask>>i)&1)){
       // Queued once: a script asking every frame does not pile up a queue.
       const g=p.group.toLowerCase();
@@ -2946,9 +3014,16 @@ const WgScripts={
       p.keys=Array.isArray(g[4])? g[4] : [];   // its Sound / SoundGen text keys (91_wg_animsound.js)
       if(A && A.anim) A.anim.group=p.group;   // the file's spelling
       this.windowOf(key, p, model);
+      // Its Loop Start and Loop Stop (seconds from its start): the engine's sixth and seventh, else the animation pool's.
+      const km=(g[5]==null || g[6]==null) && p.from==null? this.poolKeys(key, p.group) : null;
+      const lk=(i, n)=>typeof g[i]==='number'? g[i] : km && km.has(n)? km.get(n) : null;
+      if(p.from==null){ p.loopStart=lk(5, 'loop start'); p.loopStop=lk(6, 'loop stop'); }
+      // MWScript's flag 2: the first pass from Loop Start (cs-ghidra/archive/r74_todo_guesses.md 2.3); a group without
+      // one from Start (its Loop Start is its Start, animation_and_nif 6.2).
+      if(p.fromLoopStart && p.loopStart>0 && p.loopStart<p.len) p.startPoint=p.loopStart/p.len;
       // startPoint: the clock the clip runs on set back, so the first loop starts that far in (and ends sooner).
       if(p.startPoint>0) p.at=Math.round((p.at-p.startPoint*p.len/p.speed)*1000)/1000;
-      if(isFinite(p.loops)) p.ends=p.t0+p.len*(p.loops+1-p.startPoint)/p.speed*1000;
+      if(isFinite(p.loops)) p.ends=p.endsOwn=p.t0+p.len*(p.loops+1-p.startPoint)/p.speed*1000;
       this.loopCut(st, p);   // something already waits for its bones
       this.redraw(p, key);
     });
@@ -2957,10 +3032,14 @@ const WgScripts={
    *  start, and `len` the stretch's), by the group's text keys (OpenMW's `<group>: <key>`). The keys are read from the
    *  actor's animation pool (18_cellpreview.js `WgAnimPool.keys`), so only an actor drawn from it plays the stretch;
    *  anything else plays the whole group, said once a model and group. */
+  /** A group's text key times by key (lower case), for an actor drawn from its animation pool; null for anything else. */
+  poolKeys(key, group){
+    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(key);
+    return L && L.pool && typeof WgAnimPool==='object'? WgAnimPool.keys(L.base, group) : null;
+  },
   windowOf(key, p, model){
     if(!p.startKey && !p.stopKey) return;
-    const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(key);
-    const km=L && L.pool && typeof WgAnimPool==='object'? WgAnimPool.keys(L.base, p.group) : null;
+    const km=this.poolKeys(key, p.group);
     const a=p.startKey? km && km.get(p.startKey) : 0, b=p.stopKey? km && km.get(p.stopKey) : p.len;
     if(a!=null && b!=null && b>=a){ p.from=a; p.to=b; p.len=b-a; return; }
     const said='window|'+model+'|'+p.group.toLowerCase();

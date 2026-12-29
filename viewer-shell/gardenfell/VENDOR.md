@@ -364,6 +364,10 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   a UV set past the end takes the shape's last set, not the first. Evidence: 0x6bb200, 0x6b56b0, 0x6b439c (Wraithguard
   `cs-ghidra/archive/r58_open.md` 28). Test: `tests/detail.rs` `apply_mode_replace_is_the_texture_alone`. Static approved
   Gardenfell changes made as patches (2026-12-22).
+- `patches/0046-cellref-count.patch`: `CellRef::count`, the reference's stack size (`NAM9`), 1 when it has none, so Play's
+  tooltip names a stack of 2 or more and a gold pile with its amount, as Morrowind.exe does. Evidence: 0x590d90
+  (Wraithguard `cs-ghidra/archive/r74_todo_guesses.md` 8.3). Test: `esp.rs` `a_typed_references_count_is_its_nam9`. Static's
+  rule: Gardenfell changes are allowed, each made as a patch (2026-12-29).
 
 ## File hashes (SHA-256)
 
@@ -576,7 +580,7 @@ fd401cc8eb94dead7e264bea723979e81cacb9111c57b6f0e88d2fc9a3b73323  ./crates/garde
 4af48a84ea0873543961245fa79c1153cf56c0d267c4db100a67f1cac9d4e126  ./crates/gardenfell-nif/tests/wraithguard_omw_distortion.rs
 153d38d0fe00f8780a6e1ff4607471f73af49a340a3b9c42b8902f81e272cde2  ./crates/gardenfell-nif/tests/wraithguard_triorder.rs
 386435ec87dc2eaa6ced73b82d825944e330578d98f668a7f5d90e865a029e70  ./crates/gardenfell-tes3/LICENSE
-05e442aa3b087ab814398c96f249ba82df0595446142a5f4c10699aa28ffdeb9  ./crates/gardenfell-tes3/src/esp.rs
+593c62564e8d0525cdec4bcd6051b09c84d15a91efdf30dbc6e27231a991f971  ./crates/gardenfell-tes3/src/esp.rs
 a77a00263bf9702768c005734d356634d72022bee9cce156627c95db9c752b9e  ./crates/gardenfell-tes3/src/esppatch.rs
 f93f52903fb1d41d5e9709c803f306524cca54ac7b4d8bc727d945333431856d  ./crates/gardenfell-tes3/src/espwrite.rs
 1f5feb98e04376458cc3f60e9928367d5bc0aba942ea945aeeb16cc5d3a6f66f  ./crates/gardenfell-tes3/src/land.rs

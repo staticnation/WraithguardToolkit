@@ -78,9 +78,11 @@ module.exports = async (t) => {
   for (let i = 0; i < 200; i++) { now += 50; S.frame(0.05); const q = S.posOf(walker); heights.push([Math.round(q[0]), Math.round(q[2])]); }
   t.ok(S.posOf(walker)[0] < -500, 'away from the wall it walks freely: x ' + Math.round(S.posOf(walker)[0]));
   t.ok(heights.some(([x, z]) => x < -200 && x > -300 && z === 20), 'up onto the raised floor: ' + JSON.stringify(heights.filter(([x]) => x < -150 && x > -350)));
-  // Down once wholly off: the floor is the highest under its middle and four corners, 29 out (cs-ghidra/archive/r71_theft_and_stairs.md).
+  // Down once wholly off: the floor is the highest under its middle and, the middle over 2 from its feet, its box's corners (r71, r74 4.1).
   t.ok(heights.every(([x, z]) => (x < -300 - 31 || x > -200 + 31) ? z === 0 : true), 'and down off it, on the land again, once its corners are off: ' + JSON.stringify(heights.filter(([x, z]) => (x < -331 || x > -169) && z)));
-  t.ok(heights.some(([x, z]) => x > -200 && x < -175 && z === 20), 'its middle just past the edge, a corner still on it: up');
+  t.ok(heights.some(([x, z]) => x < -300 && x > -325 && z === 20), 'its middle just past the far edge, a corner still on it: up ' + JSON.stringify(heights.filter(([x]) => x < -290 && x > -340)));
+  // Coming to the step its middle is on the land, within 2 of its feet, so the corners are not asked (r74 4.1): on the land until its middle meets it.
+  t.ok(heights.every(([x, z]) => x > -199 ? z === 0 : true), 'on the land until its middle meets the step: ' + JSON.stringify(heights.filter(([x]) => x > -215 && x < -170)));
 
   // The walking player: an actor stepping where the player stands is kept out of its room.
   ctx.App.R.walk = true;

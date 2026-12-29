@@ -189,6 +189,26 @@ module.exports = async (t) => {
   t.ok(S.anims.get('c1').queue.length === 1 && S.anims.get('c1').queue[0].loops === 0, 'PlayGroup KnockDown 2: queued and once, as flag 0 ' + JSON.stringify(S.anims.get('c1').queue));
   S.stopAnim('c1');
 
+  // cs-ghidra/archive/r74_todo_guesses.md 2.2-2.3: flag 2 starts a looping group at its Loop Start (the engine's sixth);
+  // asked again for before its Loop Stop, nothing restarts and only what waits is dropped.
+  {
+    const realCall = ctx.Engine.call;
+    ctx.Engine.call = async (c, a) => c === 'anim_groups' ? JSON.stringify({ [a.models[0]]: [['Idle', 0, 26.667, 0, [], null, null], ['Idle2', 26.667, 30.667, 0, [[0.5, 'sound', 'a', 1, 1], [1, 'sound', 'b', 1, 1], [2, 'sound', 'c', 1, 1]], 1, 3]] }) : realCall(c, a);
+    S._groups.clear(); S.anims.delete('c1'); now = 0;
+    run('playgroup', [Wd('Idle2'), Nm(2)]); await tick();
+    const p2 = slot('c1', 0);
+    t.ok(p2 && p2.group === 'Idle2' && Math.abs(p2.startPoint - 0.25) < 1e-9 && p2.loopStart === 1 && p2.loopStop === 3 && p2.loops === Infinity, 'PlayGroup Idle2 2: from its Loop Start, a quarter in ' + JSON.stringify(p2));
+    run('playgroup', [Wd('Idle2'), Nm(1)]); await tick();
+    t.ok(slot('c1', 0) === p2, 'PlayGroup Idle2 1 while it plays: not restarted');
+    run('playgroup', [Wd('Idle')]); await tick();
+    t.ok(S.anims.get('c1').queue.length === 1 && p2.ends != null, 'PlayGroup Idle queued behind it: the loop to end at its pass');
+    run('playgroup', [Wd('Idle2')]); await tick();
+    t.ok(slot('c1', 0) === p2 && S.anims.get('c1').queue.length === 0 && p2.ends == null, 'PlayGroup Idle2 again before its Loop Stop: nothing restarts, the waiting Idle dropped, the loop goes on ' + JSON.stringify(S.anims.get('c1').queue));
+    run('loopgroup', [Wd('Idle'), Nm(2)]); run('loopgroup', [Wd('Idle2'), Nm(3), Nm(2)]); await tick();
+    t.ok(slot('c1', 0) === p2 && S.anims.get('c1').queue.length === 0, 'LoopGroup of it with flag 2: the same, the waiting LoopGroup Idle dropped');
+    S.stopAnim('c1'); S._groups.clear(); ctx.Engine.call = realCall;
+  }
+
   // A group with no length (a banner's Idle, its still pose) is the mesh's own idle: nothing
   // played, nothing said. The same group asked for again while it plays: not started over.
   ctx.Engine._call = ctx.Engine.call;

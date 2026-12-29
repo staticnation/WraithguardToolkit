@@ -120,7 +120,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   Breath under water as the game's (r70, r74 6, `71_wg_walk.js` `breathe`): the head is the feet + 133 x the race's height
   (sneaking changes nothing), fHoldBreathTime with the breath bar, at 0 fSuffocationDamage x the frame's time every frame,
   a knockdown, knockout or fatigue under 0 empties it, surfacing or Water Breathing fills it; the player only (the sound's
-  cadence and the bar's place are guesses, TODO.md "Breath under water").
+  cadence is a guess; the bar is the game's window of its own, centered at half the width and a twentieth down, sBreath over a
+  200 x 10 bar in 0, 0.8, 0.8 at alpha 0.8, pulsing red when empty, r74 6.5; its red and label color are guesses, TODO.md
+  "Breath under water").
   NPC torches as the game's (r69, r30 5): none in a room where sleeping is illegal, out of doors each NPC's own
   lasting roll after 20:00 (10% rising in steps, everyone after 20.24; r72), the beast races too (`18_cellpreview.js`
   `npcTorchOut`, npc.rs `held_torch`).
@@ -173,8 +175,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4), and unnoticed with no one else to fight, the fighter runs from the player when the player fights it, else its fight ends (combat 2.5, 0x54a7a0); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
   spell's Touch and Target area reaches the other actors around the impact (to their mid-body, strictly inside, the player even knocked down; r69; each actor's own height, r72: TODO.md "Body heights"), a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
-  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). An NPC takes the best weapon it carries at each decision by the game's score, never one at condition 0 and no bow, crossbow or thrown weapon while it swims (combat 14.2; r70; `92_wg_combat.js` `weaponPick`; the depth, shield and shown mesh are guesses or open: TODO.md "Weapon choice"). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame, the armor's
-  after the shield in the game's order (magic 8.11; r69; Code Patch switch 112). The Lock spell leaves an organic container (CONT flag 0x1) alone (magic 8.7; r69), though its hit is seen and heard (r72). Dispel and Remove Curse roll against one shared number each, never reset, grown each frame they run by magnitude x frame time cut to a whole number (magic 8.8; r70; `93_wg_magic.js` `chanceStep`; Code Patch switch 21 for Dispel; the order, the no-duration case and the rest are guesses: TODO.md "Dispel and Remove Curse"). Items used from the pack (`95_wg_play_items.js`): a potion drunk
+  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). An NPC takes the best weapon it carries at each decision by the game's score, never one at condition 0 (and none at all when the best one's copies are all at 0, not the next best: r74 7.4) and no bow, crossbow or thrown weapon while it swims (combat 14.2; r70; `92_wg_combat.js` `weaponPick`; the depth, shield and shown mesh are guesses or open: TODO.md "Weapon choice"). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame, the armor's
+  after the shield in the game's order (magic 8.11; r69; Code Patch switch 112). The Lock spell leaves an organic container (CONT flag 0x1) alone (magic 8.7; r69), though its hit is seen and heard (r72). Dispel and Remove Curse roll against one shared number each, never reset, grown each frame they run by magnitude x frame time cut to a whole number (magic 8.8; r70; `93_wg_magic.js` `chanceStep`; Code Patch switch 21 for Dispel). Added first, then rolled; with a duration the magnitude is rolled again every frame; a Dispel's own spell is not spared; after each removal the walk starts again at the first spell (r74 §1). The no-duration case and the rest are guesses: TODO.md "Dispel and Remove Curse"). Items used from the pack (`95_wg_play_items.js`): a potion drunk
   as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
   Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
   the closing roll against being caught (0x52afd0, cs-ghidra/crime_and_stealth.md 4.3); caught is the Pickpocket crime, known to
@@ -214,11 +216,14 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   choices after OK (r70; the default name and the major/minor split guessed, TODO.md "Create class"). Only the player, NPCs and creatures walk, settle, block and are hit: a container's or activator's
   state is kept beside theirs but is no body (`isBody`). A script's Enable or Disable of an object not loaded is done when
   its cell loads (CharGenClassNPC's ship and dock). A script's PlayGroup loops a looping group until something else is
-  asked for, LoopGroup keeps its count with flag 2, and flag 2 is flag 0 for a play-once group (r70; open: whether the
-  game's AI takes the loop back, TODO.md "PlayGroup and LoopGroup"). Sound and weather as the game's (r69): each music track a fresh
+  asked for, LoopGroup keeps its count with flag 2, and flag 2 is flag 0 for a play-once group (r70); flag 2 starts a looping
+  group at its Loop Start, the same group asked again before its Loop Stop restarts nothing (what waits is dropped), and by
+  kind the attacks, ranged groups and Shield start at once, PickProbe takes flag 1 alone and SpellCast and the melee weapon
+  groups do not play (r74 2.2-2.4; open: whether the game's AI takes the loop back, TODO.md "PlayGroup and LoopGroup"). Sound and weather as the game's (r69): each music track a fresh
   random pick, so one can repeat at once (`63_wg_sound.js` `musicPick`; Options' "Shuffled music" for a shuffle), the next
-  region sound counted from the end of the last one (`worldSound`), and a snow flake under the water rippling every frame
-  (`44_wg_precip.js` `_snowStep`); the rest is guessed, TODO.md "Music, region sounds and snow ripples".
+  region sound counted from the end of the last one, its timer running only outdoors (or in a room like outdoors) in a
+  region, a new region resetting nothing and going indoors stopping it (r74 §8.1; `worldSound`), and a snow flake under the water rippling every frame
+  (`44_wg_precip.js` `_snowStep`); the music and ripple rest is guessed, TODO.md "Music, region sounds and snow ripples".
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).
@@ -226,7 +231,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - (The main menu, the save and load lists, QuickSave and QuickLoad: read 2026-12-28, ui_menus_and_video.md 14.) The console's commands were
     read the same day (14.6); filljournal, the view switches and the stats are not run yet.
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M; r70's row fixes not in
-    this tree, TODO.md "Tooltips"). The world item's full tooltip and "Lock Level: Unlocked" are in (r70).
+    this tree, TODO.md "Tooltips"). The world item's full tooltip and "Lock Level: Unlocked" are in (r70); a world stack's count and a
+    gold pile's amount in its name, and taking the whole stack, are in (r74 §8 item 3).
 
 ### P5: Services, rest and wait, starting from a save
 
@@ -275,7 +281,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   record of it (r44_cells 1.1, `WgCellCache` in `95_wg_play_spawn.js`); a room's dead are looked at on each entry, an
   exterior cell's each time it comes into the 3x3. References move between cells: an NPC or creature outdoors is in the
   square it stands in, Position and PositionCell send a thing to another cell (script_runtime 10.4), and each is drawn,
-  and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`. An actor of a cell
+  and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`. PlaceAtMe and PlaceAtPC
+  find a spot for each copy, a static's earlier copies in the way of the later ones (r74 2.1, `placeSpot`; test
+  `scripts_placeatme`). An actor of a cell
   left behind keeps its state but does not think, walk, block, take room or get looked at (the AI's look and avoid, blows,
   arrows, sneak, rest, Idle lines, Detect) until its cell is loaded again (`cellHere`; r71; which eight places r71 names is
   a guess: TODO.md "The same cell test beyond crimes"). Test: `play_cell_r71`. An actor walking to a
@@ -288,9 +296,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   rays, the probe and the slide are guesses: TODO.md "Walls, slopes and steps"). Test: `walls_slopes_steps_r71`. An
   overhang facing down (the underside of stairs) is a wall whatever its tilt, and the slide round another actor is
   asked of the walls too, so it never carries an NPC through one (88g; test: `walls_review_r71`). Their
-  floor is the highest under the body's middle and four corners (29 out, square to the world), so half over a step's
-  edge they stand on it and at a ledge they stay up until wholly off (r71; the highest of five, the steep corners left
-  out and the square not turning are guesses: TODO.md "The floor from the body's corners"). Tests:
+  floor is the middle's, and when that is over 2 from the feet the highest of it and the body box's four corners
+  (29.28 by 28.48, turned with the heading and scaled, no slope test on a corner), so on level floor only the middle
+  counts and at a ledge they stay up until wholly off (r71, r74 4.1; which half-width is which, the creatures' box and
+  the scale are guesses: TODO.md "The floor from the body's corners"). Tests:
   `walls_slopes_steps_r71`, `walk_body`.
   Sight (`los`) runs from head to head through the collision shapes, both faces, no actor's own body in it, so a
   wall blocks from either side and a low table does not; every sight test uses it (r71). The ray runs 5 over each

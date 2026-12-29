@@ -228,7 +228,8 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
   (`if ( 50 > Random 100 )`) the comparison is kept (H). `set` also stops at the first zero byte
   (0x47912b-0x479164), so an operator after it is lost (H). A maximum whose low byte is one of the letters A B D F G L M O R S T
   rolls to N + 1023 in `set` (H). Details in script_runtime.md 3.4. [corrected; r69_open_rows §1, r58_open §30 over r37 §2]
-- App (as of r69): Script Edit also warns on those maxima, and on anything after a Random under 256 in a `set`.
+- App (as of r74): Script Edit also warns on those maxima, and on any up to 8191 with such a low byte (r74 §2: 0 to 1023 + the low
+  byte, cured by fix 141), and on anything after a Random under 256 in a `set`.
 - The 34th local's index byte (0x22) is refused (the compiler's WARNING_LOCALVAR34). [settled; r37 §2, r32 "Done"]
 - App (as of r37): Script Edit (`check.rs` `game_bugs`) warns on `Random` with a multiple of 256, gives an info on a
   set of the 65th-84th local of its type to an expression naming a global or object id, and runs these notes on

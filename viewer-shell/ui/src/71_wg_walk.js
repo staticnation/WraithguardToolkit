@@ -71,7 +71,7 @@ const WgWalk={
       fFatigueJumpBase:3, fFatigueJumpMult:10},
   GRAVITY:9.8*64,         // -627.2 units/s^2: the game's own float (cs-ghidra/archive/r26.md 8); 64 units to the meter
   TERMINAL_FALL:4005.5,   // units/s: the game clamps fall velocity z here (physics settings +0x18; cs-ghidra/archive/r28.md 3), reached after 6.39 s
-  BODY_H:128,             // the height swimming is measured against (fSwimHeightScale of it)
+  BODY_H:128,             // was the height swimming was measured against; now `headHeight` (+0x366), see `swimDepth`
   gm:null, _gmSig:undefined,
   _el:null, _stride:0, _left:false, _sounds:new Map(),
   // The collision world: shapes by mesh, and the triangles of the objects near the body.
@@ -152,7 +152,7 @@ const WgWalk={
     const gravity=this.GRAVITY;
     // In the air the move is scaled by min(1, fJumpMoveBase + fJumpMoveMult x Acrobatics / 100) (cs-ghidra/archive/r45_magic.md 5.1).
     const air=Math.min(1, g('fJumpMoveBase')+g('fJumpMoveMult')*acro/100);
-    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75, back:0.75};
+    if(enc>1) return {walk:0, run:0, sneak:0, swimWalk:0, swimRun:0, fly:0, jump:0, jumpWalk:0, gravity, air, terminal:this.TERMINAL_FALL, swimDepth:this.swimDepth(), strafe:0.75, back:0.75};
     let walk=g('fMinWalkSpeed')+0.01*speed*(g('fMaxWalkSpeed')-g('fMinWalkSpeed'));
     walk=Math.max(0, walk*(1-g('fEncumberedMoveEffect')*enc));
     const run=walk*(0.01*ath*g('fAthleticsRunBonus')+g('fBaseRunMultiplier'));
@@ -170,7 +170,7 @@ const WgWalk={
     const jumpWalk=(x+this.GRAVITY)/3;
     x=(x*g('fJumpRunMultiplier')+this.GRAVITY)/3;   // running (the game's default stance)
     return {walk, run, sneak, swimWalk:walk*swimMult, swimRun:run*swimMult, fly, jump:x, jumpWalk, gravity, air, terminal:this.TERMINAL_FALL,
-      swimDepth:g('fSwimHeightScale')*this.BODY_H, strafe:0.75, back:0.75};
+      swimDepth:this.swimDepth(), strafe:0.75, back:0.75};
   },
 
   /** One frame in the air (06_gl.js `_walkStep`): the vertical speed `w.vz` (units a second, up) after `dt` seconds.
@@ -222,6 +222,10 @@ const WgWalk={
     const P=typeof WgPlay==='object' && WgPlay.raceHeight? WgPlay : null, h=P? +P.raceHeight() : 1;
     return this.BODY_TALL*(h>0? h : 1);
   },
+  /** How deep the feet go before the body swims: fSwimHeightScale x the same race-scaled height (+0x366) the breath test
+   *  uses (cs-ghidra/player_and_progress.md 6.2, cs-ghidra/archive/r74_todo_guesses.md 3.4, H), so the head of a swimmer at the
+   *  surface stays over it for every race (with 128 a race under 0.87 high drowned swimming along the top). */
+  swimDepth(){ return this.g('fSwimHeightScale')*this.headHeight(); },
   /** Play's player's breath: seconds left (null: full), the seconds to the next Drowning Damage sound, and whose. */
   breath:null, _choke:0, _breathOf:null,
   /** The exe's own defaults (cs-ghidra/player_and_progress.md 6.2), when the load order's are not read. */
@@ -590,24 +594,32 @@ const WgWalk={
     const m=this.slid(w, dx, dy);
     return {m:m && !this.aiWall(W, o, m[0], m[1])? m : null, wall:w};
   },
-  /** The body's floor from its footprint (cs-ghidra/archive/r71_theft_and_stairs.md, H): the floor height is taken from the body's four
-   *  corners as well as its middle, so a body half over a step's edge stands on the step, and one at a ledge's edge
-   *  stays up until its middle and all four corners are off it. `at(x, y, middle, best)`: the floor a body's feet can
-   *  stand on at (x, y) - within a step (32) over them, as `aiFloor` and 06_gl.js `_floorAt` find it - as {z, nz} (nz
-   *  its up-normal, null for unknown) or null; `best` the highest so far, so the land's normal is worked out only for a
-   *  corner that would count. The highest of the five is the floor (null when none has one), a corner counting only
-   *  where its floor is walkable (`walkableNz`, under 46 degrees: what is steeper is no floor, player_and_progress 6.1),
-   *  else a corner over a steep slope would lift the body up it. The corners are `r` (the body rays' half-width,
-   *  `WALK.radius` 29) out on both axes, the square kept level with the world's axes: Play's body does not turn (its rays
-   *  and the actors' room are round). The highest of the five, the steep corners left out and the square not turning are
-   *  guesses (TODO.md "The floor from the body's corners"). */
-  FOOT:[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]],
-  bodyFloor(at, x, y, r){
-    let best=null;
+  /** The body's floor from its footprint (cs-ghidra/archive/r71_theft_and_stairs.md, cs-ghidra/archive/r74_todo_guesses.md 4.1, H;
+   *  0x552290, 0x553180): a ray at the middle first, and only when its floor is over `FOOT_ASK` (2) from the feet (or it
+   *  finds none) a ray at each of the body box's four corners, a corner's floor winning only when it is higher. So a body
+   *  half over a step's edge is lifted once its middle meets the step, and one at a ledge's edge stays up until its
+   *  middle and all four corners are off it; on level floor (the middle within 2) the corners are not asked at all.
+   *  `at(x, y, middle)`: the floor a body's feet can stand on at (x, y) - within a step (32) over them, as `aiFloor` and
+   *  06_gl.js `_floorAt` find it - as {z} or null. No slope test on a corner (r74 4.1): the slope rule is the one on the
+   *  step ahead (`wallIn`, 06_gl.js `_wall`: going up a face needs under 46 degrees), not on where the corners land. The
+   *  corners are those of the actor's own box (`BOX`, r74 3.4), turned with its heading `h` (radians, clockwise from +Y,
+   *  as an actor's z rotation) and scaled by `s` (its reference's scale, 1 if not given). Null when no ray has a floor. */
+  FOOT:[[1, 1], [1, -1], [-1, 1], [-1, -1]],
+  /** The body box's half-widths (r74 3.4, H: the collision box is counter-scaled by race, so every race has the same one,
+   *  29.28 and 28.48 half wide): [across, along the heading]. Which half-width lies across and which along, and that a
+   *  creature's box is the same, are guesses (TODO.md "The floor from the body's corners"). */
+  BOX:[29.28, 28.48],
+  /** How far the middle ray's floor may be from the feet before the corners are asked (r74 4.1, H). */
+  FOOT_ASK:2,
+  bodyFloor(at, x, y, feet, h, s){
+    const m=at(x, y, true);
+    let best=m && isFinite(m.z)? m.z : null;
+    if(best!=null && !(Math.abs(best-feet)>this.FOOT_ASK)) return best;
+    const k=(s>0? s : 1), hx=this.BOX[0]*k, hy=this.BOX[1]*k, c=Math.cos(h||0), n=Math.sin(h||0);
     for(const [a, b] of this.FOOT){
-      const mid=!a && !b, f=at(x+a*r, y+b*r, mid, best);
+      // The box's corner (a across, b along the heading), turned: across is (cos h, -sin h), along is (sin h, cos h).
+      const u=a*hx, v=b*hy, f=at(x+u*c+v*n, y-u*n+v*c, false);
       if(!f || !isFinite(f.z)) continue;
-      if(!mid && !this.walkableNz(f.nz)) continue;
       if(best==null || f.z>best) best=f.z;
     }
     return best;
@@ -618,9 +630,10 @@ const WgWalk={
    *  raised floors up to a step high, walks down off them, and has a floor indoors, where
    *  there is no land. `gz` is the land's height there (null for none). Null for nothing
    *  found (the world not built yet, Collision shapes off, nothing under it). `body`: the
-   *  floor under the body's footprint, its middle and four corners (`bodyFloor`, r71), not
-   *  only under (x, y) - for a walking actor; a spot asked for something else stays one point. */
-  aiFloor(x, y, feet, gz, body){
+   *  floor under the body's footprint, its middle and, when that is over 2 from the feet, its box's four corners
+   *  (`bodyFloor`, r71, r74 4.1), not only under (x, y) - for a walking actor; a spot asked for something else stays one
+   *  point. `h`, `s`: the actor's heading and scale, which turn and scale its box (`bodyFloor`). */
+  aiFloor(x, y, feet, gz, body, h, s){
     const top=feet+WALK.step, R=App.R;
     let W=null;
     if(this.st.collide){
@@ -628,16 +641,15 @@ const WgWalk={
       if(c) this.watch([c.tx, c.ty], this._ai);
       W=this.worldOf(this._ai);
     }
-    const at=(px, py, mid, sofar)=>{
+    const at=(px, py, mid)=>{
       const g=mid? gz : R && R.groundZ? R.groundZ(px, py) : null;
       let best=null;
-      if(g!=null && isFinite(g) && g<=top+0.5) best={z:g, nz:null, land:true};
-      if(W){ const h=this.rayIn(W, [px, py, top], [0, 0, -1], 4096); if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best.z) best={z, nz:h.nz}; } }
-      if(best && best.land && !mid && (sofar==null || best.z>sofar)){ const n=this.landNormal(px, py); best.nz=n? n[2] : null; }
+      if(g!=null && isFinite(g) && g<=top+0.5) best={z:g};
+      if(W){ const r=this.rayIn(W, [px, py, top], [0, 0, -1], 4096); if(r && isFinite(r.t)){ const z=top-r.t; if(best==null || z>best.z) best={z}; } }
       return best;
     };
-    if(body) return this.bodyFloor(at, x, y, WALK.radius);
-    const f=at(x, y, true, null);
+    if(body) return this.bodyFloor(at, x, y, feet, h, s);
+    const f=at(x, y, true);
     return f? f.z : null;
   },
   async build(picks, at, S){

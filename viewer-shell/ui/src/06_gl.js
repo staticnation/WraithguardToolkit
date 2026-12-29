@@ -8371,21 +8371,18 @@ class Renderer{
     if(out){ out.land=land; out.nz=nz; }
     return best;
   }
-  /** The floor a walking body with its feet at `feet` stands on at (x, y): `_floorAt` under its middle and its four
-   *  corners, the highest (cs-ghidra/archive/r71_theft_and_stairs.md, H: the floor height from the body's four corners as well as its
-   *  middle; 71_wg_walk.js `bodyFloor`, which leaves out a corner over what is steeper than 46 degrees), so half over a
-   *  step's edge it stands on the step, and at a ledge's edge it stays up until it is wholly off. Without the walk body
-   *  (`bodyFloor`), the middle alone. */
+  /** The floor a walking body with its feet at `feet` stands on at (x, y): `_floorAt` under its middle and, when that is
+   *  over 2 from the feet, under its box's four corners, a corner winning only when higher (71_wg_walk.js `bodyFloor`;
+   *  cs-ghidra/archive/r71_theft_and_stairs.md, cs-ghidra/archive/r74_todo_guesses.md 4.1, H), the box turned with the way
+   *  the body faces (the look's, or `walkAz` while Play's camera swings, as 73_wg_scripts.js `rotOf` has the player's).
+   *  So half over a step's edge it is lifted once its middle meets the step, and at a ledge's edge it stays up until it
+   *  is wholly off. Without the walk body (`bodyFloor`), the middle alone. */
   _bodyFloorAt(x, y, feet){
     const B=this.walkBody;
     if(!(B && B.bodyFloor)) return this._floorAt(x, y, feet);
-    return B.bodyFloor((px, py, mid, sofar)=>{
-      const o={}, z=this._floorAt(px, py, feet, o);
-      if(z==null) return null;
-      let nz=o.nz;
-      if(o.land && !mid && (sofar==null || z>sofar) && B.landNormal){ const n=B.landNormal(px, py); nz=n? n[2] : null; }
-      return {z, nz};
-    }, x, y, WALK.radius);
+    const az=this.walkAz!=null? this.walkAz : (this.cam && isFinite(this.cam.az)? this.cam.az : null);
+    const h=az==null? 0 : Math.atan2(-Math.cos(az), -Math.sin(az));
+    return B.bodyFloor((px, py)=>{ const z=this._floorAt(px, py, feet); return z==null? null : {z}; }, x, y, feet, h, 1);
   }
   /** A ray against what the body collides with: the objects' collision shapes when the
    *  body has them (`walkBody.ray`, 71_wg_walk.js: a RootCollisionNode, else the drawn

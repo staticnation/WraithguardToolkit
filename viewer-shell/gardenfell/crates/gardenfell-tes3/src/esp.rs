@@ -190,6 +190,9 @@ pub struct CellRef {
     /// Patch 0043: the reference's lock and trap (`FLTV`, `KNAM`, `TNAM`), or none of the three. Boxed: few references
     /// have one.
     pub lock: Option<Box<RefLock>>,
+    /// Wraithguard: the reference's stack size (`NAM9`), 1 when it has none. The game's tooltip names a world stack of 2
+    /// or more with it, and a gold pile with its amount (cs-ghidra/archive/r74_todo_guesses.md 8.3, 0x590d90).
+    pub count: i32,
 }
 
 /// A reference's lock and trap as the plugin wrote them.
@@ -237,6 +240,7 @@ impl Default for CellRef {
             plugin: -1,
             door: None,
             lock: None,
+            count: 1,
         }
     }
 }
@@ -267,6 +271,7 @@ impl CellRef {
             plugin: -1,
             door: r.destination.map(|d| DoorDest { pos: d.translation, rot: d.rotation, cell: d.cell }),
             lock: RefLock::of(r.lock_level, r.key, r.trap),
+            count: r.object_count.map_or(1, |c| i32::try_from(c).unwrap_or(i32::MAX)),
         }
     }
 }
@@ -433,4 +438,19 @@ pub fn head_len(first16: &[u8]) -> Option<usize> {
     let mut r = Reader::new(first16);
     r.tag().ok()?;
     Some(16 + r.u32().ok()? as usize)
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::*;
+
+    /// Wraithguard: a reference's `NAM9` is its count, 1 with none (cs-ghidra/archive/r74_todo_guesses.md 8.3).
+    #[test]
+    fn a_typed_references_count_is_its_nam9() {
+        let five = types::Reference { id: "iron arrow".into(), object_count: Some(5), ..Default::default() };
+        assert_eq!(CellRef::from_typed(five, 0, &[]).count, 5);
+        let one = types::Reference { id: "sword".into(), ..Default::default() };
+        assert_eq!(CellRef::from_typed(one, 0, &[]).count, 1);
+        assert_eq!(CellRef::default().count, 1);
+    }
 }

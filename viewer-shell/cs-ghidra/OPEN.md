@@ -106,9 +106,11 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r12 row 7 | Short and long globals are stored as a float and truncated on read, not on write (`set g to 2.7` keeps 2.7). | M | 73_wg_scripts.js (globals cut on write) | |
 | r22 §6 | Does the CS let a literal, a global or a `ref.var` through as GetSquareRoot's operand inside an expression (where the game's evaluator then fails the script)? | M | check.rs (GetSquareRoot info not done) | |
 | r22 §6 | Random's 0..32767 range is the CRT rand's, taken from the runtime, not read in the exe. | M | 73_wg_scripts.js `rand15` | L |
-| r69_open_rows §1 | A Random maximum of 65-84 in a condition: what the reader takes past it. A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
+| r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
 | r74_todo_guesses | Do the AI's own requests (walk, wander idle; 0x540a90) replace a script's PlayGroup? | unread | 77_wg_ai.js `scripted` | L |
+| r74_todo_guesses §2 | PlayGroup of the group already playing (r74 2.2 settled before its Loop Stop; done): is the dropped request the slot's pending group alone, and what does a request past its last Loop Stop, or of a kind 0 group while it plays, do? Kinds 6 / 7 with a flag 3 or 4? | M | 73_wg_scripts.js `sameBeforeLoopStop`; TODO.md "PlayGroup and LoopGroup" | L |
 | r74_todo_guesses | Are deleted records cleared from the lists after the load (a deleted head or hair in the race menu)? | unread | playdata.rs `tables` | L |
+| r74_todo_guesses §9 item 2; r69_open_rows §9 | A new NPC's random head and hair (settled: a Skin part of that part, race and sex, never a vampire's, no Playable test; done). Left: the order the dialog lists the race's parts in (0x530e43-0x530e88, 0x530eab-0x530ef0) and how `rand` picks one (coded as id order, `rand() % count`): TODO.md "New NPCs" | M | editcore `edit.rs` `random_head_part` | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r12 row 24; r10 §5 | `ref.var` read on a ref with no script instance returns 0: the read path (evaluator case 'R') was inferred from the write path. | M-H | 73_wg_scripts.js `readRemote` | |
 | r10 §5 | Does `ref.var` work on a ref in an unloaded cell that still has a script block in the data handler's cell list? | L | | |
@@ -124,7 +126,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r37 §1 | GetWeaponType on a lockpick or probe: what the byte at record +0x5c holds for them. | L | | |
 | r10 §2 | Are constant-effect and ability instances in the actor's active-effect list (actor+0x1c4) that GetEffect walks? | L | | |
 | r46_todo §2; r43_script §2.5 | The placed ref's script instance (0x4e7050) is created at placement; does its script first run on the next script pass? | M | 73_wg_scripts.js `placeatme` | |
-| r72_guesses_and_rows §5 | Which kinds of object hang under the world object root (they block PlaceAtMe) and which under the pick root | M | 73_wg_scripts.js `placeatme` | L |
+| r72_guesses_and_rows §5; r74_todo_guesses §2.1 | Which kinds of object hang under the world object root (they block PlaceAtMe) and which under the pick root. r74: a spot per copy, the earlier copies in the world (done in `placeSpot`, a static's copies block). Left: what the level ray 0x6f3050 meets on a fresh copy (bounds or triangles), and the ray down landing on earlier copies (M): TODO.md "PlaceAtMe's spot" | M | 73_wg_scripts.js `placeatme`, `placeCopyHit` | L |
 | r43_script §3 | ClearInfoActor (0x4b2170): it clears the actor stored on the current info line; callee not decoded. | M | | |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
 
@@ -222,6 +224,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r46_todo §6 | Light: the reversal at expiry (colour subtracted again) was not traced; whether runtime flag 0x800 is ever set for Light itself | M | 93_wg_magic.js | L |
 | r52_magic §"Slow Fall (0x45f840, updateConstantVelocity 0x55e7a0)" | Slow Fall above 200: how the bobbing looks in play | M | 71_wg_walk.js jump | L |
 | r45_magic §2 rows 137-142 | Which creatures 138-142 are in the shipped data (wolf, bear, bonewolf, Creature 04/05) | M |  |  |
+| r70_open_rows §1; r74_todo_guesses §1 | Dispel and Remove Curse (settled by r74: add then roll, the magnitude rolled again each frame, own spell not spared, the walk restarted; done in `chanceStep`, `removeType`). Left: how long a duration-0 one stays in the list, which frame time 0x518460 passes, whether a 0 roll runs, whether the spell-list removal restarts too: TODO.md "Dispel and Remove Curse" | M | 93_wg_magic.js `chanceStep`, `removeType` | L |
 | r52_followups §1 | How a worn constant enchantment's source runs before the actor has a mobile | open | 92_wg_combat.js `resist`, `enchApply` |  |
 | r73_reading_list §2 | Enchanting a worn item: is it taken off the worn list anywhere before it is removed (0x5c3d90, 0x499550)? | M | 95_wg_play_craft.js | L |
 
@@ -236,7 +239,10 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r52_rest_level §1 | MobilePlayer field layout taken from MWSE (+0x56c, +0x58c, +0x5b9, +0x5bb, +0x5d8, +0x5e8, +0x5ec), not each read | M | 95_wg_play.js | |
 | r74_todo_guesses | What marks an actor active (bit 2: 0x524960, 0x55ffc0) and which cells Detect walks | unread | 73_wg_scripts.js, 95_wg_play_map.js | L |
 | r74_todo_guesses §6.2 | Out of breath the damage is fSuffocationDamage x the frame's time each frame (settled): how often does 0x567cb0 / `applyHealthDamage` 0x557cf0 start the Drowning Damage sound (each frame, not restarted while it plays, once a second)? | unread | 71_wg_walk.js `breathe` | L |
+| r74_todo_guesses §7.4 | The weapon choice (settled: the best-scoring weapon's copies with data of their own tested, all at 0 means no weapon; done): Play keeps one condition per id, not per copy (0x496710), and which records carry copy data (a thrown stack, health 0)? | M | 92_wg_combat.js `weaponPick`, `condNow` | L |
 | r74_todo_guesses §6.3 | fHoldBreathEndMult (0.5): no use found; is it really unused? | M | 71_wg_walk.js `holdMax` | L |
+| r74_todo_guesses §6.5 | The breath window (settled: centered at 0.5 width, 0.05 down, sBreath over a 200 x 10 bar, border 5, padding 2, 0, 0.8, 0.8 at alpha 0.8; empty full and red, alpha 0.6666 + 0.3333 x a sine advancing 8 a second): the red's exact value, the sine's units (radians?), the label's color and the frame's art (0x62fdb0); and does the HUD build a fourth 65 x 12 bar as well (r50_ui §2)? | unread | 95_wg_play.js `drawBreath`, `BREATH` | L |
+| r74_todo_guesses §4.1 | The floor's corners (settled: asked only when the middle's floor is over 2 from the feet, a higher one wins, no slope test, the actor's box turned and scaled; done in `bodyFloor`, `_bodyFloorAt`). Left: which of 29.28 / 28.48 lies across and which along (0x52b9d0), a creature's box, which scale 0x553180 applies, the player's heading, and how 0x552290 uses the winner's slope (up under 46 and a rise under 64, down within 64; the app keeps the slope rule on the step ahead): TODO.md "The floor from the body's corners" | M | 71_wg_walk.js `bodyFloor`, `BOX`; 06_gl.js `_bodyFloorAt` | L |
 | r47_mwse_ida §7; r39_backlog §S3 | MWSE names MobManager +0x10 terminalVelocity, the clamp reads +0x18: is +0x10 a vector whose z is +0x18? | L | | |
 | r62_first_person §6 | Which animation states the three bytes are that hold off a first / third person switch while above 0x7f | M | | |
 | r52_followups §6 | The third-person offset turning with the look direction (flat combined with swim or fly tilt, 0x542e60) | M | 95_wg_play.js `third` | |
@@ -335,6 +341,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r50_ui §3 | The crosshair: `menu_target.nif` loaded in `TES3Game_initialize` and drawn at screen center in the Menu camera scene | M | 95_wg_play.js | |
 | r50_ui §2 | The nesting of the HUD bars' block (`MenuMulti_fillbars_layout`) and how its rows place it | M | 95_wg_play.js HUD | |
 | r75_play_plan_and_open_rows §1 | Where tile flag 4 is set (taken to be "laid out for barter": first in the order, `menu_icon_barter`) | M | 95_wg_play_menus.js, 95_wg_play_services.js | L |
+| r74_todo_guesses §8 item 3 | A world item's tooltip (settled: a stack of 2 or more gets its count, a gold pile its amount; done). Left: the amount's sum (coded as the count x the pile's size, gold_005 = 5), whether a single gold coin shows "(1)" (coded so), whether gold keeps the weight and value rows (kept), and the theft value of a taken stack (one item's): TODO.md "Tooltips" | M | 95_wg_play_menus.js `tipFor`, `take` | L |
 | r58_menus §7 | Which pictures the frame and scroll NIFs name (taken from the texture names) | M | | |
 | r58_menus §1.4, §7 | The code page table 0x775a3c for bytes above 127 (Windows-1252 to page 437): listed as not read in full | M | | |
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |

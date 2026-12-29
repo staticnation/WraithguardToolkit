@@ -79,7 +79,7 @@ const CellWire={
     return d;
   },
   /** The tables back into the JSON's shapes: `refs` a list of {id, pos, rot, scale, from,
-   *  key, door?, still?, gc?, mark?, hist?, moved?}, `models` / `lights` / `actors` maps by
+   *  key, door?, still?, gc?, mark?, hist?, moved?, count?}, `models` / `lights` / `actors` maps by
    *  object id. Optional keys are left out as the JSON left them out. */
   refs(d, tb){
     const hist=new Map();
@@ -95,6 +95,8 @@ const CellWire={
       if(f&4) r.door={pos:[x[13],x[14],x[15]], rot:[x[16],x[17],x[18]], cell:x[19]};
       // Its lock and trap (FLTV, KNAM, TNAM; flag 16: locked as the game loads it).
       if(f&16 || x[20] || x[21] || x[22]) r.lock={level:x[20]|0, locked:!!(f&16), key:x[21]||'', trap:x[22]||''};
+      // Its stack's count (NAM9), kept when not 1: the tooltip names a stack of 2 or more with it (cs-ghidra/archive/r74_todo_guesses.md 8.3).
+      if(x[23]!=null && x[23]!==1) r.count=x[23];
       if(f&8) r.startsDisabled=true;   // Wraithguard: its ZNAM, a save's disabled flag (cs-ghidra/archive/r41_cs.md 2, corrected)
       return r;
     });

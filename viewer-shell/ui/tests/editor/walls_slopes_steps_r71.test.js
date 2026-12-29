@@ -5,9 +5,10 @@
    - A 30 degree ramp is walked up; a 50 degree slope stops it at its foot.
    - Stairs of 20-unit risers and 16-unit treads are climbed to the top.
    - A 40-unit ledge stops it; a 30-unit one is stepped onto.
-   - The floor is the highest under the body's middle and its four corners (`aiFloor` with `body`, `bodyFloor`; r71):
-     with its middle short of a step but a corner over it, it stands on the step; at a ledge's edge with a corner still
-     over the ledge it stays up, and wholly past it, it drops.
+   - The floor is the middle's and, when that is over 2 from the feet, the highest of it and the body box's four corners,
+     turned with its heading and scaled (`aiFloor` with `body`, `bodyFloor`; r71, r74 4.1): with its middle short of a
+     step on the land it stays on the land; at a ledge's edge with a corner still over the ledge it stays up, and wholly
+     past it, it drops; turned, a corner reaches further.
    (The player's slide along a wall: walk_body.) */
 'use strict';
 const { addTables, sceneTables } = require('./harness');
@@ -101,8 +102,8 @@ module.exports = async (t) => {
     const end = path[path.length - 1];
     t.ok(end[0] > 820 && Math.abs(end[2] - hi) < 1, 'a 30 degree ramp is walked up: ends at ' + JSON.stringify(end.map(r)));
     const mid = path.find(q => q[0] > 200);
-    // On it, the floor is its uphill corners' (29 up the ramp: the highest of the five, `bodyFloor`), not its middle's.
-    t.ok(mid && Math.abs(mid[2] - (mid[0] + 29) * Math.tan(Math.PI / 6)) < 4, 'standing on it on the way, on its uphill corners: ' + JSON.stringify(mid && mid.map(r)));
+    // On it, the floor is its uphill corners' (28.48 up the ramp): its middle is over 2 from its feet, so the corners are asked, and the highest wins (`bodyFloor`, r74 4.1).
+    t.ok(mid && Math.abs(mid[2] - (mid[0] + 28.48) * Math.tan(Math.PI / 6)) < 4, 'standing on it on the way, on its uphill corners: ' + JSON.stringify(mid && mid.map(r)));
   }
 
   // A 50 degree slope: steeper than 46, so the floor ahead is a wall; head-on, it stops at its foot.
@@ -134,18 +135,34 @@ module.exports = async (t) => {
     const end = up[up.length - 1];
     t.ok(end[0] > 300 && Math.abs(end[2] - 30) < 1, 'a 30-unit one is stepped onto: ends at ' + JSON.stringify(end.map(r)));
   }
-  // The floor from the body's middle and four corners (r71): corners 29 (WALK.radius) out, level with the axes.
+  // The floor from the body's middle and, when that is over 2 from the feet, its box's four corners, turned with its heading
+  // (r71, r74 4.1: 0x552290, 0x553180; the box 29.28 across, 28.48 along, r74 3.4).
   {
     Object.assign(Wk._ai, { _world: world([riser(0, 0, 30), level(0, 1200, 30)], Wk.CELL), _picksRef: picks, _builtAt: [0, 0], _building: false });
     t.ok(Wk.aiFloor(-10, 0, 0, 0) === 0, 'one point: its middle, short of the step, is on the land');
-    t.ok(Math.abs(Wk.aiFloor(-10, 0, 0, 0, true) - 30) < 1e-3, 'the body: middle 10 short of a 30-unit step, its front corners over it: on the step, ' + Wk.aiFloor(-10, 0, 0, 0, true));
-    t.ok(Wk.aiFloor(-40, 0, 0, 0, true) === 0, 'all of it short of the step: on the land');
+    t.ok(Wk.aiFloor(-10, 0, 0, 0, true) === 0, 'the body: middle 10 short of a 30-unit step on the land at its feet: the corners are not asked, on the land, ' + Wk.aiFloor(-10, 0, 0, 0, true));
+    t.ok(Math.abs(Wk.aiFloor(5, 0, 0, 0, true) - 30) < 1e-3, 'its middle over the step: on it, ' + Wk.aiFloor(5, 0, 0, 0, true));
+    // Corners asked only when the middle's floor is over 2 from the feet.
+    {
+      let asked = 0;
+      const at = (x, y, mid) => { if (!mid) asked++; return { z: mid ? 1.5 : 30 }; };
+      t.ok(Wk.bodyFloor(at, 0, 0, 0, 0, 1) === 1.5 && asked === 0, 'the middle within 2 of the feet: its floor, no corner asked (' + asked + ')');
+      asked = 0;
+      t.ok(Wk.bodyFloor((x, y, mid) => { if (!mid) asked++; return { z: mid ? -3 : 30 }; }, 0, 0, 0, 0, 1) === 30 && asked === 4, 'over 2 from them: the four corners asked, a higher one wins (' + asked + ')');
+      asked = 0;
+      t.ok(Wk.bodyFloor((x, y, mid) => { if (!mid) asked++; return mid ? null : { z: 7 }; }, 0, 0, 0, 0, 1) === 7 && asked === 4, 'no floor under the middle: the corners');
+      t.ok(Wk.bodyFloor((x, y, mid) => ({ z: mid ? -10 : -20 }), 0, 0, 0, 0, 1) === -10, 'a lower corner does not win');
+    }
     // A ledge at 100 (x < 0) over a floor at 0.
     const ledge = [level(-1200, 0, 100), riser(0, 0, 100), level(0, 1200, 0)];
     Object.assign(Wk._ai, { _world: world(ledge, Wk.CELL) });
     t.ok(Math.abs(Wk.aiFloor(20, 0, 100, null, true) - 100) < 1e-3, 'at a ledge\'s edge, its middle 20 past it, the back corners still over it: stays up, ' + Wk.aiFloor(20, 0, 100, null, true));
     t.ok(Math.abs(Wk.aiFloor(20, 0, 100, null)) < 1e-3, '(the middle alone would drop)');
-    t.ok(Math.abs(Wk.aiFloor(40, 0, 100, null, true)) < 1e-3, 'wholly past it: drops to the floor below, ' + Wk.aiFloor(40, 0, 100, null, true));
+    t.ok(Math.abs(Wk.aiFloor(40, 0, 100, null, true)) < 1e-3, 'wholly past it, square to it: drops to the floor below, ' + Wk.aiFloor(40, 0, 100, null, true));
+    // Turned 45 degrees, a corner reaches 41 out along x (29.28 and 28.48 on the diagonal): at 35 past the edge it still holds the body up.
+    t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4) - 100) < 1e-3, 'a body turned 45 degrees, 35 past the edge: a corner still over the ledge, up, ' + Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4));
+    t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0)) < 1e-3, '(square to it, the same spot drops)');
+    t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0, 1.3) - 100) < 1e-3, 'a body scaled 1.3, square to it: its bigger box still over the ledge, up');
     // Walking off it: up while any corner is over the ledge, then down.
     ctx.App.R.groundZ = () => null;
     const path = walk(ledge, [-300, 0, 100], [400, 0, 0], 120);

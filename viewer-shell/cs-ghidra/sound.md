@@ -34,7 +34,7 @@ Set.exe. Open questions are gathered in OPEN.md.
   cells, after a random wait between the minimum and maximum of `[Weather]` (a maximum under the minimum + 1 becomes that),
   the list is walked in order and the first with rand % 100 < chance plays, or none. The wait starts again when the sound
   has ended. [settled; r69_open_rows §6] A roll that picks none restarts the wait; a new region resets nothing; going indoors stops the sound.
-  [settled; r74_todo_guesses §8] App (as of r69): `63_wg_sound.js` `worldSound` starts the wait there too.
+  [settled; r74_todo_guesses §8] App: `63_wg_sound.js` `worldSound` does all of this (r74 change 9).
 - Dialogue export and the text tables write the INFO's sound file (SNAM, INFO +0xa0, the voice) as a column of its own
   after the PC faction; an import into an existing response changes only its text and result, not the sound.
   [settled; r59_text_tables, r49_cs_compare] (Detail in the CS editor file.)

@@ -256,13 +256,30 @@ pub struct Editor {
     pub(crate) compiler: std::sync::Mutex<Option<(String, std::sync::Arc<crate::mwscript::ScriptCompiler>)>>,
     /// The patch last written (`crate::build`), where the Build patch panel suggests.
     pub last_patch: Option<PathBuf>,
+    /// The Construction Set's `rand` state (`Editor::rand`): seeded from the time once a
+    /// session, as the CS calls `srand(time)` once (0x4029b9; `cs-ghidra/archive/r69_open_rows.md` §9).
+    rand_state: std::sync::Mutex<u32>,
 }
 
 impl Editor {
     pub fn new(session: impl Into<std::sync::Arc<Session>>, queue: PatchQueue, journal: Option<PathBuf>) -> Editor {
         let session = session.into();
         let history = History::new(&queue);
-        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), play_found: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None }
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or_default();
+        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), play_found: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None, rand_state: std::sync::Mutex::new(seed) }
+    }
+
+    /// Seeds the Construction Set's `rand` (`srand`), as a test does to get one draw.
+    pub fn srand(&self, seed: u32) {
+        *self.rand_state.lock().unwrap_or_else(|p| p.into_inner()) = seed;
+    }
+
+    /// The Construction Set's `rand`: the MSVC C library's, `state * 214013 + 2531011`, bits
+    /// 16 to 30 of the new state (0 to 32767).
+    fn rand(&self) -> u32 {
+        let mut state = self.rand_state.lock().unwrap_or_else(|p| p.into_inner());
+        *state = state.wrapping_mul(214013).wrapping_add(2531011);
+        (*state >> 16) & 0x7fff
     }
 
     /// A record, from every plugin that defines it, or the patch's own.
@@ -553,8 +570,8 @@ impl Editor {
     /// the dialog's init): not persistent, Auto Calculate on (so `data` has no `stats` and the
     /// NPDT is the 12-byte one), level 1, disposition 50, reputation, rank and gold 0, no
     /// faction, Hello, Fight and Flee 30, Alarm 0, and one Wander package (`cs_new_wander`).
-    /// Race and class are the first of their lists; head and hair are left empty (TODO.md,
-    /// "New NPCs").
+    /// Race and class are the first of their lists; head and hair are a random one each of the
+    /// race's skin parts for the sex (`random_head_part`).
     fn new_npc_defaults(&self, record: &mut Value) {
         record["npc_flags"] = json!("AUTO_CALCULATE");
         record["data"]["level"] = json!(1);
@@ -568,6 +585,45 @@ impl Editor {
         // which index it selects (TODO.md, "New NPCs").
         record["race"] = json!(self.first_id("RACE"));
         record["class"] = json!(self.first_id("CLAS"));
+        let race = pyval::str_of(&record["race"]);
+        let female = pyval::str_of(&record["npc_flags"]).to_uppercase().contains("FEMALE");
+        record["head"] = json!(self.random_head_part(&race, female, "Head"));
+        record["hair"] = json!(self.random_head_part(&race, female, "Hair"));
+    }
+
+    /// The NPC dialog's head or hair for a new NPC (0x530e43-0x530e88 head, 0x530eab-0x530ef0
+    /// hair; `cs-ghidra/archive/r74_todo_guesses.md` §9 item 2, over r68's "playable"): a random
+    /// body part, of type Skin, of that part (`Head` or `Hair`), the race and the sex, that is
+    /// not a vampire's; no Playable test. Empty when no part fits (or there is no race).
+    fn random_head_part(&self, race: &str, female: bool, part: &str) -> String {
+        if race.is_empty() {
+            return String::new();
+        }
+        let mut keys = self.session.plugin_ids("BODY");
+        keys.extend(self.queue.new_records().filter(|n| n.record_type == "Bodypart").map(|n| n.key.to_lowercase()));
+        let mut keys: Vec<String> = keys.into_iter().collect();
+        // TODO(guess): the parts are taken in id order and drawn as `rand() % count`; read in
+        // what order the dialog lists the race's parts and how it turns `rand` into one
+        // (TODO.md, "New NPCs").
+        keys.sort();
+        let fits: Vec<String> = keys
+            .iter()
+            .filter_map(|k| self.find_last("BODY", k))
+            .filter(|f| {
+                let r = f.record();
+                let data = &r["data"];
+                pyval::str_of(&data["bodypart_type"]) == "Skin"
+                    && pyval::str_of(&data["part"]) == part
+                    && pyval::str_of(&r["race"]).trim().eq_ignore_ascii_case(race.trim())
+                    && pyval::str_of(&data["flags"]).to_uppercase().contains("FEMALE") == female
+                    && !data.get("vampire").is_some_and(crate::session::truthy)
+            })
+            .map(|f| f.record().get("id").map(pyval::str_of).unwrap_or_else(|| f.key.clone()))
+            .collect();
+        if fits.is_empty() {
+            return String::new();
+        }
+        fits[self.rand() as usize % fits.len()].clone()
     }
 
     /// The first id of a tag over the load order and the patch, by id with case ignored

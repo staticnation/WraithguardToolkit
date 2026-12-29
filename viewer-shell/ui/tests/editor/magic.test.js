@@ -317,15 +317,15 @@ module.exports = async (t) => {
   rolls = [0]; cast('dispelweak', B);
   for (let i = 0; i < 60; i++) M.frame(S, 1 / 60);
   t.ok(M.dispelChance === 0 && M.chameleon(B) === 35 && M.has(B, 57), 'a weak Dispel (10 x 1/60 s under 1 each frame): a second of frames adds 0, nothing rolled, the spell stays: ' + [M.dispelChance, M.chameleon(B)]);
-  rolls = [0.04]; M.frame(S, 0.5);
-  t.ok(M.dispelChance === 5 && M.chameleon(B) === 15, 'a frame of 0.5 s adds 5; rolled 4: the spell off');
-  M.frame(S, 4);
+  rolls = [0, 0.04, 0.99]; M.frame(S, 0.5);
+  t.ok(M.dispelChance === 5 && M.chameleon(B) === 15 && M.has(B, 57) && rolls.length === 0, 'a frame of 0.5 s adds 5; rolled 4: the spell off; the walk starts again and the Dispel\'s own spell, rolled 99, stays');
+  rolls = [0, 0.99]; M.frame(S, 4);
   t.ok(!M.has(B, 57) && M.dispelChance === 45 && M.removeCurseChance === 20, 'it runs to its end, leaving 45 behind; Remove Curse\'s own number untouched: ' + [M.dispelChance, M.removeCurseChance]);
   M.afflictions(S, B).push(['hex2', 4, false]); spell('rc3', 0, [100, -1, 1, 0, 3, 10, 10]);
-  rolls = [0]; cast('rc3', B);
-  rolls = [0.99]; M.frame(S, 0.1);
+  rolls = []; cast('rc3', B);
+  rolls = [0, 0.99]; M.frame(S, 0.1);
   t.ok(M.afflictions(S, B).some(a => a[0] === 'hex2') && M.removeCurseChance === 21, 'Remove Curse 10 for 3 s: a frame of 0.1 s adds 1 (21), rolled 99: the curse stays');
-  rolls = [0.05]; M.frame(S, 0.1);
+  rolls = [0, 0.05]; M.frame(S, 0.1);
   t.ok(!M.afflictions(S, B).some(a => a[0] === 'hex2') && M.removeCurseChance === 22 && M.dispelChance === 45, 'the next frame rolls 5: the curse off; Dispel\'s number untouched');
   M.frame(S, 3);   // to its end: 3 s more adds 30 (52)
   t.ok(!M.has(B, 100) && M.removeCurseChance === 52, 'it runs to its end: ' + M.removeCurseChance);
@@ -342,6 +342,26 @@ module.exports = async (t) => {
   const rcWas = M.removeCurseChance; rolls = [0]; cast('rc', B);
   t.ok(M.removeCurseChance === rcWas + 10, 'fix 21 leaves Remove Curse alone: its number still grows by 10: ' + [rcWas, M.removeCurseChance]);
   ctx.WgCodePatch.forced = {};
+
+  // ---- cs-ghidra/archive/r74_todo_guesses.md §1: add first, then roll; with a duration the magnitude is rolled again every
+  // frame; a Dispel's own spell is not spared; after each removal the walk starts again at the first spell.
+  spell('chamA', 0, [40, -1, 1, 0, 9, 10, 10]); spell('chamB', 0, [40, -1, 1, 0, 9, 7, 7]); spell('chamC', 0, [40, -1, 1, 0, 9, 4, 4]);
+  M.dispelChance = 0; rolls = [0]; cast('chamC', B);
+  rolls = [0.25]; M.chanceStep(S, B, 57, 30, 1);
+  t.ok(M.dispelChance === 30 && !M.has(B, 40) && rolls.length === 0, 'the add comes first: 0 + 30, then rolled 25: the spell off');
+  M.dispelChance = 40; rolls = [0]; cast('chamA', B); rolls = [0]; cast('chamB', B);
+  t.ok(M.chameleon(B) === 17, 'two spells: Chameleon 10 and 7');
+  rolls = [0.5, 0.1, 0.2]; M.chanceStep(S, B, 57, 0, 0);
+  t.ok(M.chameleon(B) === 0 && rolls.length === 0, 'the first rolled 50 stays, the second rolled 10 goes, the walk starts again: the first rolled 20 goes');
+  M.dispelChance = 0;
+  spell('dispelwide', 0, [57, -1, 1, 0, 5, 0, 100]);
+  rolls = [0.7]; cast('dispelwide', B);
+  t.ok(M.has(B, 57) && rolls.length === 1 && M.dispelChance === 0, 'a Dispel 0 to 100 for 5 s is kept with no roll as it lands');
+  rolls = [0]; M.frame(S, 1);
+  t.ok(M.dispelChance === 0 && M.has(B, 57) && rolls.length === 0, 'a frame that rolls 0: adds 0, nothing rolled');
+  rolls = [1 - 1e-9, 0.99]; M.frame(S, 1);
+  t.ok(M.dispelChance === 100 && !M.has(B, 57) && rolls.length === 0, 'the next frame rolls 100: adds 100, and the Dispel\'s own spell, rolled 99, is taken off');
+  M.dispelChance = 0;
 
   // ---- Invisibility ends on an attack, a potion and the worn share; Chameleon stays (cs-ghidra/archive/r52_followups.md 4).
   rolls = [0]; cast('invis', B); rolls = [0]; cast('cham30', B);

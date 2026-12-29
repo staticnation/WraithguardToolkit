@@ -759,9 +759,10 @@ const WgCombat={
    *  cs-ghidra/combat.md 14.2, cs-ghidra/archive/r70_open_rows.md): what it carries and what it holds, scored as `weaponScore` (a
    *  bow or crossbow with arrows or bolts of its class in the inventory, the first such stack's chop most added, x
    *  fAIRangeMeleeWeaponMult; a thrown weapon x the same; melee x fAIMeleeWeaponMult), a tie to the later. Never one at
-   *  condition 0 (r70), and no bow, crossbow or thrown weapon while it is swimming itself (r70; WgAI `swimming`, the swim
-   *  depth: fSwimHeightScale x 128 of water over its feet). Creatures and the player choose nothing: null. `{id, score}`,
-   *  id '' for none. */
+   *  condition 0 (r70): the condition is tested only for the best-scoring weapon, and when every copy of it is at 0 no
+   *  weapon is chosen at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4, 0x5375a0). No bow, crossbow or
+   *  thrown weapon while it is swimming itself (r70; WgAI `swimming`, the swim depth: fSwimHeightScale x 128 of water over
+   *  its feet). Creatures and the player choose nothing: null. `{id, score}`, id '' for none. */
   weaponPick(S, A){
     if(!A || A.key==='player' || this.creature(A) || !A.fight || typeof WgScripts!=='object') return null;
     const W=WgScripts.weapons, gr=A.fight.gear, items=A.items||new Map(), sk=A.fight.skills;
@@ -773,11 +774,12 @@ const WgCombat={
     for(const [id, n] of items) if(n>0 && W.has(id) && !(W.get(id).kind>=12)) ids.push(id);
     const ammoOf=k=>{ for(const [id, n] of items){ const x=n>0 && W.get(id); if(x && x.kind===k) return x; } return null; };
     const armor=this.g('fAIMeleeArmorMult')*this.armorRating(A);
-    let best='', bestS=-Infinity;
+    let best='', bestS=-Infinity, bestC=null;
     for(const id of ids){
       const w=W.get(id); if(!w) continue;
-      // Condition 0 (r70): never picked. Guess (TODO.md "Weapon choice"): only a weapon with condition data counts.
-      const c=this.condNow(A, id, w); if(c!=null && !(c>0)) continue;
+      // Its condition is scored with it, and tested only once the best is known (r74 7.4). Guess (TODO.md "Weapon
+      // choice"): only a weapon with condition data (health above 0) carries copies with data of their own.
+      const c=this.condNow(A, id, w);
       const ranged=w.kind===9 || w.kind===10 || w.kind===11;
       // Guess (TODO.md "Weapon choice"): "deep enough under water" is Play's swim depth, no test of its own.
       if(ranged && wet) continue;
@@ -793,8 +795,11 @@ const WgCombat={
       else most=Math.max(+w.attack[1]||0, +w.attack[3]||0, +w.attack[5]||0);
       const skill=sk? +sk[this.skillOf(w.kind)]||0 : (A.fight.attack||35);
       const sc=skill/100*most*this.g(mult)+armor;
-      if(sc>=bestS){ bestS=sc; best=id; }
+      if(sc>=bestS){ bestS=sc; best=id; bestC=c; }
     }
+    // Every copy of the best at 0 (r74 7.4, 0x5375a0): no weapon, not the next best. Play keeps one condition per id
+    // (`A._cond`, a guess in TODO.md "Weapon choice"), so the id's 0 stands for all its copies.
+    if(best && bestC!=null && !(bestC>0)) best='';
     return {id:best, score:best? bestS : armor};
   },
   /** The pick taken in hand (0x52c770): a new weapon at its kept condition, a bow's or crossbow's best stack of its

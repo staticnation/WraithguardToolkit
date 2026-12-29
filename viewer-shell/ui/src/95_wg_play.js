@@ -1709,8 +1709,10 @@ const WgPlay={
 #wgPlayHud .fx img{width:16px;height:16px}
 #wgPlayHud .npc{position:absolute;left:8px;bottom:52px;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .npc i{position:absolute;left:0;top:0;bottom:0}
-#wgPlayHud .breath{position:absolute;left:50%;top:12%;transform:translateX(-50%);width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .breath{position:absolute;left:50%;top:5%;transform:translate(-50%,-50%);border:5px solid rgba(223,201,159,.55);padding:2px;background:rgba(0,0,0,.55);text-align:center}
 #wgPlayHud .breath[hidden]{display:none}
+#wgPlayHud .breath b{display:block;font-weight:normal;margin-bottom:2px}
+#wgPlayHud .breath span{display:block;position:relative;width:200px;height:10px}
 #wgPlayHud .breath i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud.foe .slotname{bottom:68px}
 #wgPlayHud .sb i{position:absolute;left:0;top:0;bottom:0}
@@ -1863,18 +1865,38 @@ const WgPlay={
     this.drawFoe();
     this.drawBreath(A);
   },
-  /** The breath bar (`MenuSwimFillBar`, 65 x 12, cs-ghidra/ui_menus_and_video.md 5) while the player's head is under
-   *  water and its breath runs (71_wg_walk.js `breathBar`, cs-ghidra/archive/r70_open_rows.md). Its place (the top's middle, as
-   *  OpenMW has it) and its color (`color_misc`) are guesses: the game's layout for it is not read (TODO.md "Breath
-   *  under water"). */
-  drawBreath(A){
+  /** The breath window (0x62fdb0 builds it, 0x6300e0, 0x630190 updates its bar `MenuSwimFillBar`; cs-ghidra/archive/r74_todo_guesses.md
+   *  6.5, ui_menus_and_video.md 5), shown while the player's head is under water and its breath runs (71_wg_walk.js `breathBar`):
+   *  a window of its own centered at half the screen's width and a twentieth down, the label sBreath over a 200 x 10 bar, border
+   *  5, padding 2, no numbers. The bar is 0, 0.8, 0.8 at alpha 0.8; out of breath it is full and red, its alpha 0.6666 + 0.3333 x
+   *  a sine that advances 8 a second. */
+  BREATH:{size:[200,10], border:5, pad:2, color:[0,204,204], alpha:0.8, empty:[255,0,0], pulse:8},
+  /** The out-of-breath bar's alpha `secs` after it emptied: 0.6666 + 0.3333 x sin(8 x secs) (r74 6.5). */
+  breathPulse(secs){ return 0.6666+0.3333*Math.sin(this.BREATH.pulse*Math.max(0, +secs||0)); },
+  drawBreath(A, now){
     const h=this._hud; if(!h) return;
-    let bar=h.querySelector('.breath');
-    if(!bar){ bar=document.createElement('div'); bar.className='breath'; bar.dataset.el='MenuSwimFillBar'; bar.title='Breath'; bar.appendChild(document.createElement('i')); h.appendChild(bar); }
+    let win=h.querySelector('.breath');
+    if(!win){
+      win=document.createElement('div'); win.className='breath';
+      const lab=document.createElement('b'), box=document.createElement('span'); box.dataset.el='MenuSwimFillBar'; box.appendChild(document.createElement('i'));
+      win.appendChild(lab); win.appendChild(box); h.appendChild(win);
+    }
     const b=typeof WgWalk==='object' && WgWalk.breathBar? WgWalk.breathBar(A) : null;
-    bar.hidden=!b;
-    if(!b) return;
-    bar.firstChild.style.width=(b.frac*100)+'%'; bar.firstChild.style.background=this.css(this.colors().misc);
+    win.hidden=!b;
+    if(!b){ this._breathOut=null; return; }
+    const M=typeof WgMenus==='object' && WgMenus.word? WgMenus : null, B=this.BREATH, bar=win.querySelector('i');
+    // TODO(r74 6.5): the label's color (color_normal here) and the window's frame (a plain 5 border here) are guesses: TODO.md "Breath under water".
+    win.firstChild.textContent=M? M.word('sBreath', 'Breath') : 'Breath';
+    win.firstChild.style.color=this.css(this.colors().normal);
+    const t=(now!=null? now : performance.now())/1000;
+    if(b.cur<=0){
+      if(this._breathOut==null) this._breathOut=t;
+      // TODO(r74 6.5): "red" as 255, 0, 0 and the sine's 8 as radians a second are guesses: TODO.md "Breath under water".
+      bar.style.width='100%'; bar.style.background='rgba('+B.empty.join(',')+','+this.breathPulse(t-this._breathOut)+')';
+    } else {
+      this._breathOut=null;
+      bar.style.width=(b.frac*100)+'%'; bar.style.background='rgba('+B.color.join(',')+','+B.alpha+')';
+    }
   },
 
   /* ---- the HUD's active-effects row and the target's health bar (cs-ghidra/ui_menus_and_video.md 5) --------------- */
