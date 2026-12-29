@@ -313,18 +313,12 @@ camera (r52_followups 6, r58_open 8, r62); the menu layouts (r50_ui 1, r58_menus
 
 Still to read:
 
-- The inventory's sort comparator, and each item type's tooltip rows in order.
-- Whether a pass after the topic list builder colours heard topics.
-- Whether a new game starts with any topics known (Play starts with none).
-- Whether intimidate or taunt start combat.
-- Which prison's chest holds confiscated goods.
 - The records a save uses for the cells it changed (q1_save first).
 - A save's `PCDT` `FNAM` against a real save (Play reads rank +0, flags +8 with 0x1 joined, id +12).
-- Which copy `RemoveItem` and a part sale take.
-- The console's own commands (coc, coe, tgm, tcl, tai, ra, tm, sv, qqq: Play runs them after OpenMW's) and the quantity
-  window (MenuQuantity), now Play's guesses (TODO.md, `cs-ghidra/OPEN.md`).
-- Options' sound sliders (MenuAudio: order, words, defaults, what Voice covers) and the Mark's map marker.
-- How a disease's constant Damage Attribute and Skill tick on the player (Corprus).
+
+Read since (`cs-ghidra/archive/`): the inventory's order, tile pictures and topic colors (r75); tooltips (r70, r74); a new game's topics,
+intimidate and taunt, the goods chest, which copy a sale takes, the disease ticks, FixMe, tcl and tm (r73); Options' sound sliders and the Mark's map marker
+(`cs-ghidra/ui_menus_and_video.md` 14.3, 14.4). What still rests on a guess is in `cs-ghidra/OPEN.md` and TODO.md.
 
 ## 5. Driving Play from the MCP server
 

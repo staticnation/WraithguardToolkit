@@ -211,13 +211,13 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 ### 4.5 Werewolf and other sources
 - `changeWerewolf` 0x56dbf5 raises a Werewolf crime when a transformation is seen (section 6.2). [settled; r48_crimes §1.3,
   §3]
-- Also calling `checkAlarmRadius`: `onActorCollision` 0x573b35 (which also calls `detectAttack` 0x573b17),
-  `ui_onLeaveMenuMode` 0x5957c2, and `spellHit` 0x516d90 (0x5174af, 0x5174c9: a harmful spell's crime, as the weapon's).
-  [open (M: callers read, bodies not); r48_crimes §1.3]
+- A harmful spell (`spellHit`, 0x5174af, 0x5174c9) files an Attack under the weapon's conditions, but whether anyone saw it and who is within the
+  alarm radius are asked around the VICTIM, not the striker. A projectile (`onActorCollision` 0x573860) asks around the shooter, as a weapon does.
+  Leaving the menus (0x595450) files one Theft when a theft was done inside one. [settled; r75_play_plan_and_open_rows §3]
 - App (as of r48): only 4.1 and 4.2 are driven; Theft, Pickpocket, Trespass, Werewolf and harmful spells' own crime are
   not modeled (a layer for them can call `commitCrime`), nor flag bit 17 of the victim. [settled; r48_crimes §7]
 
-Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_settle](archive/r39_settle.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r73_reading_list](archive/r73_reading_list.md), [r39_settle](archive/r39_settle.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
 
 ## 5. Who sees a crime
 

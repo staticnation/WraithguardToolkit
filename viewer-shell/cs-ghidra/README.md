@@ -3,7 +3,7 @@
 Notes from reading `TES Construction Set.exe` (the CS) and `Morrowind.exe` in Ghidra. Read only; facts in our own
 words, no code taken. `METHOD.md` says how to ask Ghidra.
 
-The notes were written round by round (q1 to q7, r1 to r74). On 2026-12-23 they were consolidated by subject: the
+The notes were written round by round (q1 to q7, r1 to r75). On 2026-12-23 they were consolidated by subject: the
 topic files below hold what is known now, with every later correction applied. The round notes themselves are kept
 unchanged in `archive/`, so nothing is lost and every older citation still resolves there.
 

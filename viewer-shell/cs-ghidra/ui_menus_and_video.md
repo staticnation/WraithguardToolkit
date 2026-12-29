@@ -86,11 +86,15 @@ Sources: [r50_ui](archive/r50_ui.md), [r58_menus](archive/r58_menus.md)
 [settled; r58_menus §1.2]
 
 - Tile backgrounds (`Textures\menu_icon_*.tga`, drawn unscaled from the top left): `none`, `equip`, `barter`, `magic`,
-  `magic_equip`, `magic_barter`. Which goes with which state was read from the names only. [open (M); r58_menus §1.2, §7]
+  `magic_equip`, `magic_barter`. Worn: `equip`; enchanted: `magic`; both: `magic_equip`; else `none` (0x5cc910; Contents 0x5b67e0 the same).
+  [settled; r75_play_plan_and_open_rows §1] `barter` and `magic_barter` are for tile flags 5, taken to mean laid out for barter. [open (M); r75_play_plan_and_open_rows §1]
+- Order of the tiles (0x6319f0): flag 4 (barter), worn, then weapons, ammunition, armor, clothing, potions, ingredients, apparatus, then books and
+  scrolls, lockpicks, lights, miscellaneous, probes, repair items, then the name byte by byte. The item picker (0x5d4420) uses the same without the
+  barter step. [settled; r75_play_plan_and_open_rows §1]
 - Item panes fill by column: each column is as many 44 px tiles as fit, the next column to its right, and the pane
   scrolls sideways (step 44). [settled; r58_menus §1.2]
 
-Sources: [r58_menus](archive/r58_menus.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r58_menus](archive/r58_menus.md)
 
 ## 3. Colors and fonts (Morrowind.ini)
 
@@ -185,7 +189,7 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   as a rotating image centered in it (pivot at -99 / -99 pixels, so drawn larger than the frame and clipped). The map
   pane is the cell map the game renders to a texture (section 9); the box is north-up and the compass turns with the
   heading (M, from r52_misc). A click on the box (`ui_MenuMulti_onClickMap` 0x5f5870) shows or hides the map window.
-  [settled; r50_ui §2, r64_maps §3; compass turning open (M); r52_misc "Tooltip and compass"]
+  [settled; r50_ui §2, r64_maps §3; the compass's turning (0x5ec250) too; r75_play_plan_and_open_rows §6]
 - Name notices (`MenuMulti_weapon_magic_notify`, `MenuMulti_map_notify`, timers `MenuMulti_weapon_magic_timer`,
   `MenuMulti_map_timer`): the selected weapon's or spell's name shows for 4 seconds (0x5f4cde, 0x5f51eb; tick 0x5f5602);
   the cell name for 4 seconds when it changes (0x5f536b). [settled; r52_misc §11 (r50_ui §2 had the durations untraced)]
@@ -206,7 +210,7 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   0x777050), loaded in `TES3Game_initialize` (0x4188c1) and drawn at the screen center in the "Menu" camera scene
   (`Menu Camera Root` 0x777210). [open (M); r50_ui §3]
 
-Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r74_todo_guesses](archive/r74_todo_guesses.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
 
 ## 6. Messages and tooltips
 
@@ -475,8 +479,9 @@ Sources: [r66_books](archive/r66_books.md)
 - Position: bottom-right (x 0.87, y 0.91 of the screen) normally, centered (0.5, 0.5) when the `MenuNotify3` help-layer
   menu is up. [settled for bottom-right; the centered case open (M, read once); r50_play_research §2.3]
 - Label: GMST `sLoadingMessage2` for an interior change, `sLoadingMessage3` for an exterior grid load; the new game uses
-  a literal "Loading..." string. [settled; r50_play_research §2.3] `sLoadingMessage1`'s caller and the precise texts per
-  step of a save load were not traced. [open (M); r50_play_research §2.3, §"Unread (topic 2)"]
+  a literal "Loading..." string. [settled; r50_play_research §2.3] `sLoadingMessage1` is the program's own start (0x41a001).
+  A save loaded in game: "Loading...", `sLoadingMessage9` (the reset), "Loading...", `sLoadingMessage4` (its cells). A save being written:
+  `sNotifyMessage4`. [settled; r75_play_plan_and_open_rows §5]
 
 ### 11.4 What triggers which
 
@@ -497,7 +502,7 @@ Sources: [r66_books](archive/r66_books.md)
   the fade, never a Splash image (this corrects the Play plan's line "Splash art shows at cell changes"). The 5-second
   cycle matters only for long loads. [settled; r50_play_research §2.4]
 
-Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r50_ui](archive/r50_ui.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r50_ui](archive/r50_ui.md)
 
 ## 12. Bink videos
 
@@ -558,7 +563,7 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
   movie player is still playing (0x50fc90 true), call `render(renderSplash 1, readEscKeyState 1, renderMenu 1)`;
   (5) restores the four volumes. The script call does not return until the video ends or Esc is pressed (if allowed).
   [settled; r50_play_research §1.2]
-- The video's own sound is Bink's, not those channels, so it is still heard. [settled; r50_play_research §1.2, r58_open §31]
+- The video's own sound is Bink's, not those channels, so it is still heard, and no game volume reaches it (the exe imports no Bink volume call). [settled; r50_play_research §1.2, r58_open §31, r75_play_plan_and_open_rows §5]
   App (as of r53): `95_wg_play_talk.js` `runResult`: PlayBink in a dialogue result plays and the result goes on after it
   (r53_review).
 
@@ -618,7 +623,7 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
 - Retail `[PreLoad]` lists two cells, the Imperial Prison Ship and then Seyda Neen; the intro plays after the first.
   [settled; r58_open §31 (r50_play_research §1.6 had only Cell 0 read)] App (as of r58): matches.
 
-Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r57_names](archive/r57_names.md), [r1_compiler](archive/r1_compiler.md), [r43_script](archive/r43_script.md), [r53_review](archive/r53_review.md), [r50_ui](archive/r50_ui.md),
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r57_names](archive/r57_names.md), [r1_compiler](archive/r1_compiler.md), [r43_script](archive/r43_script.md), [r53_review](archive/r53_review.md), [r50_ui](archive/r50_ui.md),
 [r70_open_rows](archive/r70_open_rows.md)
 
 ## 13. Keys, mouse and settings outside Morrowind.ini

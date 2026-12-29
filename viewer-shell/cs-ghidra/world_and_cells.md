@@ -420,7 +420,8 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
      closing; the other sound is stopped first.
   [settled; r52_misc §9 (read in the exe, R53)]
 - Whether the AI ever asks an NPC to use a load door is unread. [open (unread); r52_misc §9]
-- A werewolf player opens doors; other things answer `sWerewolfRefusal`. [settled for doors, open (M) for containers and others; r52_misc §9]
+- A werewolf player opens doors; other things answer `sWerewolfRefusal`. It comes after a random growl, for
+  containers, items, books, creatures and activators (0x4e9610). [settled; r52_misc §9, r75_play_plan_and_open_rows §6]
 
 ### 8.2 A swinging door's turn (`updateDoorMovement` 0x4e7210)
 - Called from `executeReferenceScripts` 0x48ac30; does nothing in menu mode. [settled; r52_misc §14]
@@ -465,4 +466,4 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
   - App (as of r44): the Preview does not read FLTV for drawing (rawrec.rs); Full Help (`46_wg_tfh.js`) follows the
     whole rule, reading 0x7fffffff as level 0 (done 2026-12-20).
 
-Sources: [r52_misc](archive/r52_misc.md), [r67_teleports](archive/r67_teleports.md), [r44_cells](archive/r44_cells.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r52_misc](archive/r52_misc.md), [r67_teleports](archive/r67_teleports.md), [r44_cells](archive/r44_cells.md)

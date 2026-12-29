@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r74) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -72,7 +72,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r65_leveled_spawns §6 | The caller of `isLocationMarker` 0x4f1030 (vtable slot asked before 3D is made) | M |  | L |
 | r67_teleports §4 | A left cell's references keep their variables and their scripts go on when it loads again | M |  | L |
 | r52_misc §9 | Does the AI ever ask an NPC to use a load door? | unread | 95_wg_play.js | L |
-| r52_misc §9 | `sWerewolfRefusal` for containers and other things (not read in full) | M | 95_wg_play.js | L |
 | r56_land_blend §6 | When the CS redoes the neighbours' texture blending while painting | M |  | L |
 
 ## The Construction Set's script compiler ([script_compiler.md](script_compiler.md))
@@ -100,7 +99,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r12 row 17 | A killed script (size field +0x3C set to 0) stays dead for the session; is it revived when the data is re-read (a save load), or only by a restart? | M | 73_wg_scripts.js dead-script map (Reset clears it) | |
+| r12 row 17; r75_play_plan_and_open_rows §4 | A killed script stays dead over a load in the running game (0x4ff9d0 does not write the size back). Does anything else revive it before a restart? | M | 73_wg_scripts.js dead-script map (Reset clears it) | L |
 | r12 row 18; r10 §5 | An out-of-range local index (more locals than an old save holds) logs "Trying to access / set ..." and then reads or writes anyway: confirmed only from the strings and branches, not run. | M | Editor: a warning when a script's local count changes (needs the save) | |
 | r12 row 5 | `set` of an overflowing value to a long gives 0x80000000 through ftol: the exact edge value was not confirmed. | M | 73_wg_scripts.js `fit()` | |
 | r12 row 6 | A float local or global is stored as a 32-bit float and compared in extended precision against a double literal, so `if ( f == 0.1 )` after `set f to 0.1` is false: read, not run. | M-H | check.rs `cs_expression` warning; 73_wg_scripts.js Math.fround | |
@@ -113,15 +112,12 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r12 row 24; r10 §5 | `ref.var` read on a ref with no script instance returns 0: the read path (evaluator case 'R') was inferred from the write path. | M-H | 73_wg_scripts.js `readRemote` | |
 | r10 §5 | Does `ref.var` work on a ref in an unloaded cell that still has a script block in the data handler's cell list? | L | | |
-| r12 row 21 | Is a `ref->` id resolved once at bind time (0x500510 with its second argument set, from FUN_004fdb00) and cached in the compiled code, or looked up on each run? Inferred from the xref and the patch-in-place code. | M | check.rs `cs_placed`; 73_wg_scripts.js `target()` | |
 | r12 row 31 | Does the frame function (0x41aaf0) really skip all scripts while the game window is inactive (GetActiveWindow test, flag 0xb4dd)? | M | | |
 | r12 row 26 | A script on an item inside a container or NPC runs only while its owner ref runs (0x49a4c0), never on an unloaded ref. | M-H | Checker: optional info for scripts on items | |
-| r12 row 27 | Which menus set MenuMode (world+0xd6): the list of menus was not read one by one. | M | 73_wg_scripts.js `menuOpen()` | |
-| r39_settle §7 | GetAttacked (actor flag 0x20000) is never cleared by code; does the save loader or an actor rebuild overwrite the whole flag word? | M-H | 73_wg_scripts.js `A.attacked` | |
 | r42_fight §3 | OnPCHitMe is never cleared by the engine in any function read; not every user of the string 0x7b1cf8 was searched. | M-H | | |
 | r22 §3 | Enable on an NPC or creature: the details of the AI re-attach and placement re-init (0x5636a0). | M | | |
 | r43_script §2.2, §3 | Does DontSaveObject stop SetDelete's "modified" mark? The SetDelete case reads "always marks", the DontSaveObject line lists SetDelete among the calls it affects. | M | | |
-| r70_open_rows §10 | PositionCell: the lookup 0x4ba9b0 has no interior test; do named exterior cells stand in the list it walks? | M | 73_wg_scripts.js `positioncell` | |
+| r70_open_rows §10; r75_play_plan_and_open_rows §4 | PositionCell: the lookup 0x4ba9b0 walks every cell by id with no interior test. What does a named exterior's id read as there? | M | 73_wg_scripts.js `positioncell` | L |
 | r43_script §3 | Fall: what the actor's vfunc +0x50 called with 1 does (fall / knock-down handling assumed). | M | | |
 | r52_misc §7; r37 §1 | Does the unpatched StopSound mute a carried torch's loop (the Code Patch's fix 95 note says so)? Which of 0x48c0d0's lists does a held light's loop go into? | L | 73_wg_scripts.js `stopsound` | L |
 | r22 §2 | What a negative stack count means past the readers (AddItem with a negative count flips the stack sign). | M | | |
@@ -144,7 +140,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r14 §3 | Display-time link rule: a live link only when the speaker has a passing response and the player knows the topic | M-H | dialogue_graph.rs `segments`, `links_of` | L |
 | r8; r9 §2 | Voice topic table address: 0x793328 (r9, 8-byte entries) or 0x79332c (r8) | L | | |
 | r52_dialogue §1.2 | PC Clothing Modifier (function 42): summed value of worn armor and clothing, read through a mislabeled slot | M | | |
-| r52_dialogue §3, §6 | Are new or already heard topics colored, by another pass than the pane builder 0x5be6c0? | M / unread | | |
 | r52_dialogue §4, §6 | The Intruder voice line's caller | L | | |
 | r52_dialogue §5 | Lip sync reads levels as mono: does a stereo voice file index at half speed? | M | | |
 
@@ -153,7 +148,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r8 intro | Morrowind.esm overrides of the AI GMSTs (e.g. fAIFleeHealthMult, fAIFleeFleeMult) were not checked; the notes give exe defaults | M | 77_wg_ai.js (reads the load order's GMSTs) | |
-| r8 §1; r39_down §1 | Meaning of the actor short +0x36c that must be 0 for a greeting (reset by PushActivePackage, set to iGreetDuration on a swim knockout) | L | 77_wg_ai.js `greet` | |
 | r16 §1a; U5 | Disposition of an NPC record with no NPDT block (the constructor's value, not traced) | L | 77_wg_ai.js disposition (term not used) | L |
 | r71_theft_and_stairs §5 | What held up the NPCs Static saw on stairs (the path-grid replay finds no fault in the rays; `room`'s push is suspected): needs a look in Play | M | 77_wg_ai.js `room`, 73_wg_scripts.js `stepTo` | H |
 | r32; r33; r40_mcp_a | How the unpatched walk (no race term) and the race-weight scaled body and steps (0x524033) combine; the "heavier races faster" net is the Code Patch's word | H reads, net open | 77_wg_ai.js `speeds` (walk x race weight) | |
@@ -199,7 +193,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r48_crimes §1.1 | Which virtual call gives the victim's faction for an Attack event (an NPC target)? | M | | |
-| r48_crimes §1.3 | The bodies of the other crime callers not read: `onActorCollision` 0x573b35 (with `detectAttack` 0x573b17), `ui_onLeaveMenuMode` 0x5957c2, `spellHit` 0x516d90 (0x5174af, 0x5174c9: a harmful spell's crime), `changeWerewolf` 0x56dbf5 | M | `73_wg_scripts.js` `commitCrime` | |
 | r48_guards §2.2 | Which list on `worldController` `stopCombatAfterArrest` 0x531b60 walks ("the processed list") | M | | |
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
@@ -311,7 +304,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r52_sky §1 | Which ini key (Fade Start Angle / Fade End Angle) feeds which angle field of the moon's angle factor | M | 25_sky.js moons | L |
 | r52_sky Still unread | The moon quad's size on screen | unread | 25_sky.js moons | L |
 | r43_sky §4 | Rain's code defaults (diameter 300, height 150..200, entrance 5, max 200, land fog depth 1.5) and the pools from 0x43c030 were not re-read (the spawn rule is: r69_open_rows §6) | M-H | 43_wg_rain.js, 44_wg_precip.js | L |
-| r73_reading_list §6 | A blight storm adds the disease to the player's spells but no call starts its effects: when do they begin (the next load)? | M | (not in the app) | M |
 | r73_reading_list §6 | The snow node's depth property has both flag bits clear: how are the flakes sorted against the world? | unread | 44_wg_precip.js | L |
 | r23 §1 | Fog depth to distance: sign of the near term; what "far" is for the main camera | M | 25_sky.js `openmwFog`, `underwaterFog` | L |
 | r23 §4 | Water plane: no per-frame material change found (not every caller checked) | M | 26_water.js, 06_gl.js | L |
@@ -323,18 +315,12 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r70_open_rows §10 | `startMovie`'s fifth argument (show the splash afterwards): is it the byte at +0x28? | M | Play videos | L |
-| r50_play_research §1.5, §"Unread (topic 1)" | The credits call has one extra push: are its Esc and repeat flags what the table shows? | M | Play videos | |
-| r50_play_research §1.3 | Does the script after `PlayBink` run in the same frame the video ends? | M | `95_wg_play_talk.js` `runResult` | |
-| r50_play_research §1.2 | Is the second `PlayBink` argument (global 0x7ceba8) exactly close-on-Esc? Written by the shared parameter reader, not PlayBink-specific code | M | Play videos | |
 | r50_play_research §2.1 | Do all four FindFirstFile calls in `initLoadScreens` use the same pattern (0x787938) for both passes? | M | 95_wg_play.js load screen | L |
 | r50_play_research §2.2, §"Unread (topic 2)" | How the splash looks on non-4:3 screens (full-screen quad, stretched; a widescreen patch could change it) | unread | 95_wg_play.js load screen | L |
-| r50_play_research §2.3, §"Unread (topic 2)" | Which caller uses `sLoadingMessage1`; the exact texts per step of a save load | unread | 95_wg_play.js load screen | L |
 | r50_play_research §2.3 | The loading bar centered (0.5, 0.5) when `MenuNotify3` is up: read once | M | 95_wg_play.js load screen | L |
-| r52_misc "Tooltip and compass" | The HUD compass turning with the heading in the north-up local map box (not read in the exe) | M | 95_wg_play.js | |
 | r50_ui §3 | The crosshair: `menu_target.nif` loaded in `TES3Game_initialize` and drawn at screen center in the Menu camera scene | M | 95_wg_play.js | |
 | r50_ui §2 | The nesting of the HUD bars' block (`MenuMulti_fillbars_layout`) and how its rows place it | M | 95_wg_play.js HUD | |
-| r58_menus §1.2, §7 | Which tile background (`menu_icon_*`) goes with which state | M | 95_wg_play_menus.js | |
+| r75_play_plan_and_open_rows §1 | Where tile flag 4 is set (taken to be "laid out for barter": first in the order, `menu_icon_barter`) | M | 95_wg_play_menus.js, 95_wg_play_services.js | L |
 | r58_menus §7 | Which pictures the frame and scroll NIFs name (taken from the texture names) | M | | |
 | r58_menus §1.4, §7 | The code page table 0x775a3c for bytes above 127 (Windows-1252 to page 437): listed as not read in full | M | | |
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
@@ -349,8 +335,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r44_anim §1f; r16 §5d | Meaning of the foot-sound skip for actor+0x10 bit 10 (werewolf flag) while running with no weapon drawn; r16 had read that bit with the run bit as the sneak change | L | 91_wg_animsound.js | |
 | r44_anim §1f | The key-volume factor world+0xb4ec -> +0x60 applied when the cell's flag bit 1 and a global bit are set ("interior volume mult"): its name and condition | L | | |
 | r44_anim §1f | How the sound manager's distance gates animation sound events when the camera is far | M | | |
-| r16 §5d | Where DefaultLand / DefaultLandWater (Game object +0x318 / +0x31c) are played | unread | | |
-| r10 | What FUN_005f73d0 (called on the player's miss: target health sound/UI) does | unread | | |
 | r52_dialogue §6 | The caller of the Intruder voice line | L | | |
 | r52_dialogue §5 | Lip sync levels are read as mono: does a stereo voice file index at half speed | M | | |
 

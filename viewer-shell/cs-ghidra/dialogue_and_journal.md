@@ -114,7 +114,9 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive
 - Services come from the AI data's service flags: Barter any item bit (mask 0x27ff), Spells 0x800, Training 0x4000, Spellmaking 0x8000, Enchanting 0x10000, Repair 0x20000; Travel when the record has destinations; Companion Share when the speaker's script has a short `companion` above 0. [settled; r52_dialogue §3]
 - Topics (FUN_004b2f00, called from FUN_005be6c0) are those in the player's known list (player +0x674) for which the speaker has a passing response with disposition NOT tested, so a topic shows even when disposition would refuse it on click. [settled; r14 §2, r52_dialogue §3]
 - The list is kept sorted by name, case ignored, accented letters beside their base letter (`dialogueAddTopic` 0x56a470, comparator 0x4ae5c0). [settled; r52_dialogue §3]
-- This builder sets no color for new or already heard topics; whether another pass recolors topics was not read. [open (M); r52_dialogue §3, r52_dialogue §6]
+- New and already heard topics look the same: every row gets the normal color (0x5be6c0, 0x5bed90), and the list is made again after each click
+  (0x5c0960), which sets no color either. When a topic leaves the list, its links in the text above turn plain and stop answering clicks.
+  [settled; r75_play_plan_and_open_rows §2]
 - Topics are learned from links in displayed text, `AddTopic`, and a save. [settled; r52_dialogue §3] A new game starts with none: the list (player +0x674) is written only by `dialogueAddTopic` 0x56a470. [settled; r73_reading_list §1]
 - Companion Share (0x5bf6f0) hides the dialogue while the companion's things are open; it comes back as they close. [settled; r73_reading_list §2]
 
@@ -136,7 +138,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive
 - Each choice is a clickable line under the response, in the answer colors. A click removes all choices, keeps the number as the current choice, picks again in the same topic, shows and runs it, then clears the number. No passing response: nothing is shown. [settled; r52_dialogue §3]
 - Goodbye: the command is a Choice of the single line `sGoodbye` with number 1 and sets a flag (DAT_007d3568 = 1); clicking it closes the window, no new response is picked. A `Choice` with exactly that text and ", 1" does the same. The window's own Goodbye button does nothing while other choices are unanswered. [settled; r10 §4, r52_dialogue §3]
 
-Sources: [r73_reading_list](archive/r73_reading_list.md), [r10](archive/r10.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r73_reading_list](archive/r73_reading_list.md), [r10](archive/r10.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md)
 
 ## 7. Hyperlinked words
 - Marking happens when the text is read (FUN_004b1b80, the text getter, reads NAME): for a response that is not a voice line (type != 1), not the quest-name entry (bit 6 clear), not deleted and not in save-load mode, it calls FUN_004b1fc0(topic name) for every non-deleted topic in the global dialogue list (world +0x3c) whose type is not 1, so Topic, Greeting, Persuasion and Journal ids all count. [settled; r14 §3]

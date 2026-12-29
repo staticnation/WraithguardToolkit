@@ -179,6 +179,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   joystick buttons, the Preferences sliders, FixMe, tcl and tm, ACSC, SPLM and item data in a save, blight disease, armor hit volume, snow, clouds.
 - `r74_todo_guesses.md` (R74): the guesses TODO.md marks for Ghidra: Dispel's rolls, PlaceAtMe, PlayGroup's flags, sight, floors, the storm idle, breath,
   weapon choice, region sounds, tooltips, a new NPC in the CS.
+- `r75_play_plan_and_open_rows.md` (R75): the inventory's order and tile pictures, topic colors, the other crime callers, MenuMode's list, dead scripts,
+  video and load screen arguments, storm blight, landing sounds, a werewolf's activation.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

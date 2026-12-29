@@ -120,6 +120,8 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   message goes through the common script-error logger 0x477400 (message 0x40f970), followed by a "Current Cell Info:
   ..." line. The texts say "The script will not run anymore". [settled; r12 row 17, q4_q5_script_runtime §Q5,
   r43_script intro, r46_todo §7]
+  A load in the running game reads the compiled bytes again (0x4ff9d0) but not the size, so the script stays dead [settled], until a restart (no other
+  writer was looked for) [open (M); r75_play_plan_and_open_rows §4].
 - What kills a script: an expression error in `set` (a "Set expression returned" line); a Left eval / Right eval error
   in a condition; "Unable to find referenced object" for a `ref->` id; a RunFunction index below 0 or above 444; a
   function with no case (CellUpdate); SayDone on a ref with no animation controller (section 10.2). [settled; r12
@@ -135,7 +137,7 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
 - App (as of r12, Runner 2026-12-07): the Preview keeps a dead-script map (script id to message), checked for every
   ref and global; any thrown error kills, logged once; Reset clears it.
 
-Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/r10.md), [r12](archive/r12.md),
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/r10.md), [r12](archive/r12.md),
 [r43_script](archive/r43_script.md), [r46_todo](archive/r46_todo.md)
 
 ## 3. Expressions and conditions
@@ -322,7 +324,9 @@ Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r22](archive/r22.md), [r
 - Scripts do NOT pause in menus. MenuMode is a byte at world+0xd6 (getter 0x50f900). Object scripts and global scripts
   run every frame while any menu is open (0x48ac30 is called unconditionally), and the global list also runs from the
   menu loops (5 callers of 0x40fbe0). What pauses is the world advance (time, animation, AI). [settled; r12 row 27]
-- Which menus set the byte (inventory, dialogue, barter...) was not listed one by one. [open (M); r12 row 27]
+- Set (0x595230) by the inventory windows, dialogue, Contents, barter, book, scroll, journal, quick keys, alchemy, repair, rest and wait, level up, the console,
+  the main menu, a message box with buttons, the character creation windows, and the prison, death and error boxes. Not by a notice, a tooltip or the
+  loading bar. [settled; r75_play_plan_and_open_rows §4]
 
 ### 7.4 Frame time: GetSecondsPassed
 
@@ -343,7 +347,7 @@ Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r22](archive/r22.md), [r
   it "1 for every script for one frame" is the Code Patch's fix 138. [corrected; r35 (table row CellChanged) over r12
   row 30]
 
-Sources: [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md), [r35](archive/r35.md),
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md), [r35](archive/r35.md),
 [r43_script](archive/r43_script.md)
 
 ## 8. The global script list
@@ -408,8 +412,8 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
   0x558fde, marking the target of a "fight" result). [corrected; r39_settle §7 over r38 §1 ("Nothing is set on
   the foe"); r42_fight §3, r43_script §2.5]
 - Nothing clears it: the clear form 0x50f670(0) has no caller and a search for the mask finds only that function, so it
-  stays true until the actor object is rebuilt (cell unload and reload). [open (M-H); r39_settle §7 (a whole-flag
-  overwrite by the save loader was not checked)]
+  stays true until the actor object is rebuilt (cell unload and reload: M). A save keeps it: ACDT flag 0x100, put back by OR (0x51ffc0, 0x52143c), so
+  the loader never takes it away. [settled; r39_settle §7, r75_play_plan_and_open_rows §3]
 - The "unaware" bit (+0x10 bit 27, for critical hits) is set in 0x556f40 and cleared at its end; the detection roll
   0x570600 returns "detected" at once for any observed actor that is not the player, so only the player's blows can be
   critical. [settled; r39_settle §7]
@@ -436,7 +440,7 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
 - **GetButtonPressed** (op 0x101E, case 0x505d78): returns the single global cell `DAT_007b88c0` (-1 if none); when it is not -1 the read resets it
   to -1 (0x5f2170). Whichever script reads first gets the press. [settled; r43_script §2.1]
 
-Sources: [r12](archive/r12.md), [r38](archive/r38.md), [r39_settle](archive/r39_settle.md), [r42_fight](archive/r42_fight.md),
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r12](archive/r12.md), [r38](archive/r38.md), [r39_settle](archive/r39_settle.md), [r42_fight](archive/r42_fight.md),
 [r43_script](archive/r43_script.md),
 [r70_open_rows](archive/r70_open_rows.md)
 

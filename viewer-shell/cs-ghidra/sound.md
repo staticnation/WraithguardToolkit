@@ -158,9 +158,11 @@ Sources: [r43_script](archive/r43_script.md), [r46_mwse](archive/r46_mwse.md), [
 
 ### 4.3 Landing
 - DefaultLand and DefaultLandWater are the Game object's sounds at +0x318 and +0x31c (names from the "Missing Combat
-  Sound" strings at 0x776420 and 0x7763f8). Where they are played was not traced. [settled; r16 §5d]
+  Sound" strings at 0x776420 and 0x7763f8). [settled; r16 §5d]
+- Every actor but a creature coming down from a jump or a fall plays DefaultLand at the full footsteps volume, whatever its speed;
+  DefaultLandWater with its feet under the cell's water, or on falling into deep water (0x5259f0, 0x5620d0). [settled; r75_play_plan_and_open_rows §6]
 
-Sources: [r44_anim](archive/r44_anim.md), [r16](archive/r16.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md), [r24](archive/r24.md), [r55_weapon_sounds](archive/r55_weapon_sounds.md), [r45_magic](archive/r45_magic.md)
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r44_anim](archive/r44_anim.md), [r16](archive/r16.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md), [r24](archive/r24.md), [r55_weapon_sounds](archive/r55_weapon_sounds.md), [r45_magic](archive/r45_magic.md)
 
 ## 5. Fight sounds
 

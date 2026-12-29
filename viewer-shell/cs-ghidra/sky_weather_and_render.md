@@ -429,11 +429,13 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
 - Wind speed Wind Speed x 8, capped 70, with jitter; the cloud node is rotated to face the wind; the storm is shown when
   w >= Storm Threshold with alpha (w - T) / (1 - T). [settled; r69_open_rows §6]
 - Blight also rolls disease each frame: a roll of 0..1 at or under w x chance x dt adds a random one of its list to the player's own spells, with no
-  resistance and no message. [corrected; r73_reading_list §6 over r69_open_rows §6 ("casts")] The chance is `[Weather Blight] Disease Chance` (0x44ee14, default
+  resistance and no message. [corrected; r73_reading_list §6 over r69_open_rows §6 ("casts")] Nothing then starts its effects on the player: the one
+  starter (0x52c9b0) runs for the player only at the program's starting cell, the birthsign window and a quick start, not at a load. [corrected; r75_play_plan_and_open_rows §6
+  over r73_reading_list §6 ("the next load")] The chance is `[Weather Blight] Disease Chance` (0x44ee14, default
   .050); the threshold is a constant 1, no key. The list is every SPEL of type 2 with no Corprus effect (132), in load order (0x4415e0).
-  [settled; r73_reading_list §6] Nothing starts the spell's effects there: [open (M); r73_reading_list §6].
+  [settled; r73_reading_list §6] So the blight stands in the list with no effect on the numbers. [open (M); r75_play_plan_and_open_rows §6]
 
-Sources: [r73_reading_list](archive/r73_reading_list.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md),
+Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r73_reading_list](archive/r73_reading_list.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md),
 [r69_open_rows](archive/r69_open_rows.md),
 [r70_open_rows](archive/r70_open_rows.md)
 
