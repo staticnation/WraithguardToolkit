@@ -1,10 +1,11 @@
-/* Actors sliding past each other (77_wg_ai.js `room`; 73_wg_scripts.js `stepTo`, `go`; cs-ghidra/archive/r71_theft_and_stairs.md):
-   the game's actors slide past one another instead of pushing, and one making no progress counts as blocked. Static:
+/* Actors sliding past each other (77_wg_ai.js `room`; 73_wg_scripts.js `stepTo`, `go`; cs-ghidra/archive/r71_theft_and_stairs.md,
+   cs-ghidra/archive/r74_todo_guesses.md 4.3, 0x5511d0): the game's actors slide past one another instead of pushing. Static:
    NPCs stuck on stairs, walking in place.
    - Two NPCs walking head-on along one line slide past each other, and both reach where they go.
-   - One a little off the line slides along the other's circle (the part of its step into it taken off).
-   - One pressed against an actor standing straight in its way counts as blocked: the timer runs, it no longer counts
-     as walking, the leg is given up, and what holds it up is said once in the log. */
+   - One a little off the line keeps 0.99 of the way to the other's circle and slides the rest along it (the part of
+     it into the circle, along the contact normal, taken off).
+   - Head on (a dot under -0.7) the normal is turned by a quarter of its perpendicular: one walking straight at another
+     standing in its way goes round it, to its own right, and gets where it goes. */
 'use strict';
 const { addTables, sceneTables } = require('./harness');
 const vm = require('vm');
@@ -62,33 +63,43 @@ module.exports = async (t) => {
   t.ok(aDone && bDone, 'head-on, they slide past each other and both get where they go: ' + JSON.stringify([flat(S.posOf(a)), flat(S.posOf(b))]));
   t.ok(closest >= W.ROOM - 1, 'never closer than the room each keeps: ' + closest.toFixed(1));
 
-  // A step a little off the line: it slides along the other's circle, the part heading into it taken off.
+  // A step a little off the line: 0.99 of the way to the circle kept, the rest slid along it (the contact normal's part off).
   A.ai = null; B.ai = null; A._route = null; B._route = null; A._moving = false; B._moving = false;
   S.place(a, { pos: [1000, 1000, 0] }); S.place(b, { pos: [1000, 1060, 0] });
   const p = [1010, 1010, 0];
   W.room('a1', p, [1000, 1000, 0]);
-  t.ok(Math.abs(p[0] - 1010) < 1e-6 && Math.abs(p[1] - 1000) < 1e-6 && W.lastRoom && W.lastRoom.id === 'walker_b',
-    'only the part of the step into the other is taken off: ' + JSON.stringify(p) + ' on ' + JSON.stringify(W.lastRoom));
+  {
+    // Meets the circle at t: |(10t, 10t - 60)| = 56; normal there; dot -0.65 (not head on), no turn.
+    const tc = (6 - Math.sqrt(36 - 4 * 2.32)) / 2, cx = 10 * tc, cy = 10 * tc - 60, nx = cx / 56, ny = cy / 56;
+    const rx = 10 * (1 - tc), ry = 10 * (1 - tc), into = rx * nx + ry * ny;
+    const ex = 1000 + 10 * 0.99 * tc + rx - into * nx, ey = 1000 + 10 * 0.99 * tc + ry - into * ny;
+    t.ok(Math.abs(p[0] - ex) < 1e-6 && Math.abs(p[1] - ey) < 1e-6 && W.lastRoom && W.lastRoom.id === 'walker_b',
+      '0.99 of the way to the circle kept, the rest slid along it: ' + JSON.stringify(p) + ' (' + [ex, ey] + ') on ' + JSON.stringify(W.lastRoom));
+  }
+  // Head on: straight into it, the normal turned a quarter of its perpendicular - it slides to its own right (+x heading +y).
+  {
+    const h = [1000, 1010, 0];
+    W.room('a1', h, [1000, 1000, 0]);
+    t.ok(h[0] > 1000.5 && Math.hypot(h[0] - 1000, h[1] - 1060) >= W.ROOM - 1e-6, 'head on (dot under -0.7), it is turned to its right, not stopped: ' + JSON.stringify(h));
+    const h2 = [1000, 1010, 0];
+    W.room('player', h2, [1000, 1000, 0]);
+    t.ok(Math.abs(h2[0] - 1000) < 1e-6, 'never for the player: ' + JSON.stringify(h2));
+  }
   // Not stepping from anywhere known and already inside: put out of it the shortest way, as before.
   const q = [1000, 1030, 0];
   W.room('nobody', q);
   t.ok(Math.abs(Math.hypot(q[0] - 1000, q[1] - 1060) - W.ROOM) < 1e-6, 'one already inside is put out: ' + JSON.stringify(q.map(Math.round)));
 
-  // Pressed against one standing straight in its way: no progress, so blocked - it does not walk in place forever.
-  S.place(a, { pos: [1000, 1000, 0], rot: [0, 0, 0] }); S.place(b, { pos: [1000, 1056.5, 0] });
+  // One standing straight in its way: head on, the normal turned, it goes round it and gets where it goes (r74 4.3).
+  S.place(a, { pos: [1000, 1000, 0], rot: [0, 0, 0] }); S.place(b, { pos: [1000, 1300, 0] });
   S.ai(a, 'travel', ['1000', '1600', '0'], { self: a }, true);
-  const logBefore = S.log.length;
-  let sawTimer = false, gaveUp = false, walkedInPlace = false;
-  for (let i = 0; i < 30; i++) {
+  let near = Infinity, there = false, right = false;
+  for (let i = 0; i < 400 && !there; i++) {
     now += 50; S.frame(0.05);
-    if (A._blockedT > 0) sawTimer = true;
-    if (sawTimer && A._blockedT === 0) gaveUp = true;
-    if (A._blockedT > 0 && (A._moving || A._moved)) walkedInPlace = true;
+    near = Math.min(near, S.dist(a, b));
+    if (Math.abs(S.posOf(a)[1] - 1300) < 20 && S.posOf(a)[0] > 1000) right = true;
+    there = Math.hypot(S.posOf(a)[0] - 1000, S.posOf(a)[1] - 1600) <= 64;
   }
-  const at = S.posOf(a);
-  t.ok(sawTimer && gaveUp, 'the blocked timer runs and the leg is given up: ' + A._blockedT);
-  t.ok(!walkedInPlace, 'while held it no longer counts as walking');
-  t.ok(Math.hypot(at[0] - 1000, at[1] - 1056.5) >= W.ROOM - 1e-3 && Math.abs(at[0] - 1000) < 1, 'and stands where it met it, out of its room: ' + JSON.stringify(flat(at)));
-  const said = S.log.slice(logBefore).filter(l => /walker_a is held up: it slid on walker_b/.test(l.text));
-  t.ok(said.length >= 1 && said.every(l => !(l.n > 1)), 'what holds it up is said as it first counts as blocked, not every frame: ' + JSON.stringify(said));
+  t.ok(there && right, 'it goes round one standing in its way, by its right, and gets there: ' + JSON.stringify(flat(S.posOf(a))));
+  t.ok(near >= W.ROOM - 1, 'never inside its room: ' + near.toFixed(1));
 };

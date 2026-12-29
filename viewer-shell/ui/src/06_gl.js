@@ -8504,7 +8504,10 @@ class Renderer{
       side*=sp.strafe||0.75;
       let top=sneak? sp.sneak : (f.boost || walking)? sp.walk : sp.run;
       if(!w.ground && sp.air!=null) top*=sp.air;      // in the air: fJumpMoveBase + Acrobatics% of fJumpMoveMult (cs-ghidra/archive/r45_magic.md 5.1)
-      const wx=(fwd[0]*go+right[0]*side)*top, wy=(fwd[1]*go+right[1]*side)*top;
+      let wx=(fwd[0]*go+right[0]*side)*top, wy=(fwd[1]*go+right[1]*side)*top;
+      // Storm wind (77_wg_ai.js `stormWalk`, `movementPhysics` 0x53e270, cs-ghidra/archive/r74_todo_guesses.md 4.4): outdoors in
+      // wind over fStromWindSpeed the move x (1 + fStromWalkMult x the dot of its way and the wind's); a swimmer is not walking here.
+      if((wx || wy) && typeof WgAI==='object' && WgAI && WgAI.stormWalk){ const m=WgAI.stormWalk(null, [wx, wy], [e[0], e[1]], false); wx*=m; wy*=m; }
       // On the ground the legs answer at once. In the air the game adds the keys' move (scaled above) to the momentum
       // the body left the ground with, which the keys cannot brake or turn (`movementPhysics`, `jumpActor`,
       // cs-ghidra/archive/r53_review.md): a jump's forward part, or nothing after walking off an edge.

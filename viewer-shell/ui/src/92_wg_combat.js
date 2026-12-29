@@ -761,12 +761,16 @@ const WgCombat={
    *  fAIRangeMeleeWeaponMult; a thrown weapon x the same; melee x fAIMeleeWeaponMult), a tie to the later. Never one at
    *  condition 0 (r70): the condition is tested only for the best-scoring weapon, and when every copy of it is at 0 no
    *  weapon is chosen at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4, 0x5375a0). No bow, crossbow or
-   *  thrown weapon while it is swimming itself (r70; WgAI `swimming`, the swim depth: fSwimHeightScale x 128 of water over
-   *  its feet). Creatures and the player choose nothing: null. `{id, score}`, id '' for none. */
+   *  thrown weapon in the water (`tooWet`, r74 7.1). A bow or crossbow scores with the first stack of its ammunition in the
+   *  inventory's order, not the quiver's (r74 7.3, 0x5374d0); a thrown weapon needs no ammunition, and its model the
+   *  ThrowWeapon group (r74 7.2). Creatures and the player choose nothing: null. `{id, score}`, id '' for none. */
   weaponPick(S, A){
     if(!A || A.key==='player' || this.creature(A) || !A.fight || typeof WgScripts!=='object') return null;
     const W=WgScripts.weapons, gr=A.fight.gear, items=A.items||new Map(), sk=A.fight.skills;
-    const Wa=typeof WgAI==='object'? WgAI : null, wet=!!(A.t && Wa && Wa.swimming && Wa.swimming(A));
+    const wet=this.tooWet(A);
+    // Its model's groups (`groupsKnown`): a thrown weapon needs ThrowWeapon (r74 7.2, H). Not known yet: no test.
+    const gl=A.key && WgScripts.groupsKnown && WgScripts.modelOfKey? WgScripts.groupsKnown(WgScripts.modelOfKey(A.key)) : null;
+    const canThrow=!(gl && gl.length) || gl.some(g=>String(Array.isArray(g)? g[0] : g).toLowerCase()==='throwweapon');
     // What it held from the start but its list does not name (a leveled list's pick) stays one of its weapons.
     if(gr && gr.weapon && !items.has(gr.weapon) && A._held0==null) A._held0=gr.weapon;
     const ids=[]; if(A._held0 && !items.has(A._held0)) ids.push(A._held0);
@@ -781,14 +785,14 @@ const WgCombat={
       // choice"): only a weapon with condition data (health above 0) carries copies with data of their own.
       const c=this.condNow(A, id, w);
       const ranged=w.kind===9 || w.kind===10 || w.kind===11;
-      // Guess (TODO.md "Weapon choice"): "deep enough under water" is Play's swim depth, no test of its own.
       if(ranged && wet) continue;
       let most, mult='fAIMeleeWeaponMult';
       if(w.kind===9 || w.kind===10){
-        const am=gr && gr.weapon===id && this.ammo(A) && this.ammo(A).kind===w.kind+3? this.ammo(A) : ammoOf(w.kind+3);
+        const am=ammoOf(w.kind+3);   // the first stack that fits, in the inventory's order (r74 7.3, 0x5374d0)
         if(!am) continue;   // no ammunition of its class: 0
         most=(+w.attack[1]||0)+(+am.attack[1]||0); mult='fAIRangeMeleeWeaponMult';
       } else if(w.kind===11){
+        if(!canThrow) continue;   // no ThrowWeapon group in its model (r74 7.2)
         if(!((gr && gr.weapon===id? gr.ammoCount : items.get(id))>0)) continue;   // none of the stack left
         most=+w.attack[1]||0; mult='fAIRangeMeleeWeaponMult';
       }
@@ -801,6 +805,19 @@ const WgCombat={
     // (`A._cond`, a guess in TODO.md "Weapon choice"), so the id's 0 stands for all its copies.
     if(best && bestC!=null && !(bestC>0)) best='';
     return {id:best, score:best? bestS : armor};
+  },
+  /** The water test of the weapon score (cs-ghidra/archive/r74_todo_guesses.md 7.1, H, 0x5376f9 to 0x537728): no ranged weapon
+   *  when the shooter swims (WgAI `swimming`), or its feet are under the water and the water's level is over `WET_RANGED`
+   *  (0.7) x (its feet's z + its height). The whole world height is scaled, not the body: at a water level of 0 it means
+   *  the top of its box is under. Its height is the actor's own (`bodyHeight` unscaled: 133 for an NPC, r74 3.1). */
+  WET_RANGED:0.7,
+  tooWet(A){
+    if(!A || !A.t || typeof WgScripts!=='object') return false;
+    const Wa=typeof WgAI==='object'? WgAI : null;
+    if(Wa && Wa.swimming && Wa.swimming(A)) return true;
+    const w=App.R && App.R.water; if(!w || !(w.z>-Infinity)) return false;
+    const S=WgScripts, z=S.posOf(A.t)[2], h=S.headOf && S.SIGHT_ABOVE!=null? S.headOf(A.t)-S.SIGHT_ABOVE : (S.BODY_HEIGHT||133);
+    return z<w.z && w.z>this.WET_RANGED*(z+h);
   },
   /** The pick taken in hand (0x52c770): a new weapon at its kept condition, a bow's or crossbow's best stack of its
    *  class (the highest chop most, the first of equals: cs-ghidra/combat.md 15.8) in the quiver, a thrown weapon's own

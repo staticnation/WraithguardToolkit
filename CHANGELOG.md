@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Play and the Preview: storm wind on the walk** (`77_wg_ai.js` `stormWalk`; `73_wg_scripts.js` `go`, `byControls`;
+  `06_gl.js` `_walkStep`; `cs-ghidra/archive/r74_todo_guesses.md` 4.4). Out of doors (or in a room that behaves so) in wind
+  over fStromWindSpeed, an NPC, a creature and the player who move and are not swimming go at their speed x (1 +
+  fStromWalkMult x the dot of their way and the wind's), as the game's `movementPhysics` does: with an ash storm at your
+  back 1.2 x as fast, walking into it 0.8 x, across it unchanged. fStromWalkMult (0.2) is read from the load order. That
+  the two ways are unit ones, what counts as submerged, and the drift at the water's surface (not coded) are guesses or
+  open (TODO.md "Storm walk"). Tests: `storm_walk`, `walk_body`, `speed`.
 - **Play: the game's View Distance slider** (`95_wg_play_options.js` `viewDist`; `25_sky.js` `farView`; `73_wg_scripts.js`
   `viewDistance`; `cs-ghidra/ui_menus_and_video.md` 13.2). Options has the game's Video page, with View Distance, 2500 to
   7168, kept between sessions. It ends the fog and how far anyone can see, as in the game; distant fog keeps its own
@@ -95,6 +102,18 @@
   partly ticked when only some are on. MWSE's few calls stay off until you turn them on. Test: `play_lua`.
 
 ### Changed
+
+- **Play and the Preview: actors meeting head on, the edge stop, and the weapon's water, ThrowWeapon and ammunition
+  tests** (`77_wg_ai.js` `room`; `71_wg_walk.js` `bodyFloor`, `edgeStop`; `73_wg_scripts.js` `stepTo`, `edgeFree`;
+  `92_wg_combat.js` `weaponPick`, `tooWet`; `cs-ghidra/archive/r74_todo_guesses.md` 4.2, 4.3, 7.1-7.3). An actor meeting
+  another keeps 0.99 of the way to it and slides the rest; head on (a dot under -0.7) the contact normal is turned by a
+  quarter of its perpendicular, always the same way, so two pass and one goes round another standing in its way (not
+  the player), in place of Play's half-step sidestep. An NPC that only a corner of its box still holds, over a drop of
+  more than max(64, its width), stops at the edge, unless it is on a path or following. An NPC takes no ranged weapon
+  when it swims or its feet are under water and the level is over 0.7 x (feet z + height) (in place of the swim depth
+  alone), takes a thrown weapon only when its model has the ThrowWeapon group, and scores a bow with the first stack of
+  its ammunition in the inventory's order, not the quiver's. The turn's sense, the edge's width and exemptions and the
+  water test's height are guesses (TODO.md). Tests: `room_slide_r71`, `walls_slopes_steps_r71`, `weapon_pick`.
 
 - **Play: PlayGroup and LoopGroup by the group's kind** (`73_wg_scripts.js` `playgroup` / `loopgroup`, `groupKind`,
   `sameBeforeLoopStop`; `91_wg_animsound.js` `frame`; `commands.rs` `anim_groups`; `cs-ghidra/archive/r74_todo_guesses.md`

@@ -1,6 +1,6 @@
 /* The NPC's weapon choice in a fight (92_wg_combat.js `weaponPick` / `takePick`; `ChooseCombatAction` 0x538f00 scoring
    each inventory weapon, 0x5375a0; cs-ghidra/combat.md 14.2, cs-ghidra/archive/r70_open_rows.md): never a weapon at condition 0,
-   and when the best-scoring weapon is broken no weapon at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4), no bow, crossbow or thrown weapon while it swims itself, the bow on land as before; a broken weapon stays in the
+   and when the best-scoring weapon is broken no weapon at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4), no bow, crossbow or thrown weapon while it swims itself or its feet are under water over 0.7 x (feet z + height) (r74 7.1), the bow on land as before; ammunition scored from the first stack in the list (r74 7.3); a thrown weapon only with the ThrowWeapon group (r74 7.2); a broken weapon stays in the
    inventory at 0 and is not picked again; creatures and the player pick nothing. */
 'use strict';
 const vm = require('vm');
@@ -73,6 +73,14 @@ module.exports = async (t) => {
   p = C.weaponPick(S, A);
   t.ok(p && p.id === '', 'a swimmer with only ranged weapons: bare hands: ' + JSON.stringify(p));
   A.items.set('iron dagger', 1); A.items.delete('iron throwing knife');
+  // The 0.7 test (r74 7.1, 0x5376f9): feet under water and its level over 0.7 x (feet z + 133), though not swimming.
+  A.fight.gear.weapon = 'long bow';
+  R.water = { z: 100 };
+  p = C.weaponPick(S, A);
+  t.ok(!ctx.WgAI.swimming(A) && p && p.id === 'iron dagger', 'water 100 over its feet (over 0.7 x 133, not a swim): no bow: ' + JSON.stringify(p));
+  R.water = { z: 90 };
+  p = C.weaponPick(S, A);
+  t.ok(p && p.id === 'long bow', 'water 90 (under 0.7 x 133 = 93.1): the bow: ' + JSON.stringify(p));
   // Out of the water: the bow again, its arrows back in the quiver.
   R.water = null;
   A._cb = { timer: 0, th: 0, mode: null, drawn: false }; C.decide(S, A, B);
@@ -80,6 +88,31 @@ module.exports = async (t) => {
   // A shot takes one arrow out of its inventory too (cs-ghidra/combat.md 15.8).
   C.shoot(S, A, { t: tb }, B, { s: 1 });
   t.ok(A.fight.gear.ammoCount === 19 && A.items.get('iron arrow') === 19, 'a shot spends an arrow from the quiver and the inventory: ' + [A.fight.gear.ammoCount, A.items.get('iron arrow')]);
+
+  // ---- ammunition (r74 7.3, 0x5374d0): the first stack that fits in the inventory's order scores, not the quiver's.
+  S.weapons.set('glass arrow', Object.assign({}, S.weapons.get('iron arrow'), { attack: [1, 25, 0, 0, 0, 0] }));
+  A.items = new Map([['long bow', 1], ['iron arrow', 19], ['glass arrow', 5], ['iron dagger', 1]]);
+  A.fight.gear.ammo = 'glass arrow'; A.fight.gear.ammoCount = 5;
+  p = C.weaponPick(S, A);
+  t.ok(p && p.id === 'long bow' && Math.abs(p.score - 0.4 * 15 * 5) < 1e-9, 'glass arrows in the quiver, iron first in the list: scored with the iron: ' + JSON.stringify(p));
+  A.items = new Map([['long bow', 1], ['glass arrow', 5], ['iron arrow', 19], ['iron dagger', 1]]);
+  p = C.weaponPick(S, A);
+  t.ok(p && Math.abs(p.score - 0.4 * 35 * 5) < 1e-9, 'glass first in the list: scored with the glass: ' + JSON.stringify(p));
+  A.fight.gear.ammo = 'iron arrow'; A.fight.gear.ammoCount = 19;
+  // ---- a thrown weapon needs the ThrowWeapon group in its model (r74 7.2).
+  {
+    const D = S.actorOf({ key: 'b1', id: 'brute' }, true), saved = [D.items, { ...D.fight.gear }];
+    D.items = new Map([['iron throwing knife', 5]]); D.fight.gear.weapon = ''; D.fight.gear.cond = null;
+    const gk = S.groupsKnown, mk = S.modelOfKey;
+    S.modelOfKey = () => 'base_anim.nif';
+    S.groupsKnown = () => [['Idle', 0, 1], ['ThrowWeapon', 1, 2]];
+    p = C.weaponPick(S, D);
+    t.ok(p && p.id === 'iron throwing knife', 'a model with ThrowWeapon: the knife: ' + JSON.stringify(p));
+    S.groupsKnown = () => [['Idle', 0, 1], ['WeaponOneHand', 1, 2]];
+    p = C.weaponPick(S, D);
+    t.ok(p && p.id === '', 'a model without ThrowWeapon: not the knife: ' + JSON.stringify(p));
+    S.groupsKnown = gk; S.modelOfKey = mk; D.items = saved[0]; Object.assign(D.fight.gear, saved[1]);
+  }
 
   // ---- condition 0 (r70): never picked; the best broken, no weapon at all, not the next best (r74 7.4).
   p = C.weaponPick(S, B);

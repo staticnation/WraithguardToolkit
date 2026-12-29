@@ -117,6 +117,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   Actors out of doors (or in a room that behaves so) in wind over fStromWindSpeed, facing against it, play the storm idle;
   nobody is turned, and a creature with the group plays it too (r74 5, `77_wg_ai.js` `stormNow`, `facesStorm`; which wind
   value is compared and the facing's vectors are guesses, TODO.md "Storm idle").
+  The same wind speeds or slows the walk (r74 4.4, `77_wg_ai.js` `stormWalk`, NPCs and the player): speed x (1 + fStromWalkMult
+  x the dot of the way and the wind's), not while swimming; the unit ways, the submerged test and the surface drift (not
+  coded) are guesses or open, TODO.md "Storm walk".
   Breath under water as the game's (r70, r74 6, `71_wg_walk.js` `breathe`): the head is the feet + 133 x the race's height
   (sneaking changes nothing), fHoldBreathTime with the breath bar, at 0 fSuffocationDamage x the frame's time every frame,
   a knockdown, knockout or fatigue under 0 empties it, surfacing or Water Breathing fills it; the player only (the sound's
@@ -175,7 +178,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4), and unnoticed with no one else to fight, the fighter runs from the player when the player fights it, else its fight ends (combat 2.5, 0x54a7a0); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
   spell's Touch and Target area reaches the other actors around the impact (to their mid-body, strictly inside, the player even knocked down; r69; each actor's own height, r72: TODO.md "Body heights"), a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
-  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). An NPC takes the best weapon it carries at each decision by the game's score, never one at condition 0 (and none at all when the best one's copies are all at 0, not the next best: r74 7.4) and no bow, crossbow or thrown weapon while it swims (combat 14.2; r70; `92_wg_combat.js` `weaponPick`; the depth, shield and shown mesh are guesses or open: TODO.md "Weapon choice"). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame, the armor's
+  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). An NPC takes the best weapon it carries at each decision by the game's score, never one at condition 0 (and none at all when the best one's copies are all at 0, not the next best: r74 7.4) and no bow, crossbow or thrown weapon while it swims or its feet are under water over 0.7 x (feet z + height); a bow scores with the first stack of its ammunition in the inventory's order, and a thrown weapon needs the ThrowWeapon group (combat 14.2; r70; r74 7.1-7.3; `92_wg_combat.js` `weaponPick`, `tooWet`; the height taken, shield and shown mesh are guesses or open: TODO.md "Weapon choice"). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame, the armor's
   after the shield in the game's order (magic 8.11; r69; Code Patch switch 112). The Lock spell leaves an organic container (CONT flag 0x1) alone (magic 8.7; r69), though its hit is seen and heard (r72). Dispel and Remove Curse roll against one shared number each, never reset, grown each frame they run by magnitude x frame time cut to a whole number (magic 8.8; r70; `93_wg_magic.js` `chanceStep`; Code Patch switch 21 for Dispel). Added first, then rolled; with a duration the magnitude is rolled again every frame; a Dispel's own spell is not spared; after each removal the walk starts again at the first spell (r74 §1). The no-duration case and the rest are guesses: TODO.md "Dispel and Remove Curse"). Items used from the pack (`95_wg_play_items.js`): a potion drunk
   as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
   Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
@@ -289,8 +292,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   a guess: TODO.md "The same cell test beyond crimes"). Test: `play_cell_r71`. An actor walking to a
   point stops by the game's arrival test, |dx| + |dy| within 64 (animation_and_nif 9.4). A wanderer drops
   its path grid after seven points in a row with no way to them (ai_and_actors 3.1). Actors slide past each other
-  instead of pushing, and one making no progress counts as blocked and gives its leg up after 0.75 s, not walking in
-  place (r71; what "no progress" measures and the head-on pass are guesses: TODO.md "Actors sliding past each
+  instead of pushing, keeping 0.99 of the way to the other and sliding the rest; head on (a dot under -0.7) the normal
+  is turned by a quarter of its perpendicular, so they pass, one standing in the way too (r74 4.3). One making no
+  progress counts as blocked and gives its leg up after 0.75 s, not walking in
+  place (r71; what "no progress" measures and the turn's sense are guesses: TODO.md "Actors sliding past each
   other"). Test: `room_slide_r71`. Actors, the player too, slide along walls, walk slopes under 46 degrees (steeper is
   a wall) and step onto what is under 32 above the floor their front is over, so stairs are climbed (r71; the body's
   rays, the probe and the slide are guesses: TODO.md "Walls, slopes and steps"). Test: `walls_slopes_steps_r71`. An
@@ -299,7 +304,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   floor is the middle's, and when that is over 2 from the feet the highest of it and the body box's four corners
   (29.28 by 28.48, turned with the heading and scaled, no slope test on a corner), so on level floor only the middle
   counts and at a ledge they stay up until wholly off (r71, r74 4.1; which half-width is which, the creatures' box and
-  the scale are guesses: TODO.md "The floor from the body's corners"). Tests:
+  the scale are guesses: TODO.md "The floor from the body's corners"). An NPC that only a corner holds over a drop of
+  more than max(64, its width) stops at the edge, unless it is on a path or following (r74 4.2; the width and the
+  exemptions read are guesses: TODO.md "Walls, slopes and steps"). Tests:
   `walls_slopes_steps_r71`, `walk_body`.
   Sight (`los`) runs from head to head through the collision shapes, both faces, no actor's own body in it, so a
   wall blocks from either side and a low table does not; every sight test uses it (r71). The ray runs 5 over each

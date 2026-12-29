@@ -1722,7 +1722,10 @@ const WgScripts={
     if(!f && !sd){ if(c.y) this.place(A.t, {rot:r}); return; }
     const p=this.posOf(A.t), yaw=r[2];
     // Forward is +y turned by the yaw (as `stepTo` faces: atan2(dx, dy)); right is +x turned.
-    p[0]+=(Math.sin(yaw)*f+Math.cos(yaw)*sd)*sp; p[1]+=(Math.cos(yaw)*f-Math.sin(yaw)*sd)*sp;
+    const mx=Math.sin(yaw)*f+Math.cos(yaw)*sd, my=Math.cos(yaw)*f-Math.sin(yaw)*sd;
+    // Storm wind on the walk, as the AI's (`WgAI.stormWalk`, cs-ghidra/archive/r74_todo_guesses.md 4.4).
+    const W=typeof WgAI==='object'? WgAI : null, wf=W && W.stormWalk? W.stormWalk(A, [mx, my], p, W.swimming(A)) : 1;
+    p[0]+=mx*sp*wf; p[1]+=my*sp*wf;
     p[2]=this.floorAt(p, null, 0);
     if(typeof WgAI==='object' && A.key) WgAI.room(A.key, p);
     this.place(A.t, {pos:p, rot:r});
@@ -2393,7 +2396,7 @@ const WgScripts={
               if(ai.fails>=W.PATH_FAILS) this.say(A.id, 'do', A.id+' gives up its path grid after '+ai.fails+' points with no way to them');
               break;
             }
-            ai.fails=0; A._route={to:ai.goal.slice(), pts}; A._routeAge=0;
+            ai.fails=0; A._route={to:ai.goal.slice(), pts, path:pts.length>1}; A._routeAge=0;
           }
         }
         A._state='walking';
@@ -2449,6 +2452,7 @@ const WgScripts={
     A._routeAge=(A._routeAge||0)+dt;
     if(!R || Math.hypot(R.to[0]-dest[0], R.to[1]-dest[1])>(moving? 150 : 1) || (moving && A._routeAge>2)){
       R=A._route={to:dest.slice(), pts:W? W.route(this.posOf(A.t), dest) : [dest.slice()]};
+      R.path=R.pts.length>1;   // routed through grid or navmesh points: "on a path" (`edgeFree`)
       A._routeAge=0;
     }
     if(moving) R.pts[R.pts.length-1]=dest.slice();
@@ -2495,8 +2499,11 @@ const WgScripts={
           A._route=null; A._moved=false; A._moving=false; A._pace=0; A._settle=false; return true;
         }
       }
+      // Storm wind on the walk (`WgAI.stormWalk`, 0x53e270, cs-ghidra/archive/r74_todo_guesses.md 4.4): outdoors in wind over
+      // fStromWindSpeed and not swimming, the speed x (1 + fStromWalkMult x the dot of its way and the wind's).
+      const q=this.posOf(A.t), wf=W && W.stormWalk? W.stormWalk(A, [R.pts[0][0]-q[0], R.pts[0][1]-q[1]], q, W.swimming(A)) : 1;
       // Without that test a corner is taken early (a turn begun a stride before the point), not walked into.
-      const st=this.stepTo(A.t, R.pts[0], sp*sc*dt, last? near : Math.max(48, sp*sc*0.6));
+      const st=this.stepTo(A.t, R.pts[0], sp*sc*wf*dt, last? near : Math.max(48, sp*sc*0.6));
       if(st==='blocked'){
         // Held by a wall or an object, or by another actor (no progress, `stepTo`): a moment, then this leg is given
         // up - a wanderer picks somewhere else, anything else plans its way again. It stands meanwhile: it no longer
@@ -2580,13 +2587,22 @@ const WgScripts={
       if((rx*rx+ry*ry)>1e-6 && typeof WgWalk==='object' && WgWalk.aiBlocked && WgWalk.aiBlocked([from[0]-o[0], from[1]-o[1], from[2]], p[0]-from[0], p[1]-from[1])){
         p[0]=from[0]; p[1]=from[1];
       }
-      /* No progress: an actor that moved less than `NO_PROGRESS` of the step it asked (met another head-on, or pressed
-         against one standing in its way) counts as blocked, as the game's does (cs-ghidra/archive/r71_theft_and_stairs.md, H for the
+      /* No progress: an actor that moved less than `NO_PROGRESS` of the step it asked (its slide round another
+         held by a wall) counts as blocked, as the game's does (cs-ghidra/archive/r71_theft_and_stairs.md, H for the
          rule): `go`'s timer runs and gives the leg up, rather than the walk going on in place forever. What the game
          measures (the distance to the goal, or the movement) r71 does not state: the movement (TODO.md, a guess). */
       if(Math.hypot(p[0]-from[0], p[1]-from[1])<s*this.NO_PROGRESS) held=WgAI.lastRoom || {};
     }
+    if(typeof WgWalk==='object' && WgWalk.edgeStop) WgWalk.held=null;
     const z0=p[2], z=this.floorAt(p, goal, s/d, t, r[2]);
+    /* The edge stop (cs-ghidra/archive/r74_todo_guesses.md 4.2, H, 0x552290): an NPC that only a corner of its box still
+       holds, the floor under its middle more than max(64, its width) lower, stops at the edge - the step is not taken, and
+       `go` gives the leg up after a moment. Not the player, nor one on a path or following (`edgeFree`). */
+    if(typeof WgWalk==='object' && WgWalk.edgeStop && WgWalk.edgeStop(z0) && !this.edgeFree(t)){
+      p[0]=from[0]; p[1]=from[1]; p[2]=z0;
+      this.place(t, {rot:r});
+      return 'blocked';
+    }
     p[2]=Math.abs(z-z0)>this.STEP_Z? z : z0+(z-z0)*Math.min(1, dt*14);
     /* Going up it trails the floor by `CLIMB_LAG` at most (Static 2026-11-24: "npcs seem to get
        stuck on stairs? one step and then they stop"): eased on its own, the height fell up to
@@ -2596,6 +2612,16 @@ const WgScripts={
     this.place(t, {pos:p, rot:r});
     if(held){ const A=this.actors.get(t.key); if(A) A._heldBy=held; return 'blocked'; }
     return false;
+  },
+  /** Who walks off an edge a corner still holds it at (`stepTo`'s edge stop; r74 4.2, H: the player, and those on a path or
+   *  following). "On a path" is taken as a walk the path grid or the navmesh routed (its route had points before the
+   *  goal: `_route.path`), and following as an AiFollow or AiEscort it is carrying out: guesses (TODO.md "The edge stop"). */
+  edgeFree(t){
+    if(!t || t.player || t.key==='player') return true;
+    const A=this.actors.get(t.key);
+    if(!A) return true;
+    if(A._route && A._route.path) return true;
+    return !!(A.ai && !A.ai.done && (A.ai.kind==='follow' || A.ai.kind==='escort'));
   },
   /** The land's height at `p` (world units), NaN for none. */
   landAt(p){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0], z=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null; return z==null? NaN : z; },

@@ -267,6 +267,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     actor no longer faces so. Read whether 0x53fba0 takes IdleStorm off then, or leaves it until another group replaces it.
   - Where the test stands among the idles (the code: after the crossbow, sneak, swim and spell tests), and the werewolf
     and submerged tests r74 lists (the Preview has no werewolf actors; its swim test comes first).
+- **Guesses to confirm or correct in Ghidra (Storm walk)** (`viewer-shell/ui/src/77_wg_ai.js` `stormWalk`;
+  `73_wg_scripts.js` `go`, `byControls`; `06_gl.js` `_walkStep`; `cs-ghidra/archive/r74_todo_guesses.md` 4.4). r74 (H): outdoors in
+  wind over fStromWindSpeed, moving and not submerged, the speed x (1 + fStromWalkMult x the dot of the way and the wind's);
+  the code does that for NPCs, Lua-driven actors and the player. Still to read in `movementPhysics` 0x53e270:
+  - Whether both are unit ways (the code: the move's way and the wind's way, each of length 1, so 0.8 to 1.2), or one is
+    the wind's own vector (its speed in it).
+  - Which wind speed is compared with fStromWindSpeed: the code shares `stormNow`'s guess (the blend's Wind Speed, "Storm
+    idle" above).
+  - "Submerged": the code takes the swim test (water over fSwimHeightScale x 128 above the feet); read the flag 0x53e270 tests.
+    Whether it applies in the air (the code: the player's keys' move while airborne too) and to a flyer or levitator (the
+    code: yes).
+  - One standing at the surface of water drifts with the wind (r74 4.4): not coded; read how far a frame and which actors.
 - **Guesses to confirm or correct in Ghidra (Who is looked at for a crime)** (`viewer-shell/ui/src/73_wg_scripts.js`
   `crimeHere`, `commitCrime`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.1-5.3, 11.2): r71 (H) says
   only NPCs in the player's cell witness a theft and no creature notices one; the notes say "active (flag bit 2)" and
@@ -292,19 +304,17 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The Preview (not Play) loads several cells: an actor of an interior other than the scene's centre now neither walks nor
     blocks there. That is the game's one interior, not an editor need; if it gets in the way, it wants a switch.
 - **Guesses to confirm or correct in Ghidra (Actors sliding past each other)** (`viewer-shell/ui/src/77_wg_ai.js` `room`,
-  `HEAD_ON`; `viewer-shell/ui/src/73_wg_scripts.js` `stepTo`, `NO_PROGRESS`, `go`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H)
+  `HEAD_ON`, `HEAD_TURN`, `KEEP`; `viewer-shell/ui/src/73_wg_scripts.js` `stepTo`, `NO_PROGRESS`, `go`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H)
   says actors slide past each other instead of pushing, and an NPC making no progress counts as blocked (M that this
   fixes the NPCs stuck on stairs: Static to test in Play). Guesses (M):
   - "No progress" is taken to be the movement: less than a tenth (`NO_PROGRESS` 0.1) of the step it asked, after the
     room is kept. Read whether the game measures the distance to its target instead, and its threshold (the movement
     code at 0x53e270 and the walk's blocked handling in the travel/wander packages, 0x534740, 0x5333b0).
-  - The slide: of the step, only the part along the inward normal (from the other's centre to where the mover stood) is
-    taken off. Read how the game's actor-to-actor collision resolves (0x53e270; bounding boxes, r16 1d), and whether it
-    is a slide along a circle, a box, or something else.
-  - Head-on: when less than a tenth (`HEAD_ON`) of the step is left to slide by and the other is walking too (has a
-    route), each slides to its own right by half its step so they pass. The game's tie-break, if it has one, is not read
-    (its float noise or its turning may do it). One standing straight in the way is not passed: that walk is blocked.
-  - The player's body counts as standing (no head-on pass with the player).
+  - The slide (r74 4.3, H, 0x5511d0: 0.99 of the way to the contact kept, the rest slid; head on, a dot under -0.7, the
+    normal turned by a quarter of its perpendicular, never for the player; coded in `room`): the dot is taken as the
+    step's way with the contact normal (from the other's centre to the meeting point), and the perpendicular as the one
+    to the mover's own right ((-ny, nx)); the rest of the step as (1 - t) of it. Read 0x5511d0 for the dot's two vectors,
+    the perpendicular's sense and what is slid after the 0.99.
   - The room's size (56) and its height window (128) are the Preview's own, unchanged (r16 1d: no game constant found).
   - A travel package whose leg is given up is ended (`go` returns true, travel marks itself done), as it already was for
     a wall; read whether the game's travel tries again.
@@ -413,6 +423,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The frame time is the whole frame's, not the last frame cut to what is left. Read which time 0x518460 passes.
   - One with a duration whose magnitude range is 0 is kept and still rolls against the shared number each frame; one
     with no duration that rolls 0 does nothing. Read whether 0x518460 runs an effect whose roll is 0.
+  - The edge stop (r74 4.2, H, 0x552290; `edgeStop`, `edgeFree`): an NPC that only a corner holds, the middle's floor
+    more than max(64, its width) lower, stops at the edge. Guesses: the width is the box's across (2 x 29.28 x its
+    scale); the drop is measured from the feet; no floor under the middle counts as a drop; "on a path" is a walk the
+    path grid or navmesh routed through points (`_route.path`), "following" an AiFollow or AiEscort being carried out;
+    the stopped step counts as blocked (`go` gives the leg up). Read 0x552290's width, its exemption test, and what the
+    stop does to the walk.
   - The walk's restart (r74 §1.4) is coded for the running spells only; the disease, blight or curse taken off the
     actor's own spell list are still rolled once each. Read whether 0x4556c0's spell-list removal restarts too.
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
@@ -422,9 +438,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   r70 (H) says an NPC picks no ranged weapon while it is swimming or deep enough under water itself, and never a weapon
   at condition 0; r74 §7.4 (H, 0x5375a0) settles that only the best-scoring weapon's copies with data of their own are
   tested, and when all of them are at 0 no weapon is chosen, not the next best (coded). Guesses (M):
-  - "Deep enough under water" is Play's swim depth (WgAI `swimming`: fSwimHeightScale x 128 of water over the feet), no
-    test of its own; r39_ranged §1 read "the surface above 0.7 of its height" (M). Read the depth test in the weapon
-    score 0x5375a0 (0x5293b0's argument, or the height factor) for the number and what it is measured from.
+  - The water test (r74 7.1, H: swimming, or the feet under water and its level over 0.7 x (feet z + height); coded in
+    `tooWet`): the height is taken as the actor's own (+0x2c, 133 for an NPC), not +0x366 (x the race's height). Read
+    which field 0x5376f9 to 0x537728 loads.
+  - The ThrowWeapon test (r74 7.2, H; coded): a model whose groups are not known yet passes. Read 0x470a50 for what it
+    asks (the model's .kf, or the actor's loaded animation).
   - Only a weapon with condition data (health above 0) has copies with data of their own (r74 §7.4: only those are
     tested); a thrown weapon or one with no health is never "broken". Read which item records 0x5375a0's copy test finds
     item data on (a thrown stack, a weapon with health 0).
@@ -432,8 +450,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (`A._cond`), so every copy of the same weapon reads as that one: an id at 0 counts as every copy broken, so no
     weapon (r74 §7.4), though the game would take a sound copy of it. Read how
     the inventory keeps each copy's item data (0x496710, `items_services_and_lists.md` 1) to keep it per copy.
-  - A thrown weapon scores with fAIRangeMeleeWeaponMult and no ammunition added, as the bow branch; r39_ranged §1 names
-    no multiplier for it. Read the thrown branch of 0x5375a0 (and its ThrowWeapon group test, 0x470a50).
   - Equipping a new pick (0x52c770) does not put on the best shield, or take it off for a bow or a two-hander, and the
     NPC's mesh still shows the weapon the auto-equip pass gave it (the engine builds it). Read 0x52c770's shield branch;
     the shown weapon needs the engine to rebuild the hand model.

@@ -79,6 +79,8 @@ const AI_GMSTS={
   fMagicItemRechargePerSecond:0.00277777, fFatigueRunBase:1.5, fFatigueRunMult:1.5,
   // The storm idle's wind (cs-ghidra/archive/r74_todo_guesses.md 5; the game's own spelling; the exe's default, editcore/data/gmst_names.txt).
   fStromWindSpeed:0.7,
+  // How much that wind speeds or slows a walk (`stormWalk`, cs-ghidra/archive/r74_todo_guesses.md 4.4; the exe's default).
+  fStromWalkMult:0.2,
 };
 /** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/archive/r48_crimes.md 6, read from the exe's GMST
  *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
@@ -108,8 +110,10 @@ const WgAI={
   /** How far apart two actors keep. The Preview's own number: the exe has no such constant (it
    *  measures with the actors' bounding boxes; cs-ghidra/archive/r16.md 1d), so do not call it the game's. */
   ROOM:56,
-  /** Less of a step than this left to slide by, against one walking too, is a head-on meeting (`room`; a guess, TODO.md r71). */
-  HEAD_ON:0.1,
+  /** Two actors head on (`room`; cs-ghidra/archive/r74_todo_guesses.md 4.3, H, 0x5511d0): the step's way and the contact normal
+   *  meeting at a dot under `HEAD_ON` (-0.7), the normal is turned by `HEAD_TURN` (a quarter) of its perpendicular, always
+   *  the same way round, so they pass; `KEEP` (0.99) of the way to the contact is kept. */
+  HEAD_ON:-0.7, HEAD_TURN:0.25, KEEP:0.99,
   /** How far an actor notices another to fight (FUN_00530750). */
   FIGHT_RANGE:7168,
   /** How far a fleeing actor runs from its foe before it stops (fFleeDistance). */
@@ -1048,20 +1052,23 @@ const WgAI={
     finally{ A._helloBusy=false; }
   },
   /** Room: `p`, where a moving actor is about to stand, kept out of every other actor's circle (`ROOM` across, within
-   *  128 in height). As the game's actors do (cs-ghidra/archive/r71_theft_and_stairs.md, H), one meeting another slides past it rather
-   *  than pushing or being pushed back: of its step from `from` (where it stands now; its own position when not given)
-   *  only the part heading into the other's circle is taken off, the part along the circle kept. A head-on step, all
-   *  of it into the circle, is then cancelled and the walk makes no progress, which `stepTo` counts as blocked. One
-   *  already inside another's circle (placed there, or no step known) is put out of it the shortest way, as before.
-   *  `lastRoom` names the actor it slid on last (null for none), for `stepTo`'s report of a held-up walk. The circle
-   *  (56) and the height window (128) are the Preview's own: r71 does not give the game's. */
+   *  128 in height). As the game's actors do (cs-ghidra/archive/r71_theft_and_stairs.md, H; 0x5511d0), one meeting another
+   *  slides past it rather than pushing or being pushed back: of its step from `from` (where it stands now; its own
+   *  position when not given) `KEEP` (0.99) of the way to where it meets the other's circle is kept, and of the rest only
+   *  the part heading into the circle (along the contact normal, from the other's centre to the meeting point) is taken
+   *  off, the part along it kept. Head on (the step's way and the normal at a dot under `HEAD_ON`, -0.7) the normal is
+   *  first turned by a quarter of its perpendicular, always the same way round, so the two pass; never for the player
+   *  (r74 4.3, H). Whether the other walks too does not count. One already inside another's circle (placed there, or no
+   *  step known) is put out of it the shortest way, as before. `lastRoom` names the actor it slid on last (null for
+   *  none), for `stepTo`'s report of a held-up walk. The circle (56) and the height window (128) are the Preview's own:
+   *  the game's actors meet with their boxes (r71). */
   room(key, p, from){
     const S=WgScripts;
     this.lastRoom=null;
     if(!from){ const A=key && S.actors && S.actors.get(key); from=A && A.t? S.posOf(A.t) : null; }
     const f=from? [from[0], from[1]] : null;
-    // One other circle, centred on `q`: `moving` says the other is walking too (the head-on tie below).
-    const one=(q, moving, who)=>{
+    // One other circle, centred on `q`.
+    const one=(q, who)=>{
       const R=this.ROOM, dx=p[0]-q[0], dy=p[1]-q[1], d=Math.hypot(dx, dy);
       if(!(d<R) || !(Math.abs(p[2]-q[2])<128)) return;
       const fx=f? f[0]-q[0] : 0, fy=f? f[1]-q[1] : 0, fd=Math.hypot(fx, fy);
@@ -1069,31 +1076,35 @@ const WgAI={
         if(d<1e-3){ p[0]+=R; } else { p[0]+=dx/d*(R-d); p[1]+=dy/d*(R-d); }
         this.lastRoom=who; return;
       }
-      // Slide: the step less its part along the inward normal (from the other's centre to where it stood).
-      const nx=fx/fd, ny=fy/fd, mx=p[0]-f[0], my=p[1]-f[1], into=mx*nx+my*ny;
-      let sx=mx-Math.min(0, into)*nx, sy=my-Math.min(0, into)*ny;
-      const m=Math.hypot(mx, my);
-      /* Head-on, or all but (two walking one pathgrid edge toward each other), next to nothing is left to slide by,
-         and both would stand nose to nose until each gives its leg up. How the game parts such a pair r71 does not
-         say (its float noise and its turning may do it): here, while the other walks too, each slides to its own
-         right by half its step, so they pass (a guess: TODO.md "r71 room"). One standing in the way is not passed:
-         that walk makes no progress (`stepTo`). */
-      if(moving && m>1e-6 && Math.hypot(sx, sy)<m*this.HEAD_ON){ sx=-ny*m*0.5; sy=nx*m*0.5; }
-      p[0]=f[0]+sx; p[1]=f[1]+sy;
-      // Along the tangent the distance only grows; a rounding short of the circle is put on it.
+      // Where the step meets the circle: the first t in [0, 1] with |from - q + t step| = R.
+      const mx=p[0]-f[0], my=p[1]-f[1], a=mx*mx+my*my, b=2*(fx*mx+fy*my), c=fx*fx+fy*fy-R*R, disc=b*b-4*a*c;
+      const tc=a>1e-12 && disc>0? Math.max(0, Math.min(1, (-b-Math.sqrt(disc))/(2*a))) : 0;
+      const cx=fx+mx*tc, cy=fy+my*tc, cl=Math.hypot(cx, cy)||1, m=Math.sqrt(a);
+      let nx=cx/cl, ny=cy/cl;
+      /* Head on (r74 4.3, H): the normal turned by a quarter of its perpendicular. Which way round (here (-ny, nx), to the
+         mover's own right) and that the dot is the step's way with the contact normal are guesses (TODO.md "Actors
+         sliding past each other"). */
+      if(key!=='player' && m>1e-9 && (mx*nx+my*ny)/m<this.HEAD_ON){
+        nx+=-ny*this.HEAD_TURN; ny+=(cx/cl)*this.HEAD_TURN;
+        const l=Math.hypot(nx, ny); nx/=l; ny/=l;
+      }
+      // 0.99 of the way to the contact kept; the rest of the step slides, its part into the circle taken off.
+      const k=this.KEEP*tc, rx=mx*(1-tc), ry=my*(1-tc), into=rx*nx+ry*ny;
+      p[0]=f[0]+mx*k+rx-Math.min(0, into)*nx; p[1]=f[1]+my*k+ry-Math.min(0, into)*ny;
+      // A slide along a turned normal (or a rounding) short of the circle is put on it.
       const ex=p[0]-q[0], ey=p[1]-q[1], e=Math.hypot(ex, ey);
       if(e<R && e>1e-6){ p[0]=q[0]+ex/e*R; p[1]=q[1]+ey/e*R; }
       this.lastRoom=who;
     };
     // The player too, while the camera walks as the player's body (its feet under the eye); it is counted as standing.
     const R=App.R;
-    if(R && R.walk) one(S.posOf({player:true}), false, {player:true, id:'player'});
+    if(R && R.walk) one(S.posOf({player:true}), {player:true, id:'player'});
     for(const B of S.actors.values()){
       if(B.key===key || B.key==='player' || B.dead || S.disabled.has(B.key) || (S.isBody && !S.isBody(B))) continue;
       // Only an actor of the loaded cells, the player's own interior indoors: one of a cell left behind stands at its own
       // cell's coordinates and takes no room here (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
       if(S.cellHere && !S.cellHere(B)) continue;
-      one(S.posOf(B.t), !!(B._route || B._moving), {key:B.key, id:B.id});
+      one(S.posOf(B.t), {key:B.key, id:B.id});
     }
     return p;
   },
@@ -1288,6 +1299,21 @@ const WgAI={
     if(!s || !s.dir || !A || !A.t) return false;
     const z=WgScripts.rotOf(A.t)[2];
     return Math.sin(z)*s.dir[0]+Math.cos(z)*s.dir[1] < -0.5;
+  },
+  /** What storm wind does to a walk's speed (`movementPhysics` 0x53e270, cs-ghidra/archive/r74_todo_guesses.md 4.4, H): an
+   *  actor that moves outdoors in wind over fStromWindSpeed (`stormNow`) and is not submerged goes at its speed x
+   *  (1 + fStromWalkMult x the dot of its way and the wind's): with the wind faster, into it slower, across it unchanged.
+   *  `way`: the move this frame ([x, y], any length; nothing moving is 1); `pos`: where (world x, y; the actor's own when
+   *  left out); `under`: submerged (the caller's swim test). Returns the factor, 1 when none of it applies. That both are
+   *  unit ways (so the factor runs 1 - 0.2 to 1 + 0.2) and that "submerged" is the swim test are guesses (TODO.md "Storm
+   *  walk"). */
+  stormWalk(A, way, pos, under){
+    if(under || !way) return 1;
+    const l=Math.hypot(+way[0]||0, +way[1]||0); if(!(l>0)) return 1;
+    const at=pos || (A && A.t && typeof WgScripts==='object'? WgScripts.posOf(A.t) : null);
+    const s=this.stormNow(at); if(!s || !s.dir) return 1;
+    const g=this.gs && this.gs.ai, m=+((g && g.fStromWalkMult)!=null? g.fStromWalkMult : AI_GMSTS.fStromWalkMult);
+    return 1+m*(way[0]*s.dir[0]+way[1]*s.dir[1])/l;
   },
   /** One frame of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
    *  cs-ghidra/archive/r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played

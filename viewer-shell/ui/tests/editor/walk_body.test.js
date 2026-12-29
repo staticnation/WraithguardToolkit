@@ -226,4 +226,30 @@ module.exports = async (t) => {
     run(200, {});
     t.ok(near(body._eye()[2], 116) && body.walkSt.ground, 'and down on the floor below: ' + Math.round(body._eye()[2]));
   }
+  /* Storm wind on the walk (06_gl.js `_walkStep`, 77_wg_ai.js `stormWalk`; 0x53e270, cs-ghidra/archive/r74_todo_guesses.md 4.4):
+     outdoors in an ash storm (Wind Speed 0.8 over fStromWindSpeed 0.7) blowing +x, walking +x goes 1.2 x as far, against it 0.8 x;
+     under the setting, or swimming, unchanged. A flat floor at 100. */
+  {
+    const T = [-9000, -9000, 100, 9000, -9000, 100, 9000, 9000, 100, -9000, -9000, 100, 9000, 9000, 100, -9000, 9000, 100];
+    const tris = new Float32Array(T), grid = new Map();
+    for (let gx = -40; gx <= 40; gx++) for (let gy = -4; gy <= 4; gy++) grid.set(gx + ',' + gy, [0, 1]);
+    Object.assign(W, { _world: { tris, grid, actors: [], count: 2 }, _picksRef: picks, _builtAt: [0, 0], _building: false });
+    if (!ctx.WgScripts) ctx.WgScripts = { posOf: () => [0, 0, 0] };
+    vm.runInContext(src('77_wg_ai.js'), ctx);
+    let wsp = 0.8;
+    ctx.Sky = { mix: () => [['ash', 1]], rec: (n, k, d) => k === 'windSpeed' ? wsp : d, windNow: () => [50, 0] };
+    const go = (az, water) => {
+      body.water = water || null;
+      Object.assign(body.cam, { tx: 0, ty: 0, tz: water ? 100 + 116 - 300 : 216, az, el: 0 });
+      Object.assign(body.walkSt, { vz: 0, ground: true, mom: null }); body.fly.vel = [0, 0, 0];
+      run(1, {}); run(40, { W: true });
+      return Math.hypot(body._eye()[0], body._eye()[1]);
+    };
+    wsp = 0.1; const calm = go(Math.PI);
+    wsp = 0.8; const down = go(Math.PI), up = go(0);
+    t.ok(calm > 100 && Math.abs(down / calm - 1.2) < 1e-6 && Math.abs(up / calm - 0.8) < 1e-6, 'the player walks with the storm 1.2 x as far, into it 0.8 x: ' + [calm, down, up].map(v => v.toFixed(2)));
+    const swimCalm = (wsp = 0.1, go(Math.PI, { z: 400 })), swimStorm = (wsp = 0.8, go(Math.PI, { z: 400 }));
+    t.ok(swimCalm > 10 && Math.abs(swimStorm - swimCalm) < 1e-6, 'swimming: unchanged by the storm, ' + [swimCalm, swimStorm].map(v => v.toFixed(2)));
+    body.water = null;
+  }
 };

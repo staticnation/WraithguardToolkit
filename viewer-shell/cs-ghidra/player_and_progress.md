@@ -180,6 +180,9 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_down](archive/r39
 - Ash-storm wind (fStromWindSpeed 0.7, fStromWalkMult 0.2) changes the walking speed (0x53e270): when moving outdoors in
   wind over the first and not submerged, speed x (1 + fStromWalkMult x the dot of the way and the wind's). One standing at the surface of water drifts
   with the wind. [corrected; r74_todo_guesses §4 over r45_magic §5.1 (bends the vector, M)]
+- App (as of r74): `77_wg_ai.js` `stormWalk` scales the NPCs' (`73_wg_scripts.js` `go`, `byControls`) and the player's
+  (`06_gl.js` `_walkStep`) move by it, the ways taken as unit ones and the swim test as submerged; the drift is not coded
+  (TODO.md "Storm walk"). [r74_todo_guesses §4]
 
 Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r16](archive/r16.md), [r39_backlog](archive/r39_backlog.md), [r45_magic](archive/r45_magic.md), [r53_review](archive/r53_review.md),
 [r69_open_rows](archive/r69_open_rows.md)

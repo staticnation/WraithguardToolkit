@@ -611,18 +611,36 @@ const WgWalk={
   BOX:[29.28, 28.48],
   /** How far the middle ray's floor may be from the feet before the corners are asked (r74 4.1, H). */
   FOOT_ASK:2,
+  /** The edge stop (cs-ghidra/archive/r74_todo_guesses.md 4.2, H, 0x552290): a corner that alone still holds the body, with
+   *  the floor under its middle more than max(`EDGE_DROP` 64, its width) lower, stops an NPC at the edge (`edgeStop`). */
+  EDGE_DROP:64,
+  /** What the last `bodyFloor` found when a corner won over the middle: {mid (the middle's floor, null for none), z (the
+   *  corner's), w (the box's width, scaled)}; null when the middle's floor stood. */
+  held:null,
   bodyFloor(at, x, y, feet, h, s){
+    this.held=null;
     const m=at(x, y, true);
     let best=m && isFinite(m.z)? m.z : null;
     if(best!=null && !(Math.abs(best-feet)>this.FOOT_ASK)) return best;
-    const k=(s>0? s : 1), hx=this.BOX[0]*k, hy=this.BOX[1]*k, c=Math.cos(h||0), n=Math.sin(h||0);
+    const mid=best, k=(s>0? s : 1), hx=this.BOX[0]*k, hy=this.BOX[1]*k, c=Math.cos(h||0), n=Math.sin(h||0);
+    let corner=false;
     for(const [a, b] of this.FOOT){
       // The box's corner (a across, b along the heading), turned: across is (cos h, -sin h), along is (sin h, cos h).
       const u=a*hx, v=b*hy, f=at(x+u*c+v*n, y-u*n+v*c, false);
       if(!f || !isFinite(f.z)) continue;
-      if(best==null || f.z>best) best=f.z;
+      if(best==null || f.z>best){ best=f.z; corner=true; }
     }
+    if(corner) this.held={mid, z:best, w:2*hx};
     return best;
+  },
+  /** Whether the body `bodyFloor` just stood (its feet at `feet`) is held only by a corner over a drop: the middle's floor
+   *  more than max(`EDGE_DROP`, its width) under the feet, or none under it (r74 4.2, H; the exemptions are the caller's,
+   *  73_wg_scripts.js `stepTo`). The width taken (the box's across, 2 x 29.28 x its scale), the feet as what the drop is
+   *  measured from, and no floor under the middle counting as a drop are guesses (TODO.md "The edge stop"). */
+  edgeStop(feet){
+    const H=this.held;
+    if(!H) return false;
+    return H.mid==null || feet-H.mid>Math.max(this.EDGE_DROP, H.w);
   },
   /** Where an actor standing at (x, y) with its feet at `feet` (renderer units) stands: as
    *  the walking camera finds its floor (06_gl.js `_floorAt`), the higher of the land and

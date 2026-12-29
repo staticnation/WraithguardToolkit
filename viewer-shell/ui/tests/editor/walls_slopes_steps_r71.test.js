@@ -9,6 +9,8 @@
      turned with its heading and scaled (`aiFloor` with `body`, `bodyFloor`; r71, r74 4.1): with its middle short of a
      step on the land it stays on the land; at a ledge's edge with a corner still over the ledge it stays up, and wholly
      past it, it drops; turned, a corner reaches further.
+   - The edge stop (r74 4.2): an NPC walking on its own that only a corner holds over a drop of more than max(64, its
+     width) stops at the edge; one on a path walks off, and a 50 drop is walked off.
    (The player's slide along a wall: walk_body.) */
 'use strict';
 const { addTables, sceneTables } = require('./harness');
@@ -163,12 +165,31 @@ module.exports = async (t) => {
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4) - 100) < 1e-3, 'a body turned 45 degrees, 35 past the edge: a corner still over the ledge, up, ' + Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4));
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0)) < 1e-3, '(square to it, the same spot drops)');
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0, 1.3) - 100) < 1e-3, 'a body scaled 1.3, square to it: its bigger box still over the ledge, up');
-    // Walking off it: up while any corner is over the ledge, then down.
+    // The edge stop (r74 4.2, 0x552290): only a corner holding it, its middle's floor 100 down (over max(64, its width)),
+    // an NPC walking on its own stops at the edge.
     ctx.App.R.groundZ = () => null;
     const path = walk(ledge, [-300, 0, 100], [400, 0, 0], 120);
-    ctx.App.R.groundZ = () => 0;
-    const edge = path.filter(q => q[0] > 2 && q[0] < 27), off = path.filter(q => q[0] > 60);
-    t.ok(edge.length > 0 && edge.every(q => Math.abs(q[2] - 100) < 1), 'walking off the ledge, up while a corner is over it: ' + JSON.stringify(edge.map(q => q.map(r))));
+    t.ok(path.every(q => q[0] <= 0.5 && Math.abs(q[2] - 100) < 1) && path[path.length - 1][0] > -40, 'a 100 drop: it walks to the edge and stops there, up: ' + JSON.stringify(path[path.length - 1].map(r)));
+    // One on a path (routed through points) is exempt: up while a corner is over the ledge, then down.
+    const route0 = ctx.WgAI.route;
+    ctx.WgAI.route = (f, to) => [[f[0] + 1, f[1], f[2]], to];
+    const onPath = walk(ledge, [-300, 0, 100], [400, 0, 0], 120);
+    ctx.WgAI.route = route0;
+    const edge = onPath.filter(q => q[0] > 2 && q[0] < 27), off = onPath.filter(q => q[0] > 60);
+    t.ok(edge.length > 0 && edge.every(q => Math.abs(q[2] - 100) < 1), 'one on a path walks off the ledge, up while a corner is over it: ' + JSON.stringify(edge.map(q => q.map(r))));
     t.ok(off.length > 0 && off[off.length - 1][2] < 1, 'and down once wholly off: ' + JSON.stringify(off.length && off[off.length - 1].map(r)));
+    // A drop of 50 (under 64) is no edge: it walks off.
+    const low = [level(-1200, 0, 50), riser(0, 0, 50), level(0, 1200, 0)];
+    const down = walk(low, [-300, 0, 50], [400, 0, 0], 120);
+    ctx.App.R.groundZ = () => 0;
+    t.ok(down[down.length - 1][0] > 300 && down[down.length - 1][2] < 1, 'a 50 drop is walked off: ' + JSON.stringify(down[down.length - 1].map(r)));
+    // The rule itself: the drop over max(64, the box's width), or no floor under the middle; following is exempt.
+    Wk.held = { mid: 30, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === true, '70 down: a stop');
+    Wk.held = { mid: 40, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === false, '60 down: none');
+    Wk.held = { mid: 30, z: 100, w: 2 * 29.28 * 1.5 }; t.ok(Wk.edgeStop(100) === false, '70 down for a body scaled 1.5 (88 wide): none, its width is the limit');
+    Wk.held = { mid: null, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === true, 'no floor under the middle: a stop');
+    Wk.held = null;
+    A.ai = { kind: 'follow', done: false }; t.ok(S.edgeFree(walker) === true, 'a follower is exempt');
+    A.ai = null; A._route = null; t.ok(S.edgeFree(walker) === false && S.edgeFree({ player: true }) === true, 'one walking on its own is not; the player is');
   }
 };
