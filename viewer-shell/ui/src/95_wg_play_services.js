@@ -495,8 +495,9 @@ const WgPlaySvc={
     const M=typeof WgMenus==='object' && WgMenus.D? WgMenus : null, name=id=>(this.info(id)||{}).name||id;
     const cells=(side, stock, other, shows)=>{
       const out=[];
-      for(const [id, n] of stock) if(shows(id)) for(const x of this.rowsOf(side, id, Math.abs(n))){ const left=x.n-(this.deal[side].get(x.key)||0); if(left>0) out.push([id, this.barterTile(side, x.key, left, false, this.canTrade(id, this.info(id), flags), x)]); }
-      out.sort((a, b)=>name(a[0]).localeCompare(name(b[0])));
+      for(const [id, n] of stock) if(shows(id)) for(const x of this.rowsOf(side, id, Math.abs(n))){ const left=x.n-(this.deal[side].get(x.key)||0); if(left>0) out.push([{r:M? M.item(id) : {}, name:name(id), id, equipped:!!x.worn}, this.barterTile(side, x.key, left, false, this.canTrade(id, this.info(id), flags), x)]); }
+      // The game's order (95_wg_play_menus.js `byGame`): what is offered first (below), then worn, kind and name.
+      out.sort((a, b)=>M? M.byGame(a[0], b[0]) : a[0].name.localeCompare(b[0].name));
       return [...this.deal[other]].map(([id, n])=>this.barterTile(other, id, n, true)).concat(out.map(x=>x[1]));
     };
     const pane=(el, list)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:58px;margin:4px'}, list);

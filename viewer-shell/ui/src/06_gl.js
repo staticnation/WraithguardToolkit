@@ -8551,7 +8551,7 @@ class Renderer{
       if(mode==='swim' && feet>water-swimDepth && !(floor!=null && floor>water-swimDepth)) { feet=Math.min(feet, water-swimDepth+0.5); f.vel[2]=Math.min(0, f.vel[2]); }
       if(mode==='fly' && floor!=null && feet<=floor+0.5) w.ground=true;
     }else{
-      const was=w.ground, fallV=w.vz, feet0=feet;
+      const was=w.ground, feet0=feet;
       if(k.J && w.ground && sp.jump>0){
         // While moving the launch splits 0.707 up and 0.707 forward along the move direction (cs-ghidra/archive/r16.md 5a).
         const vz=(walking || sneak)? (sp.jumpWalk||sp.jump) : sp.jump, hv=Math.hypot(f.vel[0], f.vel[1]);
@@ -8571,11 +8571,12 @@ class Renderer{
         if(under!=null && feet<=under){ feet=under; w.vz=0; w.ground=true; }
         else if(under==null && feet<e[2]-WALK.eye-4000){ w.vz=0; w.ground=true; w.z0=null; }   // nothing below at all (no fall counted)
         // Falling into deep water ends the fall there.
-        if(water!=null && isFinite(water) && water-feet>swimDepth){ w.vz=0; }
+        if(water!=null && isFinite(water) && water-feet>swimDepth){ if(!w.ground && w.z0!=null && B && B.splash) B.splash(); w.vz=0; }
       }
       // Where it left the ground (a jump's start, an edge, the end of a levitation or a swim): the fall is from there.
-      if(!w.ground && w.z0==null) w.z0=feet0;
-      if(!was && w.ground && B && B.land) B.land(-fallV, water!=null && isFinite(water) && feet<water, w.z0!=null? w.z0-feet : 0);
+      const air=w.z0!=null;
+      if(!w.ground && !air) w.z0=feet0;
+      if(!was && w.ground && B && B.land) B.land(water!=null && isFinite(water) && feet<water, air? w.z0-feet : 0, air);
       if(w.ground) w.z0=null;
     }
     const moved=Math.hypot(dx, dy, mode==='walk'? 0 : dz);

@@ -1714,7 +1714,7 @@ const WgScripts={
    *  fight, the two sides are made hostile (`hostile`). So a StartCombat on an NPC draws it in at the first blow, and a
    *  victim already fighting someone else keeps to its fight. GetAttacked is set on a victim that is no creature when
    *  the striker is the player or of its group (cs-ghidra/archive/r39_settle.md 7). */
-  struck(A, by){
+  struck(A, by, spell){
     if(!A || !by || !by.t || A===by || A.dead) return;
     // The HUD's bar for the one the player struck (95_wg_play.js `noteFoe`; its misses too: 92_wg_combat.js `foeSeen`).
     if(by.key==='player' && typeof WgPlay==='object' && WgPlay.noteFoe) WgPlay.noteFoe(A);
@@ -1740,7 +1740,8 @@ const WgScripts={
     if(both && !(pc && none && block)) return;
     if(none && block){ this.alertSet(A.t, 0); this.alertSet(by.t, 1); }
     if(!both) this.hostile(by.t, A.t);
-    if(pc && none && block) this.commitCrime('Attack', {victim:A.t});
+    // A spell's crime is judged round the one it hit, a blow's round the striker (`commitCrime` `atVictim`).
+    if(pc && none && block) this.commitCrime('Attack', {victim:A.t, atVictim:!!spell});
   },
   /** Two sides made hostile (cs-ghidra/archive/r40_combat.md 4.3, the game's 0x556320, `a` the striker): when b is in a's group,
    *  a leaves it first (and a in b's, b); then every living member of each side's group takes the other side and its
@@ -1877,7 +1878,9 @@ const WgScripts={
    *  outside the player's group within fAlarmRadius sees the player (`detectAttack` 0x570c60: its line of sight, the same cell
    *  indoors; then its sneak roll, `WgAI.sneakNoticed`; a creature counts) every NPC within fAlarmRadius of the player is one too
    *  (`checkAlarmRadius` 0x5704b0: the same cell indoors, no sight needed, no creatures). A Killing (the kill branch
-   *  0x557840): only the second kind, and the dying victim is not one. A Theft or Trespass is seen by an NPC alone
+   *  0x557840): only the second kind, and the dying victim is not one. A harmful spell's Attack (`o.atVictim`, 0x5174af,
+   *  0x5174c9; cs-ghidra/archive/r75_play_plan_and_open_rows.md 3.1) asks both round the VICTIM instead: any actor not of the victim's
+   *  group, within fAlarmRadius of it and in sight of it, then every NPC within fAlarmRadius of it; no sneak roll hides an NPC. A Theft or Trespass is seen by an NPC alone
    *  (`detectPresence` 0x570a60: no creature notices either; cs-ghidra/archive/r71_theft_and_stairs.md, r58_open.md 11). Every list holds only
    *  actors in a loaded cell, and in the player's own cell when the player is indoors (`crimeHere`; crime_and_stealth.md
    *  5.1-5.3, 11.2; r71). With no witness there is no crime. The game files the
@@ -1891,10 +1894,12 @@ const WgScripts={
     // Only actors where the game's crime code looks: a loaded cell, and the player's own cell indoors (`crimeHere`).
     // `actors` keeps those of cells left behind, at their own cell's coordinates (cs-ghidra/archive/r71_theft_and_stairs.md).
     const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)) && this.crimeHere(B));
-    const near=B=>this.dist(B.t, P)<=rad;
+    // Whom the two tests are asked about: the player, or a spell's victim. TODO(r75 guess): the player is not counted as one who sees it.
+    const at=o.atVictim && V && V.t? V.t : P, own=at===P? mine : this.allies(at);
+    const near=B=>this.dist(B.t, at)<=rad;
     // A creature notices no trespass (cs-ghidra/archive/r58_open.md 11) and no theft (cs-ghidra/archive/r71_theft_and_stairs.md).
     const npcOnly=type==='Trespass' || type==='Theft';
-    const seen=o.known || live.some(B=>!mine.includes(B) && (!npcOnly || B.tag==='NPC_') && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
+    const seen=o.known || live.some(B=>!own.includes(B) && (at===P || B!==V) && (!npcOnly || B.tag==='NPC_') && near(B) && (!this.los || this.los(B.t, at)) && W.sneakNoticed(this, B, at));
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);
@@ -3449,7 +3454,7 @@ const WgScripts={
     // A harmful effect that lands (Burden, Drain Strength) is a hit through the hostility gate, as a fight's spell is
     // (0x516d90, cs-ghidra/archive/r40_combat.md 4.3): the player's `player->Cast` included, with its friendly-fire count and OnPCHitMe.
     const by=caster && this.actorOf(caster, true);
-    for(const [A, r] of mine) if(r.left && r.harm && by && A!==by && !A.dead) this.struck(A, by);
+    for(const [A, r] of mine) if(r.left && r.harm && by && A!==by && !A.dead) this.struck(A, by, true);
     const WC=typeof WgCombat==='object'? WgCombat : null;
     for(const [A, r] of mine){
       A.fx=A.fx||new Map();

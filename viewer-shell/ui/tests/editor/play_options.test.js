@@ -75,6 +75,7 @@ module.exports = async (t) => {
   t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
   t.ok(O.values().footsteps === 65 && O.set('footsteps', 55) && O.values().footsteps === 55 && O.set('footsteps', -5) && O.values().footsteps === 0 && !('footVol' in w.WgWalk.st), 'Footsteps: Play\'s own volume, 65 at first, kept to 0..100, the Preview\'s left alone');
   t.ok(O.values().restSave && O.values().crosshair && O.set('restSave', false) && !O.quickSaveRest() && O.set('restSave', true), 'Quick save and the crosshair are on at first');
+  t.ok(O.values().videoMaster === false && O.set('videoMaster', true) && O.videoMaster() && O.set('videoMaster', false) && !O.videoMaster(), 'Videos follow the Master volume: off at first, kept');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
   // View Distance (the game's Video page): the install's own until moved, then 2500 to 7168, kept in the browser.
   w.WgScripts.viewDistance = () => 4000;

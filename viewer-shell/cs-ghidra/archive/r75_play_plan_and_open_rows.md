@@ -36,7 +36,7 @@ PLAY_LUA.md's leftovers are questions about OpenMW and MWSE, not about the exe, 
 1. **A harmful spell** (`spellHit` 0x516d90, 0x5174af, 0x5174c9). H. An Attack crime under the weapon's own conditions (victim's side in no
    fight yet, the caster's not in the crime state). The difference: both the "did anyone see" test (0x570c60) and the alarm radius (0x5704b0) are
    asked about the **victim**, where a weapon's (0x556f40) are asked about the striker. So a spell from afar is judged by who is near and
-   sees the target. The victim itself is added in any case, and does not know who did it (its flag bit 27) unless it
+   sees the target; the seer must not be of the victim's own group. Whether the player is in the list walked was not settled (0x56ef60's callers). The victim itself is added in any case, and does not know who did it (its flag bit 27) unless it
    sees the caster. App runs both through `struck` and centers on the player (`73_wg_scripts.js:1737`, `:1880-1893`). Change.
 2. **An arrow, bolt or thrown weapon** (0x573860). H. As the weapon's: centered on the shooter.
 3. **On leaving a menu** (0x595450). H. When a theft was done inside a menu, one Theft crime is filed as the menus close.
@@ -112,6 +112,8 @@ Every function here has its name. Fields: tile +0x18 flags (1 part of a split st
 (now `greetDuration`).
 
 ## Recommended changes, ranked
+
+Built 2026-12-29: 1, 2, 3 (Play's NPCs do not fall), 6, 7 (the old way is a switch in Options). Not built: 4, 5, 8.
 
 1. H. The inventory's order: worn first, then the game's kinds, then the name (`95_wg_play_menus.js:221-240`; the Order box at `:665` can keep the others, with
    the game's as the default). The barter and container windows use the same tiles.

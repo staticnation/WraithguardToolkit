@@ -93,6 +93,8 @@ const WgPlayOptions={
   kept(k){ try{ return localStorage.getItem(k)!=='0'; }catch(_){ return true; } },
   quickSaveRest(){ return this.kept('wgPlayRestSave'); },
   crosshair(){ return this.kept('wgPlayCross'); },
+  /** Whether the videos' sound follows the Master volume: not the game's rule, so off at first. */
+  videoMaster(){ try{ return localStorage.getItem('wgPlayVideoMaster')==='1'; }catch(_){ return false; } },
   /** The crosshair as Options has it. */
   drawCross(){ const h=typeof WgPlay==='object' && WgPlay._hud; if(h) h.classList.toggle('nox', !this.crosshair()); },
   /** The window's settings, as {id: value}: what the rows show and change. */
@@ -109,6 +111,7 @@ const WgPlayOptions={
     out.subtitles=!!(T && T.subtitles && T.subtitles());
     out.allTopics=!!(T && T.allTopics && T.allTopics());
     out.videos=!!(P && P.videosOn && P.videosOn());
+    out.videoMaster=this.videoMaster();
     try{ out.musicShuffle=localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ out.musicShuffle=false; }   // 63_wg_sound.js `musicShuffle`
     return out;
   },
@@ -130,6 +133,7 @@ const WgPlayOptions={
     if(k==='subtitles'){ if(!T) return false; T._subs=!!v; return true; }
     if(k==='allTopics'){ try{ localStorage.setItem('wgTalkAllTopics', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videos'){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){ return false; } return true; }
+    if(k==='videoMaster'){ try{ localStorage.setItem('wgPlayVideoMaster', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='musicShuffle'){ try{ localStorage.setItem('wgPlayMusicShuffle', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
@@ -168,6 +172,7 @@ const WgPlayOptions={
         sw('allTopics', 'All topics in dialogue', 'Not the game\'s rule: the game lists only the topics the player has learned'),
         sw('viewInstall', 'OpenMW\'s view distance', 'On, the viewing distance of the install\'s settings.cfg; off, the Video page\'s slider, which turns this off when moved'),
         sw('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game'),
+        sw('videoMaster', 'Videos follow the Master volume', 'Not the game\'s rule: the game plays its videos at their own loudness, whatever its volumes; takes effect from the next video'),
         // cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh, so one can play twice in a row; off is the game's rule.
         sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats')]],
     };

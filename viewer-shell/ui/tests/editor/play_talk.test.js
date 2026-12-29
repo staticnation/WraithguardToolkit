@@ -85,6 +85,18 @@ module.exports = async (t) => {
   t.ok(!T.open && !S.menuOpen() && box.hidden, 'its click closes the window');
 
   // ---- the arrest: the guard's greeting, Jail, the sentence once the window is closed.
+  // ---- a topic that leaves the list leaves its links in the text plain, for good (r75 2.2).
+  { if (T.open) T.close();
+    const g = topics => ans({ topic: 'x', id: 'x' + topics.length, text: 't', segments: seg('Of ', { t: 'latest rumors', topic: 'latest rumors' }, ' and ', { t: 'Secret Place', topic: 'Secret Place' }), script: '' }, { topics, speaker: { id: 'fargoth', name: 'Fargoth' } });
+    const links = () => [...d.querySelectorAll('#wgTalk .tx .ln')].map(a => a.dataset.tt).join();
+    answers.push(g(['latest rumors', 'Secret Place']));
+    await T.talkTo({ key: 'f1', id: 'fargoth' }, {}); await tick();
+    t.ok(links() === 'latest rumors,Secret Place', 'both links live: ' + links());
+    answers.push(Object.assign(g(['latest rumors']), { line: null })); await T.topic('latest rumors'); await tick();
+    t.ok(links() === 'latest rumors' && /Secret Place/.test(d.querySelector('#wgTalk .tx').textContent), 'the dropped topic is plain text: ' + links());
+    answers.push(Object.assign(g(['latest rumors', 'Secret Place']), { line: null })); await T.topic('latest rumors'); await tick();
+    t.ok(links() === 'latest rumors', 'and stays plain when the topic comes back: ' + links());
+    T.close(); }
   S.state.pcBounty = 250;
   S.state.globals.set('gamehour', { name: 'GameHour', kind: 'f', v: 3 });
   S.state.globals.set('dayspassed', { name: 'DaysPassed', kind: 's', v: 7 });

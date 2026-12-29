@@ -89,6 +89,19 @@
 
 ### Changed
 
+- **Play: five more rules read in Morrowind.exe** (`cs-ghidra/archive/r75_play_plan_and_open_rows.md`), as the unpatched game has them:
+  - Items are listed in the game's order (`95_wg_play_menus.js` `byGame`): what is worn, then weapons, ammunition, armor,
+    clothing, potions, ingredients, apparatus, books, lockpicks, lights, miscellaneous, probes and repair items, by name within
+    each. In the inventory, containers, barter, the quick keys' list and the pickers; the inventory's Order box has Game first
+    and keeps Name, Type, Weight and Value. Test: `play_menus`.
+  - A harmful spell's crime is judged round the one it hits (`73_wg_scripts.js` `commitCrime`): someone near the victim has to
+    see it, wherever you cast from. A blow is still judged round you. Test: `crime_r48`.
+  - Landing always sounds, at the full footsteps volume, however short the fall; falling into deep water splashes
+    (`71_wg_walk.js` `land`, `splash`). Test: `walk_body`.
+  - A dialogue link whose topic has left the topic list turns to plain text (`95_wg_play_talk.js` `dropLinks`). Test: `play_talk`.
+  - Videos play at their own loudness, whatever the volumes. "Videos follow the Master volume" on Options' Wraithguard page
+    (off at first) puts them under Master as before. Tests: `video`, `play_options`.
+
 - **Play: a dozen rules read in Morrowind.exe** (`cs-ghidra/archive/r72_guesses_and_rows.md`), as the unpatched game has them:
   - Skill books take a path of their own (`95_wg_play_books.js` `point`): the skill up by 1 to at most 100, the class
     settings swapped as in training, your practice kept, the book's own message and sound.

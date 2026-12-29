@@ -109,6 +109,22 @@ module.exports = async (t) => {
   await new Promise(r => setTimeout(r, 5));
   t.ok(played.some(d => /FootBare/.test(d.id || d.file)), 'bare steps heard');
 
+  // Landing (r75 6.3): DefaultLand however low the fall, at the footsteps volume alone; none for a body that was not in the air.
+  { const lands = () => played.filter(d => /DefaultLand/.test(d.id || d.file)).map(d => [d.id || d.file, d.gain]);
+    const settle = () => new Promise(r => setTimeout(r, 5));
+    run(60, {}); played.length = 0;
+    body._moveEye([0, 0, 3]); body.walkSt.ground = false; run(30, {}); await settle();
+    const low = lands();
+    played.length = 0; body._moveEye([0, 0, 900]); body.walkSt.ground = false; run(200, {}); await settle();
+    const high = lands();
+    t.ok(low.length === 1 && /DefaultLand$/.test(low[0][0]) && high.length === 1 && low[0][1] === high[0][1], 'a low and a high fall sound alike: ' + JSON.stringify([low, high]));
+    played.length = 0; body.walkSt.ground = false; body.walkSt.z0 = null; run(1, {}); await settle();
+    t.ok(body.walkSt.ground && !lands().length, 'one that never left the floor makes no sound');
+    // Falling into deep water: DefaultLandWater, once, and then it swims.
+    played.length = 0; body._moveEye([0, 0, 900]); body.water = { z: 400 }; body.walkSt.ground = false; run(120, {}); await settle();
+    t.ok(lands().length === 1 && /DefaultLandWater/.test(lands()[0][0]), 'into deep water: ' + JSON.stringify(lands()));
+    body.water = null; run(400, {}); await settle(); }
+
   // Deep water over the floor: swimming; E rises, but the head stays at the surface.
   body.water = { z: 400 };
   played.length = 0;

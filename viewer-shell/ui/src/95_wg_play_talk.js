@@ -241,7 +241,7 @@ const WgTalk={
     const q=++this._seq;
     this._busy=true; this._wait=null;
     this._arrest=!!(opt && opt.arrest);
-    this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[];
+    this.who=who; this.log=[]; this.choices=null; this.choiceTopic=''; this.topics=[]; this._shown=null;
     this.open=true;
     const menus=typeof WgMenus==='object' && !!WgMenus.holds();
     this.halt();
@@ -293,7 +293,15 @@ const WgTalk={
     if(r.disposition!=null) w.disposition=+r.disposition;
     if(Array.isArray(r.services)) w.services=r.services.slice();
     this.topics=Array.isArray(r.topics)? r.topics.slice() : [];
+    this.dropLinks();
     (this._names=this._names||new Map()).set(w.id, w.name);
+  },
+  /** The topic list made again: a topic that was in it and is not now has its links in the text so far turned to plain
+   *  text, for good (0x5be6c0; cs-ghidra/archive/r75_play_plan_and_open_rows.md 2.2). */
+  dropLinks(){
+    const now=new Set(this.listed(this.topics, false).map(t=>String(t).toLowerCase())), was=this._shown; this._shown=now;
+    const gone=was? [...was].filter(t=>!now.has(t)) : []; if(!gone.length) return;
+    for(const x of this.log) for(const s of x.segs||[]) if(s.topic && gone.includes(String(s.topic).toLowerCase())) s.dead=true;
   },
   /** A response said: its text (links teach their topics) under `head`, then its result script. */
   say(line, head){
@@ -303,6 +311,7 @@ const WgTalk={
     // A topic's answer goes to the journal's topic pages, with who said it (95_wg_play_books.js `heard`).
     if(head && Boolean(globalThis.WgPlayBooks) && globalThis.WgPlayBooks.heard) globalThis.WgPlayBooks.heard(head, this.who && this.who.name, segs.length? segs.map(s=>s.t).join('') : this.fill(text, this.who||{}));
     for(const s of segs) if(s.topic) this.learn(s.topic);
+    this.dropLinks();
     this.draw();
     const before=new Map((typeof WgScripts==='object' && WgScripts.state)? WgScripts.state.journal : []);
     this._lineTopic=line.topic||'';
@@ -815,7 +824,7 @@ const WgTalk={
       if(x.error){ txt.appendChild(wgEl('p', {class:'er'}, x.error)); continue; }
       if(x.notice){ txt.appendChild(wgEl('p', {class:'nt'}, x.notice)); continue; }
       if(x.head) txt.appendChild(wgEl('div', {class:'h'}, x.head));
-      txt.appendChild(wgEl('p', null, (x.segs||[]).map(s=>s.topic? wgEl('span', {class:'ln', 'data-tt':s.topic}, s.t) : s.t)));
+      txt.appendChild(wgEl('p', null, (x.segs||[]).map(s=>s.topic && !s.dead? wgEl('span', {class:'ln', 'data-tt':s.topic}, s.t) : s.t)));
     }
     if(this.choices && this.choices.length) this.choices.forEach((c, i)=>txt.appendChild(wgEl('a', {class:'ch', 'data-tc':c.n, 'data-ti':i}, c.label)));
     const disp=w.disposition==null? null : Math.max(0, Math.min(100, w.disposition));

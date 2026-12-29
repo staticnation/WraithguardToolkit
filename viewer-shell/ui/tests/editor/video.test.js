@@ -123,6 +123,16 @@ module.exports = async (t) => {
   t.ok(J(music) === '["Special/morrowind title.mp3"]' && sound.susp === susp0, 'the title track starts and the sound is not paused');
   delete w.WgScripts;
 
+  // ---- its loudness: the video's own, or under the Master volume when Options says so (r75 5.2).
+  { const was = w.AudioContext, vol = w.WgSound.place.vol; w.WgSound.place.vol = 0.3;
+    w.AudioContext = function () { this.state = 'running'; this.destination = {}; this.createGain = () => ({ gain: { value: 9 }, connect() {} }); };
+    const g = () => V._audio()._wgOut.gain.value, o = w.WgPlayOptions;
+    w.WgPlayOptions = undefined; const plain = g();
+    w.WgPlayOptions = { videoMaster: () => false }; const off = g();
+    w.WgPlayOptions = { videoMaster: () => true }; const on = g();
+    t.ok(plain === 1 && off === 1 && on === 0.3, 'the video\'s own loudness unless switched: ' + J([plain, off, on]));
+    w.AudioContext = was; w.WgSound.place.vol = vol; w.WgPlayOptions = o; }
+
   // ---- Play: the logos once a run, the intro on a new game.
   const played = [];
   const real = V.play.bind(V);

@@ -105,6 +105,22 @@ module.exports = async (t) => {
   reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; }
   t.ok(S.commitCrime('Killing', { victim: tb }).length === 0, 'unseen Killing: no witness, no crime');
 
+  // A harmful spell (r75 3.1): who sees it and who hears of it are asked round the victim, not the player. The porter and the
+  // guard stand by the victim, past the alarm's reach of the player; a blow there is the victim's alone.
+  reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; X.rates = [0, 0, 0, 0]; }
+  cells[0].refs[1].pos = [3000, 6000, 0]; cells[0].refs[5].pos = [3300, 6000, 0]; cells[0].refs[3].pos = [3000, 6400, 0]; S.moved.clear();
+  t.ok(S.commitCrime('Attack', { victim: tb }).join() === 'duelist_b', 'a blow: judged round the player, no one near');
+  reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; }
+  t.ok(S.commitCrime('Attack', { victim: tb, atVictim: true }).sort().join() === 'duelist_b,guard_g,porter,squire', 'a spell: judged round its victim');
+  // And the other way: those by the player do not count when the victim is far from them.
+  reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; }
+  cells[0].refs[5].pos = [300, -1800, 0]; cells[0].refs[3].pos = [0, -1700, 0]; cells[0].refs[2].pos = [9000, -9000, 0]; S.moved.clear();
+  t.ok(S.commitCrime('Attack', { victim: tb, atVictim: true }).join() === 'duelist_b', 'a spell on someone far off: those by the player do not hear of it');
+  // `struck` passes it on: a spell's hit with `spell`, a blow's without.
+  { const real = S.commitCrime, got = []; S.commitCrime = (k, o) => { got.push([k, o.atVictim]); return []; };
+    for (const sp of [true, undefined]) { reset(); S.struck(B, P, sp); }
+    S.commitCrime = real; t.ok(JSON.stringify(got) === '[["Attack",true],["Attack",false]]', 'struck: ' + JSON.stringify(got)); }
+
   // The kill branch's gate (0x557840): the victim group's first living member at 0, 2 or none; 1 and 3 do not pass.
   reset(); S.state.pcBounty = 0; B.hp = 5; B.max = [100, 50, 200]; B.enemies = [{ player: true }];
   S.alertSet(tb, 1); S.hurt(B, 10, P, null);

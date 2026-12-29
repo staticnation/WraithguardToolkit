@@ -42,10 +42,19 @@ module.exports = async (t) => {
 
   // ---- filters and sort
   const ids = (f, s) => M.rows(A, f, s).map(r => r.id);
-  t.ok(J(ids('weapon')) === '["arrow","claymore","sword"]', 'weapons by name: ' + J(ids('weapon')));
-  t.ok(J(ids('magic')) === '["potion","ring_b"]', 'magic: potions and anything enchanted: ' + J(ids('magic')));
-  t.ok(ids('apparel').length === 8 && J(ids('misc')) === '["gold_001","torch"]', 'apparel and misc: ' + J([ids('apparel'), ids('misc')]));
+  t.ok(J(ids('weapon')) === '["claymore","sword","arrow"]', 'weapons, then ammunition, each by name: ' + J(ids('weapon')));
+  t.ok(J(ids('magic')) === '["ring_b","potion"]', 'magic: potions and anything enchanted: ' + J(ids('magic')));
+  t.ok(ids('apparel').length === 8 && J(ids('misc')) === '["torch","gold_001"]', 'apparel and misc: ' + J([ids('apparel'), ids('misc')]));
   t.ok(ids('all').length === 14, 'all of them');
+  // The game's order (r75 1.1): worn first, then the kinds, then the name with capitals before small letters; by name still there.
+  t.ok(J(ids('all')) === '["claymore","sword","arrow","lbracer","lgaunt","boots","shield","ring_a","ring_b","ring_c","shoes","potion","torch","gold_001"]', 'the game\'s order: ' + J(ids('all')));
+  A.equipped.add('shield');
+  t.ok(ids('all')[0] === 'shield' && ids('all')[1] === 'claymore', 'what is worn comes first');
+  A.equipped.delete('shield');
+  const by = (...l) => l.map(([t2, name, st]) => ({ r: { t: t2, st }, name, id: name })).sort((a, b) => M.byGame(a, b)).map(x => x.name).join();
+  t.ok(by(['REPA', 'a'], ['PROB', 'b'], ['MISC', 'c'], ['LIGH', 'd'], ['LOCK', 'e'], ['BOOK', 'f'], ['APPA', 'g'], ['INGR', 'h'], ['ALCH', 'i']) === 'i,h,g,f,e,d,c,b,a', 'potions, ingredients, apparatus, then the rest by record tag, the larger first');
+  t.ok(by(['MISC', 'apple'], ['MISC', 'Zebra']) === 'Zebra,apple', 'a capital before a small letter');
+  t.ok(ids('all', { by: 'name' })[0] === 'arrow', 'by name when asked');
   t.ok(J(ids('weapon', { by: 'weight', desc: true })) === '["claymore","sword","arrow"]', 'heaviest first');
   t.ok(J(ids('weapon', { by: 'value' })) === '["arrow","sword","claymore"]', 'cheapest first');
 
@@ -101,7 +110,7 @@ module.exports = async (t) => {
     t.ok(d.querySelector('[data-el="' + n + '"]'), 'element ' + n);
   }
   d.querySelector('[data-el="MenuInventory_weapon_filter"]').click();
-  t.ok([...d.querySelectorAll('[data-el="MenuInventory_Thing"]')].map(e => e.dataset.id).join() === 'arrow,claymore', 'the filter\'s click');
+  t.ok([...d.querySelectorAll('[data-el="MenuInventory_Thing"]')].map(e => e.dataset.id).join() === 'claymore,arrow', 'the filter\'s click');
   d.querySelector('[data-id="claymore"]').click();
   t.ok(A.equipped.has('claymore') && d.querySelector('[data-id="claymore"]').classList.contains('on'), 'a click equips');
   const tip = M.itemTip('ring_b', 1, A);

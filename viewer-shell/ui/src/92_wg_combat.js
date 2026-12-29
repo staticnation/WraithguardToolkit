@@ -1649,7 +1649,7 @@ const WgCombat={
     if(A && A!==D && !reflected) list=this.turnAway(S, A, D, list, k, back);
     const before=new Set([...(D.dots||[]), ...(D._mg||[])]);
     // A harmful effect from another actor is a hit for the fight's sides (the spell hit 0x516d90: 73_wg_scripts.js `struck`).
-    if(A && A!==D && S.struck && list.some(e=>((S.mgefInfo.get(e[0])||{}).flags|0)&0x10)) S.struck(D, A);
+    if(A && A!==D && S.struck && list.some(e=>((S.mgefInfo.get(e[0])||{}).flags|0)&0x10)) S.struck(D, A, true);
     for(const [e, attr, , , dur, lo, hi, skill] of list){
       // The caster's earlier copy of it ends first, all its effects, whether or not this one is resisted (0x516d90); a
       // NonRecastable effect instead does not land while that one runs.

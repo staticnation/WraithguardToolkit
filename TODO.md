@@ -253,6 +253,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     switch (Play's Options > Wraithguard "Shuffled music" is the non-game shuffle for now).
 - **Lock and Open on an object, left** (`viewer-shell/ui/src/93_wg_magic.js` `lockOpen`; `cs-ghidra/archive/r72_guesses_and_rows.md` 6): one that
   works should also play "Open Lock" and tell the player sMagicLockSuccess or sMagicOpenSuccess; Play only logs it.
+- **Guesses to confirm or correct in Ghidra (r75's changes)** (`cs-ghidra/archive/r75_play_plan_and_open_rows.md`):
+  - A spell's crime (`viewer-shell/ui/src/73_wg_scripts.js` `commitCrime`): the player is not counted as one who sees the
+    victim; whether the player stands in the list 0x570c60 walks is not read. A victim that did not notice the caster (flag
+    0x8000000) reacts as one that did.
+  - Landing (`71_wg_walk.js` `land`, `06_gl.js` `_walkStep`): the drop of a few units after an arrival or the end of a
+    levitation sounds too. NPCs make no landing sound because Play's do not jump or fall.
 - **Guesses to confirm or correct in Ghidra (Storm idle)** (`viewer-shell/ui/src/77_wg_ai.js` `idleState`, `stormNow`,
   `facesStorm`; `cs-ghidra/archive/r74_todo_guesses.md` 5, `cs-ghidra/animation_and_nif.md` 8.2). r74 settled that only the
   wind's speed counts (over fStromWindSpeed), rooms that behave as outdoors count, and nobody is turned; the code now does

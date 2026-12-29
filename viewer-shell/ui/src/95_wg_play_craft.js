@@ -303,7 +303,7 @@ const WgPlayCraft={
       this.common(ids).map((x, i)=>wgEl('div', null, i<know? this.effectWord(x) : W('sQuestionMark', '?'))));
     const name=wgEl('input', {'data-el':'MenuAlchemy_potion_name', value:st.name, style:'flex:1;font:inherit;background:#000;color:var(--wgt-normal,#caa560);border:1px solid #6d5f3d'});
     name.oninput=()=>{ st.name=name.value; };
-    const list=M.rows(A, 'all', {by:'name'}).filter(it=>it.r.t==='INGR').map(it=>{
+    const list=M.rows(A, 'all', {by:'game'}).filter(it=>it.r.t==='INGR').map(it=>{
       const c=M.tile('MenuAlchemy_thing', it, {'data-in':st.slots.includes(it.id)? '1' : '0'}, A);
       c.onclick=()=>{ M.hideTip(); if(this.addIngredient(it.id)) this.drawAlchemy(); };
       return c;
@@ -508,12 +508,12 @@ const WgPlayCraft={
    *  GUESS: worn things are left out; whether the game's list has them is not read. */
   enchantable(A){
     const M=this.M();
-    return M.rows(A, 'all', {by:'name'}).filter(it=>!it.r.ench && this.castTypes(it.r).length && !it.equipped);
+    return M.rows(A, 'all', {by:'game'}).filter(it=>!it.r.ench && this.castTypes(it.r).length && !it.equipped);
   },
   /** The filled soul gems carried: one row for each soul ({key, id, soul: creature id, value}). */
   gems(A){
     const M=this.M(), out=[];
-    for(const it of M.rows(A, 'all', {by:'name'})) if(it.d && it.d.s) out.push({key:it.key, id:it.id, soul:it.d.s, value:this.soulOf(it.d.s), it});
+    for(const it of M.rows(A, 'all', {by:'game'})) if(it.d && it.d.s) out.push({key:it.key, id:it.id, soul:it.d.s, value:this.soulOf(it.d.s), it});
     return out;
   },
   /** The item's capacity: its enchantment points x fEnchantmentMult (the one use of that setting, 0x5c5490; cs_editor.md). */

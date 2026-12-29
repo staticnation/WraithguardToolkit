@@ -218,11 +218,11 @@ const WgQuick={
       b(this.word('sQuickMenu4', 'Delete'), 'MenuQuickAssign_delete', ()=>{ this.set(i, null); M.undialog('MenuQuickAssign'); this.show(); }),
       b(this.word('sCancel', 'Cancel'), 'MenuQuickAssign_cancel', ()=>M.undialog('MenuQuickAssign')))], 'min-width:200px;max-width:min(92vw,320px)');
   },
-  /** The things a slot can take: what is carried by name, or the magic window's list. */
+  /** The things a slot can take: what is carried in the game's order (95_wg_play_menus.js `byGame`), or the magic window's list. */
   choices(A, kind){
     const M=WgMenus;
     if(kind==='magic') return this.magicList(A).map(m=>({v:{type:'magic', kind:m.kind, id:m.id}, name:this.label({type:'magic', kind:m.kind, id:m.id})}));
-    return M.rows(A, 'all', {by:'name', desc:false}).filter((x, i, all)=>all.findIndex(y=>y.id===x.id)===i).map(x=>({v:{type:'item', id:x.id}, name:x.name+(x.count>1? ' ('+x.count+')' : '')}));
+    return M.rows(A, 'all', {by:'game'}).filter((x, i, all)=>all.findIndex(y=>y.id===x.id)===i).map(x=>({v:{type:'item', id:x.id}, name:x.name+(x.count>1? ' ('+x.count+')' : '')}));
   },
   pick(i, kind){
     const M=WgMenus, A=this.player(); M.undialog('MenuQuickAssign');

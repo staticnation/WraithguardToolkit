@@ -155,7 +155,7 @@ const WgMenus={
   D:null,               // play_data's tables, once read
   open:false,           // Menu Mode's windows are up
   filter:'all',
-  sort:{by:'name', desc:false},
+  sort:{by:'game', desc:false},
   /** The menus a script has let the player open (chargen turns them on one by one). */
   allowed:{inventory:true, magic:true, stats:true, map:true},
   _el:null, _loading:null, _art:new Map(),
@@ -219,7 +219,21 @@ const WgMenus={
     if(filter==='magic') return this.kindOf(r)==='magic' || !!r.ench;
     return this.kindOf(r)===filter;
   },
-  /** The inventory's rows: what is carried, filtered, sorted by name, weight, value or type (ties by name). */
+  /** Where a record type stands in the game's order of tiles; what is not here comes after, the larger record tag first. */
+  TILE_RANK:{WEAP:0, ARMO:2, CLOT:3, ALCH:4, INGR:5, APPA:6},
+  /** The game's order of two item tiles (0x6319f0, its picker's 0x5d4420; cs-ghidra/archive/r75_play_plan_and_open_rows.md 1.1):
+   *  what is worn, then weapons, ammunition, armor, clothing, potions, ingredients, apparatus, then the other kinds by their
+   *  record tag as a number, the larger first (books and scrolls, lockpicks, lights, miscellaneous, probes, repair items),
+   *  then the name by its bytes, capitals before small letters. `a`, `b`: {r, name, id, equipped}. */
+  byGame(a, b){
+    const rank=r=>r.t==='WEAP' && (r.st===12 || r.st===13)? 1 : this.TILE_RANK[r.t]!=null? this.TILE_RANK[r.t] : 9;
+    const tag=r=>{ let n=0; const t=String(r.t||''); for(let i=3;i>=0;i--) n=n*256+(t.charCodeAt(i)||0); return n; };
+    const d=(b.equipped? 1 : 0)-(a.equipped? 1 : 0) || rank(a.r)-rank(b.r);
+    if(d) return d;
+    if(rank(a.r)===9 && a.r.t!==b.r.t) return tag(b.r)-tag(a.r);
+    return a.name<b.name? -1 : a.name>b.name? 1 : a.id<b.id? -1 : a.id>b.id? 1 : 0;
+  },
+  /** The inventory's rows: what is carried, filtered, in the game's order (`byGame`) or by name, weight, value or type (ties by name). */
   rows(A, filter, sort){
     const out=[];
     for(const [id, n] of (A && A.items)||[]){
@@ -230,7 +244,8 @@ const WgMenus={
       const k=String(id).toLowerCase(), rows=k===id? WgCopies.list(A.of||A, k, !!A.of) : [{key:k, n:count, d:null, worn:!!(A.equipped && A.equipped.has(k))}];
       for(const x of rows) out.push({id:k, key:x.key, d:x.d, r, count:x.n, name:r.n||String(id), weight:+r.w||0, value:+r.v||0, equipped:x.worn, slot:this.slotOf(r)});
     }
-    const s=sort||this.sort, by=s.by||'name';
+    const s=sort||this.sort, by=s.by||'game';
+    if(by==='game') return out.sort((a, b)=>this.byGame(a, b));
     const name=(a, b)=>a.name.localeCompare(b.name, 'en', {sensitivity:'base'}) || (a.id<b.id? -1 : a.id>b.id? 1 : 0);
     out.sort((a, b)=>{
       let d=by==='weight'? a.weight-b.weight : by==='value'? a.value-b.value : by==='type'? a.r.t.localeCompare(b.r.t)||((a.r.st|0)-(b.r.st|0)) : name(a, b);
@@ -664,8 +679,8 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       b.onclick=()=>{ this.filter=id; this.draw(); };
       filters.appendChild(b);
     }
-    const sort=wgEl('select', {'data-s':'by', style:'margin-left:auto', title:'Order of the items (the game lists them by name; the other orders are Wraithguard\'s)'},
-      [['name','Name'], ['type','Type'], ['weight','Weight'], ['value','Value']].map(([v, t])=>wgEl('option', Object.assign({value:v}, this.sort.by===v? {selected:true} : {}), t)));
+    const sort=wgEl('select', {'data-s':'by', style:'margin-left:auto', title:'Order of the items (Game: what is worn, then by kind and name, as the game lists them; the other orders are Wraithguard\'s)'},
+      [['game','Game'], ['name','Name'], ['type','Type'], ['weight','Weight'], ['value','Value']].map(([v, t])=>wgEl('option', Object.assign({value:v}, this.sort.by===v? {selected:true} : {}), t)));
     sort.onchange=()=>{ this.sort={by:sort.value, desc:sort.value==='weight' || sort.value==='value'}; this.draw(); };
     filters.appendChild(sort);
     const cells=this.rows(A).map(it=>{
@@ -1101,7 +1116,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     // Pickpocketing: what the victim wears is not offered (95_wg_play_items.js `worn`).
     const worn=c.pick && typeof WgPlayItems==='object'? WgPlayItems.worn(c.C) : null;
     const pane=(items, take, el)=>WgLook.tiles({'data-el':el, 'data-keep':'', style:'flex:1;min-height:102px'},
-      this.rows(take? {items, of:c.C} : A, 'all', {by:'name'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id) && (it.r.t!=='CLOT' || (it.count-=1)<1))).map(it=>{   // an id the load order's records lack is left out
+      this.rows(take? {items, of:c.C} : A, 'all', {by:'game'}).filter(it=>!it.r.unknown && !(take && worn && worn.has(it.id) && (it.r.t!=='CLOT' || (it.count-=1)<1))).map(it=>{   // an id the load order's records lack is left out
         const cell=this.tile('MenuContents_Thing', it, {'data-take':take? '1' : '0'}, A);
         this.draggable(cell, it, take? 'cont' : 'pack');
         // A stack asks how many; Shift takes it all and Ctrl one (0x5b4bd0, 0x5b4d70, 0x5cb530).

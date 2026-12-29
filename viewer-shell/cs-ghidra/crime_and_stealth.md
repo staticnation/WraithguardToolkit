@@ -212,7 +212,8 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 - `changeWerewolf` 0x56dbf5 raises a Werewolf crime when a transformation is seen (section 6.2). [settled; r48_crimes §1.3,
   §3]
 - A harmful spell (`spellHit`, 0x5174af, 0x5174c9) files an Attack under the weapon's conditions, but whether anyone saw it and who is within the
-  alarm radius are asked around the VICTIM, not the striker. A projectile (`onActorCollision` 0x573860) asks around the shooter, as a weapon does.
+  alarm radius are asked around the VICTIM, not the striker: the one who sees must not be of the victim's own group, and the radius
+  leaves out only the victim. A projectile (`onActorCollision` 0x573860) asks around the shooter, as a weapon does.
   Leaving the menus (0x595450) files one Theft when a theft was done inside one. [settled; r75_play_plan_and_open_rows §3]
 - App (as of r48): only 4.1 and 4.2 are driven; Theft, Pickpocket, Trespass, Werewolf and harmful spells' own crime are
   not modeled (a layer for them can call `commitCrime`), nor flag bit 17 of the victim. [settled; r48_crimes §7]

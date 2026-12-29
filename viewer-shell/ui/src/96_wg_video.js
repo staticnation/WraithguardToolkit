@@ -235,14 +235,16 @@ const WgVideo={
 
   /* ---- the sound ---------------------------------------------------------------------------- */
 
-  /** A context of the video's own, beside the game's sound (63_wg_sound.js), so pausing that does not pause this. Its loudness
-   *  follows the Preview's master volume (M: whether Bink follows the game's volume is unread, r50 1 "Unread"). */
+  /** A context of the video's own, beside the game's sound (63_wg_sound.js), so pausing that does not pause this. It plays
+   *  at the video's own loudness: the game has no volume for its videos (cs-ghidra/archive/r75_play_plan_and_open_rows.md 5.2). Options'
+   *  "Videos follow the Master volume" (95_wg_play_options.js `videoMaster`, off at first) puts them under the Preview's master volume. */
   _audio(){
     try{
       const A=window.AudioContext||window.webkitAudioContext; if(!A) return null;
       const ac=new A();
       const g=ac.createGain();
-      g.gain.value=(typeof WgSound==='object' && WgSound.place && WgSound.place.vol!=null)? WgSound.place.vol : 1;
+      const under=typeof WgPlayOptions==='object' && WgPlayOptions.videoMaster && WgPlayOptions.videoMaster();
+      g.gain.value=(under && typeof WgSound==='object' && WgSound.place && WgSound.place.vol!=null)? WgSound.place.vol : 1;
       g.connect(ac.destination); ac._wgOut=g;
       if(ac.state==='suspended' && ac.resume) ac.resume();
       return ac;

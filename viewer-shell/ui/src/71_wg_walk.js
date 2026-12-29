@@ -724,16 +724,20 @@ const WgWalk={
   },
   /** `dt` seconds of the body's movement keys (06_gl.js): in Play, Athletics (95_wg_play_fight.js `moved`). */
   exercise(dt, o){ if(typeof WgPlay==='object' && WgPlay.on && typeof WgPlayFight==='object') WgPlayFight.moved(dt, o); },
-  /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water; `fall`, how far below where it left the
+  /** Down after a fall or a jump: DefaultLand, or DefaultLandWater in water, at the full footsteps volume whatever the speed
+   *  (0x5259f0; cs-ghidra/archive/r75_play_plan_and_open_rows.md 6.3); `air`, whether it was in the air at all (a swimmer walking
+   *  ashore was not); `fall`, how far below where it left the
    *  ground it landed: the fall's cost (`fall`) said and kept for the panel. In Play a landing that far also exercises
    *  Acrobatics (its fall use), hurt or not (cs-ghidra/archive/r54_play_skills.md 1). */
-  land(speed, wet, fall){
-    if(speed>150) this.play(wet? 'DefaultLandWater' : 'DefaultLand', Math.min(1, speed/600));
+  land(wet, fall, air){
+    if(air) this.play(wet? 'DefaultLandWater' : 'DefaultLand', 1);
     const f=this.fall(fall, wet); if(!f) return;
     if(typeof WgPlay==='object' && WgPlay.on && typeof WgPlayFight==='object') WgPlayFight.used(20, 1);
     this.lastFall=f;
     if(f.health>0 || f.down){ if(typeof toast==='function') toast('Fell '+Math.round(f.fall)+' units: '+(Math.round(f.health*10)/10)+' health'+(f.down? ', knocked down' : ''), 'warn', 2500); this.hint(); }
   },
+  /** A fall that ends in deep water (0x5620d0): DefaultLandWater. */
+  splash(){ this.play('DefaultLandWater', 1); },
   async play(id, gain){
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     let d=this._sounds.get(id);
