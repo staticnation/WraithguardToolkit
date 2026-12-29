@@ -345,20 +345,17 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     whether 0x53e270's sweep tells the two apart the same way.
   - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
 - **Guesses to confirm or correct in Ghidra (Breath under water)** (`viewer-shell/ui/src/71_wg_walk.js` `breathe`,
-  `breathBar`, `holdMax`, `headUnder`; `viewer-shell/ui/src/06_gl.js` `_walkStep`; `viewer-shell/ui/src/95_wg_play.js`
-  `drawBreath`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md` 6.2): r70 (H) says the per-frame actor
-  update runs the breath down from fHoldBreathTime, shows the bar, does fSuffocationDamage a second at 0, and a knockdown,
-  a knockout or running out of fatigue empties it at once. Guesses (M):
-  - Surfacing fills the breath whole at once. Read how the update brings the ACDT breath (+16) back with the flag 0x1
-    clear (records_and_files.md 11), and whether Water Breathing fills it too or only stops the count.
-  - The damage: one hit of fSuffocationDamage for each whole second out of breath, the first a second after it ran
-    out. Read whether 0x524884 / 0x5299cb pass fSuffocationDamage x the frame's time each frame instead.
-  - fHoldBreathEndMult (0.5) is not used: read what it scales (an Endurance term on the time held, the bar's end?).
-  - Under water: the eye (116 over the feet) below the water's surface. Read the game's test (the head node, the
-    camera, or fSwimHeightScale of the height) and whether a sneak's lower eye counts.
-  - "Fatigue out" is taken as fatigue under 0 (Play's knockout test); confirm it is not at or under 0.
-  - The bar (`MenuSwimFillBar`, 65 x 12): put at the top's middle, as OpenMW has it, in `color_misc`. Read its layout
-    and color id in `ui_buildMultiMenu2` 0x5f3180.
+  `breathBar`, `holdMax`, `headHeight`; `viewer-shell/ui/src/06_gl.js` `_walkStep`; `viewer-shell/ui/src/95_wg_play.js`
+  `drawBreath`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/archive/r74_todo_guesses.md` 6, `cs-ghidra/player_and_progress.md`
+  6.2): r70 and r74 (H) settle the test (the feet + the box's 133 x the race's height, +0x366, 0x5299f0; a sneak changes
+  nothing), the damage (fSuffocationDamage x the frame's time every frame, 0x567cb0 at 0x568112), the whole refill on
+  surfacing or under Water Breathing, and fatigue *under* 0 emptying it. Guesses (M):
+  - The Drowning Damage sound and the log line once a second out of breath, the first as it runs out. Read how often
+    0x567cb0 / `applyHealthDamage` 0x557cf0 starts the sound when the damage comes each frame (each frame, not restarted
+    while it plays, as sound.md has for Health Damage?).
+  - fHoldBreathEndMult (0.5) is not used: r74 6.3 found no use of it (M). Confirm nothing reads it.
+  - The bar (`MenuSwimFillBar`, 65 x 12): put at the top's middle, as OpenMW has it, in `color_misc`. r74 6.5 gives its
+    window (ranked change 11, not made yet).
   - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
   - A door, a travel or a load starts with the head out of the water and the breath full (`06_gl.js` arrival branch,
     `95_wg_play_save.js` `wipe`) until the first step finds water. Read whether the game keeps the breath (ACDT +16)
@@ -382,21 +379,21 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Only a walking body's floor (an NPC's step, the player's walk and landing) uses the corners; a spot looked for
     something else (a summon's place, arrivals, the probe ahead in `stepUp`) is still one point. Read whether the game's
     drop point (`FindDropPoint`) uses the corners too.
-- **Guesses to confirm or correct in Ghidra (Line of sight)** (`viewer-shell/ui/src/73_wg_scripts.js` `los`, `headOf`;
-  `viewer-shell/ui/src/71_wg_walk.js` `lineIn`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.3,
-  `cs-ghidra/script_runtime.md` GetLineOfSight, `cs-ghidra/combat.md` line of sight): r71 (H) says the sight ray
-  (`HasLineOfSight` 0x53b200) runs from head to head against the collision shapes. Guesses (M):
+- **Guesses to confirm or correct in Ghidra (Line of sight)** (`viewer-shell/ui/src/73_wg_scripts.js` `los`, `headOf`,
+  `modelHeight`, `landIn`; `viewer-shell/ui/src/71_wg_walk.js` `lineIn`; `cs-ghidra/archive/r71_theft_and_stairs.md`,
+  `cs-ghidra/archive/r74_todo_guesses.md` 3.1-3.2, `cs-ghidra/crime_and_stealth.md` 5.3, `cs-ghidra/script_runtime.md`
+  GetLineOfSight, `cs-ghidra/combat.md` line of sight): r71 (H) says the sight ray (`HasLineOfSight` 0x53b200) runs from
+  head to head against the collision shapes; r74 (H) settled the heights (5 over +0x2c: 138 for people, a creature's box,
+  no scale), the land blocking out of doors before statics and activators, and no slack at the ends. Guesses (M):
   - Walls block from both sides: the ray meets a collision triangle whichever way it faces. Read 0x53b200's ray (and
     the cell geometry test under it) for a face test.
-  - The head height: Play's eye, 116 over the feet for the player and 116 times its scale for every other actor, a
-    creature's too (it was 100 for an NPC). The game passes each actor's float at +0x2c (r43_script 2.5; also read as
-    "5 units above each origin" by r46_todo 3 and r39_down 3): read what sets +0x2c per actor (the bound box's height,
-    the race's or creature's own) and whether 0x53b200 adds it whole.
+  - A creature's height: Play takes its drawn model's box (z1 - z0), and 128 for one not drawn yet. Read the other
+    writers of +0x2c (r74 searched only 0x52b9d0) and the box-with-no-height case (the bounding radius) against Play's box.
+  - The land test samples the land's heights 64 apart along the ray (`LAND_STEP`), so a ridge narrower than that can
+    be missed; the game tests the ray against the land itself. Read 0x53b200's land test for its step or triangle test.
   - Combat's ranged and target-spell modes (2, 5) aim from the shooter's 0.7 of its height to the target's 0.05
     (combat.md, r39_ranged 1): Play's combat still asks the head-to-head ray for every mode. Confirm and give `los`
     those heights for them.
-  - The land: the collision world holds no land (Play's land is its heights), so a hill does not block sight (nor did
-    the drawn meshes). Read whether 0x53b200's exterior test meets the land.
   - With the Collision shapes off, or before the world is built, the drawn meshes are asked as before (back faces
     culled, 40 past the observer, ignoring 80 short of the target): Play's own, not the game's.
 - **Guesses to confirm or correct in Ghidra (Play's map picture)** (`viewer-shell/ui/src/95_wg_play_map.js` `leftOut`,

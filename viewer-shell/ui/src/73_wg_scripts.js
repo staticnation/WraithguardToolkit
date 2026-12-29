@@ -1431,15 +1431,15 @@ const WgScripts={
     return A;
   },
   dist(a, b){ if(!a || !b) return Infinity; const p=this.posOf(a), q=this.posOf(b); return Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]); },
-  /** How high an actor's head stands over its feet (scene units), for the sight ray (`los`): Play's eye height, the
-   *  player's 116 (06_gl.js `WALK.eye`), an actor's 116 times its scale (77_wg_ai.js `HEAD.EYE`, as its head turn). The
-   *  game passes each actor's own height (its float at +0x2c, r43_script 2.5); the same height for every actor, a
-   *  creature's too, is a guess (TODO.md "Line of sight"). */
+  /** How high the sight ray starts and ends over an actor's feet (scene units, `los`): 5 above the actor's own height
+   *  (its float at +0x2c), not scaled by race or by the reference's scale: 133 + 5 = 138 for the player and every NPC, a
+   *  creature its own model's box height + 5 (`modelHeight`; cs-ghidra/archive/r74_todo_guesses.md 3.1, H, 0x53b200, 0x53b190). */
+  SIGHT_ABOVE:5,
   headOf(t){
-    if(t.player) return (typeof WALK==='object' && WALK.eye) || 116;
-    const m=t.key? this.moved.get(t.key) : null, r=this.refOf(t);
-    const s=(m && m.scale!=null? m.scale : (r && r.scale)) || 1;
-    return ((typeof WgAI==='object' && WgAI.HEAD && WgAI.HEAD.EYE) || 116)*s;
+    if(!t || t.player || t.key==='player') return this.BODY_HEIGHT+this.SIGHT_ABOVE;
+    const r=this.refOf(t), d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
+    if(d && d.tag==='NPC_') return this.BODY_HEIGHT+this.SIGHT_ABOVE;
+    return this.modelHeight(t)+this.SIGHT_ABOVE;
   },
   /** The distance sight ends at: the game's Render Distance setting, held to 2500..7168 (cs-ghidra/archive/r72_guesses_and_rows.md 1,
    *  H): in Play its Options' slider (95_wg_play_options.js `viewDist`). Until that is moved, an OpenMW install's viewing
@@ -1453,17 +1453,20 @@ const WgScripts={
   },
   /** Whether a can see b: a ray from head to head (`headOf`) through the collision shapes, both faces, as the game's
    *  (cs-ghidra/archive/r71_theft_and_stairs.md, H; walls blocking from either side, M): the actors' collision world, the one their
-   *  walking meets (71_wg_walk.js `aiWorld`, `lineIn`), where no actor's own body is. Every sight test asks it: theft and
-   *  the other crimes seen (`commitCrime`), GetLOS, GetDetected, the AI's picks and its flee, combat, sneaking, resting.
-   *  Past the view distance (`viewDistance`, 3D) nothing is seen (cs-ghidra/archive/r72_guesses_and_rows.md 1, H).
+   *  walking meets (71_wg_walk.js `aiWorld`, `lineIn`), where no actor's own body is, full length with no slack at either
+   *  end. Out of doors the land is asked first (`landIn`), before the statics and activators (cs-ghidra/archive/r74_todo_guesses.md
+   *  3.2, H). Every sight test asks it: theft and the other crimes seen (`commitCrime`), GetLOS, GetDetected, the AI's
+   *  picks and its flee, combat, sneaking, resting. Past the view distance (`viewDistance`, 3D) nothing is seen
+   *  (cs-ghidra/archive/r72_guesses_and_rows.md 1, H).
    *  With the Collision shapes off or that world not built yet: what the scene draws (back faces culled, so through a
-   *  wall from behind), past a's own body and short of b's. */
+   *  wall from behind), past a's own body and short of b's (Play's own slack, not the game's), the land still asked. */
   los(a, b){
     if(!a || !b) return false;
     const o=(App._scene && App._scene.origin)||[0,0];
     const p=this.posOf(a), q=this.posOf(b);
     if(Math.hypot(q[0]-p[0], q[1]-p[1], q[2]-p[2])>this.viewDistance()) return false;
     const eye=[p[0]-o[0], p[1]-o[1], p[2]+this.headOf(a)], to=[q[0]-o[0], q[1]-o[1], q[2]+this.headOf(b)];
+    if(this.landIn(eye, to)) return false;
     const Wk=typeof WgWalk==='object' && WgWalk.lineIn && WgWalk.aiWorld? WgWalk : null, W=Wk? Wk.aiWorld(eye) : null;
     if(W) return !Wk.lineIn(W, eye, to);
     const R=App.R; if(!R || !R.pickRay) return true;
@@ -1475,6 +1478,22 @@ const WgScripts={
     if(!hit || hit.t>=len-80) return true;
     const k=hit.obj && hit.obj.refKey;
     return !!k && (k===b.key || k===a.key);
+  },
+  /** How far apart `landIn` takes the land's height along the ray: half a land square (128). The game tests the ray against the
+   *  land itself; sampling its heights is Play's, M (TODO.md "Line of sight"). */
+  LAND_STEP:64,
+  /** Whether the land stands in the way between `a` and `b` (renderer units) out of doors: some point along the ray, its
+   *  ends too, lies under the land's height there (App.R `groundZ`). Indoors there is no land and nothing is asked
+   *  (cs-ghidra/archive/r74_todo_guesses.md 3.2, H). */
+  landIn(a, b){
+    const sc=App._scene, R=App.R;
+    if(!sc || (sc.centre && sc.centre.kind==='int') || !R || typeof R.groundZ!=='function') return false;
+    const d=[b[0]-a[0], b[1]-a[1], b[2]-a[2]], len=Math.hypot(d[0], d[1]), n=Math.max(1, Math.ceil(len/this.LAND_STEP));
+    for(let i=0; i<=n; i++){
+      const f=i/n, x=a[0]+d[0]*f, y=a[1]+d[1]*f, z=a[2]+d[2]*f, g=R.groundZ(x, y);
+      if(g!=null && isFinite(g) && z<g) return true;
+    }
+    return false;
   },
   /** An AI package for an actor: `AiWander range, duration, time, idles…`, `AiTravel x, y,
    *  z`, `AiFollow target, duration, x, y, z`, `AiEscort target, duration, x, y, z`,
@@ -3487,16 +3506,21 @@ const WgScripts={
    *  one on the edge is missed (cs-ghidra/archive/r69_open_rows.md, cs-ghidra/archive/r72_guesses_and_rows.md 2, H). Only actors with a body
    *  (`move`), and (unpatched) only NPCs and creatures that can act; the player counts even when knocked down (r69). */
   /** An actor's own height: 133 for the player and an NPC (cs-ghidra/archive/r71_theft_and_stairs.md 2), a creature's from the box of its
-   *  drawn model, else 128, times its scale. The game keeps each actor's own; the box standing in for it is M. */
+   *  drawn model (`modelHeight`), times its scale. The game keeps each actor's own; the box standing in for it is M. */
   BODY_HEIGHT:133,
   bodyHeight(t){
     if(!t || t.player || t.key==='player') return this.BODY_HEIGHT;
     const m=t.key? this.moved.get(t.key) : null, r=this.refOf(t), s=(m && m.scale!=null? m.scale : (r && r.scale)) || 1;
     const d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
     if(d && d.tag==='NPC_') return this.BODY_HEIGHT*s;
+    return this.modelHeight(t)*s;
+  },
+  /** A creature's own height, unscaled: its drawn model's box (z1 - z0), else `BOLT_BODY`'s 128 for one not drawn yet. The game
+   *  reads its model's box, a box with no height giving the bounding radius (r74 3.1); the undrawn fallback is M (TODO.md "Line of sight"). */
+  modelHeight(t){
     const L=typeof App==='object' && App._liveRefs && t.key? App._liveRefs.get(t.key) : null;
     const pk=L? null : ((App.R && App.R.pickables)||[]).find(o=>o.refKey===t.key), v=(L && L.vis) || (pk && pk.visAabb), h=v? v.z1-v.z0 : 0;
-    return (h>0 && isFinite(h)? h : (this.BOLT_BODY && this.BOLT_BODY.h) || 128)*s;
+    return h>0 && isFinite(h)? h : (this.BOLT_BODY && this.BOLT_BODY.h) || 128;
   },
   /** The middle of an actor's body: where a bolt or an arrow that hit it is taken to have hit. */
   midBody(t){ const p=this.posOf(t); return [p[0], p[1], p[2]+this.bodyHeight(t)/2]; },

@@ -9,13 +9,15 @@
   7168, kept between sessions. It ends the fog and how far anyone can see, as in the game; distant fog keeps its own
   distances. Until you move it, OpenMW's viewing distance stands, and Options > Wraithguard's "OpenMW's view distance"
   goes back to it. Tests: `play_options`, `sky_timing`, `sight_los_r71`.
-- **Play: breath under water** (`71_wg_walk.js` `breathe`, `breathBar`; `95_wg_play.js` `drawBreath`). With your head
-  under water the breath now runs down from fHoldBreathTime with a breath bar on the HUD, and once it is gone you take
-  fSuffocationDamage each second (Drowning Damage, Drown when it kills), as the game does (`cs-ghidra/archive/r70_open_rows.md`). A
+- **Play: breath under water** (`71_wg_walk.js` `breathe`, `breathBar`, `headHeight`; `95_wg_play.js` `drawBreath`). With your
+  head under water (your feet + 133 x your race's height, as the game tests it, sneaking or not) the breath now runs down
+  from fHoldBreathTime with a breath bar on the HUD, and once it is gone you lose fSuffocationDamage a second, taken
+  every frame by its time (Drowning Damage once a second, Drown when it kills), as the game does
+  (`cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/archive/r74_todo_guesses.md` 6). A
   knockdown, a knockout or fatigue under 0 empties it at once; Water Breathing (a spell, the Argonians' ability, a worn
   ring) stops it, and surfacing fills it. A door, a travel or a load starts with the head out of the water and the
   breath full, so you no longer drown standing still in a dry cell after leaving one under water. The bar's place and
-  color, and how fast the breath comes back, are guesses (TODO.md). Test: `play_breath`.
+  color, and how often the Drowning Damage sound plays, are guesses (TODO.md). Test: `play_breath`.
 - **Play: Export as Morrowind save** (`95_wg_play_save.js` `essSnapshot`, `exportEss`; toolscore `save_ess_write`;
   the program's `play_write_ess`). The load list has an "Export as Morrowind save…" button: the picked save is written as
   a Morrowind `.ess` with the player and the globals, so the game can load you where you stand. It holds the masters
@@ -88,6 +90,12 @@
   partly ticked when only some are on. MWSE's few calls stay off until you turn them on. Test: `play_lua`.
 
 ### Changed
+
+- **Play: sight runs at the game's heights and the land blocks it** (`73_wg_scripts.js` `headOf`, `modelHeight`, `los`,
+  `landIn`; `cs-ghidra/archive/r74_todo_guesses.md` 3.1-3.2). The sight ray runs from 5 over one actor's own height to
+  5 over the other's, as the game's: 138 for the player and every NPC, a creature its own model's box + 5, never scaled
+  (it was 116 times the scale). Out of doors the land is asked first, so a hill between two actors hides them from
+  each other; indoors it is not. Test: `sight_los_r71`.
 
 - **Play: five more rules read in Morrowind.exe** (`cs-ghidra/archive/r75_play_plan_and_open_rows.md`), as the unpatched game has them:
   - Items are listed in the game's order (`95_wg_play_menus.js` `byGame`): what is worn, then weapons, ammunition, armor,

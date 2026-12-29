@@ -208,12 +208,21 @@ const WgWalk={
   },
   lastFall:null,
 
-  /* ---- breath under water (cs-ghidra/archive/r70_open_rows.md, H) ------------------------------------------------------- */
+  /* ---- breath under water (cs-ghidra/archive/r70_open_rows.md, cs-ghidra/archive/r74_todo_guesses.md 6, H) ------------------ */
 
-  /** Whether the head is under water: the eye below the water's surface, set at each step of the walk (06_gl.js
-   *  `_walkStep`). A swimmer's head stays just over the surface, so swimming along the top is not under. */
+  /** Whether the head is under water: the feet + `headHeight` below the water's surface, set at each step of the walk (06_gl.js
+   *  `_walkStep`). A swimmer floats with its feet fSwimHeightScale x 128 under the surface, so swimming along the top is not under. */
   headUnder:false,
-  /** Play's player's breath: seconds left (null: full), the seconds out of breath since the last hit, and whose. */
+  /** The body box's height, the same for every race (the box is counter-scaled; r74 3.4). */
+  BODY_TALL:133,
+  /** How far over the feet the game tests for water over the head: +0x366, the body box's height x the race's height for
+   *  its sex (r74 3.4, 6.1, 0x5299f0), not the eye; a sneak does not change it. The race's height is Play's (95_wg_play.js
+   *  `raceHeight`, 1 while the records are not read). */
+  headHeight(){
+    const P=typeof WgPlay==='object' && WgPlay.raceHeight? WgPlay : null, h=P? +P.raceHeight() : 1;
+    return this.BODY_TALL*(h>0? h : 1);
+  },
+  /** Play's player's breath: seconds left (null: full), the seconds to the next Drowning Damage sound, and whose. */
   breath:null, _choke:0, _breathOf:null,
   /** The exe's own defaults (cs-ghidra/player_and_progress.md 6.2), when the load order's are not read. */
   BREATH_GM:{fHoldBreathTime:20, fSuffocationDamage:3},
@@ -221,21 +230,21 @@ const WgWalk={
     const P=typeof WgPlayFight==='object' && WgPlayFight.gmst? WgPlayFight : null, v=P? +P.gmst(k, this.BREATH_GM[k]) : NaN;
     return isFinite(v)? v : this.BREATH_GM[k];
   },
-  /** How long the player holds its breath: fHoldBreathTime. The exe has fHoldBreathEndMult (0.5) beside it; what it
-   *  scales is not read, so it is not used (TODO.md "Breath under water"). */
+  /** How long the player holds its breath: fHoldBreathTime. The exe has fHoldBreathEndMult (0.5) beside it; r74 6.3 found
+   *  no use of it (M), so it is not used (TODO.md "Breath under water"). */
   holdMax(){ return Math.max(0, this.breathGm('fHoldBreathTime')); },
   /** Water Breathing on `A`: its effect slot 13 (+0x324; while above 0 the timer does not run, player_and_progress 6.2):
    *  a spell's, an ability's (the Argonians' is a Water Breathing ability), a worn constant enchantment's, a script's
    *  ModWaterBreathing (92_wg_combat.js `resist`). */
   waterBreathing(A){ const C=typeof WgCombat==='object'? WgCombat : null; return !!(A && C && C.resist && C.resist(A, 13)>0); },
   /** `dt` seconds of the player's breath, in Play's frame (95_wg_play_fight.js `frame`, so a menu stops it as it stops the
-   *  rest of the world), as the game's per-frame actor update does it (r70, H): with the head under water and no Water
-   *  Breathing, the breath runs down from fHoldBreathTime; knocked down, knocked out or with fatigue under 0 it is gone at
-   *  once; at 0 each second out of breath does fSuffocationDamage to health (not scaled by the difficulty, combat 7.6),
-   *  with the Drowning Damage sound, and Drown when that kills (sound.md, `applyHealthDamage` 0x557cf0). Out of the water
-   *  (or under Water Breathing) the breath is full again. Guesses (TODO.md "Breath under water"): the breath comes back
-   *  whole at once on surfacing; the damage is one hit a whole second out of breath, the first a second after it ran
-   *  out; Water Breathing fills it as surfacing does; the player only (NPCs do not swim in Play). */
+   *  rest of the world), as the game's per-frame actor update does it (r70, r74 6, H): with the head under water and no
+   *  Water Breathing, the breath runs down from fHoldBreathTime; knocked down, knocked out or with fatigue under 0 it is
+   *  gone at once; at 0 every frame takes fSuffocationDamage x the frame's time from health (0x567cb0 at 0x568112; not
+   *  scaled by the difficulty, combat 7.6), and Drown plays when that kills (sound.md, `applyHealthDamage` 0x557cf0).
+   *  Out of the water, or under Water Breathing, the breath is full again at once (r74 6.3). Guess (TODO.md "Breath under
+   *  water"): the Drowning Damage sound and the log line once a second out of breath, the first as it
+   *  runs out. The player only (NPCs do not swim in Play). */
   breathe(S, A, dt){
     if(!A) return;
     if(this._breathOf!==A){ this._breathOf=A; this.breath=null; this._choke=0; }
@@ -246,16 +255,20 @@ const WgWalk={
     if(A.out || +A.down>0 || (+A.fp||0)<0) this.breath=0;
     else this.breath=Math.max(0, this.breath-dt);
     if(this.breath>0){ this._choke=0; return; }
-    this._choke+=dt;
+    const n=this.breathGm('fSuffocationDamage');
+    if(!(n>0) || !S || !S.hurt) return;
     const C=typeof WgCombat==='object' && WgCombat.noise? WgCombat : null;
-    while(this._choke>=1 && !A.dead){
-      this._choke-=1;
-      const n=this.breathGm('fSuffocationDamage'); if(!(n>0) || !S || !S.hurt) continue;
+    // The console's ToggleGodMode: the player loses nothing (73_wg_scripts.js `hurt`).
+    if(!(S.god && A.key==='player')) A.hp=(+A.hp||0)-n*dt;
+    this._choke-=dt;
+    if(this._choke<=0){
+      this._choke+=1;
       if(C) C.noise(S, A, 'Drowning Damage');
-      if(S.say) S.say(A.id||'player', 'do', 'the player drowns: '+Math.round(n*10)/10);
-      S.hurt(A, Math.round(n*10)/10, null, null);
-      if(A.dead && C) C.noise(S, A, 'Drown');
+      if(S.say) S.say(A.id||'player', 'do', 'the player drowns: '+Math.round(n*10)/10+' a second');
+      if(S.drawState) S.drawState();
     }
+    // Dead under 1, as the actor tick has it: `hurt` with nothing more lays it down (73_wg_scripts.js).
+    if(+A.hp<1){ S.hurt(A, 0, null, null); if(A.dead && C) C.noise(S, A, 'Drown'); }
   },
   /** The breath bar (`MenuSwimFillBar`, cs-ghidra/ui_menus_and_video.md 5): {cur, max, frac} while the head is under
    *  water and the breath runs, else null (none shows). */

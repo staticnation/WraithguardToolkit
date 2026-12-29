@@ -8583,8 +8583,9 @@ class Renderer{
     if(B && B.exercise) B.exercise(dt, {mode, moving:!!(k.W||k.A||k.S||k.D||(p && (p[0]||p[1]))), run:!walking && !f.boost && (mode==='swim' || !sneak)});
     if(moved>0 && B && B.step) B.step(moved, {mode, ground:w.ground, running:!walking && !sneak && !f.boost, sneak,
       wading:mode==='walk' && water!=null && isFinite(water) && feet<water});
-    // The head under water (the eye below the surface): Play's breath runs down (71_wg_walk.js `breathe`, cs-ghidra/archive/r70_open_rows.md).
-    if(B) B.headUnder=water!=null && isFinite(water) && feet+WALK.eye<water;
+    // The head under water: the feet + the race-scaled body height (+0x366) below the surface, a sneak's lower eye no matter
+    // (0x5299f0, cs-ghidra/archive/r74_todo_guesses.md 6.1): Play's breath runs down (71_wg_walk.js `breathe`, `headHeight`).
+    if(B) B.headUnder=water!=null && isFinite(water) && feet+(B.headHeight? B.headHeight() : WALK.eye)<water;
     const ez=feet+WALK.eye-e[2];
     if(!dx && !dy && Math.abs(ez)<1e-4) return false;
     this._moveEye([dx, dy, ez]);

@@ -318,8 +318,9 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6] The height is the box's x the race's; the
   damage is taken each frame by its time; the bar is a window of its own (ui_menus_and_video.md 5). fHoldBreathEndMult: no use found (M).
   [settled; r74_todo_guesses §6]
-- App (as of r70): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the eye (116), not the
-  actor's height, and takes the damage in one hit a second. Guesses: TODO.md "Breath under water".
+- App (as of r74): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the feet + 133 x the
+  race's height (`headHeight`; 06_gl.js `_walkStep`), sneaking or not, and takes fSuffocationDamage x the frame's time each frame.
+  Guesses: TODO.md "Breath under water" (the sound's cadence, fHoldBreathEndMult, the bar).
 
 ### 6.3 Fatigue spent by moving (read in 0x567cb0, 0x524070, 0x527800, 0x527870, 0x565b80)
 - Run (bit 9), each tick: dt x (fFatigueRunBase + fFatigueRunMult x burden/capacity), clamped at 0; the player

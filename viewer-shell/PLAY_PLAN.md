@@ -117,9 +117,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   Actors out of doors (or in a room that behaves so) in wind over fStromWindSpeed, facing against it, play the storm idle;
   nobody is turned, and a creature with the group plays it too (r74 5, `77_wg_ai.js` `stormNow`, `facesStorm`; which wind
   value is compared and the facing's vectors are guesses, TODO.md "Storm idle").
-  Breath under water as the game's (r70, `71_wg_walk.js` `breathe`): fHoldBreathTime with the breath bar, fSuffocationDamage
-  a second at 0, a knockdown, knockout or fatigue under 0 empties it, Water Breathing stops it; the player only (the
-  refill, the damage's timing and the bar's place are guesses, TODO.md "Breath under water").
+  Breath under water as the game's (r70, r74 6, `71_wg_walk.js` `breathe`): the head is the feet + 133 x the race's height
+  (sneaking changes nothing), fHoldBreathTime with the breath bar, at 0 fSuffocationDamage x the frame's time every frame,
+  a knockdown, knockout or fatigue under 0 empties it, surfacing or Water Breathing fills it; the player only (the sound's
+  cadence and the bar's place are guesses, TODO.md "Breath under water").
   NPC torches as the game's (r69, r30 5): none in a room where sleeping is illegal, out of doors each NPC's own
   lasting roll after 20:00 (10% rising in steps, everyone after 20.24; r72), the beast races too (`18_cellpreview.js`
   `npcTorchOut`, npc.rs `held_torch`).
@@ -292,8 +293,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   out and the square not turning are guesses: TODO.md "The floor from the body's corners"). Tests:
   `walls_slopes_steps_r71`, `walk_body`.
   Sight (`los`) runs from head to head through the collision shapes, both faces, no actor's own body in it, so a
-  wall blocks from either side and a low table does not; every sight test uses it (r71; heads at Play's eye 116 times
-  scale, both faces and the ranged heights are guesses: TODO.md "Line of sight"). Test: `sight_los_r71`.
+  wall blocks from either side and a low table does not; every sight test uses it (r71). The ray runs 5 over each
+  actor's own height, 138 for people, a creature's box + 5, no scale, and out of doors a hill blocks it, indoors the land
+  is not asked (r74 §3; both faces, the land's sampling and the ranged heights are guesses: TODO.md "Line of sight").
+  Test: `sight_los_r71`.
 - **Open:** Seyda Neen sends 283 MB of textures; a merchant's stock is rolled apart from what lies on its body; spawns
   and the cells' rules not yet run on a real install.
 

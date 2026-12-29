@@ -4,7 +4,9 @@
    - A wall between observer and target blocks, from either side, the player looking and being looked at too.
    - A low table between them, under head height, does not.
    - An open line sees, a long one too (past one leg of `rayIn`), and a wall at its far end still blocks it.
-   - With no collision world yet, the drawn meshes are asked as before. */
+   - With no collision world yet, the drawn meshes are asked as before.
+   r74 (cs-ghidra/archive/r74_todo_guesses.md 3.1-3.2, H): the ray runs 5 above each actor's own height, 138 for people
+   whatever their scale, a creature's own box + 5; out of doors a hill between them blocks, indoors the land is not asked. */
 'use strict';
 const { addTables, sceneTables } = require('./harness');
 const vm = require('vm');
@@ -35,9 +37,9 @@ const table = (x0, x1, z) => [[[x0, -100, z], [x1, -100, z], [x1, 100, z], [x0, 
 
 module.exports = async (t) => {
   const ref = (id, key, pos) => ({ id, key, pos, rot: [0, 0, 0], scale: 1 });
-  const cells = [{ kind: 'ext', gx: 0, gy: 0, name: '', refs: [ref('watcher', 'n1', [0, 0, 0]), ref('thief', 'n2', [1000, 0, 0])] }];
+  const cells = [{ kind: 'ext', gx: 0, gy: 0, name: '', refs: [ref('watcher', 'n1', [0, 0, 0]), ref('thief', 'n2', [1000, 0, 0]), ref('rat', 'c1', [0, 300, 0]), ref('rat', 'c2', [0, 600, 0])] }];
   const picks = [];
-  let drawn = null;
+  let drawn = null, land = () => 0;
   const ctx = {
     console, Math, JSON, Map, Set, Promise, Object, Array, String, Number, Error, Infinity, isFinite, Float32Array, Uint32Array,
     performance: { now: () => 0 }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, setTimeout: (f) => f(), clearTimeout() {},
@@ -45,9 +47,9 @@ module.exports = async (t) => {
     document: { activeElement: null, getElementById: () => null },
     $: () => null, escHtml: s => String(s), toast() {},
     schedulePreview() {}, previewMoveRef() { return true; },
-    App: { _scene: { origin: [0, 0], cells }, _liveRefs: new Map([['n1', {}], ['n2', {}]]),
+    App: { _scene: { origin: [0, 0], cells }, _liveRefs: new Map([['n1', {}], ['n2', {}], ['c1', { vis: { x0: -20, y0: -20, z0: 0, x1: 20, y1: 20, z1: 40 } }]]),
       // The player's feet at (0, 0, 0): the camera's pivot a step of 1 behind, at the eye.
-      R: { groundZ: () => 0, pickables: picks, cam: { tx: -1, ty: 0, tz: 116, dist: 1, az: 0, el: 0 }, walk: false,
+      R: { groundZ: (x, y) => land(x, y), pickables: picks, cam: { tx: -1, ty: 0, tz: 116, dist: 1, az: 0, el: 0 }, walk: false,
         pickRay: (e, d, max) => drawn ? drawn(e, d, max) : null } },
     WgSound: { place: { on: false } },
     WALK: { eye: 116, walk: 150, run: 300, step: 32, radius: 29 },
@@ -55,7 +57,8 @@ module.exports = async (t) => {
       async bytes(c, a) { if (c === 'scene_scripts') return sceneTables(await this.call(c, a)); throw new Error('no ' + c); },
       async call(c) {
         if (c === 'scene_scripts') return { objects: {}, scripts: {}, start: [], globals: [],
-          actors: { watcher: { tag: 'NPC_', items: [], stats: [100, 50, 80] }, thief: { tag: 'NPC_', items: [], stats: [100, 50, 80] } } };
+          actors: { watcher: { tag: 'NPC_', items: [], stats: [100, 50, 80] }, thief: { tag: 'NPC_', items: [], stats: [100, 50, 80] },
+            rat: { tag: 'CREA', items: [], stats: [10, 10, 10] } } };
         if (c === 'anim_groups') return '{}';
         return {};
       },
@@ -72,7 +75,11 @@ module.exports = async (t) => {
   const use = quads => Object.assign(Wk._ai, { _world: world(quads, Wk.CELL), _picksRef: picks, _builtAt: [0, 0], _building: false });
   const at = (who, pos) => S.place(who, { pos, rot: [0, 0, 0] });
 
-  t.ok(S.headOf(P) === 116 && S.headOf(W1) === 116, 'heads at Play\'s eye height, 116: ' + S.headOf(P) + ', ' + S.headOf(W1));
+  t.ok(S.headOf(P) === 138 && S.headOf(W1) === 138, 'heads 5 over the people\'s 133, at 138: ' + S.headOf(P) + ', ' + S.headOf(W1));
+  // A creature: its own model's box (40 tall) + 5; one not drawn yet falls back to 128 + 5 (M).
+  const C1 = { key: 'c1', id: 'rat' }, C2 = { key: 'c2', id: 'rat' };
+  t.ok(S.headOf(C1) === 45, 'a creature\'s head from its own box, 40 + 5: ' + S.headOf(C1));
+  t.ok(S.headOf(C2) === 133, 'an undrawn creature: 128 + 5: ' + S.headOf(C2));
 
   // An open line sees.
   use([]);
@@ -112,13 +119,31 @@ module.exports = async (t) => {
   use([wall(2800)]);
   t.ok(!S.los(W1, W2) && !S.los(W2, W1), 'a wall near the far end of a long line blocks, both ways');
 
-  // A bigger actor's head stands higher: scale 2, at 232, sees over a cupboard of 200 that hides one of scale 1.
+  // Scale does not lift the head (r74 3.1): two actors of scale 2 stay at 138, the cupboard of 200 still hides them; a scaled creature too.
   at(W2, [1000, 0, 0]);
   use(table(400, 600, 200));
   S.place(W1, { pos: [0, 0, 0], rot: [0, 0, 0], scale: 2 }); S.place(W2, { pos: [1000, 0, 0], rot: [0, 0, 0], scale: 2 });
-  t.ok(S.headOf(W1) === 232, 'scale 2: the head at 232: ' + S.headOf(W1));
-  t.ok(S.los(W1, W2), 'two big actors see over the cupboard');
+  S.place(C1, { pos: [0, 300, 0], rot: [0, 0, 0], scale: 2 });
+  t.ok(S.headOf(W1) === 138 && S.headOf(C1) === 45, 'scale 2: the heads stay at 138 and 45: ' + S.headOf(W1) + ', ' + S.headOf(C1));
+  t.ok(!S.los(W1, W2), 'two scaled actors do not see over the cupboard');
   S.place(W1, { pos: [0, 0, 0], rot: [0, 0, 0], scale: 1 }); S.place(W2, { pos: [1000, 0, 0], rot: [0, 0, 0], scale: 1 });
+  S.place(C1, { pos: [0, 300, 0], rot: [0, 0, 0], scale: 1 });
+
+  // The land blocks out of doors (r74 3.2): a hill (300 high, x 450..550) between them, nothing in the collision world.
+  use([]);
+  land = (x) => x > 450 && x < 550 ? 300 : 0;
+  t.ok(!S.los(W1, W2) && !S.los(W2, W1) && !S.los(P, W2), 'out of doors a hill between them blocks, both ways');
+  land = (x) => x > 450 && x < 550 ? 100 : 0;
+  t.ok(S.los(W1, W2), 'a rise under the ray (100, under 138) does not');
+  land = (x) => x > 450 && x < 550 ? 300 : 0;
+  Object.assign(Wk._ai, { _world: null });
+  t.ok(!S.los(W1, W2), 'with no collision world the hill still blocks');
+  use([]);
+  ctx.App._scene.centre = { kind: 'int' };
+  t.ok(S.los(W1, W2), 'indoors the land is not asked');
+  delete ctx.App._scene.centre;
+  land = () => 0;
+  t.ok(S.los(W1, W2), 'flat land: it sees');
 
   // No collision world (not built yet, or the Collision shapes off): the drawn meshes are asked.
   Object.assign(Wk._ai, { _world: null });
