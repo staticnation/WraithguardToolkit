@@ -241,7 +241,7 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
   to add a class first."), title "Create NPC Error" [settled; r18 §3].
 - A new NPC (init 0x423060, constructor 0x52c3c0) starts with: Corpses Persist, Blocked, Essential, Respawn and Female off;
   Auto Calc All on (`FLAG` 0x18); blood type 0; level 1; disposition 50; reputation, rank and gold 0; the first race and
-  class of their combos; no faction; a random playable head and hair of that race and sex (0x4029b9: srand(time) once a session, then rand; r69_open_rows §9); Hello, Fight and Flee 30, Alarm
+  class of their combos; no faction; a random head and hair of that race and sex, never a vampire's (no playable test was seen: r74_todo_guesses §9, over r68) (0x4029b9: srand(time) once a session, then rand; r69_open_rows §9); Hello, Fight and Flee 30, Alarm
   0; no services; one Wander package (0x4aec60: distance 512, duration 5, hour 0, idles 60, 20, 10, then five 0). Its stats
   and spells are auto-calculated, so `NPDT` is saved in its 12-byte form [settled; r68_cs_editor §2]. The combos are sorted
   by the template, so "first" is by name [open (M); r68_cs_editor §2].
@@ -257,7 +257,7 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
 - The check box is captioned "References Persist" (control 0x693) on object dialogs and "Corpses Persist" on NPC and
   Creature [settled; r24 §1].
 
-Sources: [q2_q7_limits](archive/q2_q7_limits.md), [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r24](archive/r24.md), [r25](archive/r25.md), [r52_cs](archive/r52_cs.md), [r68_cs_editor](archive/r68_cs_editor.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [q2_q7_limits](archive/q2_q7_limits.md), [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r24](archive/r24.md), [r25](archive/r25.md), [r52_cs](archive/r52_cs.md), [r68_cs_editor](archive/r68_cs_editor.md),
 [r69_open_rows](archive/r69_open_rows.md)
 
 ## 3. Record dialog layouts
@@ -808,7 +808,7 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
     lists go in. There is no carriable test on lights.
   - A spell dropped on an NPC or a creature goes to its spells instead, from either tab, once each; an NPC with Auto Calc
     All on ignores it. A container refuses it.
-  - An item already there gets one more, not a second row (a restocking count goes one further down).
+  - An item already there gets one more, not a second row (a restocking count goes one further down: -3 to -4; r74_todo_guesses §9).
   - `Gold_005` to `Gold_100` become `Gold_001` times the value (0x4b8d40).
 - The Race dialog (0x429670, list 0x5cd) takes spells only [settled; r68_cs_editor §4].
 
@@ -831,7 +831,7 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
 - App (as of r42): the Editor's Object Window adds "Defined in", "Modified", a text filter and a stable sort; it had no
   drag and drop and no file drop.
 
-Sources: [r42_cs](archive/r42_cs.md), [r41_cs](archive/r41_cs.md), [r52_cs](archive/r52_cs.md), [r49_cs_compare](archive/r49_cs_compare.md), [r26](archive/r26.md), [r2_load_prefs](archive/r2_load_prefs.md), [q2_q7_limits](archive/q2_q7_limits.md), [r68_cs_editor](archive/r68_cs_editor.md)
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r42_cs](archive/r42_cs.md), [r41_cs](archive/r41_cs.md), [r52_cs](archive/r52_cs.md), [r49_cs_compare](archive/r49_cs_compare.md), [r26](archive/r26.md), [r2_load_prefs](archive/r2_load_prefs.md), [q2_q7_limits](archive/q2_q7_limits.md), [r68_cs_editor](archive/r68_cs_editor.md)
 
 ## 10. Use Info and the report lists
 

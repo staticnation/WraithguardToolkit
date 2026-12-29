@@ -177,9 +177,11 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_down](archive/r39
 - App (as of r53_review): `06_gl.js` `_walkStep` keeps momentum and adds the scaled move. [r53_review]
 
 ### 3.4 Ash storms
-- Ash-storm wind (fStromWindSpeed 0.7, fStromWalkMult 0.2) bends the walk vector in a weather path inside 0x53e270. [open (M); r45_magic §5.1]
+- Ash-storm wind (fStromWindSpeed 0.7, fStromWalkMult 0.2) changes the walking speed (0x53e270): when moving outdoors in
+  wind over the first and not submerged, speed x (1 + fStromWalkMult x the dot of the way and the wind's). One standing at the surface of water drifts
+  with the wind. [corrected; r74_todo_guesses §4 over r45_magic §5.1 (bends the vector, M)]
 
-Sources: [r16](archive/r16.md), [r39_backlog](archive/r39_backlog.md), [r45_magic](archive/r45_magic.md), [r53_review](archive/r53_review.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r16](archive/r16.md), [r39_backlog](archive/r39_backlog.md), [r45_magic](archive/r45_magic.md), [r53_review](archive/r53_review.md),
 [r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. The jump (`StartActorJump` / `jumpActor` 0x541ca0)
@@ -313,7 +315,9 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   effect handler; Water Breathing (+0x324 > 0) turns the timer off. [settled; r45_magic §5.4] `canBreathe` 0x5299f0: no when feet z +
   the actor's height is under the surface of a cell with water, or knocked out with the feet under it; swimming creatures always can.
   The time is refilled on coming up, runs down by the frame's time (0x5298e0), is emptied by a knockdown, a knockout or no fatigue, and
-  below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6]
+  below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6] The height is the box's x the race's; the
+  damage is taken each frame by its time; the bar is a window of its own (ui_menus_and_video.md 5). fHoldBreathEndMult: no use found (M).
+  [settled; r74_todo_guesses §6]
 - App (as of r70): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the eye (116), not the
   actor's height, and takes the damage in one hit a second. Guesses: TODO.md "Breath under water".
 
@@ -326,7 +330,7 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
 - Sneak (bit 10): charged only in 0x524070 (0x52431f), the non-player tick; sneaking costs the player nothing. [settled; r39_down Addendum, r45_magic §4]
 - Jump: 4.4.
 
-Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r50_ui](archive/r50_ui.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r50_ui](archive/r50_ui.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md),
 [r70_open_rows](archive/r70_open_rows.md)
 
 ## 7. Cameras

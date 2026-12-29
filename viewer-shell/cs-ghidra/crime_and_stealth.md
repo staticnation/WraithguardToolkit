@@ -241,7 +241,8 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_settle](archive/r
 - Theft (0x52c1e8) asks it with creatures ignored: no creature notices a theft. [settled; r71_theft_and_stairs §1]
 - The sight test 0x53b200: one ray from above one head to above the other (position + body height + 5), no slack at the ends. Statics,
   activators, doors, containers and fixed lights block it, by their collision shape where they have one; actors and carried items do not.
-  Back faces count too (M). [settled; r71_theft_and_stairs §2]
+  Back faces count too (M). [settled; r71_theft_and_stairs §2] Land blocks out of doors. The height is 133 for people and the model box's for
+  creatures, not scaled by race or reference. [settled; r74_todo_guesses §3]
 - App (as of r71): `73_wg_scripts.js` `commitCrime` asks only actors in the player's own cell (`crimeHere`, `cellHere`; outdoors, the
   loaded exteriors), and NPCs alone for a Theft or Trespass; the same cell test is in every search for nearby actors. `los` casts from head
   to head (`headOf`: 116 x scale for everyone, not the body's height + 5) through the collision shapes, both faces (`71_wg_walk.js`
@@ -253,7 +254,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_settle](archive/r
   observer must share an interior, and the target's allies are skipped. [corrected; r69_open_rows §7, r46_todo §3 over
   r58_open §11 ("no distance limit")]
 
-Sources: [r16](archive/r16.md), [r39_down](archive/r39_down.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r16](archive/r16.md), [r39_down](archive/r39_down.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md),
 [r69_open_rows](archive/r69_open_rows.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md)
 
 ## 6. The report and the witnesses' reaction

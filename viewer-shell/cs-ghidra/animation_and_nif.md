@@ -582,7 +582,9 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   r28, r29 and r44 read the patched routine and said all three slots. [corrected; r37 §1, r40_mcp_a (fix 132), r47_mwse_ida §8 over r29 §1, r44_anim §1d]
 - The script's flag is the request mode itself, unpatched too: 0 queued, 1 now, 2 now with playback mode 2. Kind 1 is groups 0-18, 35,
   41, 43-127, 129, 130 and 146-149 (table 0x78b0a8); kind 0 (19-34, 36-40, 42) takes modes 0 and 1 only, with loop count -1. A kind 1
-  group asked again before its Loop Stop is not restarted. [settled; r70_open_rows §2, r44_anim §1d]
+  group asked again before its Loop Stop is not restarted; only the waiting request is dropped. [settled; r70_open_rows §2, r44_anim §1d]
+- Flag 1 starts a kind 1 group at Start, flag 2 at Loop Start. Kinds 2 to 7 have no loop count: 2 to 4 start at once whatever the flag, 5 takes
+  flag 1 only, 6 and 7 ignore flags 0 to 2. [settled; r74_todo_guesses §2]
 - App (as of r70): `73_wg_scripts.js` `playgroup` / `loopgroup`, `groupLoops` (the kind 1 groups), `loopCut`: PlayGroup loops a looping
   group, LoopGroup keeps its count with flag 2, flag 2 on a once-only group acts as flag 0. Guesses: TODO.md "PlayGroup and LoopGroup".
 
@@ -610,7 +612,7 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   that accumulated delta. Root motion is read from slot 0 only (follows the +0x38 group). A NaN guard logs
   "Animation::UpdateDelta QNAN" and "Animation::Update ... movementroot qnan". [settled; r44_anim §1a, r28 §"What a slot is"]
 
-Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27](archive/r27.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_wear](archive/r39_wear.md), [r39_down](archive/r39_down.md), [r40_mcp_a](archive/r40_mcp_a.md), [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r58_open](archive/r58_open.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27](archive/r27.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_wear](archive/r39_wear.md), [r39_down](archive/r39_down.md), [r40_mcp_a](archive/r40_mcp_a.md), [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r58_open](archive/r58_open.md),
 [r70_open_rows](archive/r70_open_rows.md)
 
 ## 8. Which group plays where
@@ -642,7 +644,8 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
 - IdleStorm (17) is put on Upper by 0x53fba0, outdoors or in a behave-like-exterior cell, when the wind is over
   fStromWindSpeed and the actor faces against it (dot under -0.5), nothing is drawn or readied, Upper holds the plain
   stance idle, and the actor is neither submerged nor a werewolf. [corrected; r69_open_rows §8 over r44_anim §1b (nothing)] That the dot
-  means "against the wind": [open (M); r69_open_rows §8]
+  means "against the wind": [open (M); r69_open_rows §8] Only the wind's speed is tested, not the kind of weather; it loops until replaced;
+  the game turns nobody (0x5404f6-0x540762, 0x5407c0). [settled; r74_todo_guesses §5]
 - App (as of r69): `77_wg_ai.js` `chooseIdle`, `stormNow`, `faceWind` play it out of doors in an ash storm, a blight storm or a blizzard
   and turn the actor into the wind; the wind speed is not tested, and the game was not seen to turn anyone (TODO.md "Storm idle").
 
@@ -708,7 +711,7 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
   14, 0x568910), which also hides a held shield or torch; the weapon is not drawn while casting, so "spell with a weapon"
   is a stance change, not a slot split. [settled; r29 §4]
 
-Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_wear](archive/r39_wear.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_misc](archive/r52_misc.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_wear](archive/r39_wear.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_misc](archive/r52_misc.md),
 [r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. Playback rate

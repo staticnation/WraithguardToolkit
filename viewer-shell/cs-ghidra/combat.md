@@ -659,11 +659,15 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   Ties: the later weapon wins (>=). [settled; r39_ranged §1, r38 §3]
 - W also adds fAIMeleeArmorMult (1220) x the actor's armor rating (vtable +0xe4 = 0x54d3b0, unarmored base included),
   so armor makes the weapon choice stronger. [corrected; r39_spells §0 over an r38 pass (fAIMeleeArmorMult unused)]
-- A stack at condition 0 is never picked. [settled; r70_open_rows §8]
-- A ranged weapon scores 0 when the shooter is swimming (movement bit 0x800) or under water with the surface above 0.7
-  of its height. [corrected; r70_open_rows §8, r39_ranged §1 over r39_spells §1.4 (the target)]
+- A copy at condition 0 is never used (only copies with data of their own are tested). When every copy of the best-scoring weapon is at 0, no
+  weapon is chosen, not the next best. [corrected; r74_todo_guesses §7 over r70_open_rows §8 (such a stack is only skipped)]
+- A ranged weapon scores 0 when the shooter is swimming (movement bit 0x800) or its feet are under water and the water's level
+  is over 0.7 x (feet z + height), the world height and not the body's. [corrected; r74_todo_guesses §7 over r70_open_rows §8, r39_ranged §1
+  (0.7 of its height), r39_spells §1.4 (the target)]
 - App (as of r70): `92_wg_combat.js` `weaponPick` / `takePick` score every carried weapon at each decision, skip one at condition 0, and
   skip ranged ones while Play's own swim test holds (not the 0.7 of its height). The best shield is not put on (TODO.md "Weapon choice").
+- 0x52c770 itself puts nothing on or off: a two-handed or ranged weapon hides the worn shield, a one-handed one shows it, else the torch.
+  [settled; r74_todo_guesses §7]
 - Equipping the choice: through 0x52c770 and, for NPCs, the best shield too if the shield slot is empty (hidden while a
   bow, crossbow or two-hander is drawn). [settled; r39_ranged §1]
 
@@ -793,7 +797,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - The health-damage reaction 0x5577f0: nothing for the dead, the dying or a player in god mode; else the health loss, then
   the knockdown test and the crime report. [settled; r69_open_rows §5]
 
-Sources: [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md),
 [r69_open_rows](archive/r69_open_rows.md),
 [r70_open_rows](archive/r70_open_rows.md)
 

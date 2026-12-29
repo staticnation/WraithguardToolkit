@@ -33,7 +33,8 @@ Set.exe. Open questions are gathered in OPEN.md.
 - Playing them (`updateEnvironmentSFX` 0x48a9e0, `chooseEnvironmentalSFX` 0x481250): outdoors and in behave-like-exterior
   cells, after a random wait between the minimum and maximum of `[Weather]` (a maximum under the minimum + 1 becomes that),
   the list is walked in order and the first with rand % 100 < chance plays, or none. The wait starts again when the sound
-  has ended. [settled; r69_open_rows §6] App (as of r69): `63_wg_sound.js` `worldSound` starts the wait there too.
+  has ended. [settled; r69_open_rows §6] A roll that picks none restarts the wait; a new region resets nothing; going indoors stops the sound.
+  [settled; r74_todo_guesses §8] App (as of r69): `63_wg_sound.js` `worldSound` starts the wait there too.
 - Dialogue export and the text tables write the INFO's sound file (SNAM, INFO +0xa0, the voice) as a column of its own
   after the PC faction; an import into an existing response changes only its text and result, not the sound.
   [settled; r59_text_tables, r49_cs_compare] (Detail in the CS editor file.)
@@ -53,7 +54,7 @@ Set.exe. Open questions are gathered in OPEN.md.
   DefaultLand, Critical Damage, Miss, Hand to Hand Hit 2, Hand To Hand Hit, Drowning Damage, Drown, Health Damage,
   Heavy/Medium/Light Armor Hit, Weapon Swish; strings 0x7763f8-0x7765bc) and goes on. [settled; r18, r16 §5d]
 
-Sources: [r45_classes](archive/r45_classes.md), [r46_mwse](archive/r46_mwse.md), [r44_anim](archive/r44_anim.md), [r58_open](archive/r58_open.md), [r24](archive/r24.md), [q1_save](archive/q1_save.md), [q2_q7_limits](archive/q2_q7_limits.md), [r19](archive/r19.md), [r41_cs](archive/r41_cs.md), [r42_cs](archive/r42_cs.md), [r43_script](archive/r43_script.md), [r59_text_tables](archive/r59_text_tables.md), [r49_cs_compare](archive/r49_cs_compare.md), [r18](archive/r18.md), [r16](archive/r16.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r45_classes](archive/r45_classes.md), [r46_mwse](archive/r46_mwse.md), [r44_anim](archive/r44_anim.md), [r58_open](archive/r58_open.md), [r24](archive/r24.md), [q1_save](archive/q1_save.md), [q2_q7_limits](archive/q2_q7_limits.md), [r19](archive/r19.md), [r41_cs](archive/r41_cs.md), [r42_cs](archive/r42_cs.md), [r43_script](archive/r43_script.md), [r59_text_tables](archive/r59_text_tables.md), [r49_cs_compare](archive/r49_cs_compare.md), [r18](archive/r18.md), [r16](archive/r16.md),
 [r69_open_rows](archive/r69_open_rows.md)
 
 ## 2. Volume settings

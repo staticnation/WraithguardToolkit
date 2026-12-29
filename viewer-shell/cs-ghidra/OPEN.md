@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r73) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r74) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -108,6 +108,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r22 §6 | Does the CS let a literal, a global or a `ref.var` through as GetSquareRoot's operand inside an expression (where the game's evaluator then fails the script)? | M | check.rs (GetSquareRoot info not done) | |
 | r22 §6 | Random's 0..32767 range is the CRT rand's, taken from the runtime, not read in the exe. | M | 73_wg_scripts.js `rand15` | L |
 | r69_open_rows §1 | A Random maximum of 65-84 in a condition: what the reader takes past it. A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
+| r74_todo_guesses | Do the AI's own requests (walk, wander idle; 0x540a90) replace a script's PlayGroup? | unread | 77_wg_ai.js `scripted` | L |
+| r74_todo_guesses | Are deleted records cleared from the lists after the load (a deleted head or hair in the race menu)? | unread | playdata.rs `tables` | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r12 row 24; r10 §5 | `ref.var` read on a ref with no script instance returns 0: the read path (evaluator case 'R') was inferred from the write path. | M-H | 73_wg_scripts.js `readRemote` | |
 | r10 §5 | Does `ref.var` work on a ref in an unloaded cell that still has a script block in the data handler's cell list? | L | | |
@@ -230,7 +232,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r45_magic §4 | Gamepad axis: speed fraction abs(axis) x 0.02 capped at 1, and Run injected above 98 | M | | |
 | r45_magic §4 | What the values of the state byte +0xe0 mean (set to 3 by a move key; sneak moves 3 -> 2, 0 -> 1) | M-L | | |
 | r52_rest_level §1 | MobilePlayer field layout taken from MWSE (+0x56c, +0x58c, +0x5b9, +0x5bb, +0x5d8, +0x5e8, +0x5ec), not each read | M | 95_wg_play.js | |
-| r45_magic §5.1 | Ash-storm wind (fStromWindSpeed, fStromWalkMult) bending the walk vector inside 0x53e270 | M | | |
+| r74_todo_guesses | What marks an actor active (bit 2: 0x524960, 0x55ffc0) and which cells Detect walks | unread | 73_wg_scripts.js, 95_wg_play_map.js | L |
 | r47_mwse_ida §7; r39_backlog §S3 | MWSE names MobManager +0x10 terminalVelocity, the clamp reads +0x18: is +0x10 a vector whose z is +0x18? | L | | |
 | r62_first_person §6 | Which animation states the three bytes are that hold off a first / third person switch while above 0x7f | M | | |
 | r52_followups §6 | The third-person offset turning with the look direction (flat combined with swim or fly tilt, 0x542e60) | M | 95_wg_play.js `third` | |
@@ -392,7 +394,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r32 "Checked in Ghidra"; r33 | Fix 73: how the race-weight scale of the body and its steps combines with the unpatched walk (the net "heavier races faster" is the patch's word, not traced) | M (reads H) | `77_wg_ai.js` `speeds` | |
 | r37 §1; r32 "Open" | GetWeaponType (fix 158): what a lockpick or probe holds at record +0x5c | M | (no GetWeaponType in the Preview) | |
-| r40_mcp_a A; r69_open_rows §1 | Fix 141: the per-function token widths; that the letter maximums of Random (65-84) are what the patch notes call "65 to 84" | M | `check.rs` `game_bugs` | |
+| r40_mcp_a A | Fix 141: the per-function token widths other than Random's (Random's settled by r74) | M | `check.rs` `game_bugs` | |
 | r40_mcp_a A; r37 §2 | Console 0x5028a0: is the replaced flag-0x400 toggle ToggleCollisionBoxes; what the ToggleWater rewrite does | M | | |
 | r40_mcp_a A | GetWaterLevel (fix 83): what the patch's call to 0x51d760 changes | M | | |
 | r40_mcp_a B; r32 "Open" | Fix 6: the fortify totals (0x78a420) and the 0x749408-kind exception, read at M-H | M-H | (not modeled) | |

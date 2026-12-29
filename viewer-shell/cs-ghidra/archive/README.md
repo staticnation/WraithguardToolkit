@@ -177,6 +177,8 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   the legs in a swing, the ranged aim, skill books, Move, Taunt, the vanilla chargen boxes.
 - `r73_reading_list.md` (R73): Static's reading list: faction reactions and guild commands, companion Share, drops, enchanting worn things, Drain's floor,
   joystick buttons, the Preferences sliders, FixMe, tcl and tm, ACSC, SPLM and item data in a save, blight disease, armor hit volume, snow, clouds.
+- `r74_todo_guesses.md` (R74): the guesses TODO.md marks for Ghidra: Dispel's rolls, PlaceAtMe, PlayGroup's flags, sight, floors, the storm idle, breath,
+  weapon choice, region sounds, tooltips, a new NPC in the CS.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

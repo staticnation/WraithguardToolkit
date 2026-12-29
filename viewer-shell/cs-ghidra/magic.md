@@ -821,6 +821,9 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   when the program starts. The effect's amount is added, and the remover is called on every frame while it is above 0. With a
   duration the amount is cut to a whole number each frame, so below (frames a second) points it adds nothing; every Dispel of the
   masters lasts 1 second. [corrected; r70_open_rows §1 over r45_magic §2 (one-shot, chance = m)]
+- Order and re-rolls: the amount is added first, then the remover is called if the number is over 0. Neither effect has AppliedOnce, so with a
+  duration the magnitude is rolled again every frame. The spell the Dispel came from is not spared. After each removal the walk starts again
+  at the first spell, so survivors are rolled again. [settled; r74_todo_guesses §1]
 - The Code Patch (fix 21) clears Dispel's counter after every call, counts the roll once and ends the effect after one try.
   Remove Curse and the Cures are unchanged. [settled; r70_open_rows §1]
 - App (as of r70): `93_wg_magic.js` `chanceStep` keeps Dispel's and Remove Curse's counters (`dispelChance`, `removeCurseChance`) as the
@@ -888,7 +891,7 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   exactly those back. Weapons and lights untouched; no shipped spell has it (OpenMW's "all but the pants" is wrong about
   the helmet) [settled; r52_misc §5].
 
-Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r42_fight](archive/r42_fight.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r42_fight](archive/r42_fight.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
 [r69_open_rows](archive/r69_open_rows.md),
 [r70_open_rows](archive/r70_open_rows.md)
 

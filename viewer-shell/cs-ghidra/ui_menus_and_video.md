@@ -170,6 +170,9 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
 - The three bars sit in one block (`MenuMulti_fillbars_layout`), stacked top to bottom as health, magicka, fatigue in the
   build order (nesting M). Their place comes from their rows' layout; players know them as the bottom-left cluster.
   [settled; r50_ui §2, r58_open §21]
+- The breath bar is a window of its own (0x62fdb0, 0x630190 `MenuSwimFillBar`): centered at half the screen's width and 0.05 down, sBreath over a
+  200 x 10 bar, border 5, no numbers, color 0, 0.8, 0.8 at alpha 0.8; empty it is full and red, its alpha 0.6666 + 0.3333 x a sine. [corrected;
+  r74_todo_guesses §6 over r50_ui §2 (a fourth HUD bar, 65 x 12)]
 - 0x5f57b0 is not a corner anchor: it is the fill bars' click handler, which opens the stats menu (it sat beside a layout
   property in `ui_buildMultiMenu2`). [corrected; r58_open §21 over r50_ui §2 (a corner anchor, value not decoded)]
 - Weapon and magic quick slots (`MenuMulti_weapon_layout`, `MenuMulti_magic_layout`): each a 36 x 36 thin-border NIF
@@ -203,7 +206,7 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   0x777050), loaded in `TES3Game_initialize` (0x4188c1) and drawn at the screen center in the "Menu" camera scene
   (`Menu Camera Root` 0x777210). [open (M); r50_ui §3]
 
-Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
 
 ## 6. Messages and tooltips
 

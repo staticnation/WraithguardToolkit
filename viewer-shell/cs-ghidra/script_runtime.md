@@ -196,7 +196,8 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   [settled; r69_open_rows §1]
 - A maximum of 65, 66, 68, 70, 71, 76, 77, 79, 82, 83 or 84 (the letters A B D F G L M O R S T) gets its high byte replaced by 4 as the
   operand is copied (0x478f6a-0x478f99), so `set x to Random 70` rolls 0..1093. 67 (C) is safe in `set`; in a condition 0x478620 changes it
-  too. [settled; r69_open_rows §1] What a condition reads past such a maximum is not predictable, and these are likely the patch
+  too. [settled; r69_open_rows §1] The same goes for a larger maximum with such a low byte and a high byte under 0x20 (up to 8191): `Random 321`
+  rolls 0..1088. Fix 141 copies Random's maximum whole. [settled; r74_todo_guesses §2] What a condition reads past such a maximum is not predictable, and these are likely the patch
   notes' "65 to 84". [open (M); r69_open_rows §1]
 - A maximum that is a multiple of 256: its low byte is 0 and its high byte is left from the buffer, usually 0 (a division
   by zero). [open (M); r69_open_rows §1]
@@ -206,7 +207,7 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
 - App (as of r69): `check.rs` `game_bugs` warns on a multiple of 256, on the letters' maxima, and on a Random under 256 with something
   after it, in a condition or a `set`.
 
-Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r12](archive/r12.md), [r22](archive/r22.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r12](archive/r12.md), [r22](archive/r22.md),
 [r37](archive/r37.md), [r58_open](archive/r58_open.md),
 [r69_open_rows](archive/r69_open_rows.md)
 
@@ -615,7 +616,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   an interior against an exterior give FLT_MAX. [settled; r43_script §2.5, r12 row 23]
 - **GetLineOfSight** (GetLOS; op 0x10FC, case 0x50ab1d): both ends must be ACTORS (the executing ref's actor and the operand ref's); a non-actor
   on either side gives 0. `HasLineOfSight` 0x53b200 runs between the two eye positions (each actor's float at +0x2c is
-  passed as its eye height). [settled; r43_script §2.5]
+  passed as its eye height). [settled; r43_script §2.5] The ends are 5 above that height; land blocks too. [settled; r74_todo_guesses §3]
 - **GetStandingPC** (op 0x1113, case 0x50b5cc): 1 when the player is standing on this ref (0x50f6c0 compared with the ref). **GetStandingActor** (op 0x1114, case 0x50b5ff):
   1 when the operand actor is standing on it (looked up in the AI list, 0x50f920 / 0x47e710). **GetCollidingPC** (op 0x11A3, case 0x50cfca): 1
   when the player is colliding with the ref (0x50f6d0). **GetCollidingActor** (op 0x11A4, case 0x50d02b): the same for the named actor.
@@ -829,7 +830,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   indexed by direction (0 -> 0 degrees, 1 -> 180, 2 -> 270, 3 -> 90) PLUS the anchor's heading (its rotation Z,
   +0x34); x += sin(angle) x distance, y += cos(angle) x distance (z: see below). So direction 0 = in front, 1 = behind,
   2 = to its left, 3 = to its right (angles run clockwise from +y). A collision ray from the anchor to the spot
-  (0x6f3050) tests it; if blocked it tries the next direction in the order 0 -> 3 -> 1 -> 2 -> 0 (up to 4 tries); if
+  (0x6f3050) tests it (this is done for each copy, the earlier ones already placed [settled; r74_todo_guesses §2]); if blocked it tries the next direction in the order 0 -> 3 -> 1 -> 2 -> 0 (up to 4 tries); if
   all are blocked the copy goes exactly onto the anchor's position. Direction 5 is an internal "next in rotation" code
   (global 0x78848c), not scriptable. [settled; r46_todo §2, r12 row 34]
 - A direction is taken only when a level ray at the anchor's z + the player's camera height is clear for the distance +
@@ -1007,7 +1008,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   werewolf test is IsWerewolf; `RemoteLocalVar` is no function or keyword in either program (it is the morromod.htm
   heading for `ref.var`). [settled; r43_script §2.6, r43_script "Name coverage", r15 §1b]
 
-Sources: [r73_reading_list](archive/r73_reading_list.md), [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r10](archive/r10.md), [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md),
+Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r73_reading_list](archive/r73_reading_list.md), [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r10](archive/r10.md), [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md),
 [r29](archive/r29.md), [r30](archive/r30.md), [r33](archive/r33.md), [r34](archive/r34.md), [r37](archive/r37.md),
 [r39_settle](archive/r39_settle.md), [r43_script](archive/r43_script.md), [r46_todo](archive/r46_todo.md),
 [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r52_followups](archive/r52_followups.md),
