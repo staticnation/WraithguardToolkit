@@ -7372,20 +7372,22 @@ mod icon_override_tests {
     use super::icon_override;
 
     /// The Editor's folder of replacement icons (CSSE's icon overrides): what `Icons\` holds, without case, a
-    /// `.tga` or `.bmp` looked for as `.dds` first (`cs-ghidra/archive/r19.md` 1), nothing outside the folder.
+    /// `.tga` or `.bmp` looked for as `.dds` first (`cs-ghidra/archive/r19.md` 1), nothing outside the folder. Each file
+    /// is known by what it holds, not by its name: Windows opens `Tx_Sword.TGA` as `tx_sword.tga` and answers with the
+    /// name asked for, where Linux answers with the one on disk.
     #[test]
     fn an_icon_is_found_in_the_replacement_folder_as_the_game_looks() {
         let dir = std::env::temp_dir().join(format!("wg-icons-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("M")).unwrap();
-        std::fs::write(dir.join("M").join("Tx_Sword.TGA"), b"t").unwrap();
-        std::fs::write(dir.join("M").join("tx_bow.dds"), b"d").unwrap();
-        std::fs::write(dir.join("M").join("tx_bow.tga"), b"t").unwrap();
-        std::fs::write(dir.join("ring.png"), b"p").unwrap();
-        let name = |p: Option<std::path::PathBuf>| p.map(|p| p.file_name().unwrap().to_string_lossy().to_string());
-        assert_eq!(name(icon_override(&dir, "icons/m/tx_sword.tga")), Some("Tx_Sword.TGA".into()), "without case");
-        assert_eq!(name(icon_override(&dir, "icons/m/tx_bow.tga")), Some("tx_bow.dds".into()), "the .dds first");
-        assert_eq!(name(icon_override(&dir, "icons/ring.png")), Some("ring.png".into()), "a .png only as named");
+        std::fs::write(dir.join("M").join("Tx_Sword.TGA"), b"sword tga").unwrap();
+        std::fs::write(dir.join("M").join("tx_bow.dds"), b"bow dds").unwrap();
+        std::fs::write(dir.join("M").join("tx_bow.tga"), b"bow tga").unwrap();
+        std::fs::write(dir.join("ring.png"), b"ring png").unwrap();
+        let held = |key: &str| icon_override(&dir, key).map(|p| std::fs::read_to_string(p).unwrap());
+        assert_eq!(held("icons/m/tx_sword.tga"), Some("sword tga".into()), "without case");
+        assert_eq!(held("icons/m/tx_bow.tga"), Some("bow dds".into()), "the .dds first");
+        assert_eq!(held("icons/ring.png"), Some("ring png".into()), "a .png only as named");
         assert_eq!(icon_override(&dir, "icons/m/missing.tga"), None);
         assert_eq!(icon_override(&dir, "textures/m/tx_sword.tga"), None, "only what is under Icons");
         assert_eq!(icon_override(&dir, "icons/../wg-icons/m/tx_sword.tga"), None, "nothing outside the folder");
