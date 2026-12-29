@@ -351,7 +351,8 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r39_backlog](archive/
   rebuilds their frustums; the arm camera is not touched and keeps its start value. `buildFrustum` 0x404960: the field of
   view is across the width, the height follows the viewport's shape, the near plane is never under 0.1. [settled; r62_first_person §6, r52_followups §6]
 - The switch waits while any of three animation state bytes is above 0x7f; dead or dying forces third person. [settled; r62_first_person §6]
-- Which animation states those three bytes are. [open (M); r62_first_person §6]
+- Those bytes are the three body slots' animation groups. 128 and up are the casts, attacks, weapon groups, Shield, PickProbe and the inventory
+  poses, so the view does not change during a swing, cast, block, pick or probe. [settled; r81_open_rows §4]
 
 ### 7.2 The pivot
 - The pivot is the player's position plus race height (by sex) x 124 (`setupCameras` 0x566500, the global 0x7d1558),
@@ -405,7 +406,7 @@ Sources: [r45_magic](archive/r45_magic.md), [r50_play_research](archive/r50_play
 ### 8.3 Gaining experience (0x56a5d0)
 - Player only; nothing for a werewolf (flag bit 10). Else experience += amount (may be negative, not below 0), then
   0x56bbe0. The experience float is at +0x5f4 + 4 x skill. [settled; r52_rest_level §4.2, r54_play_skills §1]
-- The amount per action is the SKIL record's `UDAT` use value. [open (M); r52_rest_level §4.2]
+- The amount per action is the SKIL record's `UDAT` use value. [settled for Security, armor and Mercantile, open (M) for the rest; r83_open_rows §5]
 
 ### 8.4 Which action counts which use value
 | Action | Skill, use value | Where |
@@ -570,8 +571,8 @@ Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/
 - The date line (0x60fc40): day, month name (sMonth...), `(` sDay days passed `)`, the hour and sSaveMenuHelp04 or 05
   (a.m. / p.m.: hours above 12 lose 12, 12 is p.m., 0 is 12 a.m.). [settled; r58_menus §5]
 - Autosave in the three button handlers (0x610578, 0x6106be, 0x6108b8): only when the world controller's byte +0xe3 is set
-  and CharGenState is -1; the save's name is Morrowind.ini's `Autosave` entry. Which option sets +0xe3 was not read.
-  [settled for the test, open (unread) for the option; r52_rest_level §1, r52_rest_level §7]
+  and CharGenState is -1; the save's name is Morrowind.ini's `Autosave` entry. The byte is Options'
+  "Quick Save on Rest" (0x601ea0), on at first. [settled; r52_rest_level §1, r79_open_rows §4]
 - One hour (0x6350b0), in order: GameHour + 1; `advanceDay` / `checkForDayWrapping` 0x40ff50 (call 0x6350e9); lighting
   and weather if asked; global scripts once; a dead or dying player ends the rest here; every loaded mobile actor (the
   world controller's list +0x33c, the player included) gets `restRecoverStats(waiting)`; then the interruption test; else

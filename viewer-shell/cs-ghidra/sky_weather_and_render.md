@@ -278,14 +278,15 @@ Sources: [r20](archive/r20.md), [r43_sky](archive/r43_sky.md)
   1 to 0 over Fade Out Start..Finish, 0 from Fade Out Finish to Fade In Start, else 1); the angle factor (0 below Fade End
   Angle E, up to 1 at Fade Start Angle S, 1 to 180 - S, down to 0 at 180 - E); and Glare View, blended over a change as
   for the sun. [corrected; r52_sky §1 over r43_sky §3 (hour x angle, a product)]
-- Which ini key feeds which of the two angle fields (E, S). [open (M); r52_sky §1]
+- S is Fade Start Angle (+0x34) and E Fade End Angle (+0x38). [settled; r81_open_rows §3]
 - Shadow alpha (0x445a70) is the same with the angle ramp running from E - Early Fade Angle up to E. [settled; r52_sky §1]
 - The third "daylight" term (0x445d40, sunrise/sunset windows x 0.6) has no visible effect: it is capped by the disc
   alpha and only joins the hide test (all under 0.001), which already needs that alpha under 0.001. [corrected; r52_sky §1
   over r43_sky §3 (a live third term)]
 - The disc is white (the Script Color when TurnMoonRed sets flag +0x4a) at the disc alpha; the shadow quad takes the
   current sky colour at the shadow alpha. [settled; r52_sky §1, r43_sky §3]
-- The moon quad's size on screen was not read. [open (unread); r52_sky Still unread]
+- A moon is a flat square with corners at plus and minus Size, 512 units away (0x4443b0): half its width over the distance is Size / 512.
+  [settled; r79_open_rows §1]
 
 ### 8.5 DaysPassed at a new game
 - `resetStateOnLoadGame` 0x40e8a0 (run by a new game through `resetAlteredData`) writes DaysPassed = 1; 1 is also what
@@ -413,8 +414,9 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   active) / target, at least one, as rain does. [settled; r70_open_rows §10]
 - The start is over the player's position, between Snow Height Min and Max, or from Low Kill to High Kill when all come at once. One past Low Kill always wraps;
   a flake leaves only by age, and only while snow is the current weather and a change is under way. Flakes are drawn with vertex colors ignored and white
-  emissive (0x43c030), so no light touches them, tilted by the wind and not turned to the eye. [settled; r73_reading_list §6] The node's depth property has both bits
-  clear; how it is then sorted: [open (unread); r73_reading_list §6].
+  emissive (0x43c030), so no light touches them, tilted by the wind and not turned to the eye. [settled; r73_reading_list §6] The rain's and the snow's
+  depth property has both bits clear: always pass, no write (0x6b833b). Both are blended and wait for the far-to-near pass [settled;
+  r77_open_rows §7], so they are drawn over nearer walls and roofs too. [open (M: not watched in the game); r77_open_rows §7]
 - A ripple is one flat quad 1 unit under the surface: frames `water\<RippleTexture>NN.tga`, life RippleLifetime, size from RippleScale
   x to y, alpha through the three RippleAlphas at 0, 0.75 and the end of its life. None is made within 10 units of one in its first
   half; the oldest is reused when all are busy. [settled; r70_open_rows §10]

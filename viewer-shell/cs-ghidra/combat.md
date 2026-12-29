@@ -336,7 +336,7 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
 - Werewolf form (attacker +0x10 bit 10): the min / max products are also multiplied by the global WereWolfClawMult
   (the player's +0x5ac points at it; created with 1.0 if the plugin has none, 0x565b80; PCKnownWerewolf is created with
   0 beside it). The min path skips the factor when the global is 0, the max path only when the pointer is null. The form
-  sets Hand to Hand from fWereWolfHandtoHand (1244, 100; not re-read). A werewolf's blow never goes to fatigue.
+  sets Hand to Hand from fWereWolfHandtoHand (1244, 100; 0x56cd6b, r79_open_rows §5). A werewolf's blow never goes to fatigue.
   [settled; r39_down §3]
 
 ### 7.3 The hit frame's multipliers (`combatWeaponStrike` / ApplyHitFrameDamage 0x556f40)
@@ -954,8 +954,7 @@ state is given so nothing is lost.
   32-byte name at +0x44, model +0x68, icon +0x88, data from +0xa8 (loaders 0x4a60b0, 0x4a6b70 vs 0x4f2490), so the byte read
   is the 25th character of the item's name: 0 for names of 24 characters or fewer (all vanilla names). [settled;
   r39_settle §9c]
-- StopSound on torch loops: torch loops are light-reference entries with no sound record; the remove-sound test sits
-  behind a virtual call. [open (L); r39_settle §9f]
+- StopSound on a carried torch's loop: sound.md section 3. [corrected; r81_open_rows §1 over r39_settle §9f]
 - GetSpellEffects counts only an effect in force from a spell source (the Preview counted known spells). [settled;
   r39_settle §9h]
 - Game compiler tag letters 0x41-0x54 and Random under 256 in a condition: settled for conditions by r58_open 30

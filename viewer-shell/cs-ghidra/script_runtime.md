@@ -675,7 +675,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   is named), so every voice and one-shot on the ref stops. A null sound operand does nothing. With no reference it
   stops only the sounds that have none, not that sound everywhere. [corrected; r58_open §25 over r43_script §2.3 ("no
   ref: removes by sound only"); r37 §1, r52_misc §7] The Code Patch's notes (fix 95) say the unpatched command also
-  mutes torch noise; which list a carried light's loop is added to was not read. [open (L); r52_misc §7, r37 §1]
+  mutes torch noise: true of a carried torch while another of the same sound plays (sound.md section 3). [settled; r81_open_rows §1]
 - **GetSoundPlaying** (op 0x1188, case 0x505e82): needs the ref with a node (or the dialogue speaker) and a sound operand, else 0; 1.0 when the
   playing lists hold that sound on that ref (0x48bbd0). [settled; r43_script §2.3]
 

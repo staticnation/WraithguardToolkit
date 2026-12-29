@@ -35,7 +35,7 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 - Every equipped item whose enchantment is constant effect has its effects activated by 0x4958b0 (`ActiveMagicManager::activateMagic` 0x454a60, called at 0x4964ce). There is no combat or player test. Unequip (0x496710, 0x4968a1) removes them item by item. [settled; r52_followups §1, r39_settle §8]
 
 ### 2.3 Constant effects and the end of a fight
-- An NPC's or creature's worn constant effects are on from load, because the NPC and creature clone code equips the best items (0x49ef60, 0x4d9a20) through the equip routine. [settled; r52_followups §1] How that runs before the actor has a mobile was not re-read. [open; r52_followups §1]
+- An NPC's or creature's worn constant effects are on from load, because the NPC and creature clone code equips the best items (0x49ef60, 0x4d9a20) through the equip routine. [settled; r52_followups §1] The mobile is added in the same cell load, before the first magic pass. [open (M); r79_open_rows §6]
 - `stopCombat` 0x558720 calls 0x52d010 (at 0x55888c), which drops the effects of every constant-effect item (enchantment type 3) on the actor's record entry list (reference +0x28, list at +0x58). It runs for every actor except the player (the test is the kind byte +0x228 != 2: 0 creature, 1 NPC, 2 player), once per end of combat, and also clears the friendly-fire counter +0x36e. `startCombat` 0x530470 / AddEnemy (0x530656) calls the mirror 0x52cf40, which adds them again; for the player it also shows a message. So NPCs and creatures carry their constant effects while peaceful, lose them when a fight ends, and get them back at the next fight. [corrected; r52_followups §1, r39_settle §8 over r37 §3, which said nothing puts them back until the item is equipped again and that the player was only probably excluded]
 - 0x52d010 does not test "equipped", but the list it walks is the worn list (r69_open_rows §10); whether an unequipped item can be on it was not read (an unequipped one has no effect in normal play). [open (M); r39_settle §8]
 - The Code Patch (fix 190) removes the 0x52d010 call. [settled; r37 §3, r39_settle §8]
@@ -107,7 +107,7 @@ Read in the game with Astra names; GMSTs are named only and take their values fr
 - Accepted when `rand 0..99 <= fBargainOfferBase + fBargainOfferMulti*percent + |trunc(pcH - npcH)|`, where `pcH = (fDispositionMod*(disp-50) + Mercantile + 0.1*Luck + 0.2*Personality) * fp_pc` and `npcH` is the same without the disposition part. No caps here. Buying and selling give the same chance (the difference is taken as an absolute value). [settled; r52_services §2]
 - A creature accepts only a percent of 0 (0x52ad30): the asking total, or less than one percent off it. [settled; r52_services §2]
 - On a rolled success the player's Mercantile gets `percent * use value 0`; the exercise is at 0x5a6777. [settled; r52_services §2, r52_rest_level]
-- After the offer (`ui_onBarter` 0x5a6f90): accepted and refused offers change disposition by `iBarterSuccessDisposition` / `iBarterFailDisposition`, recorded as temporary (undone at Goodbye). [open (M); r52_services §2]
+- After the offer (`ui_onBarter` 0x5a6f90): accepted and refused offers change disposition by `iBarterSuccessDisposition` / `iBarterFailDisposition`, recorded as temporary (undone at Goodbye, 0x5bf7c0). NPCs only. [settled; r83_open_rows §1]
 - The barter window closes after an accepted offer. A merchant without the gold only refuses (`sBarterDialog2`); no lower counter-offer of its own was found. [settled; r52_services §2]
 
 ### 5.4 Barter gold
@@ -155,7 +155,7 @@ The arithmetic is read instruction by instruction. [settled; r52_services §3]
 Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r52_services](archive/r52_services.md), [r14](archive/r14.md)
 
 ## 7. Service refusal
-- Each service button first filters the "service refusal" persuasion dialogue (index 7) for the speaker. A passing response with text is shown, its script runs, and the window does not open. [open (M); r52_services §4]
+- Each service button first filters the "service refusal" persuasion dialogue (index 7) for the speaker. A passing response with text is shown, its script runs, and the window does not open. All seven service buttons do so, Persuasion does not. [settled; r52_services §4, r83_open_rows §2]
 - The Code Patch (fix 84) changes the Service Refusal choice test in `TestInfoConditions` 0x4b0190 (site 0x4b1242) to take the service type as the choice. [settled; Play 2026-12-28, r40_mcp_a fix 84]
 
 Sources: [r52_services](archive/r52_services.md), [r40_mcp_a](archive/r40_mcp_a.md)

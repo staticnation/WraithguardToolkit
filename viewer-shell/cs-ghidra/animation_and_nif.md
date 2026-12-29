@@ -599,6 +599,7 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   stored group is 0xff or the mode is 8. A second loop writes the optional clock (when >= 0, and for kind 0 / 1 only
   inside Start..Stop) into the slot's clock and marks the slot (0x46c850). So a slot whose once-group ended (byte 0xff)
   is refilled from its stored request next frame; there is no special "revert Special" logic. [settled; r29 §1, r29 §5]
+- A stored request's loop count is -1 unless set: 0 for a wander idle, a random 1 to 4 for the stance idles (0x5404f0). [settled; r77_open_rows §4]
 - Other writers of a slot's group byte: 0x471a40 (sets +0x38+slot and enables that slot's sequence), called by 0x4e6220
   and the inventory picture (0x5cd560 / 0x5cda80). The dead-actor placement 0x4c6690 and `ResolveMovedReferences`
   0x4dc610 put the stored death group on slots 1, 2, 0 (mode 1); 0x540a90 does the same for death groups 27-33 and 36-40.
@@ -744,7 +745,7 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r72_guesses_and_rows]
   per unit) to its own rate at 600, its own beyond. [settled; r52_anim §2, r44_anim §1e]
 - The player also writes the same rate into the first-person controller. [settled; r44_anim §1e]
 - A global option flag at world+0x2e4 -> +0x24 bit 0x10000 forces rate 1.0 (probably a debug / "no speed scaling"
-  flag). [open (L); r44_anim §1e]
+  flag); nothing was found that sets it. [open (L); r44_anim §1e, r83_open_rows §7]
 - A dead or paralysed actor gets movement and weapon rates of 0. [settled; r52_anim §3]
 
 ### 9.3 The reference speed (`calcRootMovement` 0x46fd80; the CS's twin 0x4794b0)
@@ -793,7 +794,8 @@ Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_a
   and runs 0x46f910 both ways (A looks at B, B at A); a follower / linked case (+0x10 bit 16 with +0xec) tracks the linked
   ref. [settled; r9 §3, r44_anim §"Head tracking"]
 - Who tracks: any ref with a head controller (`GUESS_GetReferenceHeadController` 0x4e4ce0 != 0); no NPC-only type test.
-  [settled; r9 §3] Whether creature meshes get a head controller was not checked. [open (M-L); r9 §3]
+  [settled; r9 §3] The head is the model's node `Bip01 Head`, looked for in any actor (0x46b9ac), so a creature without
+  one should not turn it. [open (M) for creatures; r83_open_rows §6]
 - Excluded: self == target; either ref disabled (ref+8 bit 11); actor state 0x12 / 0x13 (dead / down); an actor that
   cannot act (`CanActorAct` 0x527580); paralysed (+0x348 >= 1); and a target whose Invisibility (+0x34c) is not 0 or whose
   Chameleon (+0x31c) is 75 or more (checked both ways). r44 had the two fields' meaning at low; MACT+0x34c / +0x31c are
@@ -880,11 +882,12 @@ Sources: [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md),
   `i1stPersonSneakDelta` x race height off the body and the camera together. [settled; r62_first_person §1]
 - Its rotation is set whole each frame, with no race weight or height: the first-person body is not scaled. Rotation =
   the camera's rotation matrix x a turn about X of (1 - k) x pitch, the angle from the arc cosine of the camera's forward
-  vector, made negative when the forward's z is negative. [settled for the form; r62_first_person §1] That the turn takes
-  pitch away is M (the arc cosine's operands are lost in the decompiled text). [open (M); r62_first_person §1]
+  vector, made negative when the forward's z is negative. [settled for the form; r62_first_person §1] The turn takes
+  pitch away (0x6e7d20: a positive angle turns forward down). [settled; r81_open_rows §5]
 - k (how much of the pitch the arms follow): 0.75 normally; 1.0 in an attack animation; after an attack, while its timer
-  t runs down, 0.75 + 0.25 x (1 - (2 - t) x 0.5), so from 1.0 to 0.75 over 2 seconds. What sets the timer
-  (`postAttackHandRecoilTimer`) was not read. [settled; r62_first_person §1] [open (unread); r62_first_person §"Not read"]
+  t runs down, 0.75 + 0.25 x (1 - (2 - t) x 0.5), so from 1.0 to 0.75 over 2 seconds. The timer
+  (`postAttackHandRecoilTimer`, player +0x5e4) is set to 2 when an attack or a cast starts and stands still while a swing, a cast, a pick or their
+  follow-through plays (0x5567d0). [settled; r62_first_person §1, r79_open_rows §2]
 - Drawing (`renderMainScene` 0x41c400): the world camera is cleared with flags 7 and drawn; the water is drawn; the next
   camera in the world controller, the arm camera, is cleared with flags 6 and drawn. [settled; r62_first_person §2] The
   "arm" identity comes from a local's name (`armCameraPtr1`; the import's field names are shifted by one here) and flags 6
@@ -922,7 +925,8 @@ Sources: [r44_anim](archive/r44_anim.md), [r62_first_person](archive/r62_first_p
   across and height up for the sex, drawn at full opacity. The three saved slot groups and clocks are restored with
   0x471a40 on closing. [settled; r63_paper_doll §2, r29 §2]
 - The readied weapon is put in the hand whether or not it is drawn. [settled; r63_paper_doll §2] The shield or light goes
-  by the weapon: one-handed, thrown and nothing leave the off hand; the others clear it. [open (M: the branch's flags); r63_paper_doll §2]
+  by the weapon: one-handed, thrown and nothing leave the off hand; the others clear a readied shield. A free one gets the shield (else the light)
+  back when magic is readied or the weapon is drawn. [settled; r77_open_rows §3] Lockpicks and probes: [open (unread); r77_open_rows §3]
 - The pose is one moment, the group's Start, on all three body sections (set with 0x471a40): [settled; r63_paper_doll §3]
 
 | Readied | Group |

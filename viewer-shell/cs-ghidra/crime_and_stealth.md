@@ -413,9 +413,9 @@ For a guard, in order: [settled; r48_guards §2.1, r46_todo §4]
 
 ### 8.4 `stopCombatAfterArrest` 0x531b60 and `aiCancelArrest` 0x531c30
 - `stopCombatAfterArrest`: ends the player's combat on both sides; clears the player's flag bit 20; for every actor in the
-  player's ally group, `aiCancelArrest` and empties its hostile list; then for every actor in the processed list (a list on
-  `worldController`) whose flag bit 20 is set or whose Fight change from the arrest is not 0: both sides stop, hostile list
-  emptied, `aiCancelArrest`. [settled, open (M) on which list; r48_guards §2.2]
+  player's ally group, `aiCancelArrest` and empties its hostile list; then for every actor that has a mobile (`worldController` +0x33c,
+  r83_open_rows §3) whose flag bit 20 is set or whose Fight change from the arrest is not 0: both sides stop, hostile list
+  emptied, `aiCancelArrest`. [settled; r48_guards §2.2, r83_open_rows §3]
 - `aiCancelArrest`: flag bit 20 := 0; movement stopped; its destination := where it stands; path and planner objects
   freed; behavior state := none; Fight changed back by -(`fightAttrCombatChange`) and, for an NPC, its disposition by the
   absolute value of its combat disposition change; an open dialogue with this actor has its disposition refreshed; the

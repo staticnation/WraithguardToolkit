@@ -85,7 +85,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
 - With the flag clear: for each slot i = 1..8 (the package's eight idle chances at package +0x5c, 8 bytes apart: the Idle2..Idle9 percentages) roll = rand % 100 (the function reseeds rand) and threshold = (int)(fIdleChanceMultiplier (0x4aa, default 1.0) x chance_i). A slot is a candidate when threshold > roll; among candidates the HIGHEST ROLL wins (not the highest chance); a roll of 0 never wins (the best starts at 0). [settled; r8 §4, r44_anim §2, r47_mwse_ida §2]
 - A winner: +0xdc = 2, +0xdd = 0x11 ("idling in wander"), `ChooseIdleGroup(i, 1)` -> Idle(i+1), +0x4e = 1. None: if +0xdd was 0x11 it clears to 0, the idle group is reset to the plain Idle (FUN_0053e020), +0x4e = 0, and the actor walks on. [settled; r8 §4, r44_anim §2]
 - One roll per tick, no fixed interval and no "plays N times" count. Idle2..Idle9 (groups 1..8) are loop groups (kind 1); a loop group with loop counter 0 does not wrap at Loop Stop, so it runs to Stop and ends; the idle ends when slot 0 returns to group 0 (the animation controller's +0x38 == 0). The plain Idle (0) loops forever and is the fallback of every group end. [settled; r8 §4, r44_anim §2]
-- The request that carries the wander idle's loop count was not read (assumed 0, so a wander idle plays once). [open (M); r44_anim §2]
+- A wander idle's loop count is 0, so it plays once: 0x53fba0 writes it to the legs' request (0x53fcfe) when the state is 0x11 and the group 1 to 8.
+  [settled; r77_open_rows §4]
 - The actor state +0x9a is `animGroupIdle2` (`selectActorAnimIdle` 0x53ded0), not a wander flag. [settled; r47_mwse_ida §8]
 
 ### 3.3 The idle voice line

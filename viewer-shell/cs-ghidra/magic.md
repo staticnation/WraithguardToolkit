@@ -225,7 +225,9 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r
   ("within max(iMaxActivateDist 128, ...)", +0x364 M)].
 - Nobody found: the player's Touch goes to the reference under the crosshair (0x5148b1-0x514907), such as a door or a
   chest, with no distance test there [settled; r58_open §24].
-- The weapon's part in the reach [open (M); r58_open §24].
+- The reach is the readied weapon's (0x5584c0): melee its own, at least 1; magic readied and no weapon 1, not fHandToHandReach; a readied
+  ranged weapon max(1000, fProjectileMaxSpeed) x its ammunition's speed, so only the second limit holds it. The height difference must
+  be under it too. An NPC tests only its own targets, without a line of sight. [settled; r77_open_rows §1]
 - App (as of r58): `95_wg_play_fight.js` `castStep` has fCombatDistance right; it lacks the second limit and the
   crosshair reference, and narrows the front to 60 degrees each way [r58_open §24].
 
@@ -988,7 +990,8 @@ Sources: [r45_magic](archive/r45_magic.md), [r52_misc](archive/r52_misc.md), [r6
 - `startCombat` 0x530470 applies them again (`applyEquippedConstantEffectEnchs` 0x52cf40) and `stopCombat` 0x558720
   removes them for anyone but the player (0x52d010). So: on from load, off after a fight ends, back at the next fight
   [settled; r52_followups §1, r39_settle §8, r47_review CONFIRMED 0x52cf40].
-- How that source runs before the actor has a mobile was not re-read [open; r52_followups §1].
+- A source whose caster has no mobile when it is first processed is dropped (0x514380) [settled; r79_open_rows §6]; a cell load adds the mobiles before
+  the next frame's pass, so the effects stay [open (M); r79_open_rows §6].
 - The player's constant items stay on always [settled; r40_combat §1.2].
 
 Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r39_settle](archive/r39_settle.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md)

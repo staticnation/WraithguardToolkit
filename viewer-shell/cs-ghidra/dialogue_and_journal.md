@@ -168,7 +168,7 @@ Sources: [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md)
 | Hit | a damaging blow or fatigue damage with `iVoiceHitOdds` percent; always on death by health damage |
 | Flee | once, the first time it flees |
 | Thief | from the crime witness code |
-| Intruder | its caller was not found [open (L)] |
+| Intruder | never: no caller passes its index [settled; r81_open_rows §2] |
 
 [settled; r52_dialogue §4, r53_review §"The unconfirmed list, settled", r40_combat]
 

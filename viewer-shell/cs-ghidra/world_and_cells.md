@@ -419,7 +419,8 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
   5. A swinging door: the open sound when it starts opening from closed or turns back, the close sound when it starts
      closing; the other sound is stopped first.
   [settled; r52_misc §9 (read in the exe, R53)]
-- Whether the AI ever asks an NPC to use a load door is unread. [open (unread); r52_misc §9]
+- The AI never sends an NPC through a load door by itself: walking into one is only a wall (0x550df0), and no AI function asks for a
+  destination (0x4e5340). An Activate package (0x5364cd) or a script's Activate with an actor does take it through. [settled; r77_open_rows §5]
 - A werewolf player opens doors; other things answer `sWerewolfRefusal`. It comes after a random growl, for
   containers, items, books, creatures and activators (0x4e9610). [settled; r52_misc §9, r75_play_plan_and_open_rows §6]
 

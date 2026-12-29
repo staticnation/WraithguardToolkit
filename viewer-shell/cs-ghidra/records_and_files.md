@@ -937,7 +937,7 @@ Sources: [r2_load_prefs](archive/r2_load_prefs.md), [r25](archive/r25.md), [r41_
 - "Invalid trapped soul cleared for soul gem" (0x6bf614, 0x6bf668; XSOL case): accepted only if FUN_00549a80 is false and
   the object has a non-zero value at +0xC8 (the creature's soul value). FUN_00549a80 is true for CNTC, NPCC, CRCC and, by
   bit 3 of +0x4c, for CONT, NPC_ and CREA. In practice: a creature with a non-zero soul value; NPCs and containers are
-  rejected. [settled; q3_q6_dialogue_load] (the bit's meaning: open (M))
+  rejected. [settled; q3_q6_dialogue_load] The bit is probably FLAG's value 8, as in the game's twin 0x4f0ff0 (true when it is clear). [open (M); r81_open_rows §7]
 - INFO response text over 512 characters: the CS loader (FUN_004eeee0, NAME case) allocates len+1, keeps it all and only
   warns "Infostring is too long. Should be less than 512 characters.." (0x6a747c). Truncation happens only in the dialogue
   editor and text import ("Characters beyond the 512th will be truncated", 0x6a6b60 via FUN_004e9410; 0x6a6de8 and

@@ -89,9 +89,9 @@ Sources: [r43_script](archive/r43_script.md), [r44_anim](archive/r44_anim.md), [
   one-shots list every entry with the same reference, whatever sound is named. With no reference it removes only sounds
   that have no reference. [corrected; r58_open §25 over r43_script §2.3, which said a null reference removes the sound
   everywhere]
-- Whether a torch carried by an NPC has its loop in the reference-only list (so that StopSound would also silence it, as
-  the Code Patch's fix 95 text says) is not shown; it sits behind a virtual call that could not be resolved statically.
-  [open (L); r52_misc §7, r39_settle, r37]
+- A carried torch's loop has the actor as its reference (0x4eb7b0, 0x484c10). It goes to the loops' list when no loop of that sound plays yet; otherwise
+  to the voices' and one-shots' list (0x48bd40, 0x48c2b0), where StopSound on the actor stops it whatever sound is named. It starts again
+  at the light's next update. [settled; r81_open_rows §1]
 - Changing the active cell (0x489050) tears down the old cell's sounds with its 3D. Looping sounds are stopped at a change
   of cell (0x48c720 with its loops-only switch); a script starts its own again. [settled; r44_cells, r67_teleports §4] Not at a
   walk into the next square, and not the player's own (world_and_cells 4). [settled; Play 2026-12-28]

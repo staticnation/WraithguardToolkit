@@ -293,7 +293,7 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
   LowerRank 173, AIActivate 165, GetSpellEffects 161, GetEffect / RemoveEffects 177, PlayGroup / LoopGroup 132,
   PlaySound / PlaySound3D 95, PlaySoundVP / PlaySound3DVP 103, GetAngle / SetAngle 143, MoveWorld 175, AddItem 174.
   Cast's case is fix 188's, Equip's fix 166's, PCLowerRank's fix 100's; the PlaySound cases only move with fix 103's (fix
-  95 is in StopSound's routine 0x48c0d0). [settled; Play 2026-12-28 over r34, r40_mcp_a A]
+  95 is in StopSound's routine 0x48c0d0; the torches it mutes: r81_open_rows §1). [settled; Play 2026-12-28 over r34, r40_mcp_a A]
 - **MoveWorld Z (fix 175)**, case 0x506826 (0x5067da): unpatched, z += speed + frame time every frame (`FADD`; the
   patch has `FMUL`); X and Y move per second. [settled; r34, r43_script]
 - **GetAngle / SetAngle (fix 143)**: GetAngle 0x506dd2 reads the reference's own rotation for every object
@@ -323,8 +323,8 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
 - **AIActivate (fix 165)**: the second argument is a repeat flag; the patch makes it a swap flag. [settled; r37 §1]
 - **GetWaterLevel (fix 83)**: an interior's stored water height, 0 otherwise; the patch calls 0x51d760 instead of
   0x4e28b0 at 0x507986. [settled (unpatched), open (M) for the patch's call; r37 §1, r40_mcp_a A]
-- **GetWeaponType (fix 158)**: the byte at record +0x5c for weapons, lockpicks and probes alike; what a lockpick holds
-  there was not read (the patch's description: 0 for a lockpick or probe is wrong unpatched). [open (M); r37 §1, r32]
+- **GetWeaponType (fix 158)**: the byte at record +0x5c for weapons, lockpicks and probes alike; a lockpick or probe
+  has the 25th character of its name there, so 0 for any vanilla one. [settled; r39_settle §9c, r37 §1]
 - **GetLevel (fix 120)**: the actor's level only; the patch adds a lock level. [settled; r37 §1]
 - **GetEffect / RemoveEffects (fix 177)**: compare the argument at full width against a 16-bit field (the patch masks
   it, at 0x50cd14 / 0x50cd31); no failing case found. [settled; r37 §1, r40_mcp_a A]
