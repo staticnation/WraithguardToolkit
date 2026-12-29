@@ -25,7 +25,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "trader",
        "speaker_race": "",
@@ -49,7 +49,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "Dark Elf",
@@ -85,7 +85,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -115,7 +115,7 @@
         "disposition": 10,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -140,7 +140,7 @@
         "disposition": 20,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -164,7 +164,7 @@
         "disposition": 100,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -195,7 +195,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -231,7 +231,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -267,7 +267,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "trader",
        "speaker_race": "",
@@ -291,7 +291,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -355,7 +355,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -386,7 +386,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "guard",
        "speaker_race": "",
@@ -410,7 +410,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -633,7 +633,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -657,7 +657,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "Dark Elf",
@@ -681,7 +681,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -705,7 +705,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -729,7 +729,7 @@
         "disposition": 10,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "trader",
        "speaker_race": "",
@@ -759,7 +759,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -1584,7 +1584,7 @@
        },
        {
         "path": "data.player_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -1754,7 +1754,7 @@
        },
        {
         "path": "data.player_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -3962,7 +3962,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",
@@ -3992,7 +3992,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",
@@ -4034,7 +4034,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",
@@ -4064,7 +4064,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",
@@ -4094,7 +4094,7 @@
          "disposition": 10,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "trader",
         "speaker_race": "",
@@ -4124,7 +4124,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",
@@ -4154,7 +4154,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "Dark Elf",
@@ -4199,7 +4199,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4223,7 +4223,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4247,7 +4247,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4271,7 +4271,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4307,7 +4307,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4331,7 +4331,7 @@
         "disposition": 0,
         "speaker_rank": -1,
         "speaker_sex": "Any",
-        "player_rank": 0
+        "player_rank": -1
        },
        "speaker_id": "",
        "speaker_race": "",
@@ -4626,7 +4626,7 @@
        },
        {
         "path": "data.player_rank",
-        "value": 0,
+        "value": -1,
         "editable": true,
         "kind": "int:-128:127",
         "options": []
@@ -5217,7 +5217,7 @@
          "disposition": 0,
          "speaker_rank": -1,
          "speaker_sex": "Any",
-         "player_rank": 0
+         "player_rank": -1
         },
         "speaker_id": "",
         "speaker_race": "",

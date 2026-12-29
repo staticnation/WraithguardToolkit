@@ -206,13 +206,39 @@ module.exports = async (t) => {
   t.ok(A.items.get('sword') === 1 && !chest.items.has('sword') && !crimes.length, 'taken; the theft waits for the menu to close: ' + J(crimes));
   d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
   t.ok(!A.items.has('sword') && chest.items.get('sword') === 1 && !crimes.length, 'put back');
-  // ---- Companion Share: a companion's things as a container, no theft, its weight bar and the profit.
-  { const kept = M._cont, v = +M.item('sword').v || 0;
-    t.ok(await M.share({ key: 'c1', id: 'chest' }, 'Mia') === true && M._cont.share && !M._cont.owner && pane0('MenuContents_CompanionEncumbrance') && /Profit: 0/.test(pane0('MenuContents_Profit').textContent), 'opens with the companion\'s weight and a profit of 0');
+  // ---- Companion Share (cs-ghidra/archive/r73_reading_list.md 2.3): a companion's things as a container, no theft, its weight bar and the
+  // profit, which starts from the script's minimumProfit, goes up by what is given and down by what is taken, is written
+  // back as the share ends, and below 0 brings the game's warning first.
+  { const kept = M._cont, v = +M.item('sword').v || 0, mp = { kind: 'float', v: 30 }, inst = { locals: new Map([['minimumprofit', mp]]) }, warn = () => d.querySelector('[data-dlg="MenuCompanionWarning"]');
+    let backs = 0; const back = () => backs++;
+    t.ok(v === 100 && await M.share({ key: 'c1', id: 'chest' }, 'Mia', inst, back) === true && M._cont.share && !M._cont.owner && pane0('MenuContents_CompanionEncumbrance') && /Profit: 30/.test(pane0('MenuContents_Profit').textContent), 'opens with the companion\'s weight and the profit from minimumProfit');
     d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
-    t.ok(A.items.get('sword') === 1 && M._cont.profit === v && !M._cont.worth && new RegExp('Profit: ' + v).test(pane0('MenuContents_Profit').textContent), 'taking is no theft, and the profit is its value: ' + M._cont.profit);
+    t.ok(A.items.get('sword') === 1 && M._cont.profit === 30 - v && !M._cont.worth && new RegExp('Profit: ' + (30 - v)).test(pane0('MenuContents_Profit').textContent), 'taking is no theft, and takes its value from the profit: ' + M._cont.profit);
+    pane0('MenuContents_closebutton').click();
+    t.ok(warn() && M._cont && M._cont.share && backs === 0 && mp.v === 30, 'below 0, leaving brings the warning first and the share stays');
+    t.ok(/below 0|mercenary/i.test(warn().textContent) && warn().querySelectorAll('[data-el="MenuMessage_button"]').length === 2, 'the warning and its two buttons: ' + warn().textContent);
+    warn().querySelectorAll('[data-el="MenuMessage_button"]')[1].click();
+    t.ok(!warn() && M._cont && M._cont.share, 'the second button goes back to the share');
     d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
-    t.ok(M._cont.profit === 0 && chest.items.get('sword') === 1, 'giving it back takes the profit back');
+    t.ok(M._cont.profit === 30 && chest.items.get('sword') === 1, 'giving adds its value: ' + M._cont.profit);
+    d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
+    // The first answer writes the profit back, closes the share and ends the talk (r73_reading_list 2.3): the dialogue does not come back.
+    let ends = 0; const talk0 = w.WgTalk; w.WgTalk = { open: true, close() { ends++; this.open = false; } };
+    pane0('MenuContents_closebutton').click(); warn().querySelectorAll('[data-el="MenuMessage_button"]')[0].click();
+    t.ok(!warn() && !M._cont && backs === 0 && ends === 1 && mp.v === 30 - v, 'the first button leaves all the same: the profit written back to minimumProfit, the talk ended: ' + mp.v);
+    if (talk0 === undefined) delete w.WgTalk; else w.WgTalk = talk0;
+    await M.share({ key: 'c1', id: 'chest' }, 'Mia', inst, back);
+    d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="0"]').click();
+    t.ok(M._cont.profit === 30 && /Profit: 30/.test(pane0('MenuContents_Profit').textContent), 'the next share starts from what was written back: ' + M._cont.profit);
+    pane0('MenuContents_closebutton').click();
+    t.ok(!warn() && !M._cont && backs === 1 && mp.v === 30 && chest.items.get('sword') === 1 && !A.items.has('sword'), 'at 0 or above it closes at once, writes back and the dialogue comes back');
+    // A companion script with no minimumProfit: no profit shown, and (a guess, TODO.md "Companion Share") no warning below 0.
+    await M.share({ key: 'c1', id: 'chest' }, 'Mia', { locals: new Map() }, back);
+    t.ok(!pane0('MenuContents_Profit') && pane0('MenuContents_CompanionEncumbrance'), 'no minimumProfit: the weight bar but no profit');
+    d.querySelector('[data-el="MenuContents_Thing"][data-id="sword"][data-take="1"]').click();
+    pane0('MenuContents_closebutton').click();
+    t.ok(!warn() && !M._cont && backs === 2, 'below 0 with no minimumProfit: it closes with no warning');
+    A.items.delete('sword'); chest.items.set('sword', 1);
     M._cont = kept; M.drawContainer(); }
   // ---- drag and drop: where a let-go lands, and a stack asking how many.
   const pane = (n) => d.querySelector('[data-el="' + n + '"]');

@@ -465,9 +465,12 @@ impl Editor {
         }
         let mut record = blank("DialogueInfo").expect("the crate has a blank response");
         record["id"] = json!(rid);
-        // "No rank asked" is -1: the blank's 0 would make the game ask for an NPC in a faction.
+        // "No rank asked" is -1: the blank's 0 would make the game ask for an NPC in a faction, and,
+        // with no PC faction, for the player in the speaker's faction (`cs-ghidra/archive/r73_reading_list.md`).
+        // TODO(r73 guess): the CS's own new response has -1 in both bytes.
         if let Some(data) = record.get_mut("data").and_then(Value::as_object_mut) {
             data.insert("speaker_rank".into(), json!(-1));
+            data.insert("player_rank".into(), json!(-1));
         }
         record["prev_id"] = json!(after);
         record["next_id"] = json!(following);

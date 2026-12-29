@@ -1,7 +1,8 @@
 /* A record dragged from the Object Window onto an edit dialog's list (src/50_wg_editor_record.js `dropList`,
    `listTakes`, `dropOnList`; src/51_wg_editor_ui.js `fieldAt`, `dragMove`): the lists the Construction Set
    takes drops on (cs-ghidra/archive/r42_cs.md 1, drag) and its kind rules; a leveled list's level, self test and
-   sort (cs-ghidra/archive/r52_cs.md 1); an inventory item dropped again adds to its count,
+   sort (cs-ghidra/archive/r52_cs.md 1); an inventory item dropped again adds to its count (a restocking
+   count goes one further down, cs-ghidra/archive/r74_todo_guesses.md 9),
    and an NPC's or creature's spell list takes spells, an auto-calculated NPC's none (cs-ghidra/archive/r68_cs_editor.md). */
 'use strict';
 const { page, EDITOR } = require('./harness');
@@ -60,6 +61,9 @@ module.exports = async (t) => {
     ['CONT', 'inventory', [[3, 'gold_001'], [1, 'cup']], { tag: 'MISC', id: 'Gold_001' }, [[4, 'gold_001'], [1, 'cup']]],
     ['NPC_', 'inventory', [[1, 'l_loot']], { tag: 'LEVI', id: 'l_loot' }, [[2, 'l_loot']]],
     ['CREA', 'inventory', [[2, 'sword']], { tag: 'WEAP', id: 'sword' }, [[3, 'sword']]],
+    // A restocking (negative) count goes one further down: -3 to -4, a positive one up: 2 to 3 (r74_todo_guesses §9, 0x4b6f50).
+    ['CONT', 'inventory', [[-3, 'cup'], [2, 'gold_001']], { tag: 'MISC', id: 'cup' }, [[-4, 'cup'], [2, 'gold_001']]],
+    ['NPC_', 'inventory', [[-3, 'cup'], [2, 'gold_001']], { tag: 'MISC', id: 'gold_001' }, [[-3, 'cup'], [3, 'gold_001']]],
     // A leveled list may hold an id twice: a new entry.
     ['LEVI', 'items', [['sword', 2]], { tag: 'WEAP', id: 'sword' }, [['sword', 2], ['sword', 2]]],
     ['LEVC', 'creatures', [['rat', 1]], { tag: 'CREA', id: 'rat' }, [['rat', 1], ['rat', 1]]],

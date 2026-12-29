@@ -200,5 +200,13 @@ module.exports = async (t) => {
   const first = S.playAnim('a1', 'Idle2', 0, 1, 'PlayGroup'); await tick();
   const again = S.playAnim('a1', 'Idle2', 0, 1, 'PlayGroup');
   t.ok(first && again === first, 'asked again while it plays: the same play, not started over');
+  // `loopCut`: a queued group cuts a looping play only when their bone groups meet (89i: the mask test's parentheses).
+  {
+    const p = { group: 'Idle2', len: 2, speed: 1, loops: Infinity, startPoint: 0, t0: 0, mask: 2, ends: null };
+    S.loopCut({ queue: [{ group: 'Hit1', mask: 4 }] }, p);
+    t.ok(p.ends == null, 'a queued group on other bones (mask 4 against 2) leaves the loop alone');
+    S.loopCut({ queue: [{ group: 'Hit1', mask: 2 }] }, p);
+    t.ok(p.ends != null && isFinite(p.ends), 'one on the same bones (mask 2) ends it at its loop\'s end: ' + p.ends);
+  }
   ctx.Engine.call = ctx.Engine._call;
 };

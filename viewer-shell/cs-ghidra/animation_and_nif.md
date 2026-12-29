@@ -646,8 +646,9 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [
   stance idle, and the actor is neither submerged nor a werewolf. [corrected; r69_open_rows §8 over r44_anim §1b (nothing)] That the dot
   means "against the wind": [open (M); r69_open_rows §8] Only the wind's speed is tested, not the kind of weather; it loops until replaced;
   the game turns nobody (0x5404f6-0x540762, 0x5407c0). [settled; r74_todo_guesses §5]
-- App (as of r69): `77_wg_ai.js` `chooseIdle`, `stormNow`, `faceWind` play it out of doors in an ash storm, a blight storm or a blizzard
-  and turn the actor into the wind; the wind speed is not tested, and the game was not seen to turn anyone (TODO.md "Storm idle").
+- App (as of r74): `77_wg_ai.js` `chooseIdle`, `stormNow`, `facesStorm` play it in wind over fStromWindSpeed (the blend's
+  Wind Speed, a guess), outdoors or in a room that behaves so, on any actor with the group already facing against the wind
+  (dot under -0.5); nobody is turned (TODO.md "Storm idle").
 
 ### 8.3 What each slot plays
 

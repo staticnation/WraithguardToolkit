@@ -186,7 +186,9 @@ const WgPlayLua={
 
   r(x, k){ k=k||1000; return Math.round((+x||0)*k)/k; },
   /** What is added to an attribute or skill just now (worn enchantments, absorbs, what scripts added) and its damage:
-   *  [in the array, damage, beside it]. */
+   *  [in the array, damage, beside it]. A value a Drain took below 0 stays negative here: the Lua's stat API is a modding
+   *  API that shows the current value as it is (OpenMW, MWSE), not one of the game's reads, which take it as 0
+   *  (cs-ghidra/archive/r73_reading_list.md). */
   mods(A, kind, i){
     let m=0;
     for(const [k, j, d] of A._enchDid||[]) if(k===kind && j===i) m+=+d||0;
@@ -457,7 +459,7 @@ const WgPlayLua={
     if(m==='Interface') WgMenus.close();
     else if(m==='Dialogue') WgTalk.close();
     else if(Object.values(this.SERVICE).includes(m) || m==='Repair') WgPlaySvc.hide();
-    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if(d==='MenuEnchantment' && typeof WgPlayCraft==='object') WgPlayCraft.closeSelf(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.close(); else WgMenus.undialog(d); }
+    else for(const [d, n] of Object.entries(this.DIALOG)) if(n===m){ if(d==='MenuContents') WgMenus.closeContainer(true); else if(d==='MenuAlchemy' && typeof WgPlayCraft==='object') WgPlayCraft.closeAlchemy(); else if(d==='MenuEnchantment' && typeof WgPlayCraft==='object') WgPlayCraft.closeSelf(); else if((d==='MenuBook' || d==='MenuScroll' || d==='MenuJournal') && Boolean(globalThis.WgPlayBooks)) globalThis.WgPlayBooks.close(); else WgMenus.undialog(d); }
   },
   /** One of Play's own windows opened for a mode: false when Play has none, or a mod has replaced it. */
   open(m, key){

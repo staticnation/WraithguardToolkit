@@ -18,8 +18,8 @@ const WgPlayItems={
   r100(){ return typeof WgCombat==='object' && WgCombat.r100? WgCombat.r100() : Math.floor(Math.random()*100); },
   gmst(name, dflt){ return typeof WgPlayFight==='object' && WgPlayFight.gmst? +WgPlayFight.gmst(name, dflt) : dflt; },
   /** An actor's skill and attribute now: `statsOf` reads the player's sheet and an NPC's record alike. */
-  skill(A, i){ const S=this.S(), st=S && S.statsOf? S.statsOf(A) : null; return st? +st.skill[i]||0 : 0; },
-  attr(A, i){ const S=this.S(), st=S && S.statsOf? S.statsOf(A) : null; return st? +st.attr[i]||0 : 0; },
+  skill(A, i){ const S=this.S(), st=S && S.statsOf? S.statsOf(A) : null; return st? Math.max(0, +st.skill[i]||0) : 0; },
+  attr(A, i){ const S=this.S(), st=S && S.statsOf? S.statsOf(A) : null; return st? Math.max(0, +st.attr[i]||0) : 0; },
   ft(A){ return typeof WgCombat==='object' && WgCombat.ft? WgCombat.ft(A) : 1; },
   sound(id){ if(typeof WgPlay==='object' && WgPlay.sound) WgPlay.sound(id); },
   /** An effect's table row for the fight's magic (`mgefInfo`), from the load order's MGEF when the scene sent none. */
@@ -94,16 +94,40 @@ const WgPlayItems={
   /* ---- pickpocketing ------------------------------------------------------------------------- */
 
   /** Whether Activate on this pick is a pickpocket (0x4e96f0): a living NPC, the player sneaking or the NPC knocked out. One
-   *  that is in a fight and not knocked out, or whose enemy is the player, has none (`fighting`). */
+   *  that refuses with sActorInCombat (`inCombat`) has none. */
   canPick(o){
-    const S=this.S(), R=typeof App==='object'? App.R : null; if(!S || !o || !R) return null;
-    const key=o.refKey||o.key, id=String(o.id||'').toLowerCase(), def=S.actorDefs && S.actorDefs.get(id);
-    if(!def || def.tag!=='NPC_') return null;
-    const V=(S.inst && S.inst.get(key) && S.actorOf(S.inst.get(key), true)) || S.actorOf({key, id}, true);
-    if(!V || V.dead || !(R._sneaking || V.out) || this.fighting(V)) return null;
+    const R=typeof App==='object'? App.R : null; if(!R) return null;
+    const V=this.npcAt(o);
+    if(!V || V.dead || !(R._sneaking || V.out) || this.inCombat(V)) return null;
     return V;
   },
+  /** The NPC's state for a pick, or null when it is no NPC. */
+  npcAt(o){
+    const S=this.S(); if(!S || !o) return null;
+    const key=o.refKey||o.key, id=String(o.id||'').toLowerCase(), def=S.actorDefs && S.actorDefs.get(id);
+    if(!key || !def || def.tag!=='NPC_') return null;
+    return (S.inst && S.inst.get(key) && S.actorOf(S.inst.get(key), true)) || S.actorOf({key, id}, true) || null;
+  },
+  /** Whether a living NPC activated refuses with sActorInCombat (0x4e96f0; cs-ghidra/crime_and_stealth.md 4.3,
+   *  cs-ghidra/archive/r73_reading_list.md, H): one in a fight and not knocked out, or whose enemy is the player (`fighting`), or one that
+   *  would attack the player on sight (`wouldAttack`). It is the same for talk as for the pickpocket (r73): such an NPC is
+   *  neither spoken to nor robbed. */
+  inCombat(V){
+    if(!V || V.dead || V.tag!=='NPC_') return false;
+    return this.fighting(V) || this.wouldAttack(V);
+  },
   fighting(V){ return !!((V.combat && !V.out) || (V.combat && V.combat.player) || (V.enemies||[]).some(e=>e && e.player)); },
+  /** Whether V's fight score to the player (`getActionWeightFight` 0x530a20: 77_wg_ai.js `fightFor`, the look's own test) is
+   *  not 0 (cs-ghidra/archive/r73_reading_list.md). TODO(research): `fightFor` keeps the Preview's flee veto and no line-of-sight or
+   *  sneak test; whether the exe's refusal sees past either is not read (TODO.md "Play's items and pickpocketing"). */
+  wouldAttack(V){
+    const S=this.S(), W=typeof WgAI==='object'? WgAI : null; if(!S || !W || !W.fightFor || !V || !V.t) return false;
+    const T={player:true}, P=S.actorOf(T, true); if(!P || P.dead) return false;
+    const d=S.dist? S.dist(V.t, T) : 0;
+    try{ return +W.fightFor(S, V, P, T, d)>0; }catch(_){ return false; }
+  },
+  /** The game's line for an NPC that refuses (sActorInCombat). */
+  combatWord(){ const M=typeof WgMenus==='object'? WgMenus : null; return (M && M.word && M.word('sActorInCombat', 'This character is in combat.')) || 'This character is in combat.'; },
   /** Knocked down or out, or with fatigue below 0 (0x527580): what is taken from it needs no roll and is a theft. */
   helpless(V){ return !!(V.out || +V.down>0 || +V.fp<0); },
   /** Activate while sneaking: the victim's pockets in the Contents window. True when it opened. */

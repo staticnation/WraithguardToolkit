@@ -830,7 +830,9 @@ Object.assign(WgEditor, {
    *  a leveled list's last level), the whole list sent as the Add button sends it, a leveled
    *  list sorted by level. On a container's, NPC's or creature's inventory an item already
    *  there (its id, case ignored) gets one more in its count instead of a second row, as the
-   *  Construction Set's inventory drop does (`cs-ghidra/archive/r68_cs_editor.md`); a leveled
+   *  Construction Set's inventory drop does (`cs-ghidra/archive/r68_cs_editor.md`); a restocking
+   *  (negative) count goes one further down, -3 to -4, with no limit, as the Construction Set's
+   *  drop does (0x4b6f50; `cs-ghidra/archive/r74_todo_guesses.md` §9); a leveled
    *  list may hold an id twice, so it gets a new entry. The wrong kind, a leveled item
    *  list itself, and a spell on an auto-calculated NPC are refused, as the Construction Set
    *  refuses them (`cs-ghidra/archive/r68_cs_editor.md`). */
@@ -846,7 +848,7 @@ Object.assign(WgEditor, {
     const list=this.readList(el, path);
     const id=String(rec.id).toLowerCase();
     const had=path==='inventory'? list.find(e=>Array.isArray(e) && String(e[1]).toLowerCase()===id) : null;
-    if(had) had[0]=(Number(had[0])||0)+1;
+    if(had){ const n=Number(had[0])||0; had[0]=n<0? n-1 : n+1; }
     else list.push(d.entry(rec.id, list));
     this.change('editSet', {path, value:this.levelSorted(path, list)});
     return true;

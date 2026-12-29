@@ -234,4 +234,37 @@ module.exports = async (t) => {
   const pk = T.peaks(ch2);
   t.ok(J(pk) === '[16384,8192]', 'a peak per frame: ' + J(pk));
   t.ok(T.level({ peaks: pk, rate: 1152, dur: 2 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 1.5) === 0.25 && T.level({ peaks: null, dur: 1, rate: 1 }, 0.5) === 0.5 && T.level({ peaks: pk, rate: 1152, dur: 2 }, 3) === -1, 'the level at a time');
+
+  // ---- Companion Share (cs-ghidra/archive/r73_reading_list.md): the dialogue window hidden, not closed, and back when the share ends.
+  { const keep = { who: T.who, open: T.open, menus: w.WgMenus }, inst = { locals: new Map([['companion', { kind: 'short', v: 1 }], ['minimumprofit', { kind: 'float', v: 0 }]]) };
+    let got = null;
+    w.WgMenus = { share: (tt, name, i, back) => { got = { tt, name, i, back }; return Promise.resolve(true); } };
+    T.who = { t: { key: 'f1', id: 'fargoth' }, A: { tag: 'NPC_' }, id: 'fargoth', inst, name: 'Fargoth', services: [], disposition: 40 }; T.open = true; T.choices = null; T.draw();
+    t.ok(T.serviceRows().some(r => r.id === 'Companion Share') && !T._el.hidden, 'a companion offers its share');
+    t.ok(await T.companionShare() === true && T.open && T._el.hidden && got && got.i === inst && got.name === 'Fargoth', 'the share opens with the companion\'s locals; the dialogue is hidden, not closed');
+    T.draw(); t.ok(T._el.hidden, 'and stays hidden while the share is up');
+    got.back(); t.ok(T.open && !T._el.hidden, 'the dialogue window comes back when the share ends');
+    T.close(true); T.who = keep.who; T.open = keep.open; w.WgMenus = keep.menus; }
+
+  // ---- sActorInCombat (cs-ghidra/archive/r73_reading_list.md): an NPC that would attack the player on sight (its fight score to the
+  // player, 77_wg_ai.js `fightFor` 0x530a20, not 0) or that is fighting anyone is not spoken to; a calm one is.
+  { w.eval(src('95_wg_play_items.js'));
+    const keep = { talkTo: T.talkTo, gm: T.gm, ai: w.WgAI }, talked = [], scored = [];
+    let score = 0;
+    T.talkTo = (tt) => { talked.push(tt.key); return Promise.resolve(true); };
+    T.gm = Object.assign({}, T.gm, { sActorInCombat: 'This character is in combat.' });
+    w.WgAI = Object.assign({}, keep.ai, { fightFor: (SS, A, B, TT, dd) => { scored.push([A.key, !!TT.player, Math.round(dd)]); return score; } });
+    T.open = false; T._busy = false; said.length = 0;
+    const F = S.actorOf({ key: 'f1', id: 'fargoth' }, true); F.combat = null; F.enemies = []; F.dead = false; F.out = false;
+    score = 140;
+    t.ok(T.activate({ key: 'f1', id: 'fargoth' }) === true && !talked.length && said[0] === 'This character is in combat.', 'one that would attack on sight: sActorInCombat, no talk: ' + J(said));
+    t.ok(scored.length && scored[0][0] === 'f1' && scored[0][1] && scored[0][2] > 50 && scored[0][2] < 150, 'its fight score to the player, at its distance (about 100): ' + J(scored));
+    score = 0; said.length = 0;
+    t.ok(T.activate({ key: 'f1', id: 'fargoth' }) === true && J(talked) === '["f1"]' && !said.length, 'a calm one is spoken to');
+    F.combat = { key: 'g1' }; F.enemies = [{ key: 'g1' }]; talked.length = 0;
+    t.ok(T.activate({ key: 'f1', id: 'fargoth' }) === true && !talked.length && said[0] === 'This character is in combat.', 'one fighting someone else: refused');
+    F.combat = null; F.enemies = [];
+    const C = S.actorOf({ key: 'c1', id: 'mudcrab' }, true); score = 140; said.length = 0;
+    t.ok(!w.WgPlayItems.inCombat(C), 'a creature is not refused this way (r73 names NPCs)');
+    T.talkTo = keep.talkTo; T.gm = keep.gm; w.WgAI = keep.ai; }
 };

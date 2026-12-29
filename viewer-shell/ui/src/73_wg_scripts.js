@@ -766,22 +766,27 @@ const WgScripts={
     return (A._ss && +A._ss[i])||0;
   },
   /** Get<Attribute>, Get<Skill>, Get<Effect> (cs-ghidra/archive/r43_script.md 3): the attribute's and the skill's CURRENT value (what
-   *  modifies it included: Strength's Fortify and Drain, `move.strengthMod`); an effect slot's sum as an integer. */
+   *  modifies it included: Strength's Fortify and Drain, `move.strengthMod`); an effect slot's sum as an integer. A Drain can take
+   *  an attribute or skill below 0, and a negative one is read as 0 (cs-ghidra/archive/r73_reading_list.md). */
   famGet(f, t, ctx){
     const A=this.actorOnly(t); if(!A) return 0;
     if(f.kind==='slot') return Math.trunc(this.effectSlot(A, f.i));
     const st=this.statsOf(A), who=A.key==='player'? 'the player' : A.id;
     if(f.kind==='attr'){
       if(st.guessAttr) this.once(ctx.run.script, 'gattr|'+A.key, 'warn', who+' has no attributes to read: Get'+this.ATTRS[f.i]+' answers the Preview\'s stand-in');
-      return st.attr[f.i]+(f.i===0? (A.move && +A.move.strengthMod)||0 : 0);
+      // TODO(r73): whether Get<Attribute> itself answers 0 for a drained-negative value (r73: "read as 0 everywhere"; M).
+      return Math.max(0, st.attr[f.i]+(f.i===0? (A.move && +A.move.strengthMod)||0 : 0));
     }
     if(st.guessSkill) this.once(ctx.run.script, 'gskill|'+A.key, 'warn', who+' has no skills in its record ('+(A.tag==='CREA'? 'a creature: combat, magic and stealth only' : 'no numbers to read')+'): Get'+this.SKILLS[f.i]+' answers 0 until a script sets it');
-    return st.skill[f.i];
+    return Math.max(0, st.skill[f.i]);
   },
   /** Set<X> and Mod<X> (cs-ghidra/archive/r43_script.md 3). An attribute or skill: Set gives base and current the value (0x401290), Mod
    *  adds to both, the base no lower than 0 (0x401060); with a Fortify or Drain on it the current is what Set asked for.
    *  An effect slot: Set writes the slot (0x50f7c0), Mod adds to it (0x521b20), the value rounded to an integer; the
-   *  effects running on it add and take away their own share as they start and end. Answers whether it did anything. */
+   *  effects running on it add and take away their own share as they start and end. Answers whether it did anything.
+   *  A Drain passes `floor:false`: it has no floor, so it can take the value below 0 (cs-ghidra/archive/r73_reading_list.md); any
+   *  other Mod stops at 0 and never lifts a value a Drain left below 0 by more than it adds. The walk's and the fight's
+   *  stand-ins read a negative value as 0. */
   famSet(f, t, v){
     const A=this.actorOnly(t); if(!A) return false;
     if(f.kind==='slot'){
@@ -791,9 +796,10 @@ const WgScripts={
     }
     const st=this.statsOf(A), arr=f.kind==='attr'? st.attr : st.skill;
     const mod=f.kind==='attr' && f.i===0? (A.move && +A.move.strengthMod)||0 : 0;
-    arr[f.i]=f.op==='set'? v-mod : Math.max(0, arr[f.i]+v);
-    // What the walk and the fight's stand-ins read (an NPC with no record numbers has them there).
-    const b=arr[f.i], fi=A.fight, mv=A.move;
+    const cur=+arr[f.i]||0;
+    arr[f.i]=f.op==='set'? v-mod : f.floor===false? cur+v : Math.max(Math.min(0, cur), cur+v);
+    // What the walk and the fight's stand-ins read (an NPC with no record numbers has them there): a negative as 0.
+    const b=Math.max(0, arr[f.i]), fi=A.fight, mv=A.move;
     if(f.kind==='attr'){
       if(f.i===0){ if(fi) fi.str=b; if(mv) mv.strength=b; }
       if(f.i===3 && fi) fi.agi=b;
@@ -2847,7 +2853,7 @@ const WgScripts={
    *  cs-ghidra/archive/r70_open_rows.md: PlayGroup's loop goes on until something else is asked for). Play loops the whole group,
    *  Start to Stop, so its loop ends where the group's length does. */
   loopCut(st, p){
-    if(!p || !(p.len>0) || !(p.loops>0) || !st.queue.some(q=>q.mask & p.mask && q.group.toLowerCase()!==p.group.toLowerCase())) return;
+    if(!p || !(p.len>0) || !(p.loops>0) || !st.queue.some(q=>(q.mask & p.mask) && q.group.toLowerCase()!==p.group.toLowerCase())) return;
     const per=p.len/p.speed*1000, first=p.t0+per*(1-p.startPoint);
     const end=first+Math.max(0, Math.ceil((performance.now()-first)/per))*per;
     if(p.ends==null || end<p.ends) p.ends=end;

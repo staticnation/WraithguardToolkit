@@ -132,6 +132,9 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r73_reading_list §2.3 | Companion Share with no `minimumProfit` local: whether closing below 0 still asks sCompanionWarningMessage (here: no warning) (TODO.md "Companion Share") | M | 95_wg_play_menus.js `closeContainer`, `shareWarn` |  |
+| r73 | PC rank with no PC faction: what the INFO filter does when the speaker has no faction (here: not tested, passes; r52_dialogue 1 read it as failing), and the CS's new-INFO PC rank (here -1) (TODO.md "PC rank with no PC faction") | M | editcore dialogue_graph.rs `speaker_ok`, dialogue.rs `new_response` |  |
+| r73_reading_list §1 | Faction reactions: a list with two entries for one faction (here each counts) (TODO.md "Faction reactions") | M | editcore dialogue_game.rs `toward`, `disposition` |  |
 | q3_q6_dialogue_load §"Matching IDs" | Which record tags the CS's global object table (FUN_0049a390) holds, so "Matching IDs" covers exactly them | unread | verify.rs `object_tags` | |
 | r10 §4 | Does the "Dialogue CompileAndRun" compile (mode 2) go on after a bad statement (retry loop at 0x4f737d) or abort? | L-M | | |
 | r10 §4 | Is there really no per-function restriction on result scripts (no mode-2 deny list beyond the mode==1 tests)? | M-L | | |
@@ -195,6 +198,10 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r48_crimes §1.1 | Which virtual call gives the victim's faction for an Attack event (an NPC target)? | M | | |
 | r48_guards §2.2 | Which list on `worldController` `stopCombatAfterArrest` 0x531b60 walks ("the processed list") | M | | |
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
+| r71 | The eight other places r71 names for the same cell test, and which list each walks: the code puts `cellHere` in all 13 searches of `WgScripts.actors` for nearby actors (head turn, Idle lines, Detect, rest, sneak eye and GetDetected included) | M | `73_wg_scripts.js` `cellHere` (TODO.md "The same cell test beyond crimes") | |
+| r71; crime_and_stealth 5.1-5.3 | Which actors "active" (flag bit 2) covers in `detectAttack` 0x570c60, `checkAlarmRadius` 0x5704b0 and `detectPresence` 0x570a60: the process manager's list of actors in loaded cells (the code's reading), and whether the same-cell test compares the actor's own cell after a script moved it | M | `73_wg_scripts.js` `crimeHere` (TODO.md "Who is looked at for a crime") | |
+| r73; crime_and_stealth 4.3 | sActorInCombat's "would attack" test: how activate 0x4e96f0 calls `getActionWeightFight` 0x530a20 (with the flee veto, a sight or sneak test, a knocked-out NPC), and whether a creature is refused too (Play: `fightFor` above 0, NPCs only) | M | `95_wg_play_items.js` `wouldAttack` (TODO.md "Play's items and pickpocketing") | |
+| r71; crime_and_stealth 5.3; r43_script §2.5; r46_todo §3 | The sight ray 0x53b200 (r71, H: head to head against the collision shapes; done in `los`/`lineIn`). Left: whether walls block from both sides (coded so), the head height per actor (+0x2c: Play uses its eye, 116 times scale, for every actor), combat's ranged heights (0.7 / 0.05 of height, not given to `los` yet), and whether the land blocks: TODO.md "Line of sight" | M | `73_wg_scripts.js` `los`, `headOf`; `71_wg_walk.js` `lineIn` | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
 | r8 §3; r48_crimes §6 | Which values Morrowind.esm sets for the crime and sneak GMSTs (only the exe defaults were read) | open | `CRIME_GMSTS` (taken from the load order) | L |
@@ -209,6 +216,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r30 §1 | `FUN_0052f790`'s re-aim skips (+0xc0, +0xdd in {0x12,0x13}, +0xdc in {3,5,6,9,0x10}) and whether the release is the cast animation's key; a dead or dying caster cancels | M | 73_wg_scripts.js Cast (animation delay not modeled) | L |
 | r39_spells §4; r39_spells §6 | The ESM's values of fFatigueSpellBase and fFatigueSpellMult (the shipped game may charge no spell fatigue) | unread | Preview charges no spell fatigue |  |
 | r58_open §24 | The weapon's part in the reach of an actor's Touch | M | 95_wg_play_fight.js `castStep` | L |
+| r39_spells §3; r40_combat §1.6 | Clamp flags of 0x519850 per effect kind (Damage floor 0; Drain/Restore cap, no floor; Fortify no cap), so the Restore heal clamp (Drain answered by r73, H: no floor, a negative read as 0 except fatigue; in 2026-12-29. Left: Restore's cap; what the HUD shows and what Damage does on a negative value, TODO.md "Drain below 0", M.) | M-H | 92_wg_combat.js `onceOn`, `attr`, `skill`; 73_wg_scripts.js `famSet`, `famGet` | L |
+| r39_spells §3; r40_combat §5 | The health-damage reaction 0x5577f0: exact steps (death, knock-out, hostility toward the caster) | M |  |  |
 | r45_magic §2 row 4 | Fire/Frost/Lightning Shield: the add after the roll is an integer-style add on the stored word | M |  |  |
 | r46_todo §6 | Light: the reversal at expiry (colour subtracted again) was not traced; whether runtime flag 0x800 is ever set for Light itself | M | 93_wg_magic.js | L |
 | r52_magic §"Slow Fall (0x45f840, updateConstantVelocity 0x55e7a0)" | Slow Fall above 200: how the bobbing looks in play | M | 71_wg_walk.js jump | L |
@@ -290,6 +299,9 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r63_paper_doll §2 | Paper doll: the flags of the shield / light branch by weapon | M | 95_wg_play_menus.js `figure` | |
 | r63_paper_doll §4 | Shape of the window element the 512 x 512 picture is stretched to | M | 95_wg_play_menus.js `figureFrame` | |
 | r63_paper_doll §6 | The stock skeleton file's Inventory group times vs the visibility windows of a skeleton's own shapes | M | viewcore npc.rs `&figure` | |
+| r74_todo_guesses §5 | The storm idle: which wind value 0x5404f6 compares with fStromWindSpeed (the blend's Wind Speed or the sky's x 8 speed)? | unread | 77_wg_ai.js `stormNow` | L |
+| r74_todo_guesses §5.2 | The storm idle's facing test (0x5407c0, dot under -0.5): does it mean facing against the wind? | M | 77_wg_ai.js `facesStorm` | L |
+| r74_todo_guesses §5.3 | The storm idle on a creature with the group (no kind test seen) | M | 77_wg_ai.js `idleState` | L |
 
 ## Sky, weather and rendering ([sky_weather_and_render.md](sky_weather_and_render.md))
 

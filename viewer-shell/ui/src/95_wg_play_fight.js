@@ -220,7 +220,7 @@ const WgPlayFight={
       const i=f[0]==='attr'? +e[2] : +e[1]; if(!(i>=0 && i<(f[0]==='attr'? 8 : 27))) continue;
       if(hold){ did.push([f[0], i, f[1]*m]); continue; }
       const arr=f[0]==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=+arr[i]||0;
-      S.famSet({kind:f[0], i, op:'mod'}, A.t, f[1]*m);
+      S.famSet({kind:f[0], i, op:'mod', floor:f[1]>0}, A.t, f[1]*m);   // a Drain has no floor (cs-ghidra/archive/r73_reading_list.md)
       did.push([f[0], i, (+arr[i]||0)-was]);
     }
   },

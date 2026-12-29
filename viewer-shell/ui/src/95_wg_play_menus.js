@@ -195,7 +195,9 @@ const WgMenus={
     return A;
   },
   attr(A, i){ return Math.max(0, +((A && A.attr)||[])[i]||0); },
-  skill(A, i){ const v=A && A.pcSkills; if(v) return +v[i]||0; return typeof WgTalk==='object'? +WgTalk.pcSkills(A)[i]||0 : 30; },
+  /** A skill a Drain took below 0 reads as 0, as `attr` (cs-ghidra/archive/r73_reading_list.md; what the stats window prints for it is
+   *  a guess, TODO.md "Drain below 0"). */
+  skill(A, i){ const v=A && A.pcSkills; if(v) return Math.max(0, +v[i]||0); return typeof WgTalk==='object'? Math.max(0, +WgTalk.pcSkills(A)[i]||0) : 30; },
 
   /* ---- items: what they are ---------------------------------------------------------------- */
 
@@ -946,8 +948,14 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   /** The default activation (also a script's `Activate` on itself): the container, the body or the item taken. */
   open_(o){
     const k=this.kindAt(o);
-    // A living NPC activated while sneaking, or knocked out: its pockets (95_wg_play_items.js); else it is someone to talk to.
-    if(k==='actor') return typeof WgPlayItems==='object' && !!WgPlayItems.canPick(o) && (WgPlayItems.pickpocket(o), true);
+    // A living NPC in a fight, or one that would attack the player on sight: sActorInCombat, neither pockets nor talk
+    // (95_wg_play_items.js `inCombat`; cs-ghidra/archive/r73_reading_list.md). One activated while sneaking, or knocked out: its pockets;
+    // else it is someone to talk to.
+    if(k==='actor'){
+      const I=typeof WgPlayItems==='object'? WgPlayItems : null; if(!I) return false;
+      if(I.inCombat(I.npcAt(o))){ this.say(I.combatWord()); return true; }
+      return !!I.canPick(o) && (I.pickpocket(o), true);
+    }
     if(!k) return false;
     if(typeof WgPlay==='object' && WgPlay.isLocked && WgPlay.isLocked(o)){ this.say('Locked'); return true; }
     // A book opens to be read, with Take (95_wg_play_books.js).
@@ -1024,13 +1032,18 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   },
   /** Companion Share (the dialogue's service when the speaker's script has `companion` above 0,
    *  cs-ghidra/dialogue_and_journal.md 6; its window cs-ghidra/ui_menus_and_video.md 8.1): the companion's things as a
-   *  container, nothing a theft, with the companion's weight bar and the profit, the value of what you took less what you
-   *  gave. Play's guesses until read (TODO.md): the profit's sum, and that what the companion wears is offered. */
-  async share(t, name){
+   *  container, nothing a theft, with the companion's weight bar and the profit (cs-ghidra/archive/r73_reading_list.md, H): it starts
+   *  from the companion script's `minimumProfit` local, what you give adds its value and what you take subtracts it, and
+   *  it is written back to `minimumProfit` as the share ends; below 0 the game warns. `inst` is the companion's script
+   *  instance (its locals), `back` brings the dialogue window back when the share ends. The value moved is the item's
+   *  value x the count (gold by count); the profit shows only when the script has `minimumProfit` (r73_reading_list 2.3). */
+  async share(t, name, inst, back){
     const S=WgScripts, C=t && S.actorOf(t, true); if(!C) return false;
     await this.load();
     if(!C.items) C.items=new Map();
-    this._cont={C, name:name||this.nameOf(t.id||C.id, ''), body:false, owner:'', o:{key:t.key, refKey:t.key, id:t.id}, worth:0, share:true, profit:0};
+    const run=inst || (S.inst && t.key!=null && S.inst.get(t.key)) || null, mp=run && run.locals && run.locals.get('minimumprofit');
+    this._cont={C, name:name||this.nameOf(t.id||C.id, ''), body:false, owner:'', o:{key:t.key, refKey:t.key, id:t.id}, worth:0, share:true,
+      profit:mp? +mp.v||0 : 0, mp:mp||null, back:typeof back==='function'? back : null};
     this.drawContainer();
     return true;
   },
@@ -1077,7 +1090,8 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     // Theft from a container is one crime of the whole worth, seen or not as the menu closes (`game_checkForTheftWitnesses`
     // 0x5b7c50); each thing is marked at once.
     if(take && c.owner){ this.stole(to_id, c.o||{}, c.owner); c.worth=(c.worth||0)+(+this.item(id).v||0)*count; }
-    if(c.share) c.profit+=(take? 1 : -1)*(+this.item(id).v||0)*count;
+    // Giving adds, taking subtracts, the item's value x the count (cs-ghidra/archive/r73_reading_list.md 2.3).
+    if(c.share) c.profit+=(take? -1 : 1)*(+this.item(id).v||0)*count;
     this.applyGear(A);
     return true;
   },
@@ -1111,7 +1125,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     wgSet(mine.body, wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_EncumbranceBar', A), wgEl('span', null, W('sArmor', 'Armor')+': '+Math.floor(this.armor(A).ar))),
       pane(A.items, false, 'MenuInventory_scrollpane'));
     const share=c.share? wgEl('div', {class:'gm-row', style:'padding:0 4px'}, this.weightBar('MenuContents_CompanionEncumbrance', c.C),
-      wgEl('span', {'data-el':'MenuContents_Profit'}, W('sProfitValue', 'Profit')+': '+Math.round(c.profit||0))) : null;
+      c.mp? wgEl('span', {'data-el':'MenuContents_Profit'}, W('sProfitValue', 'Profit')+': '+Math.round(c.profit||0)) : null) : null;   // the profit shows only when the script has `minimumProfit` (r73_reading_list 2.3)
     wgSet(its.body, c.owner? wgEl('div', {style:'color:var(--gm-negative)'}, W('sOwned', 'Owned')) : null, share, pane(c.C.items, true, 'MenuContents_scrollpane'),
       wgEl('div', {class:'gm-end'}, rid, all, close));
     const was=this._dlg.find(x=>x.name==='MenuContents'), at=was? [...was.el.querySelectorAll('[data-keep]')].map(p=>p.scrollLeft) : [];
@@ -1218,10 +1232,37 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       setTimeout(()=>{ try{ range.focus(); }catch(_){} }, 0);
     });
   },
-  closeContainer(){
-    const c=this._cont; this._cont=null; this.undialog('MenuContents');
+  /** `force`: shut with no question (Play ending, a Lua close). A companion's share below 0 first asks (`shareWarn`). */
+  closeContainer(force){
+    const c=this._cont;
+    // Guess (TODO.md "Companion Share"): with no `minimumProfit` there is nothing to write back and no warning.
+    if(c && c.share && c.mp && !force && (c.profit||0)<0 && !c.warned) return this.shareWarn(c);
+    this._cont=null; this.undialog('MenuContents');
+    if(c && c.share){ this.undialog('MenuCompanionWarning'); this.shareEnd(c); return; }
     if(c && c.pick){ if(typeof WgPlayItems==='object') WgPlayItems.close(c); return; }   // pickpocketing: one more roll
     if(c && c.worth>0) this.theft(c.worth);
+  },
+  /** The share ends: the profit written back to the companion's `minimumProfit` (cs-ghidra/archive/r73_reading_list.md 2.3),
+   *  the dialogue window back, or, left below 0 by the warning's first answer, the talk ended. */
+  shareEnd(c){
+    if(c.mp) c.mp.v=typeof WgScripts==='object' && WgScripts.fit? WgScripts.fit(c.mp.kind, c.profit||0) : c.profit||0;
+    // Left below 0 by the warning's first answer: the talk ends too (r73_reading_list 2.3); else the dialogue comes back.
+    if(c.warned && typeof WgTalk==='object' && WgTalk.open){ WgTalk.close(); return; }
+    if(c.back) c.back();
+  },
+  /** The game's warning when the share is closed below 0 (cs-ghidra/archive/r73_reading_list.md 2.3, H): sCompanionWarningMessage;
+   *  the first answer writes the profit back, closes and ends the talk, the second stays in the share. */
+  shareWarn(c){
+    const W=(k, d)=>this.word(k, d);
+    const one=wgEl('button', {'data-el':'MenuMessage_button', 'data-b':0}, W('sCompanionWarningButtonOne', 'Let the mercenary quit.'));
+    const two=wgEl('button', {'data-el':'MenuMessage_button', 'data-b':1}, W('sCompanionWarningButtonTwo', 'Return to Companion Share display.'));
+    one.onclick=()=>{ this.undialog('MenuCompanionWarning'); if(this._cont===c){ c.warned=true; this.closeContainer(); } };
+    two.onclick=()=>this.undialog('MenuCompanionWarning');
+    this.dialog('MenuCompanionWarning', '', [wgEl('div', {'data-el':'MenuMessage_message', style:'text-align:center;white-space:pre-wrap;margin:5px'},
+      W('sCompanionWarningMessage', 'Your companion\'s profit is below 0.')),
+      wgEl('div', {'data-el':'MenuMessage_button_layout', style:'display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px'}, [one, two])],
+      'min-width:200px;max-width:min(92vw,428px);max-height:86vh');
+    return false;
   },
 
   /* ---- the map -------------------------------------------------------------------------------- */
@@ -1490,7 +1531,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     this._ending=true;
     try{ this.close(); }finally{ this._ending=false; }
     if(typeof WgPlayRest==='object') WgPlayRest.end();
-    if(this._cont) this.closeContainer();   // what was taken is still filed
+    if(this._cont) this.closeContainer(true);   // what was taken is still filed
     this._msg=null; this.undialog();
     while(this._notes.length) this._notes.shift().remove();
   },

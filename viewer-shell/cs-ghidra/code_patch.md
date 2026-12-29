@@ -456,6 +456,10 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   Damage Fatigue stops at fatigue 0, so it never knocks an NPC out; Drain Fatigue has no floor (magic.md 5.4) [corrected; r73_reading_list §3 over Play
   2026-12-28 (both)]. 0x519850 and 0x519110, once tied here,
   are fixes 9, 13 and 44. App (2026-12-28): `92_wg_combat.js` `fatigueFloor`, with a switch. [settled; Play 2026-12-28]
+  13 and 44. App (2026-12-28): `92_wg_combat.js` `fatigueFloor`, with a switch. [settled; Play 2026-12-28] The Drain
+  Fatigue half is corrected: a Drain has no floor, unpatched too, so the switch covers Damage Fatigue only (2026-12-29)
+  [corrected; r73 over Play 2026-12-28]. Open (M): whether 0x460300's floor is on the Damage path only (TODO.md
+  "Drain below 0").
 - **Fixes 13 and 44 in `game_attributeSpellEffect` 0x519110**: 13 (0x5194cf) shows the enemy health bar when a spell
   heals an NPC or creature; unpatched only the player's bar is refreshed. 44 (0x5193d5): unpatched, Fortify Health
   (80) from anything but an ability raises the current health only; patched it raises the most too. [settled; Play

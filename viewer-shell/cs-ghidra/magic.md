@@ -383,6 +383,12 @@ Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat
   r40_combat §1.6, r39_spells §3 (M-H)]
 - So a Drain can leave a value below 0, and its end gives back exactly what it took. Attributes, skills, health and magicka then read as 0 (0x401040);
   fatigue reads as it is (0x40d3b0), so Drain Fatigue can go below 0. [settled; r73_reading_list §3]
+- Clamp flags: Damage effects floor at 0 with no cap; Drain/Restore (17-21, 74-78) cap and do not floor; Fortify no
+  cap [open (M-H); r40_combat §1.6]. Drain's part is answered: a Drain has no floor, it can take an attribute, skill,
+  health, magicka or fatigue below 0; a negative value is read as 0 everywhere except fatigue (negative fatigue knocks
+  out) [settled; r73_reading_list §3.2]. App (2026-12-29): `92_wg_combat.js` `onceOn` (no floor), `attr` / `skill` and
+  `73_wg_scripts.js` `famGet` read a negative as 0; corrects stack 84's Drain Fatigue floor. A Restore that would heal above max is therefore limited by 0x519850
+  [open (M-H); r39_spells §3, r40_combat §1.6].
 - The melee armor formula does not apply to spells [settled; r39_spells §3].
 
 ### 5.5 What reverses at expiry

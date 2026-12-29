@@ -1,7 +1,7 @@
 /* The Preview's Code Patch switches (19_wg_codepatch.js): every one off by default (the unpatched game), and each,
    switched on, changes only its own behavior - fix 20 (magnitude), 40 (a fist's Strength), 73 (race weight in the
    walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z),
-   96 (reach), 134 (the flee's stand), 24 (potions), 18 (Damage Fatigue's floor), 74 (a cast's fatigue) - the record-following switch, and a Script Edit note names which
+   96 (reach), 134 (the flee's stand), 24 (potions), 18 (Damage Fatigue's floor; Drain has none, r73), 74 (a cast's fatigue) - the record-following switch, and a Script Edit note names which
    game the Preview is showing. Fix 21 (Dispel) is listed here; what it changes is tested in magic.test.js. */
 'use strict';
 const vm = require('vm');
@@ -118,7 +118,7 @@ module.exports = async (t) => {
 
   // ---- a fist: x Strength / 40 with fix 40 (the unpatched damage at 40 Strength).
   const fighter = str => ({ fight: { sheet: { attrs: [str, 40, 40, 40, 40, 40, 40, 40] }, gear: {} } });
-  C.attr = (A, i) => A.fight.sheet.attrs[i];
+  const attrWas = C.attr; C.attr = (A, i) => A.fight.sheet.attrs[i];
   const D = { fight: { sheet: { attrs: [40, 40, 40, 40, 40, 40, 40, 40] }, gear: {} } };
   const sw = { lo: 10, hi: 10, fist: true };
   const plainHit = C.damage(fighter(100), D, sw, 1).fatigue;
@@ -205,7 +205,8 @@ module.exports = async (t) => {
     t.ok(!got.includes(onEdge.A), 'mid-body exactly on the radius: not reached (strictly inside)');
     t.ok(got.includes(Pl), 'unpatched, the knocked-down player is still reached (' + got.map(a => a.key) + ')');
   }
-  // ---- fix 18: Damage and Drain Fatigue stop at 0 unpatched, go on below it patched.
+  // ---- fix 18: Damage Fatigue stops at 0 unpatched, goes on below it patched. A Drain has no floor either way
+  // (cs-ghidra/archive/r73_reading_list.md, which corrects stack 84's Drain Fatigue).
   const tired = () => ({ key: 'n1', id: 'n1', tag: 'NPC_', t: { key: 'n1' }, hp: 50, mp: 50, fp: 10, max: [50, 50, 100], items: new Map(), _cb: { mode: null },
     fight: { sheet: { attrs: [50, 50, 50, 50, 50, 50, 50, 50], creature: false }, skills: new Array(27).fill(30), gear: { weapon: '', ar: 0 }, armor: [] } });
   const rngWas = C.rng; C.rng = () => 0.5;
@@ -213,10 +214,23 @@ module.exports = async (t) => {
   t.ok(Nf.fp === 0, 'unpatched: Damage Fatigue stops at 0 (' + Nf.fp + ')');
   Nf = tired(); C.effects(S, null, Nf, [[20, -1, 0, 0, 10, 30, 30, -1]], null);
   const drained = Nf.fp; C.dotsFrame(S, Nf, 11);
-  t.ok(drained === 0 && Nf.fp === 10, 'unpatched: Drain Fatigue stops at 0 and gives back what it took (' + [drained, Nf.fp] + ')');
+  t.ok(drained === -20 && Nf.fp === 10, 'unpatched: Drain Fatigue has no floor (-20, a knockout) and gives back exactly what it took (' + [drained, Nf.fp] + ')');
+  // Drain Strength 50 on 40 Strength: -10 on the sheet, read as 0 by the fight and the scripts; back to 40 at its end.
+  Nf = tired(); Nf.fight.sheet.attrs[0] = 40; S.actors.set(Nf.key, Nf); S.actorOnly = (x) => x && x.key === Nf.key ? Nf : null;
+  C.effects(S, null, Nf, [[17, 0, 0, 0, 10, 50, 50, -1]], null);
+  const str = S.statsOf(Nf).attr[0];
+  t.ok(str === -10 && attrWas.call(C, Nf, 0) === 0 && C.strengthNow(Nf) === 0 && S.famGet({ kind: 'attr', i: 0, op: 'get' }, Nf.t, { run: { script: 'x' } }) === 0,
+    'Drain Strength 50 on 40: -10 underneath, read as 0 (' + [str, attrWas.call(C, Nf, 0), C.strengthNow(Nf)] + ')');
+  C.dotsFrame(S, Nf, 11);
+  t.ok(S.statsOf(Nf).attr[0] === 40, 'its end gives back exactly the 50 (' + S.statsOf(Nf).attr[0] + ')');
+  Nf = tired(); S.actorOnly = (x) => x && x.key === Nf.key ? Nf : null; S.actors.set(Nf.key, Nf);
+  S.famSet({ kind: 'attr', i: 0, op: 'mod' }, Nf.t, -60);
+  t.ok(S.statsOf(Nf).attr[0] === 0, 'a script\'s Mod (not a Drain) still stops at 0 (' + S.statsOf(Nf).attr[0] + ')');
   P.forced[18] = true;
   Nf = tired(); C.effects(S, null, Nf, [[25, -1, 0, 0, 0, 30, 30, -1]], null);
   t.ok(Nf.fp === -20, 'fix 18: Damage Fatigue goes below 0 (' + Nf.fp + ')');
+  Nf = tired(); C.effects(S, null, Nf, [[20, -1, 0, 0, 10, 30, 30, -1]], null);
+  t.ok(Nf.fp === -20, 'fix 18 on: Drain Fatigue is as unpatched, below 0 (' + Nf.fp + ')');
   P.forced = {}; C.rng = rngWas;
 
   // ---- fix 74: a cast's fatigue, base x mult x ratio unpatched, (base + mult x ratio) patched, x the cost.

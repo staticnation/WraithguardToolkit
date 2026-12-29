@@ -34,7 +34,7 @@
      each frame while no idle plays (the game has no AI tick: cs-ghidra/archive/r52_anim.md 4), each
      of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its chance), the
      highest roll below its threshold winning (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
-     state (`chooseIdle`: crossbow, sneak, swim, spell, an NPC outdoors in a storm IdleStorm, then the idle or the weapon's
+     state (`chooseIdle`: crossbow, sneak, swim, spell, an actor outdoors in wind over fStromWindSpeed IdleStorm, then the idle or the weapon's
      stance);
    - the walk: `WalkForward` (`RunForward` when it runs) on the actor's mesh while it moves,
      its idle when it stops (73_wg_scripts.js `playAnim`, `by: 'AI'`). A group a script plays
@@ -77,6 +77,8 @@ const AI_GMSTS={
   fProjectileThrownStoreChance:75, fAIMagicSpellMult:3, fAIRangeMagicSpellMult:5, fAIMeleeArmorMult:1, fAIMeleeWeaponMult:2, fAIRangeMeleeWeaponMult:5,
   fEffectCostMult:0.5, fFatigueSpellBase:1, fFatigueSpellMult:1, fTargetSpellMaxSpeed:1000, fCombatInvisoMult:0.2, fElementalShieldMult:0.1,
   fMagicItemRechargePerSecond:0.00277777, fFatigueRunBase:1.5, fFatigueRunMult:1.5,
+  // The storm idle's wind (cs-ghidra/archive/r74_todo_guesses.md 5; the game's own spelling; the exe's default, editcore/data/gmst_names.txt).
+  fStromWindSpeed:0.7,
 };
 /** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/archive/r48_crimes.md 6, read from the exe's GMST
  *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
@@ -647,11 +649,13 @@ const WgAI={
     const diff=Math.abs(S.angleTo? S.angleTo(+rot[2]||0, Math.atan2(q[0]-p[0], q[1]-p[1])) : 0)*180/Math.PI;
     const view=diff<90? +g.fSneakViewMult : +g.fSneakNoViewMult;
     const ft=(r)=>Math.max(0, (+g.fFatigueBase)-(+g.fFatigueMult)*(1-r));
-    const sk=(sneaking? ps.sneak*(+g.fSneakSkillMult)+0.2*ps.agility+0.1*ps.luck : 0)+ps.boots*(+g.fSneakBootMult);
+    // A Sneak, Agility or Luck a Drain took below 0 is read as 0, the player's and the observer's (cs-ghidra/archive/r73_reading_list.md).
+    const z=v=>Math.max(0, +v||0);
+    const sk=(sneaking? z(ps.sneak)*(+g.fSneakSkillMult)+0.2*z(ps.agility)+0.1*z(ps.luck) : 0)+ps.boots*(+g.fSneakBootMult);
     const dist=Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
     const mine=ft(ps.fatigue)*sk*((+g.fSneakDistanceBase)+dist*(+g.fSneakDistanceMultiplier))+Math.trunc(st.chameleon||0)+(st.invisible? 100 : 0);
     const C=typeof WgCombat==='object'? WgCombat : null, stats=typeof S.statsOf==='function'? S.statsOf(A) : null;
-    const sneak=stats? +stats.skill[19]||0 : 0, agi=stats? +stats.attr[3]||0 : 50, luck=stats? +stats.attr[7]||0 : 50;
+    const sneak=stats? z(stats.skill[19]) : 0, agi=stats? z(stats.attr[3]) : 50, luck=stats? z(stats.attr[7]) : 50;
     const blind=C && C.resist? Math.trunc(+C.resist(A, 21)||0) : 0;
     const mx=A.max && +A.max[2], fr=mx>0? (+A.fp||0)/mx : 1;
     const theirs=(sneak+0.2*agi+0.1*luck-blind)*view*ft(fr);
@@ -896,7 +900,7 @@ const WgAI={
 
   /** Whether one Voice INFO passes for this speaker, in the exe's order of tests (FUN_004b0190):
    *  deleted, speaker id, cell (a case-insensitive prefix of the player's cell name), the
-   *  player's faction and rank, disposition, race, class, faction, the speaker's rank, sex.
+   *  player's faction and rank (none named: the player's rank in the speaker's faction), disposition, race, class, faction, the speaker's rank, sex.
    *  `info`: {deleted, speaker_id, speaker_race, speaker_class, speaker_faction, speaker_cell,
    *  player_faction, disposition, speaker_rank, speaker_sex, player_rank}; `npc`: {id, race,
    *  class, faction, rank, sex, disp}; `ctx`: {cells: the names of the player's cells, pcFactions:
@@ -909,9 +913,21 @@ const WgAI={
     if(info.deleted) return false;
     if(set(info.speaker_id) && lo(info.speaker_id)!==lo(n.id)) return false;
     if(set(info.speaker_cell) && c.cells && c.cells.length && !c.cells.some(x=>lo(x).startsWith(lo(info.speaker_cell)))) return false;
-    if(set(info.player_faction) && c.pcFactions){
-      const have=c.pcFactions.get(lo(info.player_faction)), need=info.player_rank==null? -1 : +info.player_rank;
-      if(need===0? have!==undefined : (have===undefined || (need>0 && have<need))) return false;
+    // The player's faction and rank, as the Rust filter (editcore dialogue_graph.rs `speaker_ok`):
+    // a PC faction: a member, at a rank at or above the byte (-1: any), no "byte 0 = not a member"
+    // rule; no PC faction and a byte not -1: the player's rank in the speaker's faction, at or above
+    // the byte, a non-member counting as -1 (cs-ghidra/archive/r73_reading_list.md). A speaker with no faction is
+    // not tested there (TODO.md "PC rank with no PC faction"). A rank Map value null: a member at a
+    // rank not known, which passes.
+    const need=info.player_rank==null || info.player_rank===''? -1 : Math.trunc(+info.player_rank);
+    if(set(info.player_faction)){
+      if(c.pcFactions){
+        const k=lo(info.player_faction), have=c.pcFactions.get(k);
+        if(!c.pcFactions.has(k) || (need>=0 && have!=null && have<need)) return false;
+      }
+    }else if(need!==-1 && set(n.faction) && c.pcFactions){
+      const k=lo(n.faction), have=c.pcFactions.get(k);
+      if(c.pcFactions.has(k)? (have!=null && have<need) : need>-1) return false;
     }
     if(info.disposition>0 && n.disp!=null && info.disposition>n.disp) return false;
     if(set(info.speaker_race) && n.race!=null && lo(info.speaker_race)!==lo(n.race)) return false;
@@ -1205,7 +1221,7 @@ const WgAI={
   IDLES:['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6', 'Idle7', 'Idle8', 'Idle9', 'Idlehh', 'Idle1h', 'Idle2c', 'Idle2w', 'IdleSwim', 'IdleSpell', 'IdleCrossbow', 'IdleSneak', 'IdleStorm'],
   /** The idle the game plays (ChooseIdleGroup 0x53ded0, cs-ghidra/archive/r44_anim.md 1b), in its order: a drawn crossbow (weapon type 10)
    *  IdleCrossbow; sneaking, when the model has it, IdleSneak; in water, when it has it, IdleSwim; a spell readied
-   *  IdleSpell; an NPC outdoors in a storm (`st.storm`, `stormNow`), when the model has it, IdleStorm (the storm idle
+   *  IdleSpell; an actor outdoors in strong wind facing against it (`st.storm`, `stormNow`), when the model has it, IdleStorm (the storm idle
    *  outdoors in strong wind, cs-ghidra/archive/r69_open_rows.md: where it stands in the game's order is a guess, TODO.md); else
    *  `index` -1 the plain Idle, a wander idle (`wander`) the group of that number (1-8: Idle2-Idle9),
    *  otherwise the number plus the drawn weapon's stance (`st.sfx`: hh, 1h, 2c, 2w; none 0). A group the model lacks:
@@ -1229,47 +1245,49 @@ const WgAI={
   },
   /** What `chooseIdle` is told about an actor: in water (`swimming`); a readied spell, a drawn crossbow and its weapon's
    *  stance while it fights (92_wg_combat.js: `_cb.mode` spell or util, `_cb.drawn`, `stance`); sneaking from `A.sneak`
-   *  (nothing in the Preview sets it: its actors do not sneak); `storm` for an NPC (not a creature: r69 names the NPCs'
-   *  idle) out of a fight while `stormNow` has a storm where it stands; `has` from the model's groups (`groupsKnown`,
-   *  else every group). */
+   *  (nothing in the Preview sets it: its actors do not sneak); `storm` for an actor out of a fight while `stormNow` has
+   *  strong wind where it stands and it faces against it (`facesStorm`). Any actor: the game tests no kind there, so a
+   *  creature whose model has IdleStorm plays it too (cs-ghidra/archive/r74_todo_guesses.md 5.3, M: TODO.md); `has`
+   *  from the model's groups (`groupsKnown`, else every group). */
   idleState(A){
     const S=WgScripts, C=typeof WgCombat==='object'? WgCombat : null, cb=A && A._cb;
     const st={swim:!!(A && A.t && this.swimming(A)), sneak:!!(A && A.sneak), spell:!!(cb && (cb.mode==='spell' || cb.mode==='util')), crossbow:false, sfx:''};
-    st.storm=!!(A && A.t && !(A.move && A.move.creature) && !A.combat && this.stormNow(S.posOf(A.t)));
+    st.storm=!!(A && A.t && !A.combat && this.facesStorm(A, this.stormNow(S.posOf(A.t))));
     if(C && A && A.combat && cb && cb.drawn){ const s=C.stance(A); st.sfx=s.sfx||''; st.crossbow=s.group==='Crossbow'; }
     const model=A && A.key && S.modelOfKey? S.modelOfKey(A.key) : '', list=model && S.groupsKnown && S.groupsKnown(model);
     if(list && list.length){ const have=new Set(list.map(x=>String(x[0]).toLowerCase())); st.has=g=>have.has(String(g).toLowerCase()); }
     return st;
   },
-  /** The storm the storm idle answers (cs-ghidra/archive/r69_open_rows.md: IdleStorm outdoors in strong wind), or null. Null in
-   *  an interior, a room that behaves as outdoors included (the weather shows there, 44_wg_precip.js `_wxShown`, but
-   *  whether the game's test counts it is not read: TODO.md). "Strong wind" is the game's own wind test, not read: until
-   *  it is, an ash storm, a blight storm or a blizzard (25_sky.js `STORM_KINDS`) in the blend with its storm showing
-   *  (`stormAlpha` above 0: its weight past its Storm Threshold) stands for it (a guess, TODO.md). `pos` (world x, y):
-   *  where the wind is taken, for the ash and blight storms' blowing away from Red Mountain (25_sky.js `windNow`).
-   *  Returns {dir}: the wind's way there as a unit [x, y] (null with no wind). */
+  /** The wind the storm idle answers (0x5404f6 to 0x540762, cs-ghidra/archive/r74_todo_guesses.md 5.1), or null: only the
+   *  wind's speed counts, not the kind of weather. It must be over fStromWindSpeed (`gs.ai`; 0.7 in the exe). The speed
+   *  taken is the blend's own Wind Speed (each weather's record value x its weight, 0 to 1 as the ini has them), not the
+   *  sky's walking speed (Wind Speed x 8, 25_sky.js `windBase`): which of the two 0x5404f6 compares is not read (a guess,
+   *  TODO.md "Storm idle"). The cell is an exterior or a room that behaves like one (r74 5.1): a plain interior has none.
+   *  `pos` (world x, y): where the wind's way is taken, for the ash and blight storms' blowing away from Red Mountain
+   *  (25_sky.js `windNow`). Returns {speed, dir}: dir the wind's way there as a unit [x, y] (null with no way). */
   stormNow(pos){
     const K=typeof Sky==='object' && Sky? Sky : null;
-    if(!K || typeof K.mix!=='function' || typeof K.stormAlpha!=='function') return null;
-    const R=typeof App==='object' && App? App.R : null;
-    if(R && R.opts && R.opts.room) return null;
+    if(!K || typeof K.mix!=='function') return null;
+    const R=typeof App==='object' && App? App.R : null, room=R && R.opts && R.opts.room;
+    if(room && !room.quasi) return null;
     // A room that behaves as outdoors has no `opts.room` (18_cellpreview.js lights it as an exterior), so the cell itself is asked.
     const sc=typeof App==='object' && App? App._scene : null;
-    if(sc && sc.centre && sc.centre.kind==='int') return null;
-    const kinds=K.STORM_KINDS||['Ashstorm', 'Blight', 'Blizzard'];
-    if(!K.mix().some(([n, w])=>w>0 && kinds.includes(n) && K.stormAlpha(n)>0)) return null;
+    if(sc && sc.centre && sc.centre.kind==='int' && !sc.centre.quasi) return null;
+    let speed=0;
+    for(const [n, w] of K.mix()) speed+=(typeof K.rec==='function'? Math.max(0, K.rec(n, 'windSpeed', 0)) : 0)*w;
+    const lim=+((this.gs && this.gs.ai && this.gs.ai.fStromWindSpeed)!=null? this.gs.ai.fStromWindSpeed : AI_GMSTS.fStromWindSpeed);
+    if(!(speed>lim)) return null;
     const v=typeof K.windNow==='function'? K.windNow(pos? [pos[0], pos[1]] : null) : [0, 0], sp=Math.hypot(v[0], v[1]);
-    return {dir:sp>0? [v[0]/sp, v[1]/sp] : null};
+    return {speed, dir:sp>0? [v[0]/sp, v[1]/sp] : null};
   },
-  /** An actor playing the storm idle turned to face into the wind (a guess: r69 reads the idle as "facing into the
-   *  wind", M; whether the game turns the actor or only plays it on one already facing so is not read: TODO.md). Not
-   *  while a script plays on it or it greets the player (`greet` turns it to the player). */
-  faceWind(key, A){
-    if(!A || !A.t || this.scripted(key) || (A._greet && A._greet.left>0)) return;
-    const S=WgScripts, p=S.posOf(A.t), s=this.stormNow(p);
-    if(!s || !s.dir) return;
-    const at=[p[0]-s.dir[0]*256, p[1]-s.dir[1]*256, p[2]];
-    if(typeof S.face==='function') S.face(A.t, at); else this.turnTo(A.t, at);
+  /** Whether the actor faces so the storm idle plays (0x5407c0 `isFacingStormWind`, cs-ghidra/archive/r74_todo_guesses.md 5.2):
+   *  the dot of its facing (its heading, [sin, cos]) and the wind's way under -0.5. The game turns nobody: one not
+   *  facing so keeps its own idle. That the vectors are these two, so that the test means facing against (into) the
+   *  wind, is M (TODO.md "Storm idle"). `s`: `stormNow`'s. */
+  facesStorm(A, s){
+    if(!s || !s.dir || !A || !A.t) return false;
+    const z=WgScripts.rotOf(A.t)[2];
+    return Math.sin(z)*s.dir[0]+Math.cos(z)*s.dir[1] < -0.5;
   },
   /** One frame of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
    *  cs-ghidra/archive/r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
@@ -1483,13 +1501,13 @@ const WgAI={
     return w*sc;
   },
   /** The AI's looping walk off the actor, back to its idle (the plain one, the mesh's own; in water IdleSwim and so on:
-   *  `chooseIdle` with no index, played looping when it is not the plain Idle); an idle it chose is left to end. While
-   *  the storm idle plays the actor turns into the wind (`faceWind`). */
+   *  `chooseIdle` with no index, played looping when it is not the plain Idle); an idle it chose is left to end. The
+   *  storm idle turns nobody (cs-ghidra/archive/r74_todo_guesses.md 5.2). */
   still(key, A){
     const cur=this.own(key);
-    if(cur && cur.loops!==Infinity){ if(/^idlestorm$/i.test(cur.group)) this.faceWind(key, A); return; }
+    if(cur && cur.loops!==Infinity) return;
     const g=A? this.chooseIdle(0, false, this.idleState(A)) : 'Idle';
-    if(g!=='Idle'){ this.loop(key, g, 0); if(g==='IdleStorm') this.faceWind(key, A); return; }
+    if(g!=='Idle'){ this.loop(key, g, 0); return; }
     if(cur) WgScripts.stopAnim(key, cur.group);
   },
   /** An idle played once on the actor by the AI (a wanderer's wait): `group` (Idle2 ... Idle9, `pickIdle`'s) as the game

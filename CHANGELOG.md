@@ -13,8 +13,9 @@
   under water the breath now runs down from fHoldBreathTime with a breath bar on the HUD, and once it is gone you take
   fSuffocationDamage each second (Drowning Damage, Drown when it kills), as the game does (`cs-ghidra/archive/r70_open_rows.md`). A
   knockdown, a knockout or fatigue under 0 empties it at once; Water Breathing (a spell, the Argonians' ability, a worn
-  ring) stops it, and surfacing fills it. The bar's place and color, and how fast the breath comes back, are guesses
-  (TODO.md). Test: `play_breath`.
+  ring) stops it, and surfacing fills it. A door, a travel or a load starts with the head out of the water and the
+  breath full, so you no longer drown standing still in a dry cell after leaving one under water. The bar's place and
+  color, and how fast the breath comes back, are guesses (TODO.md). Test: `play_breath`.
 - **Play: Export as Morrowind save** (`95_wg_play_save.js` `essSnapshot`, `exportEss`; toolscore `save_ess_write`;
   the program's `play_write_ess`). The load list has an "Export as Morrowind save…" button: the picked save is written as
   a Morrowind `.ess` with the player and the globals, so the game can load you where you stand. It holds the masters
@@ -154,6 +155,22 @@
 
 ### Fixed
 
+- **Edit: an item dropped again on a restocking count goes one further down** (`50_wg_editor_record.js` `dropOnList`;
+  `cs-ghidra/archive/r74_todo_guesses.md` §9). A container's, NPC's or creature's inventory row with a negative
+  (restocking) count now goes from -3 to -4 when the item is dropped on it again, as the Construction Set does
+  (0x4b6f50), instead of -2; a positive count still goes up by one, and neither has a limit. Test: `record_drop`.
+- **Preview Hello voice and the sneak roll follow r73** (`77_wg_ai.js` `helloMatch`, `sneakNoticed`; `95_wg_play_menus.js` `skill`; `cs-ghidra/archive/r73_reading_list.md`). The Hello line's PC faction test now matches the dialogue filter: a named PC faction needs membership at a rank at or above the byte, with no "rank 0 means not a member" rule, and a PC rank with no PC faction tests the player's rank in the speaker's faction (a non-member counts as -1; a speaker with no faction is not tested). The sneak roll and Play's skill reads take a Sneak, Agility, Luck or skill drained below 0 as 0; Play's Lua still sees the raw value, as the Lua stat APIs show it. Tests: `hello_voice`, `stealth`.
+
+- **Fights and Play: a Drain has no floor at 0** (`92_wg_combat.js` `onceOn`, `attr`, `skill`; `73_wg_scripts.js` `famSet`, `famGet`; `95_wg_play_fight.js`; `cs-ghidra/archive/r73_reading_list.md`). This corrects stack patch 84's Drain Fatigue: Drain Attribute, Skill, Health, Magicka and Fatigue (spells, worn enchantments, diseases) now take the value below 0, and a timed one gives back exactly what it took; a negative attribute or skill is read as 0 by the fight, the scripts and the menus, while negative fatigue is real and knocks you out. Damage Fatigue still stops at 0 unpatched, and Code Patch switch 18 now covers Damage Fatigue only. Test: `codepatch`.
+
+- **Play: an NPC that would attack you on sight refuses to talk or be robbed** (`95_wg_play_items.js` `inCombat`, `wouldAttack`; `95_wg_play_menus.js` `open_`; `95_wg_play_talk.js` `activate`; `cs-ghidra/archive/r73_reading_list.md`). Activating a living NPC that is in a fight, or whose fight score to you (`77_wg_ai.js` `fightFor`, the game's 0x530a20) is not 0, now shows the game's sActorInCombat ("This character is in combat.") and opens neither the dialogue nor its pockets, as the game does; Play used to talk to it, also when you sneaked up to pickpocket one that was fighting. Whether the flee veto and line of sight count is a guess (TODO.md "Play's items and pickpocketing"). Tests: `play_items`, `play_talk`.
+
+- **Play and the In game tab: a PC rank with no PC faction tests your rank in the speaker's faction** (editcore `dialogue_graph.rs` `speaker_ok`, `dialogue.rs` `new_response`; `cs-ghidra/archive/r73_reading_list.md`). A response with a PC rank but no PC faction now passes only when you are at that rank or above in the speaker's faction (not a member counts as -1), as the game does; it was not tested at all. A PC faction set is still the one tested. A speaker with no faction is not tested, as before (a guess, TODO.md "PC rank with no PC faction"). New responses get -1 (none) in the PC rank, as in the speaker's rank, where they had 0, so they ask nothing. Tests: editcore `a_pc_rank_with_no_pc_faction_tests_the_speakers_faction`, the dialogue and link cases (their responses now -1 in the PC rank).
+
+- **Play: faction reactions skip factions the speaker's faction has no entry for** (editcore `dialogue_game.rs` `toward`, `disposition`, `faction_values`; `cs-ghidra/archive/r73_reading_list.md`). A faction you have joined that the speaker's faction lists no reaction toward is now skipped, where it counted as 0: it no longer pulls the disposition's lowest reaction, or Reaction Low and High, toward 0. When two of your factions get the same lowest reaction, the first in the speaker's faction's list gives the rank for the disposition (it was the first by id). A member of the speaker's own faction takes that faction's entry for itself, 0 without one, as the game does. Tests: editcore `a_joined_faction_with_no_reaction_entry_is_skipped`, `a_tie_between_reactions_takes_the_first_in_the_speakers_list`.
+
+- **Play: Companion Share's profit as the game keeps it** (`95_wg_play_menus.js` `share`, `move`, `closeContainer`, `shareEnd`, `shareWarn`; `95_wg_play_talk.js` `companionShare`; `cs-ghidra/archive/r73_reading_list.md` 2.3). Giving the companion an item now adds its value to the profit and taking one subtracts it (it was the other way round); the profit starts from the companion script's `minimumProfit` local and is written back to it when the share ends; below 0, leaving brings the game's warning (sCompanionWarningMessage): its first answer writes the profit back, closes the share and ends the talk, its second goes back to the share; and the dialogue window is hidden while the share is up and comes back after, in place of closing. The profit shows only when the script has `minimumProfit` (with none, no warning either: a guess, TODO.md "Companion Share"). The value moved is the item's value x the count. Tests: `play_menus`, `play_talk`.
+
 - **Play: the race menu's faces and hairs as the game offers them** (`95_wg_play_chargen.js` `parts`; viewcore `playdata.rs` `tables`; `cs-ghidra/archive/r70_open_rows.md`, Morrowind.exe 0x60aeb0). Every playable skin head or hair of the race and sex is offered, vampire heads and parts named "1st" too (no vampire or first-person test), in load order and not sorted by id: each body part is numbered when a plugin first has it, a new part goes at the end (0x4c0cee, 0x4f1a40) and a part a later plugin replaces keeps its place (0x4c0d34). A part a plugin deletes is still left out (a guess, TODO.md "Race menu heads and hairs"). Needs the program rebuilt for the load order; without it the parts keep the data's order. Tests: `play_chargen`, viewcore `body_parts_are_numbered_in_load_order`.
 
 - **Play: the create-class window as the game has it** (`95_wg_play_chargen.js` `ui_create`; `cs-ghidra/archive/r70_open_rows.md`). It now opens filled in (the name sCustomClassName, Combat, Strength and Intelligence, the first ten skills), a skill or favored attribute already in another slot swaps the two slots in place of an error, and it keeps your choices after OK, so going back to it shows them. The default name and the major/minor split are guesses (TODO.md "Create class"). Test: `play_chargen`.
@@ -165,8 +182,9 @@
   by the game's score (skill x most damage x fAIMeleeWeaponMult, a bow or crossbow with ammunition of its class
   x fAIRangeMeleeWeaponMult, plus the armor term), not only the one it started with, and as the game does it never
   takes a weapon at condition 0 (a broken one stays in its inventory) and no bow, crossbow or thrown weapon while it is
-  swimming: an archer in deep water fights with its dagger, or its fists. Its arrows and thrown weapons now leave its
-  inventory as it shoots. Creatures and the player choose nothing. Guesses: TODO.md "Weapon choice". Test:
+  swimming: an archer in deep water fights with its dagger, or its fists. A weapon it takes in hand comes at its own
+  condition, and one it puts away keeps its wear. Its arrows and thrown weapons now leave its inventory as it shoots.
+  Creatures and the player choose nothing. Guesses: TODO.md "Weapon choice". Test:
   `weapon_pick`.
 - **Play: doors, items and lights off the local map picture** (`95_wg_play_map.js` `leftOut`, `hidden`; `06_gl.js`
   `mapPicture`, `_mapHide`; `cs-ghidra/archive/r70_open_rows.md`). The game's map picture of a cell leaves out doors, items and
@@ -177,7 +195,8 @@
   `groupLoops`, `loopCut`; `cs-ghidra/archive/r70_open_rows.md`). PlayGroup on a looping group (the idles, the walks, Torch...)
   now keeps it looping until something else is asked for, as the game does; it played once and went back to the idle.
   LoopGroup with flag 2 keeps its count (it looped for ever), and flag 2 on a play-once group (KnockDown, the hits and
-  deaths) does what flag 0 does. A group queued behind a loop starts at the end of the loop's pass. Guesses: TODO.md
+  deaths) does what flag 0 does. A group queued behind a loop on the same bones starts at the end of the loop's pass
+  (one on other bones leaves it alone). Guesses: TODO.md
   "PlayGroup and LoopGroup". Tests: `scripts_anim`, `scripts_r22`.
 - **Play: the full tooltip on items in the world, and "Lock Level: Unlocked"** (`95_wg_play_menus.js` `tipFor`;
   `95_wg_play.js` `lockLine`, `tipFor`; `cs-ghidra/archive/r70_open_rows.md`). An item you aim at now shows the same tooltip as in
@@ -235,13 +254,14 @@
   faces, where no actor's own body stands, so a wall blocks either way and a low table does not. Every sight test uses
   it: theft and the other crimes, GetLOS, GetDetected, the AI's fights, flee and avoid, combat, sneaking and rest. Head
   heights are Play's eye (116, times scale). Guesses: TODO.md "Line of sight". Test: `sight_los_r71`.
-- **Preview and Play: people cover up in a storm** (`77_wg_ai.js` `chooseIdle`, `idleState`, `stormNow`, `faceWind`;
-  `cs-ghidra/archive/r69_open_rows.md`). Out of doors in an ash storm, a blight storm or a blizzard (past its Storm Threshold) an
-  NPC standing or waiting now plays its storm idle (IdleStorm) instead of its own idle, and turns to face into the wind,
-  as the game uses it in strong wind; indoors, in calm weather, in water, with a spell readied or in a fight it keeps
-  the idle it had. Which weathers count as strong wind, the turn, a room that behaves as outdoors and where the test
-  stands in the game's idle order are guesses until read (TODO.md "Storm idle"). This is the game's own behavior, so
-  there is no switch. Test: page `ai_rules`.
+- **Preview and Play: people cover up in a storm** (`77_wg_ai.js` `chooseIdle`, `idleState`, `stormNow`, `facesStorm`;
+  `cs-ghidra/archive/r69_open_rows.md`, `cs-ghidra/archive/r74_todo_guesses.md` 5). When the wind is over fStromWindSpeed
+  (0.7, the game's own spelling, read from the load order), whatever the weather is called, out of doors or in a room
+  that behaves like it, an actor standing or waiting that already faces against the wind plays its storm idle (IdleStorm)
+  instead of its own idle. The game turns nobody, so neither does the Preview, and a creature whose model has the group
+  plays it too; indoors, in calm weather, in water, with a spell readied or in a fight it keeps the idle it had. Which
+  wind value the game compares, what the facing test means, creatures and where the test stands in the game's idle order
+  are guesses until read (TODO.md "Storm idle"). This is the game's own behavior, so there is no switch. Test: page `ai_rules`.
 - **Play and fights: a spell's area measures to the mid-body, strictly inside** (`73_wg_scripts.js` `areaActors`;
   `cs-ghidra/archive/r69_open_rows.md`). The area of a Touch or Target effect (a script's Cast and a fight's spell, bolt or arrow)
   now reaches an actor only when its mid-body (its feet plus half of Play's one actor height, 128) is less than area x

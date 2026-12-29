@@ -103,6 +103,13 @@ module.exports = async (t) => {
   p = C.weaponPick(S, B);
   t.ok(p && p.id === 'iron throwing knife', 'a thrown weapon without condition data is still picked: ' + JSON.stringify(p));
 
+  // A weapon put away keeps its wear: taken back later, it is not mended (`takePick` keeps it in `A._cond`).
+  B.items.set('iron dagger', 1); B.fight.gear.weapon = 'iron longsword'; B.fight.gear.cond = 150; B._cond = null;
+  C.takePick(S, B, { id: 'iron dagger' });
+  t.ok(B.fight.gear.cond === 200, 'the dagger taken in hand is at its own condition, not the longsword\'s: ' + JSON.stringify(B.fight.gear));
+  C.takePick(S, B, { id: 'iron longsword' });
+  t.ok(B.fight.gear.weapon === 'iron longsword' && B.fight.gear.cond === 150, 'a longsword swapped away and back keeps its condition: ' + JSON.stringify(B.fight.gear));
+
   // ---- creatures and the player choose nothing.
   t.ok(C.weaponPick(S, M) === null, 'a creature picks no weapon');
   t.ok(C.weaponPick(S, S.actorOf({ player: true }, true)) === null, 'the player is not picked for');

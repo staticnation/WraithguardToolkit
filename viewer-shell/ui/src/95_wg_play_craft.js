@@ -41,8 +41,8 @@ const WgPlayCraft={
   used(skill, action){ if(typeof WgPlayFight==='object' && WgPlayFight.used) WgPlayFight.used(skill, action); },
   /** The player's skill and attribute now: the fight's sheet where the Scripts have one, else the menus'. */
   stats(A){ const S=this.S(); return S && S.statsOf? S.statsOf(A) : null; },
-  skill(A, i){ const st=this.stats(A); if(st && st.skill) return +st.skill[i]||0; const M=this.M(); return M? M.skill(A, i) : 0; },
-  attr(A, i){ const st=this.stats(A); if(st && st.attr) return +st.attr[i]||0; const M=this.M(); return M? M.attr(A, i) : 0; },
+  skill(A, i){ const st=this.stats(A); if(st && st.skill) return Math.max(0, +st.skill[i]||0); const M=this.M(); return M? M.skill(A, i) : 0; },
+  attr(A, i){ const st=this.stats(A); if(st && st.attr) return Math.max(0, +st.attr[i]||0); const M=this.M(); return M? M.attr(A, i) : 0; },
   /** An effect's MGEF row ({school, cost, flags}), or null. */
   mgef(e){ const M=this.M(); return M? M.rec('effects', String(e)) : null; },
 

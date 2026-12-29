@@ -14,7 +14,7 @@ const WgCodePatch={
   /* [fix, viewport key, label, what it changes]. Only fixes whose behavior the Preview
      actually models are here; a switch that changed nothing would mislead. */
   FIXES:[
-    [18,  'mcp_exhaust',    'Exhaust NPCs with Damage Fatigue', 'Damage and Drain Fatigue go on below 0 fatigue and can knock an actor out (unpatched: they stop at 0).'],
+    [18,  'mcp_exhaust',    'Exhaust NPCs with Damage Fatigue', 'Damage Fatigue goes on below 0 fatigue and can knock an actor out (unpatched: it stops at 0; a Drain Fatigue has no floor either way).'],
     [20,  'mcp_magnitude',  'Spell magnitude', 'A variable magnitude reaches its top value as often as any other (unpatched: the top value needs one draw in 32768).'],
     [21,  'mcp_dispel',     'Dispel', 'Each Dispel gets one try at its rolled magnitude and nothing carries over to the next, the Code Patch\'s rule, not the game\'s (unpatched: one chance shared by every Dispel in the game, grown each frame a Dispel runs by its magnitude x the frame\'s seconds cut to a whole number and never reset, so a weak one with a duration adds nothing and a second strong one is certain).'],
     [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],

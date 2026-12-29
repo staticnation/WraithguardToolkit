@@ -9025,7 +9025,7 @@ class Renderer{
       const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]))||(this.walk && !!k.C!==!!this._sneaking);
       const moving=this.fly.vel[0]||this.fly.vel[1]||this.fly.vel[2];
       if(this.walk){
-        if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; }   // Play: no floor under the body yet
+        if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; if(this.walkBody) this.walkBody.headUnder=false; }   // Play: no floor under the body yet (nor water over the head until a step finds it)
         else if(held||moving||!this.walkSt.ground){ if(this._walkStep(performance.now())) this.dirty=true; }
         else this.fly.last=0;
       }

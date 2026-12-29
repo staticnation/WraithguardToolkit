@@ -80,6 +80,24 @@ module.exports = async (t) => {
   w.App.R._sneaking = true;
   t.ok(!I.canPick({ id: 'rat', refKey: 'r1' }), 'a creature has no pockets');
   V.combat = { player: true }; t.ok(!I.canPick(o), 'not one that is fighting'); V.combat = null;
+
+  // ---- sActorInCombat (cs-ghidra/archive/r73_reading_list.md): one fighting, or one whose fight score to the player (77_wg_ai.js
+  // `fightFor`, 0x530a20) is not 0, is neither robbed nor spoken to; the line is the game's
+  const said = []; const say0 = M.say; M.say = (x) => said.push(x);
+  M.D.gmst.sactorincombat = 'This character is in combat.';
+  w.eval(`var aiAsked=[]; var WgAI={score:0, fightFor(S, A, B, T, d){ aiAsked.push([A.key, !!T.player, d]); return this.score; }};`);
+  w.WgAI.score = 120;
+  t.ok(!I.canPick(o) && M.open_(o) === true && said[0] === 'This character is in combat.' && !M._cont, 'sneaking, one that would attack on sight: sActorInCombat, no pockets: ' + J(said));
+  t.ok(w.aiAsked.length && w.aiAsked[0][0] === 'f1' && w.aiAsked[0][1] === true, 'asked of its fight score to the player: ' + J(w.aiAsked));
+  w.App.R._sneaking = false; said.length = 0;
+  t.ok(M.open_(o) === true && said[0] === 'This character is in combat.', 'not sneaking: the same refusal, it is not spoken to');
+  w.WgAI.score = 0; said.length = 0;
+  t.ok(M.open_(o) === false && !said.length, 'a calm one: someone to talk to');
+  V.combat = { key: 'guard1' };
+  t.ok(M.open_(o) === true && said[0] === 'This character is in combat.', 'one fighting someone else: refused all the same');
+  V.combat = null; said.length = 0;
+  t.ok(!I.inCombat(S.actorOf({ key: 'r1', id: 'rat' })), 'a creature is not refused this way');
+  M.say = say0; w.WgAI = undefined; w.App.R._sneaking = true;
   t.ok(M.open_(o) === true, 'sneaking: the Activate is taken');
   await new Promise(r => setTimeout(r, 0));
   t.ok(M._cont && M._cont.pick && d.querySelector('[data-el="MenuContents"]'), 'the Contents window, as a pickpocket');

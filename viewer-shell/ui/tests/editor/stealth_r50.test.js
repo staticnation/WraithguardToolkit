@@ -68,6 +68,10 @@ module.exports = async (t) => {
   G.max = [100, 50, 200]; G.fp = 0;
   edge(mine - obs * 0.5 * 0.75, 'a guard with no fatigue left: fatigue term 1.25 - 0.5');
   G.fp = 200;
+  // r73: a Sneak a Drain took below 0 is read as 0 (the guard's term loses its 30, not more).
+  st.skill[19] = -40;
+  edge(mine - (0.2 * st.attr[3] + 0.1 * st.attr[7]) * 0.5 * 1.25, 'a guard\'s Sneak drained to -40 counts as 0');
+  st.skill[19] = 30;
   G.t.ref.rot = [0, 0, 0]; S.moved.clear();
 
   // The arrest walk's sneak test (isTargetAttackable with it): only an invisible or chameleon player takes the roll.

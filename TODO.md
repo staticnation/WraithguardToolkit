@@ -84,16 +84,35 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - Alchemy: an apparatus is picked by clicking its slot through those carried; the game empties the slot and shows a list.
 - The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
 - Timed Fortify and Drain (`92_wg_combat.js` `onceOn`, 2026-12-26) change the current value only, as the game's spells
-  do; left: the vitals an attribute raised by worn things would raise. Guesses until read (0x519850's clamp flags, open
-  in cs-ghidra/magic.md 5.4): an attribute or skill drained stops at 0, and a Drain Health or Magicka has no floor. (Drain
-  and Damage Fatigue stop at 0, read with fix 18's exe: `fatigueFloor`.)
+  do; left: the vitals an attribute raised by worn things would raise. r73 (H, `cs-ghidra/archive/r73_reading_list.md`) answered the
+  floors: a Drain has none (attribute, skill, health, magicka, fatigue), a negative value is read as 0 except fatigue;
+  in since 2026-12-29 (corrects stack 84's Drain Fatigue). Damage Fatigue still stops at 0 (`fatigueFloor`, fix 18).
+- **Guesses to confirm or correct in Ghidra (Drain below 0)** (`viewer-shell/ui/src/92_wg_combat.js` `onceOn`, `attr`,
+  `skill`, `fatigueFloor`; `73_wg_scripts.js` `famSet`, `famGet`; `95_wg_play_items.js`, `95_wg_play_craft.js` `attr`,
+  `skill`; `cs-ghidra/archive/r73_reading_list.md`): r73 (H) says a Drain has no floor and a negative value reads as 0 except fatigue.
+  Guesses (M):
+  - The HUD and the stats window: Play shows 0 for a negative attribute (`95_wg_play_menus.js` `attr` clamps) and the
+    negative for a skill, magicka or fatigue bar. Read what the stats menu and the bars print for a negative value.
+  - Scripts: Get<Attribute> / Get<Skill> answer 0 for a negative value (`famGet`), taken from r73's "everywhere". Read
+    the script getter (r43_script §3) for a clamp.
+  - Damage after a Drain: a Damage Attribute or Skill (or a script's Mod) on a value already below 0 leaves it where it
+    is, and a gain on it is not lifted past 0 by more than it adds. Read 0x460040 / 0x460240's floor for that case.
+  - Damage Fatigue: 84 (fix 18, 0x460377-0x4603b0) has the shared handler 0x460300 stop it at 0, r73 says Drain has no
+    floor through the same handler. Read whether the floor in 0x460300 is on the Damage path only (kept as 84 has it).
+  - Readers: the sneak test (`77_wg_ai.js` `sneakNoticed`) and `95_wg_play_menus.js` `skill` read a negative as 0 since
+    2026-12-29; `95_wg_play_lua.js` `mods` / `statSet` keep the raw value on purpose (the Lua's stat API is a modding
+    API showing the current value, not a game read).
 - An OpenMW save's spells, and a Morrowind save's own made spells and enchantments.
 
 **Dialogue, factions and services**
-- Companion Share (`95_wg_play_menus.js` `share`, `95_wg_play_talk.js` `companionShare`, 2026-12-26): guesses until read in
-  the Contents menu's companion mode (`ui_showContentsMenu`): the profit is the value of what was taken less what was
-  given, the dialogue closes as it opens, what the companion wears is offered, and nothing sets the script's profit
-  variable for a mercenary's script.
+- **Guesses to confirm or correct in Ghidra (Companion Share)** (`viewer-shell/ui/src/95_wg_play_menus.js` `share`,
+  `move`, `shareWarn`, `shareEnd`; `95_wg_play_talk.js` `companionShare`; `cs-ghidra/archive/r73_reading_list.md` 2.3): r73 (H) is
+  in: giving adds the item's value x the count to the profit and taking subtracts it, the profit starts from and is
+  written back to the script's `minimumProfit` and shows only when there is one, closing below 0 asks
+  sCompanionWarningMessage (the first answer writes it, closes and ends the talk; the second stays), and the dialogue is
+  hidden, not closed. Guess (M): with no `minimumProfit` there is no warning. Read the close's test before the question
+  (0x5b7970).
+  - Still to do (r73, H): worn gear taken in the share is taken off and the companion dresses again (0x5b67e0).
 - A Morrowind save's own made spells, enchantments and filled gems are not read.
 - Whether a quest index has an entry before the journal notice shows (`cs-ghidra/archive/r14.md` 4).
 - Rank requirements in the stats window.
@@ -143,8 +162,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   in a CS dialog reaches 0x547bb0 (`cs-ghidra/archive/r68_cs_editor.md`), and Morrowind.exe's 0x4de380 reads a
   plugin's ZNAM as well as a save's (`cs-ghidra/archive/r65_leveled_spawns.md` 7).
 - **Guesses to confirm or correct in Ghidra (Play's items and pickpocketing).** Each is in the code until its read:
-  - Which NPCs refuse with sActorInCombat (`fighting`): Play goes by who it fights; the game asks `getActionWeightFight`
-    0x530a20 too, which also refuses for one that would attack on sight.
+  - sActorInCombat's "would attack" test (`95_wg_play_items.js` `wouldAttack`, cs-ghidra/archive/r73_reading_list.md): Play asks
+    `77_wg_ai.js` `fightFor` (0x530a20) for a score to the player above 0, so the Preview's flee veto (one whose flee would
+    win is not refused) and no line-of-sight or sneak test go with it. Read in 0x4e96f0 how it calls 0x530a20 (with the
+    flee, the sight test, a knocked-out NPC), and whether a creature is refused the same way (Play: NPCs only). M.
 - **To compare on Windows (Play's controls).**
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.
@@ -197,10 +218,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Not done yet: r68 reads the NPC writer clamping rank to 0 when there is no faction and writing disposition 50 for an
     auto-calculated NPC. Wraithguard's writer does neither (a new NPC already has rank 0, no faction, disposition 50).
     Read the NPDT write in the NPC save path to see whether an edited NPC should be clamped too.
-- **Guesses to confirm or correct in Ghidra (inventory drops)** (`viewer-shell/ui/src/50_wg_editor_record.js`
-  `dropOnList`; `cs-ghidra/archive/r68_cs_editor.md`): an item dropped again on an inventory adds 1 to the stored count,
-  so a negative (restocking) count of -3 becomes -2, and no cap is held to. Read in the Container, NPC and Creature
-  dialogs' 0x407 case what is added to a negative count (1, or one more in its size) and whether the count is capped.
 - **Guesses to confirm or correct in Ghidra (Random's maxima)** (`viewer-shell/editcore/src/mwscript/check.rs`
   `game_bugs`; `cs-ghidra/archive/r69_open_rows.md` §Random): Script Edit warns that the unpatched game rolls 0 to N + 1023 only
   for the exact maxima r69 lists (65, 66, 68, 70, 71, 76, 77, 79, 82-84). Read in the condition reader 0x4ffcc0 and
@@ -236,21 +253,21 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     switch (Play's Options > Wraithguard "Shuffled music" is the non-game shuffle for now).
 - **Lock and Open on an object, left** (`viewer-shell/ui/src/93_wg_magic.js` `lockOpen`; `cs-ghidra/archive/r72_guesses_and_rows.md` 6): one that
   works should also play "Open Lock" and tell the player sMagicLockSuccess or sMagicOpenSuccess; Play only logs it.
-- **Guesses to confirm or correct in Ghidra (Storm idle)** (`viewer-shell/ui/src/77_wg_ai.js` `chooseIdle`,
-  `idleState`, `stormNow`, `faceWind`; `cs-ghidra/archive/r69_open_rows.md`, `cs-ghidra/animation_and_nif.md` 8.2): r69 says
-  IdleStorm (group 17) is used outdoors in strong wind (H), and reads it as facing into the wind (M). ChooseIdleGroup
-  0x53ded0 as read (r44_anim 1b) never gives 17, so find the code that does (its caller, or the actor's update) for:
-  - The wind test: the code takes "strong wind" to be an ash storm, a blight storm or a blizzard in the blend past its
-    Storm Threshold (25_sky.js `STORM_KINDS`, `stormAlpha`). Is it a weather kind, a wind speed (Wind Speed x 8, a
-    threshold), or the weather's storm flag, and does a blizzard count?
-  - The facing: the code turns an NPC playing IdleStorm to face into the wind (its own guess). Does the game turn the
-    actor, or play IdleStorm only on one already facing into the wind (an angle test), or neither?
-  - Where the test stands in ChooseIdleGroup's order (the code: after the crossbow, sneak, swim and spell tests, before
-    the plain idle, a wander idle and a drawn weapon's stance), and whether IdleStorm plays on the whole body or only
-    the upper body over the idle.
-  - Outdoors: the code counts exteriors only. Does a room that behaves as outdoors count?
-  - Creatures: the code gives it to NPCs only. Does a creature with an IdleStorm group play it?
-  - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (Storm idle)** (`viewer-shell/ui/src/77_wg_ai.js` `idleState`, `stormNow`,
+  `facesStorm`; `cs-ghidra/archive/r74_todo_guesses.md` 5, `cs-ghidra/animation_and_nif.md` 8.2). r74 settled that only the
+  wind's speed counts (over fStromWindSpeed), rooms that behave as outdoors count, and nobody is turned; the code now does
+  that. Still to read:
+  - Which wind value 0x5404f6 compares with fStromWindSpeed: the code takes the blend's own Wind Speed (each weather's
+    record value x its weight, 0 to 1), not the sky's walking speed (Wind Speed x 8, at most 70, `25_sky.js` `windBase`),
+    nor that speed's per-frame walk. Read the WeatherManager field it loads.
+  - The facing test (0x5407c0, dot under -0.5, M): the code takes the actor's heading [sin, cos] against the wind's way
+    (toward +Y; ash and blight away from Red Mountain), so it means facing into the wind. Read which two vectors 0x5407c0 takes.
+  - Creatures (M): r74 found no kind test there, so the code lets a creature whose model has IdleStorm play it. Confirm
+    no caller of 0x53fba0 keeps creatures out.
+  - "It loops until something replaces it" (r74 5.1): the code goes back to the plain idle once the wind drops or the
+    actor no longer faces so. Read whether 0x53fba0 takes IdleStorm off then, or leaves it until another group replaces it.
+  - Where the test stands among the idles (the code: after the crossbow, sneak, swim and spell tests), and the werewolf
+    and submerged tests r74 lists (the Preview has no werewolf actors; its swim test comes first).
 - **Guesses to confirm or correct in Ghidra (Who is looked at for a crime)** (`viewer-shell/ui/src/73_wg_scripts.js`
   `crimeHere`, `commitCrime`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.1-5.3, 11.2): r71 (H) says
   only NPCs in the player's cell witness a theft and no creature notices one; the notes say "active (flag bit 2)" and
@@ -337,6 +354,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The bar (`MenuSwimFillBar`, 65 x 12): put at the top's middle, as OpenMW has it, in `color_misc`. Read its layout
     and color id in `ui_buildMultiMenu2` 0x5f3180.
   - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
+  - A door, a travel or a load starts with the head out of the water and the breath full (`06_gl.js` arrival branch,
+    `95_wg_play_save.js` `wipe`) until the first step finds water. Read whether the game keeps the breath (ACDT +16)
+    across a cell change and what a save stores and brings back for it.
 - **Guesses to confirm or correct in Ghidra (The floor from the body's corners)** (`viewer-shell/ui/src/71_wg_walk.js`
   `bodyFloor`, `FOOT`, `aiFloor` with `body`; `viewer-shell/ui/src/06_gl.js` `_bodyFloorAt`; `viewer-shell/ui/src/73_wg_scripts.js`
   `floorAt`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H) says the floor height is taken from the body's four corners as well as
@@ -408,7 +428,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     score 0x5375a0 (0x5293b0's argument, or the height factor) for the number and what it is measured from.
   - Condition 0 counts only for a weapon with condition data (health above 0); a thrown weapon or one with no health
     is never "broken". Read 0x5375a0's condition test (the 0.001 compare) for which items carry the data it reads.
-  - A broken NPC weapon's 0 is kept by its id (`A._cond`), so every copy of the same weapon reads as broken. Read how
+  - A broken NPC weapon's 0, and the wear of a weapon it puts away for another (`takePick`), is kept by its id
+    (`A._cond`), so every copy of the same weapon reads as that one. Read how
     the inventory keeps each copy's item data (0x496710, `items_services_and_lists.md` 1) to keep it per copy.
   - A thrown weapon scores with fAIRangeMeleeWeaponMult and no ammunition added, as the bow branch; r39_ranged §1 names
     no multiplier for it. Read the thrown branch of 0x5375a0 (and its ThrowWeapon group test, 0x470a50).
@@ -442,6 +463,22 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     0x4c0d34, skips or removes deleted BODY records.
   - A part that a plugin deletes and a still later plugin brings back keeps the place it first had. Read whether the
     deletion takes it out of the list at 0x4c0d34 so that the return goes to the end.
+- **Guesses to confirm or correct in Ghidra (Faction reactions)** (`viewer-shell/editcore/src/dialogue_game.rs`
+  `toward`, `disposition`, `faction_values`; `cs-ghidra/archive/r73_reading_list.md`, `cs-ghidra/dialogue_and_journal.md` 4, 6):
+  r73 (H) says a joined faction with no reaction entry in the speaker's faction is skipped and a tie goes to the first
+  in the speaker's faction's list, and a member of the speaker's own faction takes that faction's entry for itself, 0
+  without one (r73 1.5); all are in, for the disposition and for Reaction Low and High. Guesses (M):
+  - A list with two entries for the same faction: here each counts. Read whether the loop stops at the first match.
+- **Guesses to confirm or correct in Ghidra (PC rank with no PC faction)** (`viewer-shell/editcore/src/dialogue_graph.rs`
+  `speaker_ok`, `viewer-shell/editcore/src/dialogue.rs` `new_response`; `cs-ghidra/archive/r73_reading_list.md`,
+  `cs-ghidra/dialogue_and_journal.md` 4.2): r73 (H) says a response with a PC rank (byte not -1) and no PC faction tests
+  the player's rank in the speaker's faction; that is in, with a non-member at -1. Guesses (M):
+  - A speaker with no faction: here the byte is not tested (passes), as before r73. r52_dialogue 1 read this branch as
+    failing when the NPC has no faction. Read the no-PC-faction branch of the INFO filter (FUN_004b0190) for what it
+    does when the speaker's faction is null.
+  - A member at a rank the window does not give (In game tab): passes for a byte of 0 or below, else assumed and listed
+    unchecked. Play always gives the rank.
+  - The CS's own new response: here -1 in the PC rank (and the speaker's rank). Read the CS's new-INFO defaults.
 - **Guesses to confirm or correct in Ghidra (Create class)** (`viewer-shell/ui/src/95_wg_play_chargen.js` `ui_create`;
   `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md` 12.5): r70 (H) says the create-class window opens
   filled in (a default name, Combat, Strength and Intelligence, the first ten skills), a pick already in another slot
@@ -577,8 +614,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - From `cs-ghidra/archive/r52_anim.md`: `WgAI.arrived` (the game's arrival test) ends a walk to a fixed point in
   73_wg_scripts.js `go` (travel, wander, flee, the post, an escort's goal; not a follower or a fighter). The draw
   (Equip Start to Stop) still plays at 1: which rate the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
-- Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run). IdleStorm: r69 has it
-  outdoors in strong wind, played now ("Storm idle" above for what is guessed).
+- Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run). IdleStorm: r74 has it
+  in wind over fStromWindSpeed on one facing against it, played now ("Storm idle" above for what is guessed).
 - Head tracking: the Code Patch's fix 30 constants are the ranged aim pitch over the spine (crossbow, bow, thrown),
   which the Preview does not pose: r52_anim 5 has the split. The order of the head's two turns is M (the Preview's
   kept).

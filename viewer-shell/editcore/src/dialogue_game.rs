@@ -143,10 +143,13 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
     let mine = low(npc.get("faction"));
     if !mine.is_empty() {
         // The player's own rank in this faction when a member not expelled, else the lowest reaction toward
-        // a faction joined and not expelled, with the rank there (r52 2).
-        let standing = sorted_standing(st);
+        // a faction joined and not expelled, with the rank there (r52 2). A joined faction with no entry in
+        // this faction's list is skipped, and on a tie the first in the list wins (r73).
+        let standing = st.standing();
+        // A member whose own faction has no entry toward itself takes 0 with its rank, not the other joined
+        // factions (r73_reading_list 1.5).
         let with = standing.iter().find(|(f, _)| *f == mine).map(|(f, r)| (reaction(faction, f), *r)).or_else(|| {
-            standing.iter().map(|(f, r)| (reaction(faction, f), *r)).min_by(|a, b| a.0.total_cmp(&b.0))
+            toward(faction, &standing).into_iter().reduce(|a, b| if b.0 < a.0 { b } else { a })
         });
         if let Some((reaction, rank)) = with {
             d += gmst("fDispFactionMod", 3.0) * reaction * (gmst("fDispFactionRankMult", 0.5) * rank.max(0) as f64 + gmst("fDispFactionRankBase", 1.0));
@@ -162,12 +165,19 @@ pub fn disposition(base: i64, npc: &Value, faction: Option<&Value>, st: &PlaySta
     (d.trunc() as i64).clamp(0, 100)
 }
 
-/// The player's factions joined and not expelled from, by id, so that a tie between reactions
-/// always picks the same one.
-fn sorted_standing(st: &PlayState) -> Vec<(String, i64)> {
-    let mut s = st.standing();
-    s.sort();
-    s
+/// The reactions of a faction (its record) toward the factions the player has joined and is not
+/// expelled from (`standing`), with the player's rank in each, in the order of the faction's list:
+/// a joined faction the list has no entry for is skipped, not taken at 0 (r73).
+fn toward(faction: Option<&Value>, standing: &[(String, i64)]) -> Vec<(f64, i64)> {
+    let list = faction.and_then(|f| f.get("reactions")).and_then(Value::as_array);
+    list.into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let other = r.get("faction").and_then(Value::as_str)?.trim();
+            let rank = standing.iter().find(|(f, _)| f.eq_ignore_ascii_case(other))?.1;
+            Some((r.get("reaction").and_then(Value::as_f64).unwrap_or(0.0), rank))
+        })
+        .collect()
 }
 
 /// The reaction of a faction (its record) toward another (lower id): 0 where its list has none.
@@ -199,14 +209,16 @@ const SKILLS: [&str; 27] = [
 
 /// The function conditions that read the player's standing in the speaker's faction
 /// (`faction`, its record; r52 1.2): Reaction Low and High (the lowest and highest reaction of the
-/// speaker's faction toward one the player has joined and is not expelled from, 0 with none),
+/// speaker's faction toward one the player has joined and is not expelled from, skipping one its
+/// list has no entry for (r73), 0 with none),
 /// PC Expelled (from the speaker's faction) and Rank Requirement (what the player meets of the
 /// speaker's faction's next rank: 0 neither, 1 the skills and attributes, 2 the reputation, 3 both).
 pub fn faction_values(npc_faction: &str, faction: Option<&Value>, st: &PlayState, g: &GameFacts) -> Vec<(&'static str, f64)> {
     let mine = npc_faction.trim().to_lowercase();
-    let toward: Vec<f64> = if mine.is_empty() { Vec::new() } else { sorted_standing(st).iter().map(|(f, _)| reaction(faction, f)).collect() };
-    let low = toward.iter().copied().reduce(f64::min).unwrap_or(0.0);
-    let high = toward.iter().copied().reduce(f64::max).unwrap_or(0.0);
+    // A joined faction with no entry in the speaker's faction's list is skipped (r73).
+    let reactions: Vec<f64> = if mine.is_empty() { Vec::new() } else { toward(faction, &st.standing()).into_iter().map(|(r, _)| r).collect() };
+    let low = reactions.iter().copied().reduce(f64::min).unwrap_or(0.0);
+    let high = reactions.iter().copied().reduce(f64::max).unwrap_or(0.0);
     let expelled = !mine.is_empty() && st.expelled.contains(&mine);
     vec![
         ("reactionlow", low),
@@ -323,6 +335,34 @@ mod tests {
         assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 - 9);
         st.expelled.clear();
         assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 + 18);
+    }
+
+    #[test]
+    fn a_joined_faction_with_no_reaction_entry_is_skipped() {
+        // r73: the Mages Guild has no entry in the Temple's list, so it does not pull the lowest to 0.
+        let npc = json!({"race": "dark elf", "faction": "Temple"});
+        let fact = json!({"reactions": [{"faction": "Imperial Legion", "reaction": 2}, {"faction": "Temple", "reaction": 3}]});
+        let st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcRace": "Nord", "factions": {"mages guild": 5, "imperial legion": 1}, "game": {}})));
+        // The Legion's 2 at rank 1: 3 x 2 x (0.5 x 1 + 1).
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 + 9);
+        let at = faction_values("Temple", Some(&fact), &st, st.game.as_deref().unwrap());
+        assert_eq!(at[..2], [("reactionlow", 2.0), ("reactionhigh", 2.0)]);
+        // Only factions with no entry: no reaction, 0.
+        let st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcRace": "Nord", "factions": {"mages guild": 5}, "game": {}})));
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40);
+        assert_eq!(faction_values("Temple", Some(&fact), &st, st.game.as_deref().unwrap())[..2], [("reactionlow", 0.0), ("reactionhigh", 0.0)]);
+    }
+
+    #[test]
+    fn a_tie_between_reactions_takes_the_first_in_the_speakers_list() {
+        // r73: equal reactions toward two joined factions; the first in the Temple's list gives the rank.
+        let npc = json!({"race": "dark elf", "faction": "Temple"});
+        let fact = json!({"reactions": [{"faction": "Thieves Guild", "reaction": -2}, {"faction": "Fighters Guild", "reaction": -2}]});
+        let st = PlayState::from_request("Balmora", 50, false, Some(&json!({"pcRace": "Nord", "factions": {"fighters guild": 0, "thieves guild": 4}, "game": {}})));
+        // The Thieves Guild at rank 4: 3 x -2 x (0.5 x 4 + 1); the Fighters Guild (first by id) would give -6.
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 - 18);
+        let fact = json!({"reactions": [{"faction": "Fighters Guild", "reaction": -2}, {"faction": "Thieves Guild", "reaction": -2}]});
+        assert_eq!(disposition(40, &npc, Some(&fact), &st, |_, d| d), 40 - 6);
     }
 
     #[test]

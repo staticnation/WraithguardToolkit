@@ -3743,7 +3743,7 @@ const PLAY_WORDS: [&str; 6] = ["sTo", "sLockLevel", "sUnlocked", "sTrapped", "sK
 /// The GMSTs the Preview's AI works by (viewer-shell/cs-ghidra/archive/r8.md, cs-ghidra/archive/r9.md): greeting, fleeing,
 /// fight start, wander idles, the actors' walk, run and swim speeds, fights, sneaking and crimes. Sent as the load order has
 /// them, or null (the page holds the exe's defaults).
-const AI_GMSTS: [&str; 107] = [
+const AI_GMSTS: [&str; 108] = [
     "iGreetDistanceMultiplier",
     "iGreetDuration",
     "fGreetDistanceReset",
@@ -3860,6 +3860,8 @@ const AI_GMSTS: [&str; 107] = [
     "fMagicItemRechargePerSecond",
     "fFatigueRunBase",
     "fFatigueRunMult",
+    // The storm idle's wind (cs-ghidra/archive/r74_todo_guesses.md 5; the game's own spelling).
+    "fStromWindSpeed",
 ];
 
 /// The game settings the first-person body moves by, with Morrowind's defaults.

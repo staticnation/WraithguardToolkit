@@ -1198,6 +1198,23 @@ impl DialogueIndex {
             } else {
                 unchecked.push(format!("player faction {}", str_of(&rec["player_faction"])));
             }
+        } else if let Some(need) = data.and_then(|d| d.get("player_rank")).and_then(Value::as_f64).map(|r| r.trunc() as i64).filter(|r| *r != -1) {
+            // No PC faction and a rank byte not -1: the player's rank in the speaker's faction, at or
+            // above the byte; not a member counts as -1 (`cs-ghidra/archive/r73_reading_list.md`).
+            // TODO(r73 guess): a speaker with no faction is not tested here (passes), as before r73.
+            let f = low(npc.get("faction"));
+            if !f.is_empty() {
+                if st.knows_factions() || game.is_some() {
+                    match st.rank_in(&f) {
+                        Some(Some(rank)) if rank < need => return (false, Vec::new()),
+                        None if need > -1 => return (false, Vec::new()),
+                        Some(None) if need > 0 => unchecked.push(format!("player rank in the speaker's faction {}", str_of(&npc["faction"]))),
+                        _ => {}
+                    }
+                } else {
+                    unchecked.push(format!("player rank in the speaker's faction {} is at least {need}", str_of(&npc["faction"])));
+                }
+            }
         }
         if choice_passes(rec, choice) == Some(false) {
             return (false, Vec::new());
@@ -1933,6 +1950,42 @@ mod tests {
         st.factions.remove("mages guild");
         st.factions.insert("fighters guild".into(), 5);
         assert!(!ok(&guild(-1), &npc, &st) && !ok(&guild(0), &npc, &st), "not a member");
+    }
+
+    #[test]
+    fn a_pc_rank_with_no_pc_faction_tests_the_speakers_faction() {
+        // r73: no PC faction and a rank byte not -1: the player's rank in the speaker's faction.
+        let npc = json!({"id": "ajira", "race": "Khajiit", "class": "Alchemist", "faction": "Mages Guild", "sex": "Female", "rank": 1});
+        let loner = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 0});
+        let ok = |r: &Value, n: &Value, st: &PlayState| DialogueIndex::speaker_ok(r, n, st, 0, Disposition::Normal);
+        let ranked = json!({"data": {"player_rank": 2}, "filters": []});
+        let mut st = PlayState::basic("", 0, false);
+        st.factions.insert("mages guild".into(), 2);
+        assert_eq!(ok(&ranked, &npc, &st), (true, vec![]), "rank 2 in the speaker's faction");
+        st.factions.insert("mages guild".into(), 3);
+        assert!(ok(&ranked, &npc, &st).0, "rank 3");
+        st.factions.insert("mages guild".into(), 1);
+        assert!(!ok(&ranked, &npc, &st).0, "rank 1");
+        st.factions.clear();
+        st.factions.insert("fighters guild".into(), 9);
+        assert!(!ok(&ranked, &npc, &st).0, "not a member of the speaker's faction (-1)");
+        assert!(!ok(&json!({"data": {"player_rank": 0}, "filters": []}), &npc, &st).0, "rank byte 0: a non-member's -1 fails");
+        assert!(ok(&json!({"data": {"player_rank": -1}, "filters": []}), &npc, &st).0, "-1 asks nothing");
+        // Play with nothing joined: not a member.
+        let mut play = PlayState::basic("", 0, false);
+        play.game = Some(Box::default());
+        assert!(!ok(&ranked, &npc, &play).0);
+        // The rehearsal with no factions given: assumed, and said.
+        let (pass, unchecked) = ok(&ranked, &npc, &PlayState::basic("", 0, false));
+        assert!(pass && !unchecked.is_empty());
+        // A speaker with no faction: not tested, as before (TODO r73).
+        assert!(ok(&ranked, &loner, &st).0);
+        // With a PC faction, that faction is still the one tested.
+        let guild = json!({"data": {"player_rank": 2}, "player_faction": "Fighters Guild", "filters": []});
+        assert!(ok(&guild, &npc, &st).0, "rank 9 in the Fighters Guild, not a Mages Guild member");
+        st.factions.insert("mages guild".into(), 5);
+        st.factions.insert("fighters guild".into(), 1);
+        assert!(!ok(&guild, &npc, &st).0, "rank 1 in the Fighters Guild");
     }
 
     #[test]

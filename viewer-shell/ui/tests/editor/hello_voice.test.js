@@ -71,7 +71,14 @@ module.exports = async (t) => {
   t.ok(!one({ disposition: 60 }) && one({ disposition: 50 }) && one({ disposition: 60 }, { disp: null }), 'disposition: the line\'s at most the actor\'s; unknown passes');
   t.ok(!one({ speaker_cell: 'Balmora' }, {}, { cells: ['Seyda Neen'] }) && one({ speaker_cell: 'balmora' }, {}, { cells: ['Balmora, Council Club'] }) && one({ speaker_cell: 'Balmora' }, {}, {}), 'cell: a prefix of the player\'s cell; unknown passes');
   const pf = new Map([['fighters guild', 2]]);
-  t.ok(one({ player_faction: 'Fighters Guild', player_rank: 2 }, {}, { pcFactions: pf }) && !one({ player_faction: 'Fighters Guild', player_rank: 3 }, {}, { pcFactions: pf }) && !one({ player_faction: 'Thieves Guild' }, {}, { pcFactions: pf }) && one({ player_faction: 'Thieves Guild', player_rank: 0 }, {}, { pcFactions: pf }), 'the player\'s faction and rank');
+  t.ok(one({ player_faction: 'Fighters Guild', player_rank: 2 }, {}, { pcFactions: pf }) && !one({ player_faction: 'Fighters Guild', player_rank: 3 }, {}, { pcFactions: pf }) && !one({ player_faction: 'Thieves Guild' }, {}, { pcFactions: pf }) && !one({ player_faction: 'Thieves Guild', player_rank: 0 }, {}, { pcFactions: pf }) && one({ player_faction: 'Fighters Guild', player_rank: 0 }, {}, { pcFactions: pf }) && one({ player_faction: 'Fighters Guild', player_rank: -1 }, {}, { pcFactions: pf }), 'the player\'s faction and rank: a member at or above the byte, no "rank 0 = not a member" rule');
+  // r73: no PC faction and a PC rank byte not -1: the player's rank in the speaker's faction (a non-member: -1).
+  const mg = { faction: 'Mages Guild' }, pr = r => ({ player_rank: r });
+  t.ok(one(pr(2), mg, { pcFactions: new Map([['mages guild', 2]]) }) && one(pr(2), mg, { pcFactions: new Map([['mages guild', 3]]) }), 'no PC faction, rank 2: rank 2 (or 3) in the speaker\'s faction passes');
+  t.ok(!one(pr(2), mg, { pcFactions: new Map([['mages guild', 1]]) }) && !one(pr(2), mg, { pcFactions: pf }) && !one(pr(0), mg, { pcFactions: pf }), 'rank 1, and a non-member (-1, also against byte 0), fail');
+  t.ok(one(pr(2), { faction: '' }, { pcFactions: pf }), 'a speaker with no faction: not tested (TODO r73)');
+  t.ok(one(pr(-1), mg, { pcFactions: pf }) && one({}, mg, { pcFactions: pf }), 'byte -1 (or none) asks nothing');
+  t.ok(one(pr(2), mg, {}), 'the player\'s factions unknown: passes');
   t.ok(one({ player_faction: 'Thieves Guild' }, {}, {}), 'the player\'s factions unknown: passes');
 
   // Through the Editor's links: the topic is the Voice "Hello", the records read in order up to the match.

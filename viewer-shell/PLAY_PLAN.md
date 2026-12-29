@@ -114,9 +114,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   (r52_followups 6, r58_open 8). First person draws the game's arms and weapon from the first-person skeleton; third person draws the player's own body
   (`95_wg_play_body.js`, r62_first_person). Standing still, a swing, cast or draw plays on the legs too; moving, the legs
   walk or run under it (r69; the same for NPCs in `92_wg_combat.js` `anim`).
-  NPCs out of doors in an ash storm, a blight storm or a blizzard play the storm idle and turn into the wind (r69,
-  `77_wg_ai.js` `stormNow`; which weathers count, the turn and rooms that behave as outdoors are guesses, TODO.md
-  "Storm idle").
+  Actors out of doors (or in a room that behaves so) in wind over fStromWindSpeed, facing against it, play the storm idle;
+  nobody is turned, and a creature with the group plays it too (r74 5, `77_wg_ai.js` `stormNow`, `facesStorm`; which wind
+  value is compared and the facing's vectors are guesses, TODO.md "Storm idle").
   Breath under water as the game's (r70, `71_wg_walk.js` `breathe`): fHoldBreathTime with the breath bar, fSuffocationDamage
   a second at 0, a knockdown, knockout or fatigue under 0 empties it, Water Breathing stops it; the player only (the
   refill, the damage's timing and the bar's place are guesses, TODO.md "Breath under water").
@@ -152,6 +152,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     (r52_dialogue 6).
   - Whether the disposition's "lowest reaction toward a joined faction" skips factions you were expelled from is inferred
     (Play skips them, as Reaction Low does; `cs-ghidra/dialogue_and_journal.md`).
+  - A PC rank with no PC faction tests the player's rank in the speaker's faction, a non-member at -1 (r73, in). A
+    speaker with no faction is not tested, a guess (TODO.md "PC rank with no PC faction").
+  - A joined faction with no entry in the speaker's faction's list is skipped and a tie goes to the first in that list
+    (r73, in). A member's own faction with no entry toward itself is taken at 0, a guess (TODO.md "Faction reactions").
   - The game sets no colour for new or heard topics in the list builder (r52_dialogue 3, M); whether a later pass
     recolours them is unread.
 
@@ -173,7 +177,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
   Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
   the closing roll against being caught (0x52afd0, cs-ghidra/crime_and_stealth.md 4.3); caught is the Pickpocket crime, known to
-  everyone near (r48_crimes 4); what is taken is stolen from the victim (r61 1).
+  everyone near (r48_crimes 4); what is taken is stolen from the victim (r61 1). An NPC in a fight, or one that would attack the
+  player on sight (`fightFor` 0x530a20 above 0), refuses both talk and the pickpocket with sActorInCombat (r73; the flee veto
+  and sight test are guesses: TODO.md "Play's items and pickpocketing").
 - **Open:**
   - Diseases and blights: their Fortify and Drain Attribute and Skill are on the player's numbers (`95_wg_play_fight.js`
     `illApply`, 2026-12-25); their Damage effects (Corprus's worsening) are not applied yet, waiting on how the game
@@ -181,6 +187,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - The other enemies' `isTargetAttackable` in the target choice (reach, path).
   - (Done 2026-12-26: timed Fortify and Drain of spells and items, magic 5.4-5.5; Stunted Magicka in jail's recovery; Always Use Best
     Attack in Options, as the game's, player_and_progress 2.4.)
+  - (Done 2026-12-29: a Drain has no floor, a negative attribute or skill read as 0, negative fatigue knocks out; r73,
+    correcting stack 84's Drain Fatigue. Switch 18 is Damage Fatigue only. Guesses: TODO.md "Drain below 0".)
   - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
 
 ### P4: Menus
@@ -237,7 +245,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   checked on a real save), the globals and the bounty. An OpenMW save gives the stats, factions, globals, journal and
   inventory.
 - **Open:**
-  - (The Companion Share window: in 2026-12-26, its profit a guess in TODO.md.)
+  - (The Companion Share window: its profit from and to `minimumProfit`, give adds and take subtracts, the warning below 0 (its first answer ends the talk) and the hidden dialogue in since r73; left: worn gear taken off when taken, and the warning with no `minimumProfit` (a guess), TODO.md "Companion Share".)
   - Whether intimidate or taunt start a fight on the spot (r52_services, unread).
   - From a save: the cells and references the save changed, active effects, the weather, the explored map, a save's
     own made spells and enchantments, a save's spawns and corpses; an OpenMW save's place, equipped items and spells.

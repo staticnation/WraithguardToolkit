@@ -219,6 +219,10 @@ const WgTalk={
     const who=this.speakerOf(o); if(!who) return false;
     const why=this.refusal(who.A);
     if(why){ if(typeof WgPlay==='object') WgPlay.say(why==='dead'? who.id+' is dead' : (who.id+' cannot talk now ('+why+')')); return true; }
+    // An NPC in a fight, or one that would attack the player on sight, is not spoken to: sActorInCombat (95_wg_play_items.js
+    // `inCombat`; cs-ghidra/archive/r73_reading_list.md). WgMenus.open_ asks first; this is for a caller that comes straight here.
+    const I=typeof WgPlayItems==='object'? WgPlayItems : null;
+    if(I && I.inCombat(who.A)){ if(typeof WgPlay==='object') WgPlay.say(this.word('sActorInCombat', I.combatWord())); return true; }
     this.talkTo(who.t, {});
     return true;
   },
@@ -441,7 +445,7 @@ const WgTalk={
     if(!this.open && !this._el) return;
     if(typeof WgPlaySvc==='object') WgPlaySvc.closed(this.who);   // its temporary disposition dropped
     this._seq++;   // an answer still out is for a window that is gone
-    this.open=false; this.choices=null; this._busy=false; this._wait=null;
+    this.open=false; this.choices=null; this._busy=false; this._wait=null; this._hidden=false;
     if(this._el) this._el.hidden=true;
     const b=this._jail; this._jail=null;
     if(b!=null && !quiet) this.serve(b);
@@ -787,20 +791,23 @@ const WgTalk={
   },
   /** Whether a service has its window (95_wg_play_services.js). */
   hasService(id){ return id==='Companion Share'? typeof WgMenus==='object' && !!WgMenus.share : typeof WgPlaySvc==='object' && WgPlaySvc.has(id); },
-  /** Companion Share: the dialogue closes and the companion's things open as a container (95_wg_play_menus.js `share`).
-   *  Play's guess that the dialogue closes first (TODO.md). */
+  /** Companion Share: the dialogue window is hidden, not closed, while the companion's things are open as a container,
+   *  and comes back when the share ends (cs-ghidra/archive/r73_reading_list.md; 95_wg_play_menus.js `share`). */
   async companionShare(){
     const w=this.who; if(!w || !w.A || typeof WgMenus!=='object' || !WgMenus.share) return false;
-    this.close();
-    return WgMenus.share(w.t, w.name);
+    this._hidden=true; if(this._el) this._el.hidden=true;
+    const back=()=>{ this._hidden=false; if(this.open && this.who===w) this.draw(); };
+    const ok=await WgMenus.share(w.t, w.name, w.inst, back);
+    if(!ok) back();
+    return ok;
   },
   draw(){
     if(typeof document!=='object') return;
     this.styles();
     let el=this._el;
     if(!el){ el=document.createElement('div'); el.id='wgTalk'; this._el=el; this.host().appendChild(el); }
-    el.hidden=!this.open;
-    if(!this.open) return;
+    el.hidden=!this.open || !!this._hidden;
+    if(!this.open || this._hidden) return;
     this.dress(el);
     const w=this.who||{}, all=this.allTopics();
     const txt=wgEl('div', {class:'tx gm-pane', 'data-el':'MenuDialog_scroll_pane'});

@@ -76,8 +76,9 @@ const WgCombat={
 
   /* ---- what an actor fights with ---- */
   /** Its sheet: attributes (Strength, Intelligence, Willpower, Agility, Speed, Endurance, Personality, Luck), skills, its
-   *  weapon and armor (73_wg_scripts.js `actorOf`'s `fight`); null pieces are middling numbers. */
-  attr(A, i){ const s=A.fight && A.fight.sheet; return s && s.attrs? +s.attrs[i]||0 : (i===0? (A.fight && A.fight.str)||50 : i===3? (A.fight && A.fight.agi)||50 : 50); },
+   *  weapon and armor (73_wg_scripts.js `actorOf`'s `fight`); null pieces are middling numbers. An attribute a Drain took
+   *  below 0 is read as 0 (cs-ghidra/archive/r73_reading_list.md). */
+  attr(A, i){ const s=A.fight && A.fight.sheet; return s && s.attrs? Math.max(0, +s.attrs[i]||0) : (i===0? (A.fight && A.fight.str)||50 : i===3? (A.fight && A.fight.agi)||50 : 50); },
   /** Its current Strength (`calcWeaponDamage` 0x556660 reads `strength.getCurrent`, cs-ghidra/archive/r48_combat_stats.md 1): the sheet's
    *  value and what modifies it, the abilities', worn enchantments' and spells' Fortify and Drain Strength
    *  (73_wg_scripts.js `move.strengthMod`), not below 0. A blow's damage takes this one; the other attributes the sheet's. */
@@ -106,11 +107,12 @@ const WgCombat={
   creature(A){ return !!(A.fight && A.fight.sheet && A.fight.sheet.creature); },
   /** The skill a weapon type is used with (WPDT's type); Hand to Hand (26) with none. */
   skillOf(kind){ return kind==null? 26 : kind===0? 22 : kind<=2? 5 : kind<=5? 4 : kind===6? 7 : kind<=8? 6 : kind<=11? 23 : 26; },
-  /** Its skill with what it swings: a creature's combat skill, else the skill of its weapon's type. */
+  /** Its skill with what it swings: a creature's combat skill, else the skill of its weapon's type; a drained-negative one
+   *  as 0 (cs-ghidra/archive/r73_reading_list.md). */
   skill(A){
-    if(this.creature(A)) return +A.fight.sheet.combat||0;
+    if(this.creature(A)) return Math.max(0, +A.fight.sheet.combat||0);
     const sk=A.fight && A.fight.skills, w=this.weapon(A);
-    return sk? +sk[this.skillOf(w? w.kind : null)]||0 : (A.fight && A.fight.attack)||35;
+    return sk? Math.max(0, +sk[this.skillOf(w? w.kind : null)]||0) : (A.fight && A.fight.attack)||35;
   },
   /** fatigueTerm (cs-ghidra/archive/r10.md): max(0, fFatigueBase - fFatigueMult x (1 - fatigue / its most)). */
   ft(A){ const mx=(A.max && +A.max[2])||0; const f=mx>0? (+A.fp||0)/mx : 1; return Math.max(0, this.g('fFatigueBase')-this.g('fFatigueMult')*(1-f)); },
@@ -803,7 +805,10 @@ const WgCombat={
     const gr=A.fight.gear||(A.fight.gear={weapon:'', ar:0, shield:false, ammo:'', ammoCount:0});
     const W=WgScripts.weapons, items=A.items||new Map(), w=pick.id? W.get(pick.id) : null, same=gr.weapon===pick.id;
     if(same && !(w && (w.kind===9 || w.kind===10) && !(gr.ammoCount>0))) return false;
-    if(!same){ gr.weapon=pick.id; gr.cond=w && w.health>0? this.condNow(A, pick.id, w) : null; }
+    // The weapon put away keeps its wear (`A._cond`, what `condNow` reads), so taking it back later does not mend it.
+    if(!same && gr.weapon && gr.cond!=null) (A._cond||(A._cond=new Map())).set(gr.weapon, gr.cond);
+    // The new one's condition read before it is in hand (`condNow` reads the hand's own for the weapon in hand).
+    if(!same){ const c=w && w.health>0? this.condNow(A, pick.id, w) : null; gr.weapon=pick.id; gr.cond=c; }
     if(w && (w.kind===9 || w.kind===10)){
       let am='', hi=-Infinity;
       for(const [id, n] of items){ const x=n>0 && W.get(id); if(x && x.kind===w.kind+3 && (+x.attack[1]||0)>hi){ hi=+x.attack[1]||0; am=id; } }
@@ -1597,11 +1602,12 @@ const WgCombat={
       const fam=(e===79 || e===17) && attr>=(A.key==='player'? 0 : 1) && attr<8? {kind:'attr', i:attr} : (e===83 || e===21) && skill>=0 && skill<27? {kind:'skill', i:skill} : null;
       if(fam){
         const arr=fam.kind==='attr'? S.statsOf(A).attr : S.statsOf(A).skill, was=arr[fam.i];
-        S.famSet({kind:fam.kind, i:fam.i, op:'mod'}, A.t, e===79 || e===83? m : -m);
+        S.famSet({kind:fam.kind, i:fam.i, op:'mod', floor:e===79 || e===83}, A.t, e===79 || e===83? m : -m);
         did.push([fam.kind, fam.i, arr[fam.i]-was]);
       }else if((e>=80 && e<=82) || (e>=18 && e<=20)){
         const k=['hp', 'mp', 'fp'][e>=80? e-80 : e-18], was=+A[k]||0;
-        A[k]=e>=80? was+m : Math.max(0, was-m);
+        // A Drain has no floor (cs-ghidra/archive/r73_reading_list.md): fatigue below 0 knocks out; health below 1 is death.
+        A[k]=e>=80? was+m : was-m;
         did.push([k, 0, A[k]-was]);
         if(k==='hp' && A.hp<1) S.hurt(A, 0, null, null);
       }else if(M && M.COUNTER[e]!=null){
@@ -1789,8 +1795,9 @@ const WgCombat={
     }else if(stat==='mp') D.mp=Math.max(0, Math.min(D.max[1], (+D.mp||0)+v));
     else{ D.fp=Math.min(D.max[2], (+D.fp||0)+v); }
   },
-  /** A loss of fatigue by Damage or Drain Fatigue (25, 20): unpatched it stops at 0, so it never knocks anyone out
-   *  (0x460300; cs-ghidra/code_patch.md, fix 18); with the Code Patch's fix 18 it goes on below 0. A gain is as it is. */
+  /** A loss of fatigue by Damage Fatigue (25): unpatched it stops at 0, so it never knocks anyone out (0x460300;
+   *  cs-ghidra/code_patch.md, fix 18); with the Code Patch's fix 18 it goes on below 0. A gain is as it is. Drain Fatigue
+   *  (20) does not come here: a Drain has no floor (cs-ghidra/archive/r73_reading_list.md, which corrects stack 84). */
   fatigueFloor(D, v){
     if(!(v<0) || (typeof WgCodePatch==='object' && WgCodePatch.on(18))) return v;
     return Math.max(v, -Math.max(0, +D.fp||0));
@@ -1819,20 +1826,20 @@ const WgCombat={
   /** An effect in force on D ends (its time up, a Dispel or a cure): a Resist or Weakness's share taken out of its slot,
    *  an Absorb Attribute or Skill given back (`absorbStat`). The caller takes it off the list. */
   /** A Fortify or Drain for a time put on `D`: `v` added to the attribute, skill or current health, magicka or fatigue;
-   *  answers what it changed (an attribute or skill stops at 0), for its end to take back, or null when there is nothing. */
+   *  answers what it changed, for its end to take back, or null when there is nothing. A Drain has no floor: it can take
+   *  any of them below 0 (cs-ghidra/archive/r73_reading_list.md); a negative attribute or skill is read as 0 (`attr`, `skill`,
+   *  73_wg_scripts.js `famGet`), negative fatigue is real and knocks out. */
   onceOn(S, D, once, v){
     if(!(Math.abs(v)>=0.001)) return null;
     if(once.kind==='stat'){
       if(D.dead) return null;
-      // A Drain Fatigue stops at 0 (`fatigueFloor`).
-      if(once.k==='fp'){ v=this.fatigueFloor(D, v); if(!(Math.abs(v)>=0.001)) return null; }
       D[once.k]=(+D[once.k]||0)+v;
       if(once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null);
       return v;
     }
     if(!S.famSet || !S.statsOf || !(once.i>=0 && once.i<(once.kind==='attr'? 8 : 27))) return null;
     const arr=once.kind==='attr'? S.statsOf(D).attr : S.statsOf(D).skill, was=+arr[once.i]||0;
-    if(!S.famSet({kind:once.kind, i:once.i, op:'mod'}, D.t, v)) return null;
+    if(!S.famSet({kind:once.kind, i:once.i, op:'mod', floor:!(v<0)}, D.t, v)) return null;
     return (+S.statsOf(D)[once.kind==='attr'? 'attr' : 'skill'][once.i]||0)-was;
   },
   dotOff(S, D, x){
