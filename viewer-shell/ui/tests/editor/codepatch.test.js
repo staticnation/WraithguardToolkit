@@ -2,7 +2,7 @@
    switched on, changes only its own behavior - fix 20 (magnitude), 40 (a fist's Strength), 73 (race weight in the
    walk), 95 (StopSound), 132 (PlayGroup's slots), 143 (GetAngle), 164 (a global script's local), 175 (MoveWorld Z),
    96 (reach), 134 (the flee's stand), 24 (potions), 18 (Damage Fatigue's floor), 74 (a cast's fatigue) - the record-following switch, and a Script Edit note names which
-   game the Preview is showing. */
+   game the Preview is showing. Fix 21 (Dispel) is listed here; what it changes is tested in magic.test.js. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -35,6 +35,9 @@ module.exports = async (t) => {
   boxes.clear();
   t.ok(P.settingKeys().length === P.FIXES.length + 1 && P.nativeKeys().every(([k, sel, kind]) => /^mcp_/.test(k) && /^#p_mcp(\d+|_follow)$/.test(sel) && kind === 'bool'), 'one setting and one viewport key per switch, and the follow switch');
   t.ok(new Set(P.nativeKeys().map(r => r[0])).size === P.FIXES.length + 1, 'the viewport keys are distinct');
+  const f21 = P.FIXES.find(([n]) => n === 21);
+  t.ok(f21 && f21[1] === 'mcp_dispel' && /not the game's/.test(f21[3]) && /unpatched: one chance shared by every Dispel/.test(f21[3]) && !P.on(21),
+    'fix 21 (Dispel): its own switch, off by default, its label saying it is not the game\'s rule');
 
   // ---- "Follow the Code Patch's record": off, nothing changes; on, each switch is what the record applied.
   const ev = []; const mk = id => { const b = { checked: false, dispatchEvent: e => ev.push(id) }; boxes.set(id, b); return b; };
@@ -173,6 +176,35 @@ module.exports = async (t) => {
   P.forced[192] = true; const onList = S.areaActors(hit, 10, null); P.forced = {};
   S.actorOf = aO; scene.cells[0].refs.pop();
   t.ok(offList.length === 0 && onList.length === 1, 'fix 192: the area leaves out a knocked-down actor unpatched, takes it patched (' + [offList.length, onList.length] + ')');
+  // ---- The area's edge (cs-ghidra/archive/r69_open_rows.md): measured to the mid-body (feet + half of BOLT_BODY.h, 64), strictly inside.
+  {
+    S.actorDefs.set('mud_edge', { tag: 'CREA' });
+    const rad = 10 * 22.1, mid = S.BOLT_BODY.h / 2;
+    const mk = (key, pos) => ({ ref: { id: 'mud_edge', key, pos, rot: [0, 0, 0], scale: 1 }, A: { id: 'mud_edge', key, move: {}, dead: false, hp: 10, fp: 10 } });
+    const feetIn = mk('e1', [215, 0, 0]);          // feet 215 < 221, mid-body sqrt(215^2 + 64^2) = 224.3: outside
+    const midIn = mk('e2', [0, 0, -280]);           // feet 280 away, mid-body 216: inside
+    const onEdge = mk('e3', [rad, 0, -mid]);        // mid-body exactly 221 away: not reached
+    const all = [feetIn, midIn, onEdge];
+    for (const x of all) scene.cells[0].refs.push(x.ref);
+    const aO2 = S.actorOf, pO2 = S.posOf;
+    // A knocked-down, fatigue-less player 100 units from the point.
+    const Pl = { id: 'player', key: 'player', move: {}, dead: false, hp: 50, fp: -5, down: 1.5, out: true };
+    S.actorOf = (x) => (x && x.player ? Pl : (all.find(y => x && y.A.key === x.key) || {}).A || null);
+    S.posOf = (x) => (x && x.player ? [100, 0, 0] : pO2.call(S, x));
+    const got = S.areaActors({ point: [0, 0, 0] }, 10, null);
+    // Each actor's own height (cs-ghidra/archive/r72_guesses_and_rows.md 2): an NPC 133, a creature its drawn box, times the scale.
+    S.actorDefs.set('man_h', { tag: 'NPC_' });
+    const live = ctx.App._liveRefs; ctx.App._liveRefs = new Map([['e1', { vis: { z0: -10, z1: 290 } }]]);
+    t.ok(S.bodyHeight({ player: true }) === 133 && S.bodyHeight({ id: 'man_h', key: 'zz' }) === 133, 'a person: 133');
+    t.ok(S.bodyHeight({ id: 'mud_edge', key: 'e1' }) === 300 && S.bodyHeight({ id: 'mud_edge', key: 'e2' }) === 128, 'a creature: its box, 128 with none');
+    ctx.App._liveRefs = live; S.actorDefs.delete('man_h');
+    S.actorOf = aO2; S.posOf = pO2;
+    for (const x of all) scene.cells[0].refs.splice(scene.cells[0].refs.indexOf(x.ref), 1);
+    t.ok(!got.includes(feetIn.A), 'feet inside the radius, mid-body outside: not reached');
+    t.ok(got.includes(midIn.A), 'feet outside the radius, mid-body inside: reached');
+    t.ok(!got.includes(onEdge.A), 'mid-body exactly on the radius: not reached (strictly inside)');
+    t.ok(got.includes(Pl), 'unpatched, the knocked-down player is still reached (' + got.map(a => a.key) + ')');
+  }
   // ---- fix 18: Damage and Drain Fatigue stop at 0 unpatched, go on below it patched.
   const tired = () => ({ key: 'n1', id: 'n1', tag: 'NPC_', t: { key: 'n1' }, hp: 50, mp: 50, fp: 10, max: [50, 50, 100], items: new Map(), _cb: { mode: null },
     fight: { sheet: { attrs: [50, 50, 50, 50, 50, 50, 50, 50], creature: false }, skills: new Array(27).fill(30), gear: { weapon: '', ar: 0 }, armor: [] } });

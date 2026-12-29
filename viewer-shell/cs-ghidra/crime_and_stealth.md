@@ -97,7 +97,7 @@ values the esm sets was not checked. [settled; r48_crimes §6, r50_stealth §1.3
 | | fCrimeGoldDiscountMult, fCrimeGoldTurnInMult, iDaysinPrisonMod | not given | fine globals, jail |
 
 [settled; r48_crimes §6, r50_stealth §1.3, r16 §1c, r8 §3, r42_fight §1.2] iFightAlarmMult has no code
-reader. [settled (M on "none"); r16 §1c, r8 §3]
+reader: its index 0x4a0 is pushed nowhere. [settled (M on "none"); r16 §1c, r8 §3, r69_open_rows §7]
 
 Constants in `crimeWitnessed`: 0.01 (0x746608), 4.0 (0x74648c), 50.0 (0x746490), 100.0 (0x74646c). In the sneak roll:
 0.2 (0x749544), 0.1 (0x7475f4), 90 (0x74b2a4), 270 (0x74b2a8), 100 (0x74646c). [settled; r48_crimes §6, r50_stealth §1.2]
@@ -106,7 +106,8 @@ Constants in `crimeWitnessed`: 0.01 (0x746608), 4.0 (0x74648c), 50.0 (0x746490),
   and `WgAI.takeSettings` puts the load order's value in place of the exe default; only a setting no plugin has keeps the
   default. The sneak GMSTs are forwarded the same way (r50). [settled; r48_crimes §7, r50_stealth §6]
 
-Sources: [r8](archive/r8.md), [r16](archive/r16.md), [r42_fight](archive/r42_fight.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md)
+Sources: [r8](archive/r8.md), [r16](archive/r16.md), [r42_fight](archive/r42_fight.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 3. The crime event
 
@@ -171,7 +172,8 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 - From the world (`checkTheft` 0x52c010): one theft of the thing's value at once. [settled; r61_stolen_goods §2]
 - Pickpocketing (`activate` 0x4e96f0, the Contents menu 0x5b4220-0x5b7330). [settled; Play 2026-12-28]
   - Who: a living NPC, when the player sneaks or the NPC is knocked out. sActorInCombat instead for one in a fight and not
-    knocked out, or whose `getActionWeightFight` 0x530a20 to the player is not 0.
+    knocked out, or whose `getActionWeightFight` 0x530a20 to the player is not 0 (so 100 or more: an enemy already, an ally's
+    fight, a guard rule, or Fight, distance and disposition). It refuses talk as well (0x4eab3b). [settled; r73_reading_list §2]
   - The window hides what the victim wears (0x633d10; of a stack of clothing one piece), has Take All and no Dispose, and takes
     nothing in: a thing dropped on it is refused with no word (0x5b5d00).
   - A stack taken (0x5b4d70): the roll 0x52afd0 on its value x the whole stack's count, however many are asked for. Passed:
@@ -194,7 +196,7 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 ### 4.4 Trespass
 - `ShowRestMenu` files its own Trespass (0x5096a0-0x5097b3) when the scripted bed reference is another's and some NPC (no
   creature) outside the player's group sees the player (`detectPresence` 0x570a60: line of sight and the sneak roll, the
-  same cell indoors, no fAlarmRadius limit). The witnesses are the NPCs within fAlarmRadius; with none of them no crime is
+  same cell indoors, up to the view distance). The witnesses are the NPCs within fAlarmRadius; with none of them no crime is
   filed. Either way `sNotifyMessage64` shows and no menu opens. Unseen: the menu opens and nothing is filed. [settled;
   r58_open §11]
 - The activation before it files nothing: with `OnActivate` in the script, `Reference::activate` 0x4e9610 only notes the
@@ -215,7 +217,7 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
 - App (as of r48): only 4.1 and 4.2 are driven; Theft, Pickpocket, Trespass, Werewolf and harmful spells' own crime are
   not modeled (a layer for them can call `commitCrime`), nor flag bit 17 of the victim. [settled; r48_crimes §7]
 
-Sources: [r39_settle](archive/r39_settle.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_settle](archive/r39_settle.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
 
 ## 5. Who sees a crime
 
@@ -236,12 +238,23 @@ Sources: [r39_settle](archive/r39_settle.md), [r48_crimes](archive/r48_crimes.md
 ### 5.3 `detectPresence` 0x570a60
 - The same shape as `detectAttack` (it may skip creatures); used for theft, lock and activation checks, menus closing,
   `ShowRestMenu` and `GetDetected` (11.4). [settled; r50_stealth §1.4, r58_open §11, r46_todo §3]
-- Distance: r58_open 11 reads "no distance limit" (no fAlarmRadius); r46_todo 3 reads its sight test 0x53b200 as
-  "distance <= the view-distance global and a clear line" (as r39_down reads 0x53b200 for `checkIfDetectedByActor`). So it
-  is bounded by the view distance, not fAlarmRadius, unless r58 meant no limit at all. [open (M); r58_open §11, r46_todo
-  §3, r39_down §3]
+- Theft (0x52c1e8) asks it with creatures ignored: no creature notices a theft. [settled; r71_theft_and_stairs §1]
+- The sight test 0x53b200: one ray from above one head to above the other (position + body height + 5), no slack at the ends. Statics,
+  activators, doors, containers and fixed lights block it, by their collision shape where they have one; actors and carried items do not.
+  Back faces count too (M). [settled; r71_theft_and_stairs §2]
+- App (as of r71): `73_wg_scripts.js` `commitCrime` asks only actors in the player's own cell (`crimeHere`, `cellHere`; outdoors, the
+  loaded exteriors), and NPCs alone for a Theft or Trespass; the same cell test is in every search for nearby actors. `los` casts from head
+  to head (`headOf`: 116 x scale for everyone, not the body's height + 5) through the collision shapes, both faces (`71_wg_walk.js`
+  `lineIn`). It ends at `viewDistance()` (as of r72: 7168, or an OpenMW install's held to 2500..7168), as `95_wg_play_rest.js` `seen()` does.
+  Before, actors of interiors left behind and creatures counted, and a wall seen from behind let the ray through (r71_theft_and_stairs
+  §2, §3). Guesses: TODO.md "Line of sight", "Who is looked at for a crime".
+- Distance: its sight test 0x53b200 stops at the view distance (the registry's Render Distance, 2500..7168: ui_menus_and_video.md
+  13.2), so it is bounded by that, not by fAlarmRadius; the
+  observer must share an interior, and the target's allies are skipped. [corrected; r69_open_rows §7, r46_todo §3 over
+  r58_open §11 ("no distance limit")]
 
-Sources: [r16](archive/r16.md), [r39_down](archive/r39_down.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
+Sources: [r16](archive/r16.md), [r39_down](archive/r39_down.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r58_open](archive/r58_open.md), [r61_stolen_goods](archive/r61_stolen_goods.md),
+[r69_open_rows](archive/r69_open_rows.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md)
 
 ## 6. The report and the witnesses' reaction
 
@@ -388,9 +401,7 @@ For a guard, in order: [settled; r48_guards §2.1, r46_todo §4]
 5. Not close: if the target is attackable (`isTargetAttackable` with its sneak test, 0x531b2c / 0x531b31; 11.3), it
    pursues it (walks to it; r46_todo read the walker as the sight-less path walker 0x52fa00(me, p, 1)); else behavior
    state := 3 (fight) and it does not walk.
-- Whose flag bit 20 step 4 sets: r46_todo 4 reads it as the player's (+0x10 bit 20, "arrest-dialogue state");
-  `stopCombatAfterArrest` clears the player's bit 20; r58_open 17 lists 0x531a00 among the setters of the actor bit 20
-  (arresting). [open (M); r46_todo §4, r48_guards §2.1, §2.2, r58_open §17]
+- The flag bit 20 of step 4 is the player's, not the guard's. [corrected; r69_open_rows §7, r46_todo §4 over r58_open §17]
 - `game_aiAreActorsWithinDistanceAndLOS` 0x53b830, for an actor not in combat: within when the 3D distance less half of
   each one's bound height is under the limit (128 here), in the same cell for an interior, and a line of sight between the
   two; for an actor in combat it asks for reach instead. [settled; r48_guards §2.1]
@@ -432,8 +443,8 @@ r16 §1c, r42_fight §1.3, r48_guards §2.3]
 4. The target must be in the player's ally group (the player or a follower or escorted actor; 0x47e7d0); any other
    target scores 0 here. [corrected; r42_fight §0 over r16 §1c (which read it as "the player in the actor's detection
    list")]
-5. Fight (+0x350); against a werewolf target (bit 10, or the player in werewolf state) add iWereWolfFightMod (100). r16
-   reads this as for any NPC (kind 1); r52_rest_level 2.1 says for guards. [open (L); r16 §1c, r52_rest_level §2.1]
+5. Fight (+0x350); against a werewolf target (bit 10, or the player in werewolf state) add iWereWolfFightMod (100),
+   for any NPC. [corrected; r69_open_rows §7, r16 §1c over r52_rest_level §2.1 (guards)]
 - Flee (0x538d60): an NPC whose enemy is a werewolf and whose level is below iWereWolfLevelToAttack (20) flees with
   f = iWereWolfFleeMod (100). [settled; r16 §1c]
 - App (as of r27/r48): `77_wg_ai.js` takes `guard`, `werewolf`, `creatureVsNpc` from its caller; guard rule (d) is in as
@@ -456,7 +467,8 @@ r16 §1c, r42_fight §1.3, r48_guards §2.3]
   optional `pcflags` row, `suspendedOf` reads bit 0x400 and `fromSave` applies it. OpenMW saves have no such word.
   [settled; r48_crimes §8.3]
 
-Sources: [r16](archive/r16.md), [r27](archive/r27.md), [r39_settle](archive/r39_settle.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r52_dialogue](archive/r52_dialogue.md), [r52_rest_level](archive/r52_rest_level.md), [r58_open](archive/r58_open.md)
+Sources: [r16](archive/r16.md), [r27](archive/r27.md), [r39_settle](archive/r39_settle.md), [r42_fight](archive/r42_fight.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md), [r52_dialogue](archive/r52_dialogue.md), [r52_rest_level](archive/r52_rest_level.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. The arrest dialogue, the fine and jail
 
@@ -533,13 +545,13 @@ Sources: [r48_guards](archive/r48_guards.md), [r52_dialogue](archive/r52_dialogu
 
 ### 10.4 Confiscation (`crimePayFine` 0x56ae70, `crimePrisonTime` 0x56a620)
 - `PayFine` and a jail sentence, not `PayFineThief`: every carried item whose kind has any owner on its list is
-  unequipped and moved, the whole stack, into the reference `stolen_goods` in the cell the nearest `PrisonMarker` leads
-  to; that chest is then locked at level 50. No chest, nothing is taken. The marks stay on. [settled; r61_stolen_goods §4,
+  unequipped and moved, the whole stack, into the first `stolen_goods` in the cell the `PrisonMarker` leads to, the marker found by
+  the search of `magic.md` 10.2 (0x48ee30), not by distance [corrected; r73_reading_list §2 over r61_stolen_goods §4 ("nearest")]; that chest is then locked at level 50. No chest, nothing is taken. The marks stay on. [settled; r61_stolen_goods §4,
   r52_dialogue §7.2]
 - App (as of r53): Play does not mark stolen goods, so there is nothing to confiscate. [settled; r53_review §"unconfirmed
   list"]
 
-Sources: [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
 
 ## 11. Sneaking and detection
 
@@ -601,9 +613,9 @@ Read in the disassembly (the decompiler drops the arithmetic). [settled; r50_ste
   `game_aiAreActorsWithinDistanceAndLOS(this, target, 0.0)`. [settled; r48_crimes §8.1]
 - Past that: an actor that can only fly is false when the target can move up 64 to the water surface; an actor that can
   only walk (an NPC) is false when the target is swimming (movement bit 11); an actor that cannot fly facing a target that
-  is flying or levitating (bit 13) is false when the target is higher above the ground than its attack reach allows
-  (exteriors only; the reach from the actor and fCombatDistance). [settled, open (M) on the exact height arithmetic;
-  r48_crimes §8.1]
+  is flying or levitating (bit 13) is false when the target is higher than its reach above both the actor and the
+  land (exteriors only; the attack reach, times fCombatDistance when it is under that). [settled; r48_crimes §8.1,
+  r69_open_rows §7]
 - Then true when the actor cannot walk or is itself swimming or flying; else true when its melee reach
   (`game_getEffectiveMeleeDistance`) is over 0 and `canReachPosition` 0x528630 holds (a standing test under the point, no
   path search; detail in the AI topic); else false. [settled; r48_crimes §8.1, §8.2, r50_stealth §2]
@@ -634,4 +646,5 @@ Read in the disassembly (the decompiler drops the arithmetic). [settled; r50_ste
 - App (as of r46): `73_wg_scripts.js` `getdetected` returned 1 when the named actor had line of sight to the executing ref
   within 2000 units: the wrong direction, range and determinism. [settled; r46_todo §3]
 
-Sources: [r1_signatures](r1_signatures.tsv), [r46_todo](archive/r46_todo.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r53_review](archive/r53_review.md)
+Sources: [r1_signatures](r1_signatures.tsv), [r46_todo](archive/r46_todo.md), [r48_crimes](archive/r48_crimes.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r53_review](archive/r53_review.md),
+[r69_open_rows](archive/r69_open_rows.md)

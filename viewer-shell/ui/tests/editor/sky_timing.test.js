@@ -104,5 +104,13 @@ module.exports = async (t) => {
   t.ok(near(fg.start, fg.end) && near(fg.end * 8192, far, 1e-6), 'depth 0: start = end = far, not pushed out');
   fg = fogAt(2.5);
   t.ok(fg.start < 0 && near(fg.start * 8192, far - 2.5 * (far - near16), 1e-6), 'a depth above 1 starts behind the eye');
+  // Play's own View Distance, once moved, ends the fog instead; never outside Play, and distant fog keeps its own.
+  { const c = Sky.farView.constructor('return this')(), was = [c.WgPlay, c.WgPlayOptions];
+    c.WgPlay = { on: true }; c.WgPlayOptions = { viewDist: () => 3000 };
+    t.ok(near(fogAt(0.5).end * 8192, 3000, 1e-6), 'Play\'s View Distance ends the fog');
+    const dist = v => { c.WgPlayOptions.viewDist = () => v; Sky.data.renderer.fog.useDistantFog = true; return Sky.openmwFog(12).end; };
+    t.ok(dist(3000) === dist(7000), 'distant fog is not moved by it');
+    c.WgPlay.on = false; c.WgPlayOptions.viewDist = () => 3000; t.ok(near(fogAt(0.5).end * 8192, far, 1e-6), 'nor the Preview\'s fog');
+    [c.WgPlay, c.WgPlayOptions] = was; }
   Sky.data = saved.data;
 };

@@ -64,6 +64,8 @@ const WgPlayRest={
   enemy(B){
     const S=this.S(), AI=typeof WgAI==='object'? WgAI : null;
     if(!B || B.key==='player' || B.dead || !B.t || (B.t.key && S.disabled && S.disabled.has(B.t.key))) return false;
+    // In the scene: of a loaded cell, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+    if(S.cellHere && !S.cellHere(B)) return false;
     if(AI && AI.swimming && AI.swimming(B)) return false;
     if((B.combat && B.combat.player) || (B.enemies||[]).some(e=>e && e.player)) return true;
     if(!AI || !AI.gs || !AI.fightScore) return false;
@@ -114,14 +116,17 @@ const WgPlayRest={
     }
     return this.open(true);
   },
-  /** Some NPC outside the player's group sees the player: line of sight and the sneak roll, at any distance
-   *  (`detectPresence` 0x570a60). */
+  /** Some NPC outside the player's group sees the player (`detectPresence` 0x570a60): within the view distance, line of
+   *  sight, then the sneak roll. Its sight test 0x53b200 stops at the view distance, so an NPC farther off never sees
+   *  (cs-ghidra/archive/r69_open_rows.md, rated H). */
   seen(){
     const S=this.S(), AI=typeof WgAI==='object'? WgAI : null; if(!AI || !AI.sneakNoticed) return false;
-    const mine=S.allies? S.allies({player:true}) : [];
+    const mine=S.allies? S.allies({player:true}) : [], far=this.viewDistance(), P={player:true};
     return [...S.actors.values()].some(B=>B.key!=='player' && B.tag==='NPC_' && !B.dead && B.t && !mine.includes(B)
-      && (!S.los || S.los(B.t, {player:true})) && AI.sneakNoticed(S, B, {player:true}));
+      && (!S.dist || S.dist(B.t, P)<=far) && (!S.los || S.los(B.t, P)) && AI.sneakNoticed(S, B, P));
   },
+  /** The distance sight ends at (73_wg_scripts.js `viewDistance`). */
+  viewDistance(){ const S=this.S(); return S && S.viewDistance? S.viewDistance() : 7168; },
 
   /* ---- the menu (0x610170) -------------------------------------------------------------- */
 

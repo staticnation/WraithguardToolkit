@@ -13,7 +13,7 @@
      `Tx_menubook_*` art where it has them, the GMST words where it does not.
    - Element names are the game's (cs-ghidra/r46_tables_names.tsv): MenuBook, MenuScroll.
    - Take, in the world: Play's take path (`WgMenus.take`), a theft when the book is owned.
-   - A skill book raises its skill by one point the first time it is read in the session.
+   - A skill book raises its skill by one point the first time it is read in a game (kept in the save).
    - The journal (cs-ghidra/archive/r14.md 4, cs-ghidra/archive/r52_dialogue.md 3): a script's `Journal` adds the topic's FIRST entry of that index
      in the game's order (`play_journal`), once, with the day it was written (`WgScripts.state.entries`, kept with the
      Play session). Quests raised before entries were kept show their current entry without a date.
@@ -36,7 +36,7 @@ const WgPlayBooks={
   TAGS:{br:[], p:[], div:['align'], font:['color', 'size', 'face'], b:[], img:['src', 'width', 'height']},
   /** Tags whose text is not shown either (they are no book markup). */
   DROP:new Set(['script', 'style']),
-  read:new Set(),       // the books read this session (lower-case ids): a skill book teaches once
+  read:new Set(),       // the books read this game (lower-case ids, saved): a skill book teaches once
   cur:null,             // the open book: {id, r, scroll, o, page, pages}
   _text:new Map(),      // id -> Promise of its text (null where the load order has none)
   _quests:new Map(),    // quest -> Promise of play_journal's answer
@@ -177,7 +177,8 @@ const WgPlayBooks={
     this.draw();
     return true;
   },
-  /** A skill book's point (BKDT's skill), once a session: as an ordinary increase (the exe's own path is unread: M). */
+  /** A skill book's point (BKDT's skill), once a game: the game sets the record's skill to none and saves it, so every copy
+   *  is spent (cs-ghidra/archive/r72_guesses_and_rows.md 10, H); the ids read are in Play's save (`booksRead`). */
   teach(id, r){
     const i=+((r && r.skill)==null? -1 : r.skill);
     if(this.read.has(id)) return false;
@@ -186,8 +187,24 @@ const WgPlayBooks={
     const A=WgPlayFight.player && WgPlayFight.player(); if(!A || !A.pcSkills) return false;
     return this.point(A, i)!==false;
   },
-  /** The book's point. 95_wg_play_lua.js puts the Lua's I.SkillProgression before it (source 'book'). */
-  point(A, i){ return WgPlayFight.skillUse(i, Math.max(1, Math.ceil(WgPlayFight.requirement(A, i)))); },
+  /** The book's point, a path of its own (`readSkillBook` 0x4a2700; cs-ghidra/archive/r72_guesses_and_rows.md 10, H): the base skill up by
+   *  1, held to 100; the level's progress and the governing attribute's count by iLevelupMajorMult for a minor skill and
+   *  iLevelupMinorMult for a major one (swapped, as in training), a misc skill's attribute alone by
+   *  iLevelupMiscMultAttriubte, at 100 too; nothing for the specialization, and the practice in the skill is kept.
+   *  95_wg_play_lua.js puts the Lua's I.SkillProgression before it (source 'book'). */
+  point(A, i){
+    const F=WgPlayFight, n=k=>+F.gmst(k, 1), t=F.skillType(A, i), base=F.baseSkill(A, i), up=base<100? 1 : 0;
+    A.pcSkills[i]=(+A.pcSkills[i]||0)+up; A._gearSig=null;
+    const set=t.type==='minor'? 'iLevelupMajorMult' : t.type==='major'? 'iLevelupMinorMult' : null;
+    if(set) A.levelProgress=(A.levelProgress|0)+n(set);
+    if(t.attr>=0 && t.attr<8) (A.attrCount||(A.attrCount=new Array(8).fill(0)))[t.attr]+=n(set||'iLevelupMiscMultAttriubte');
+    const said=[this.word('sBookSkillMessage', ''), this.word('sNotifyMessage39', 'Your %s skill increased to %d.').replace('%s', F.skillName(i)).replace('%d', base+up)];
+    if(F.levelDue(A)) said.push(this.word('sLevelUpMsg', 'You should rest and meditate on what you have learned.'));
+    if(typeof WgPlay==='object' && WgPlay.say) WgPlay.say(said.filter(Boolean).join(' '), 5000);
+    // Its sound is a file of its own, not the ordinary increase's record.
+    const S=this.S(); if(S && S.playAt && typeof WgSound==='object' && WgSound.place.on) S.playAt({file:'Fx\\inter\\levelUp.wav', gain:1}, 1, null, 'player|#levelup');
+    return true;
+  },
   nameOf(c){ return c.journal? 'MenuJournal' : c.scroll? 'MenuScroll' : 'MenuBook'; },
   close(){
     const c=this.cur; this.cur=null;

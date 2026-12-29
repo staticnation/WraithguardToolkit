@@ -98,6 +98,9 @@ pub struct World {
     pub bipeds: std::collections::HashSet<String>,
     /// The containers and creatures (`FLAG` 0x2) and NPCs (0x4) with the Respawns flag, by lowercased id (`scene_scripts`' `actor_respawns`).
     pub respawning: std::collections::HashSet<String>,
+    /// The containers with the Organic flag (CONT `FLAG` 0x1), by lowercased id (`scene_scripts`' `actor_organic`): the Lock
+    /// spell leaves them alone (cs-ghidra/archive/r69_open_rows.md).
+    pub organic: std::collections::HashSet<String>,
     /// The path grids: exteriors by grid, rooms by `room_key`.
     pub pathgrids_ext: HashMap<(i32, i32), Pathgrid>,
     pub pathgrids_int: HashMap<String, Pathgrid>,
@@ -274,6 +277,13 @@ impl World {
                     self.bipeds.remove(&k);
                 }
             }
+            for (k, v) in e.organic {
+                if v {
+                    self.organic.insert(k);
+                } else {
+                    self.organic.remove(&k);
+                }
+            }
             for (k, v) in e.object_scripts {
                 match v {
                     Some(d) => self.object_scripts.insert(k, d),
@@ -411,6 +421,7 @@ struct Extras {
     flyers: Vec<(String, bool)>,
     bipeds: Vec<(String, bool)>,
     respawning: Vec<(String, bool)>,
+    organic: Vec<(String, bool)>,
     pathgrids: Vec<Pathgrid>,
     land_at: Vec<((i32, i32), u64, u32)>,
 }
@@ -497,6 +508,9 @@ fn extras_of(buf: &[u8]) -> Extras {
             b"CONT" => {
                 if let Some(x) = flagged(rec.body, 0x2) {
                     e.respawning.push(x);
+                }
+                if let Some(x) = flagged(rec.body, 0x1) {
+                    e.organic.push(x);
                 }
                 if let Some(x) = carried(rec.body) {
                     e.inventories.push(x);

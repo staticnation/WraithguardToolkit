@@ -300,7 +300,7 @@ const WgCombat={
     // A shot: launched at its Release key (r39.md 2); no strength-sized follow-through.
     if(K && start!=null && t==='shoot'){
       const max=k('shoot max attack') ?? start, rel=k('shoot release') ?? max, stop=k('shoot follow stop') ?? rel+0.3;
-      return {group, start, max, minHit:max, hit:rel, stop, keyed:true};
+      return {group, start, max, minHit:max, hit:rel, stop, aimMin:k('shoot min attack') ?? max, aimEnd:k('shoot follow start') ?? rel, keyed:true};
     }
     if(K && start!=null){
       const max=k(t+' max attack') ?? start, minHit=k(t+' min hit') ?? max, hit=k(t+' hit') ?? minHit;
@@ -449,7 +449,7 @@ const WgCombat={
     if(on.length) this.effects(S, A, D, on, x.k, x.k, cast);
     if(S.inForceAdd){ S.inForceAdd(A, x.k, 0); S.inForceAdd(D, x.k, 1); S.inForceAdd(D, x.k, 2); }
     // Its area around the one it hit (0x5175c0, cs-ghidra/magic.md 3.4).
-    if(on.length && D && D.t) this.area(S, A, D.t, on, x.k, cast, D);
+    if(on.length && D && D.t) this.area(S, A, S.midBody? {point:S.midBody(D.t)} : D.t, on, x.k, cast, D);
     return true;
   },
   /** An arrow, bolt or thrown weapon that met the land or the water: its on-strike enchantment goes off at `p`; only its
@@ -533,7 +533,45 @@ const WgCombat={
   /* ---- animation (cs-ghidra/archive/r38.md 2) ---- */
   /** Whether this module animates A (an actor the pool has adopted). */
   animates(A){ const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return !!(L && L.pool); },
-  /** The stance's slots on the actor's own links: legs the idle or move, torso and arms the swing's stretch. */
+  /** The ranged aim over the spine while a bow, a crossbow or a thrown weapon plays (`proceduralAnimation` 0x46e970;
+   *  cs-ghidra/animation_and_nif.md 10.2, H): Spine1 turned by the aim's sine x 0.75 about its Z and x -0.25 about its Y,
+   *  Spine2 by x 0.5 and x -0.5. The turns' sense and order are M: this way an upward aim leans a body turned side on to
+   *  its bow back along the shot. */
+  AIM_SPINE:[['bip01 spine1', -0.25, 0.75], ['bip01 spine2', -0.5, 0.5]],
+  /** How much of the aim a shot shows at this moment of its clip, 0 to 1: up from Shoot Start to Shoot Min Attack, whole
+   *  until Shoot Release, down to 0 at Shoot Follow Start. Pure. */
+  aimWeight(sw){
+    const T=sw && sw.shot && sw.T; if(!T || !T.keyed) return 0;
+    const r=sw.rate||1, c=sw.phase==='wind'? Math.min(T.max, T.start+sw.t*r) : (sw.from ?? T.minHit)+sw.t*r;
+    if(c<T.aimMin) return Math.max(0, (c-T.start)/(T.aimMin-T.start));
+    if(c<=T.hit) return 1;
+    return c<T.aimEnd? 1-(c-T.hit)/(T.aimEnd-T.hit) : 0;
+  },
+  /** The batches of one body tilted by `s`, the aim's sine times its weight (0: upright). */
+  tilt(batches, s){
+    const R=App.R; if(!R || !R.setBoneTilt) return;
+    for(const b of batches||[]) for(const [name, y, z] of this.AIM_SPINE) R.setBoneTilt(b, name, s*y, s*z);
+  },
+  /** An actor's torso this frame: tilted by its last shot's aim (`_aimSin`, set as the shot leaves), so it draws at the
+   *  one before's and turns to the new one at the release (cs-ghidra/archive/r72_guesses_and_rows.md 9). */
+  torsoFrame(A){
+    const L=App._liveRefs && App._liveRefs.get(A.key), s=A.dead? 0 : (A._aimSin||0)*this.aimWeight(A._cb && A._cb.swing);
+    if(!L || !L.batches || !(s || A._tilted)) return;
+    A._tilted=s!==0; this.tilt(L.batches, s);
+  },
+  /** Whether standing legs that hold `lower` play the upper body's `group` too (cs-ghidra/archive/r72_guesses_and_rows.md 7, H): never while
+   *  sneaking; a readied spell's idle gives way only to SpellCast; in water, a model with SwimAttack1 copies only the
+   *  swims' own groups, one without keeps its IdleSwim. */
+  legsCopy(group, lower, o){
+    if(o.moved || o.sneak) return false;
+    if(lower==='IdleSpell') return group==='SpellCast';
+    if(o.swim) return o.swimAttack? /^swim/i.test(group) : lower!=='IdleSwim';
+    return true;
+  },
+  /** The stance's slots on the actor's own links: legs the idle or move, torso and arms the swing's, cast's or draw's stretch; standing
+   *  still, the legs that stretch too (`legsCopy`). Legs that stop in mid-swing take the swing from its Start key and trail
+   *  the arms until the game next forces the swing's time: at the top, the release and the follow-through
+   *  (cs-ghidra/archive/r72_guesses_and_rows.md 7; how it looks M). */
   anim(S, A, force){
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key);
     if(!L || !L.pool || typeof WgAnimPool!=='object' || L.hold) return;
@@ -571,9 +609,20 @@ const WgCombat={
     let rate=1;
     if(W && A._moved && W.rateKind(lower)==='move'){ const pc=W.paceOf? W.paceOf(A) : W.speeds(A); rate=W.playRate(S.modelOfKey? S.modelOfKey(A.key) : L.base, lower, A._running? pc.run : pc.walk, W.stretch(A.key)); }
     if(rate!==1) label+='*'+rate;
+    const wet=!!(A.t && W0 && W0.swimming(A)), known=wet && S.groupsKnown && S.modelOfKey? S.groupsKnown(S.modelOfKey(A.key)) : null;
+    const copy=!!upper && this.legsCopy(upper.group, lower, {moved:A._moved, sneak:A.sneak, swim:wet, swimAttack:!!known && known.some(g=>String(g).toLowerCase()==='swimattack1')});
+    let legs=copy? upper : null;
+    if(upper && !copy && !A._moved) label+='|own';
+    if(upper && sw && sw.T.keyed){
+      if(!copy){ sw._legsOff=true; sw._late=null; }
+      else if(sw._legsOff){ sw._legsOff=false; sw._late={part:sw._phaseAt, at:now}; }
+      const late=sw._late, T=sw.T, top=sw.phase==='wind' && (now-sw._at)*(sw.rate||1)>=T.max-T.start;
+      if(late && (late.part!==sw._phaseAt || top)) sw._late=null;
+      else if(late){ legs={group:T.group, at:late.at, speed:sw.rate||1, from:T.start, to:upper.to, hold:true}; label+='|late'+late.at; }
+    }
     if(!force && L.spec===label) return;
     const low={group:lower, at:now, speed:rate};
-    WgAnimPool.set(L, [low, upper||low, upper||low, upper||low], false, label);
+    WgAnimPool.set(L, [legs||low, upper||low, upper||low, upper||low], false, label);
   },
   /** A reaction on the whole body, held on its last frame when `hold` (a knockdown) or `death`. */
   react(S, D, group, hold){
@@ -696,6 +745,74 @@ const WgCombat={
   },
   /** Whether its weapon shoots: a bow (9) or crossbow (10) with ammunition, or a thrown weapon (11) it still has. */
   shoots(A){ const w=this.weapon(A); return !!(w && (w.kind===9 || w.kind===10 || w.kind===11) && this.ammo(A)); },
+  /** A weapon's condition now: the one in hand its fight's own, another its kept one (`A._cond`, as Play's menus read it),
+   *  else as new; null for a weapon with no condition data (no health). */
+  condNow(A, id, w){
+    if(!(w && w.health>0)) return null;
+    const gr=A.fight && A.fight.gear;
+    if(gr && gr.weapon===id && gr.cond!=null) return gr.cond;
+    return A._cond && A._cond.has(id)? +A._cond.get(id) : w.health;
+  },
+  /** The NPC's choice of weapon at each decision (`ChooseCombatAction` 0x538f00 scoring each inventory weapon, 0x5375a0;
+   *  cs-ghidra/combat.md 14.2, cs-ghidra/archive/r70_open_rows.md): what it carries and what it holds, scored as `weaponScore` (a
+   *  bow or crossbow with arrows or bolts of its class in the inventory, the first such stack's chop most added, x
+   *  fAIRangeMeleeWeaponMult; a thrown weapon x the same; melee x fAIMeleeWeaponMult), a tie to the later. Never one at
+   *  condition 0 (r70), and no bow, crossbow or thrown weapon while it is swimming itself (r70; WgAI `swimming`, the swim
+   *  depth: fSwimHeightScale x 128 of water over its feet). Creatures and the player choose nothing: null. `{id, score}`,
+   *  id '' for none. */
+  weaponPick(S, A){
+    if(!A || A.key==='player' || this.creature(A) || !A.fight || typeof WgScripts!=='object') return null;
+    const W=WgScripts.weapons, gr=A.fight.gear, items=A.items||new Map(), sk=A.fight.skills;
+    const Wa=typeof WgAI==='object'? WgAI : null, wet=!!(A.t && Wa && Wa.swimming && Wa.swimming(A));
+    // What it held from the start but its list does not name (a leveled list's pick) stays one of its weapons.
+    if(gr && gr.weapon && !items.has(gr.weapon) && A._held0==null) A._held0=gr.weapon;
+    const ids=[]; if(A._held0 && !items.has(A._held0)) ids.push(A._held0);
+    if(gr && gr.weapon && !items.has(gr.weapon) && gr.weapon!==A._held0) ids.push(gr.weapon);
+    for(const [id, n] of items) if(n>0 && W.has(id) && !(W.get(id).kind>=12)) ids.push(id);
+    const ammoOf=k=>{ for(const [id, n] of items){ const x=n>0 && W.get(id); if(x && x.kind===k) return x; } return null; };
+    const armor=this.g('fAIMeleeArmorMult')*this.armorRating(A);
+    let best='', bestS=-Infinity;
+    for(const id of ids){
+      const w=W.get(id); if(!w) continue;
+      // Condition 0 (r70): never picked. Guess (TODO.md "Weapon choice"): only a weapon with condition data counts.
+      const c=this.condNow(A, id, w); if(c!=null && !(c>0)) continue;
+      const ranged=w.kind===9 || w.kind===10 || w.kind===11;
+      // Guess (TODO.md "Weapon choice"): "deep enough under water" is Play's swim depth, no test of its own.
+      if(ranged && wet) continue;
+      let most, mult='fAIMeleeWeaponMult';
+      if(w.kind===9 || w.kind===10){
+        const am=gr && gr.weapon===id && this.ammo(A) && this.ammo(A).kind===w.kind+3? this.ammo(A) : ammoOf(w.kind+3);
+        if(!am) continue;   // no ammunition of its class: 0
+        most=(+w.attack[1]||0)+(+am.attack[1]||0); mult='fAIRangeMeleeWeaponMult';
+      } else if(w.kind===11){
+        if(!((gr && gr.weapon===id? gr.ammoCount : items.get(id))>0)) continue;   // none of the stack left
+        most=+w.attack[1]||0; mult='fAIRangeMeleeWeaponMult';
+      }
+      else most=Math.max(+w.attack[1]||0, +w.attack[3]||0, +w.attack[5]||0);
+      const skill=sk? +sk[this.skillOf(w.kind)]||0 : (A.fight.attack||35);
+      const sc=skill/100*most*this.g(mult)+armor;
+      if(sc>=bestS){ bestS=sc; best=id; }
+    }
+    return {id:best, score:best? bestS : armor};
+  },
+  /** The pick taken in hand (0x52c770): a new weapon at its kept condition, a bow's or crossbow's best stack of its
+   *  class (the highest chop most, the first of equals: cs-ghidra/combat.md 15.8) in the quiver, a thrown weapon's own
+   *  stack; none: bare hands. True when what it holds changed. */
+  takePick(S, A, pick){
+    if(!pick) return false;
+    const gr=A.fight.gear||(A.fight.gear={weapon:'', ar:0, shield:false, ammo:'', ammoCount:0});
+    const W=WgScripts.weapons, items=A.items||new Map(), w=pick.id? W.get(pick.id) : null, same=gr.weapon===pick.id;
+    if(same && !(w && (w.kind===9 || w.kind===10) && !(gr.ammoCount>0))) return false;
+    if(!same){ gr.weapon=pick.id; gr.cond=w && w.health>0? this.condNow(A, pick.id, w) : null; }
+    if(w && (w.kind===9 || w.kind===10)){
+      let am='', hi=-Infinity;
+      for(const [id, n] of items){ const x=n>0 && W.get(id); if(x && x.kind===w.kind+3 && (+x.attack[1]||0)>hi){ hi=+x.attack[1]||0; am=id; } }
+      gr.ammo=am; gr.ammoCount=am? items.get(am)|0 : 0;
+    } else if(w && w.kind===11){ gr.ammo=pick.id; gr.ammoCount=items.get(pick.id)|0; }
+    if(same) return false;   // the next stack in the quiver, the bow kept in hand
+    S.say(A.id, 'do', A.id+' takes '+(pick.id? 'its '+pick.id : 'to its fists'));
+    return true;
+  },
 
   /* ---- the mode: weapon, bare hands or a spell (r39.md 3: 0x538f00) ---- */
   /** The weapon's score: skill / 100 x its best most damage x fAIMeleeWeaponMult (a bow or crossbow with ammunition
@@ -926,7 +1043,9 @@ const WgCombat={
       S.say(A.id, 'do', A.id+' readies '+st.spell);
       return;
     }
-    const sp=this.spellPick(A), ws=this.weaponScore(A), was=st._was, drawnWas=st.drawn;
+    // The weapon: the best it carries taken in hand (r70: none at condition 0, no ranged one while it swims).
+    const swapped=this.takePick(S, A, this.weaponPick(S, A));
+    const sp=this.spellPick(A), ws=this.weaponScore(A), was=st._was, drawnWas=st.drawn && !swapped;
     if(sp && sp.score>ws){ st.mode='spell'; st.spell=sp.k; }
     else if(this.shoots(A)) st.mode='ranged';
     else st.mode='melee';
@@ -990,6 +1109,8 @@ const WgCombat={
     if(gr.cond<=0){
       S.say(A.id, 'do', A.id+'\'s '+gr.weapon+' breaks');
       const id=gr.weapon; gr.weapon=''; gr.cond=null;
+      // It stays in the inventory at condition 0 (cs-ghidra/combat.md 11.4), never picked again (r70, `weaponPick`).
+      if(A.key!=='player' && id) (A._cond||(A._cond=new Map())).set(id, 0);
       if(A._cb){ A._cb.mode=null; A._cb.drawn=false; }
       if(typeof previewDrawWeapon==='function') previewDrawWeapon(A.key, false);
       if(A.key==='player') this.broke(S, A, id);
@@ -1094,15 +1215,25 @@ const WgCombat={
   disintegrate(S, A, D, e, lo, hi, dur, k){
     if(this.creature(D)) return;
     if(typeof WgCodePatch==='object' && WgCodePatch.on(112)){ this.disintegrateStep(S, D, e, this.roll(lo, hi)*(dur>=1? dur : 1), true); return; }
-    // Guess (TODO.md "Disintegrate"): one with no duration takes its magnitude whole, cut to a whole number, once.
+    // One with no duration: rolled once and taken whole (0x518460, cs-ghidra/magic.md 8.11).
     if(!(dur>=1)){ this.disintegrateStep(S, D, e, this.roll(lo, hi)); return; }
     if(!this.disintegrateStep(S, D, e, 0)) return;
     (D.dots=D.dots||[]).push({dis:true, lo, hi, mag:lo, left:dur, dur, by:A, e, spell:!!k, k});
   },
+  /** The game's slots Disintegrate Armor takes in turn (cs-ghidra/archive/r72_guesses_and_rows.md 8, H): shield, cuirass, left and right
+   *  pauldron, left and right bracer (9, 10), left and right gauntlet, helmet, greaves, boots. */
+  DISINTEGRATE_ORDER:[8, 1, 2, 3, 9, 10, 6, 7, 0, 4, 5],
+  /** A worn piece's own slot in the game: a bracer, kept in its gauntlet's slot (6, 7) here, is 9 or 10 by its record. */
+  ownSlot(p){
+    if(p.slot!==6 && p.slot!==7) return p.slot;
+    const r=p.id && typeof WgMenus==='object' && WgMenus.item? WgMenus.item(p.id) : null;
+    return r && r.t==='ARMO' && (r.st===9 || r.st===10)? p.slot+3 : p.slot;
+  },
   /** One part of a Disintegrate on `D`'s piece: `amount` cut to a whole number comes off its condition. The weapon's is
    *  the one worn, and unpatched only one worn down already (the game takes a copy that drops an as-new item's data,
-   *  `canonicalCopy` 0x465420, and with no data the effect ends); the armor's is the worn piece itself, the shield first.
-   *  Under 1 the piece is taken off at condition 0. False: the effect ends (nothing to take it from, or the piece gone). */
+   *  `canonicalCopy` 0x465420, and with no data the effect ends); the armor's is the worn piece itself, in
+   *  `DISINTEGRATE_ORDER`. Under 1 the piece is taken off at condition 0. False: the effect ends (nothing to take it
+   *  from, or the piece gone). */
   disintegrateStep(S, D, e, amount, patched){
     const n=Math.trunc(+amount||0), gr=D.fight && D.fight.gear;
     if(e===37){
@@ -1112,8 +1243,7 @@ const WgCombat={
       if(n>0) this.wear(S, D, n);
       return gr.cond!=null && !!gr.weapon;
     }
-    // Guess (TODO.md "Disintegrate"): after the shield, the first piece of the worn list.
-    const list=(D.fight && D.fight.armor)||[], p=list.find(x=>x.slot===8) || list[0];
+    const list=(D.fight && D.fight.armor)||[], p=this.DISINTEGRATE_ORDER.reduce((f, s)=>f || list.find(x=>this.ownSlot(x)===s), null);
     if(!p) return false;
     if(n>0) p.cond-=n;
     if(p.cond<1){ p.cond=0; this.breakPiece(S, D, p); return false; }
@@ -1133,6 +1263,9 @@ const WgCombat={
     const dir=sw.dir || this.aim(S, A, fa, foe, w.kind===11, am);   // `dir`: where Play's player looks
     A.fp=Math.max(0, (+A.fp||0)-this.swingCost(A));
     gr.ammoCount--;
+    // One taken out of an NPC's inventory as well (0x528200 via 0x499550, cs-ghidra/combat.md 15.8), so the next
+    // weapon choice (`weaponPick`) counts what is left.
+    if(A.key!=='player' && A.items && A.items.has(gr.ammo)){ const n=(A.items.get(gr.ammo)|0)-1; if(n>0) A.items.set(gr.ammo, n); else A.items.delete(gr.ammo); }
     const thrown=w.kind===11, lo=(+w.attack[0]||0)+(+am.attack[0]||0), hi=(+w.attack[1]||0)+(+am.attack[1]||0);
     const dmg=(lo+(hi-lo)*sw.s)*(0.5+this.strengthNow(A)*0.01)*this.condOf(A);
     if(!thrown) this.wear(S, A, Math.max(1, Math.trunc(this.g('fWeaponDamageMult')*dmg)));
@@ -1141,6 +1274,7 @@ const WgCombat={
     const from=[p[0]+Math.sin(yaw)*0.7*wide, p[1]+Math.cos(yaw)*0.7*wide, p[2]+0.9*this.HEIGHT];
     const lo2=this.g(thrown? 'fThrownWeaponMinSpeed' : 'fProjectileMinSpeed'), hi2=this.g(thrown? 'fThrownWeaponMaxSpeed' : 'fProjectileMaxSpeed');
     const speed=(lo2+(hi2-lo2)*sw.s)*(+am.speed||1);
+    A._aimSin=+dir[2]||0;   // what its torso tilts by from now on (`torsoFrame`)
     this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, ammo:gr.ammo, trail:[from.slice()], flown:0});
     S.say(A.id, 'do', A.id+' shoots ('+Math.round(speed)+' units a second, '+gr.ammoCount+' left)');
   },
@@ -1201,6 +1335,7 @@ const WgCombat={
         if(gz!=null && a.p[2]<gz){ end={ground:true}; break; }
         for(const B of S.actors.values()){
           if(B===a.shooter || B.dead || !B.move || (S.isBody && !S.isBody(B))) continue;
+          if(S.cellHere && !S.cellHere(B)) continue;   // no body of a cell left behind (cs-ghidra/archive/r71_theft_and_stairs.md)
           const q=S.posOf(B.t);
           if(Math.hypot(a.p[0]-q[0], a.p[1]-q[1])<=S.BOLT_BODY.r && a.p[2]>=q[2] && a.p[2]<=q[2]+S.BOLT_BODY.h){ end={hit:B}; break; }
         }
@@ -1353,7 +1488,7 @@ const WgCombat={
         if(S.inForceAdd) S.inForceAdd(fa, k, 2);
         const fx=sp.effects.filter(e=>e[2]===2);
         this.effects(S, A, fa, fx, k, k, cast);
-        if(fa && fa.t) this.area(S, A, fa.t, fx, k, cast, fa);
+        if(fa && fa.t) this.area(S, A, S.midBody? {point:S.midBody(fa.t)} : fa.t, fx, k, cast, fa);
       }
     }
   },
@@ -1422,9 +1557,9 @@ const WgCombat={
     return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0)+this.counterIn(D, slot);
   },
   /** The effect slots 93_wg_magic.js keeps as counters (cs-ghidra/archive/r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
-   *  Chameleon (11), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
+   *  Chameleon (11), Water Breathing (13), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
    *  Invisibility (23). The hit roll, `GetEffect`-style reads and a script's Get<Effect> take them through `resist`. */
-  SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 21:'blind', 22:'paralyze', 23:'invisibility'},
+  SLOT_COUNTER:{1:'sanctuary', 11:'chameleon', 13:'waterBreathing', 14:'waterWalking', 15:'swiftSwim', 16:'jump', 17:'levitate', 20:'silence', 21:'blind', 22:'paralyze', 23:'invisibility'},
   /** A counter's running part of its slot (cs-ghidra/archive/r48_combat_stats.md 2): the sum 93_wg_magic.js keeps less what the actor's worn
    *  constant enchantments put on it (`enchApply`), which the slot's enchantment share (`resistEn`) already holds. */
   counterIn(D, slot){

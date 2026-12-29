@@ -153,9 +153,9 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r
   Sound is the accumulator at +0x33c (effect 48), Willpower vfunc +0x26c, Luck +0x2a8; fatigueTerm = max(0, fFatigueBase
   - fFatigueMult x (1 - fatigue/max)) (exe defaults 1 and 1; the usual ESM 1.25 and 0.5). The result is not clamped
   [settled; r39_spells §2.1, r45_magic §1].
-- Sound's sign in this sum (whether the handler stores a positive or negative value) was not read [open (M);
-  r39_spells §2.1, r45_magic §2 row 48].
-- 100 for: the player with the unnamed test flag `[0x7c67dc+0x2e4]+0x24 & 4`; a spell flagged "always succeeds"; any
+- Sound's total goes down while the effect lasts (0x461690), so its addition lowers the chance [settled; r69_open_rows
+  §5].
+- 100 for: the player in god mode (`[0x7c67dc+0x2e4]+0x24 & 4`, toggled at 0x503d6c; r69_open_rows §3); a spell flagged "always succeeds"; any
   ability-like type other than 5. A power: 100, or 0 when this actor already used it [settled; r39_spells §2.1].
 
 ### 2.3 Paying the cost (first update)
@@ -200,7 +200,8 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r
 - Hit and area VFX play where the effect lands (Touch on the target, area at the impact point, Target where the bolt
   ends) [settled; r45_magic §1].
 
-Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r39_spells](archive/r39_spells.md), [r43_script](archive/r43_script.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r54_play_skills](archive/r54_play_skills.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md)
+Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r39_spells](archive/r39_spells.md), [r43_script](archive/r43_script.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r54_play_skills](archive/r54_play_skills.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 3. Range, delivery and area
 
@@ -256,13 +257,17 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r
   target (already hit) and the CASTER, who is excluded [settled; r30 §3, r45_magic §1].
 - Skipped: actors in state 0x12/0x13, and in the unpatched game also any actor failing `FUN_00527580` (knocked down or
   incapacitated); the Code Patch's fix 192 drops that test [settled; r35 §"intro", r31 §"The magnitude roll, and the"].
-- The test is a 3D squared distance to the body centre (z + height/2) [open (M); r30 §3 (0x5702b0's decompile garbled)].
+- The test is a 3D squared distance to the body centre (z + half of that actor's own height) and strictly under the radius; the
+  player is added without the tests on the others' state [settled; r69_open_rows §5, r72_guesses_and_rows §2].
+- App (as of r72): `73_wg_scripts.js` `areaActors` measures to half of each actor's height (`bodyHeight`: 133 x scale for people, a creature's
+  drawn box, M), strictly inside, the player even when knocked down (TODO.md "Body heights").
 - The impact point: Touch with +0x14 set = the target reference's position (+0x38..+0x40); Target = where the bolt hit
   [settled; r30 §3].
 - Each target reached has its own entry, so magnitude and resist are rolled per target (section 5.2) [settled;
   r39_spells §3]. App (as of r30): one roll shared by all it reaches [r30 §"Status (Preview, 2026-12-07)"].
 
-Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r35](archive/r35.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_spells](archive/r39_spells.md), [r45_magic](archive/r45_magic.md), [r58_open](archive/r58_open.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r30](archive/r30.md), [r31](archive/r31.md), [r35](archive/r35.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_spells](archive/r39_spells.md), [r45_magic](archive/r45_magic.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. Landing an effect on a target (`spellHit` 0x516d90)
 
@@ -316,10 +321,11 @@ Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r35](archive/r35.md), [r
   r39_spells §3].
 - A harmful spell sets the victim's flag bit 27 ("unaware") when the victim has not detected the attacker (0x5174e4)
   [settled; r58_open §17].
-- On health, a negative change also runs the health-damage reaction 0x5577f0 (death, knock-out, hostility toward the
-  caster); its exact steps were not read [open (M); r39_spells §3, r40_combat §5].
+- On health, a negative change also runs the health-damage reaction 0x5577f0 (nothing for the dead, the dying or
+  a player in god mode; else the health loss, the knockdown test and the crime report) [settled; r69_open_rows §5].
 
-Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r58_open](archive/r58_open.md)
+Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 5. The per-target updater (0x518460)
 
@@ -372,9 +378,11 @@ Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat
 - 0x519850 changes the stat's CURRENT (+8; via 0x401150: add, optional floor at 0, optional cap at +4), or, for ability
   sources of non-drain effects, its +4 modifier with current rescaled by the ratio (0x401100) [settled; r40_combat §1.6,
   r47_review CONFIRMED 0x519850].
-- Clamp flags: Damage effects floor at 0 with no cap; Drain/Restore (17-21, 74-78) cap and do not floor; Fortify no
-  cap [open (M-H); r40_combat §1.6]. A Restore that would heal above max is therefore limited by 0x519850
-  [open (M-H); r39_spells §3, r40_combat §1.6].
+- Clamp flags: the floor at 0 is asked for when the effect is not AppliedOnce, so Damage (22-26) and Restore (74-78) have it and Drain (17-21) has none, for
+  attributes and skills too; the cap at the most is for 17-21, 74-78 and a Fortify's end. A Restore stops at the most. [settled; r73_reading_list §3 over
+  r40_combat §1.6, r39_spells §3 (M-H)]
+- So a Drain can leave a value below 0, and its end gives back exactly what it took. Attributes, skills, health and magicka then read as 0 (0x401040);
+  fatigue reads as it is (0x40d3b0), so Drain Fatigue can go below 0. [settled; r73_reading_list §3]
 - The melee armor formula does not apply to spells [settled; r39_spells §3].
 
 ### 5.5 What reverses at expiry
@@ -385,7 +393,7 @@ Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat
   behind. Summons and Bound items are removed at END. Cure, Dispel, Open, Lock, Mark, Recall, the Interventions have no
   reversal. A once effect fully resisted never starts [settled; r45_magic §1].
 
-Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r33](archive/r33.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r48_harmful](archive/r48_harmful.md), [r52_magic](archive/r52_magic.md), [r58_open](archive/r58_open.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r30](archive/r30.md), [r31](archive/r31.md), [r33](archive/r33.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r48_harmful](archive/r48_harmful.md), [r52_magic](archive/r52_magic.md), [r58_open](archive/r58_open.md)
 
 ## 6. Resistances and the saving throw
 
@@ -555,7 +563,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 54 | Demoralize Creature | 0x461b50 | 0x11180 | 2 | as 53, creatures | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
 | 55 | Rally Humanoid | 0x461900 | 0x11180 | 2 | Flee minus magnitude | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
 | 56 | Rally Creature | 0x461ae0 | 0x11180 | 2 | as 55, creatures | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
-| 57 | Dispel | 0x461cc0 | 0x1c4 | - | removes each active type-0 spell with rand%100 <= m (8.8) | settled; r45_magic §2, r45_magic §3 |
+| 57 | Dispel | 0x461cc0 | 0x1c4 | - | removes each active type-0 spell with rand%100 <= the shared number 0x7c830c, grown by m x frame time each frame (8.8) | corrected; r70_open_rows §1 over r45_magic §2, r45_magic §3 |
 | 58 | Soultrap | 0x463270 | 0x111b8 | - | fills the caster's smallest fitting soul gem when the target dies (8.9) | corrected; r52_magic §"Soultrap (0x463270, fillSoulGemForActor 0x49ac30)" over r45_magic §2 |
 | 59 | Telekinesis | 0x4634d0 | 0x1040 | - | player only: + magnitude x 22 units of activate reach | settled; r45_magic §2 |
 | 60 | Mark | 0x463580 | 0x104c | - | player only: stores position, facing, cell (section 10) | settled; r67_teleports §1 |
@@ -582,7 +590,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 81 | Fortify Magicka | 0x462470 | 0x11c0 | - | as 80 on magicka; HUD refresh | settled; r45_magic §2 |
 | 82 | Fortify Fatigue | 0x462530 | 0x11c0 | - | as 80 on fatigue; HUD refresh | settled; r45_magic §2 |
 | 83 | Fortify Skill | 0x4625f0 | 0x11c1 | - | skill modifier up | settled; r45_magic §2 |
-| 84 | Fortify Maximum Magicka | 0x4626e0 | 0x11c0 | - | raises the maximum-magicka multiplier (0.01/0.001 scale read) | open (M-L); r45_magic §2 |
+| 84 | Fortify Maximum Magicka | 0x4626e0 | 0x11c0 | - | adds 0.1 per point to the magicka multiplier, then the derived values again | settled; r70_open_rows §10 |
 | 85 | Absorb Attribute | 0x4627f0 | 0x21192 | 2 | target modifier down, caster up, once, undone both sides (8.1) | settled; r40_combat §5 |
 | 86 | Absorb Health | 0x462940 | 0x20190 | 2 | per frame target loses t, caster gains t (8.1) | settled; r40_combat §5 |
 | 87 | Absorb Magicka | 0x462a00 | 0x20190 | 2 | as 86 on magicka | settled; r40_combat §5 |
@@ -598,7 +606,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 97 | Resist Poison | 0x4630a0 | 0x11c0 | - | +0x314 | settled; r45_magic §2 |
 | 98 | Resist Normal Weapons | 0x463100 | 0x11c0 | - | +0x320 | settled; r45_magic §2 |
 | 99 | Resist Paralysis | 0x463160 | 0x11c0 | - | +0x318 | settled; r45_magic §2 |
-| 100 | Remove Curse | 0x461d40 | 0x1c0 | - | each frame removes each curse with rand%100 <= m (8.8) | corrected; r52_magic §"Remove Curse (0x461d40, clearSpellByCastType 0x4556c0)" over r45_magic §2 |
+| 100 | Remove Curse | 0x461d40 | 0x1c0 | - | each frame removes each curse with rand%100 <= its shared number 0x7c8310, grown by m x frame time (8.8) | corrected; r70_open_rows §1, r52_magic §"Remove Curse (0x461d40, clearSpellByCastType 0x4556c0)" over r45_magic §2 |
 | 101 | Turn Undead | 0x4631c0 | 0x11190 | 2 | Undead creatures only: Flee plus magnitude (8.6) | corrected; r52_magic §"Turn Undead (0x4631c0)" over r45_magic §2 |
 | 102 | Summon Scamp | 0x463e00 | 0x9048 | - | summon routine 0x466950 with sMagicScampID (section 9) | settled; r45_magic §2 |
 | 103 | Summon Clannfear | 0x463e30 | 0x9048 | - | as 102 | settled; r45_magic §2 |
@@ -645,7 +653,8 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 - The handler table's ids match MWSE's IDA names for all 143 entries [settled; r47_review CONFIRMED 0x7884b0].
 - In the shipped data 138-142 were wolf, bear, bonewolf and Creature 04/05 [open (M); r45_magic §2].
 
-Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md), [r67_teleports](archive/r67_teleports.md)
+Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_combat.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_review](archive/r47_review.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md), [r67_teleports](archive/r67_teleports.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 8. Effects in detail
 
@@ -761,8 +770,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   add; undone at expiry [settled; r46_todo §6, r47_mwse_ida §5].
 - Readers of the value n: interior lighting (0x48a2d0 near 0x48a3c4, each ambient channel + n); ComputeAmbientColor
   0x43ef80 (exterior, + n at 0x43f513); UpdateSkyAndWeatherPerFrame (0x4105c6); IsActorInDarkness 0x524d3c (NPC torch
-  test); the Get/Set/ModPCVisionBonus opcodes (0x50757a, 0x508199) [settled for the reads; open (M) for the exterior
-  use; r46_todo §6, r47_mwse_ida §5].
+  test); the Get/Set/ModPCVisionBonus opcodes (0x50757a, 0x508199). Both exterior paths add n to each channel of the
+  ambient light [settled; r46_todo §6, r47_mwse_ida §5, r70_open_rows §10].
 
 ### 8.6 Mind effects: Charm, Calm, Frenzy, Demoralize, Rally, Turn Undead, Command
 - Charm (44, 0x4611f0): NPCs only (player ignored); magnitude to the disposition modifier through 0x54dc90, capped so the
@@ -784,10 +793,12 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   r60_enchanted_items §4].
 
 ### 8.7 Lock and Open
-- Lock (12, 0x45f9a0): magnitude > 0 and a door or container (a container whose base refuses locking, vfunc +0x174, is
-  skipped; that test is not identified further). It locks at the magnitude when the object is unlocked or its level is
+- Lock (12, 0x45f9a0): magnitude > 0 and a door or container (an organic container, flag bit 0 read by vfunc
+  +0x174 = 0x4aded0, is skipped; r69_open_rows §5). It locks at the magnitude when the object is unlocked or its level is
   lower; it never lowers a level. Plays "Open Lock" (the same sound both ways) and shows sMagicLockSuccess. Permanent
-  [settled; r45_magic §2, r52_followups §3].
+  [settled; r45_magic §2, r52_followups §3]. Refused, it says nothing; only the effect's hit visual and sound play (0x518460)
+  [settled; r72_guesses_and_rows §6].
+- App (as of r69): `93_wg_magic.js` `lockOpen` leaves an organic container alone; `castAtObject` still plays the hit (as of r72).
 - Open (13, 0x45fb40): the same object kinds, only one that already has lock or trap data. It unlocks when the lock level
   is at most the magnitude, plays "Open Lock", shows sMagicOpenSuccess. It does not touch the trap [corrected;
   r52_followups §3 over r45_magic §2 (compare unread; trap path via 0x4eb0d0)].
@@ -800,14 +811,20 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   target's active spells whose source is a spell record of that type and removes each when rand % 100 <= chance; for
   type 2 (blight) it spares blights that contain Corprus (132) [settled; r45_magic §3].
 - Dispel (57, 0x461cc0): type 0 (ordinary spells only; powers, abilities, potions and enchantments survive), chance = the
-  rolled magnitude m > 0; never resisted [settled; r45_magic §2-3].
+  rolled magnitude, one try (Code Patch); unpatched, the counter below; never resisted [settled; r45_magic §2-3].
 - Cure Common Disease (69, 0x461bc0): type 3, chance 100, removed from the spell list. Cure Blight (70, 0x461c40): type 2
   [settled; r45_magic §2-3].
-- Remove Curse (100, 0x461d40): type 4, chance = magnitude (magnitude + 1 in 100), also taken off the spell list; not
+- Remove Curse (100, 0x461d40): type 4, chance = the counter below (counter + 1 in 100), also taken off the spell list; not
   resisted; it rolls on every frame the effect runs [corrected; r52_magic §"Remove Curse (0x461d40, clearSpellByCastType
   0x4556c0)" over r45_magic §2 (chance unnamed, one-shot, M)].
-- Whether Dispel and the Cures, which r45 read as one-shot, also roll each frame like Remove Curse [open (M); r45_magic
-  §2, r52_magic §"Remove Curse (0x461d40, clearSpellByCastType 0x4556c0)"].
+- All four keep one static counter each (0x7c8304, 0x7c8308, 0x7c830c, 0x7c8310), never reset or saved in the unpatched game: 0 only
+  when the program starts. The effect's amount is added, and the remover is called on every frame while it is above 0. With a
+  duration the amount is cut to a whole number each frame, so below (frames a second) points it adds nothing; every Dispel of the
+  masters lasts 1 second. [corrected; r70_open_rows §1 over r45_magic §2 (one-shot, chance = m)]
+- The Code Patch (fix 21) clears Dispel's counter after every call, counts the roll once and ends the effect after one try.
+  Remove Curse and the Cures are unchanged. [settled; r70_open_rows §1]
+- App (as of r70): `93_wg_magic.js` `chanceStep` keeps Dispel's and Remove Curse's counters (`dispelChance`, `removeCurseChance`) as the
+  unpatched game does; switch 21 is the patch's Dispel. The Cures are still one try at 100. Guesses: TODO.md "Dispel and Remove Curse".
 - Cure Corprus, Cure Poison, Cure Paralyzation (71, 72, 73) use `removeSpellsByEffect` 0x455880 to end every active
   effect 132, 27, 45 at 100% [settled; r45_magic §3].
 
@@ -837,9 +854,12 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   duration nothing comes off unless magnitude x frame time reaches 1. Under 1 the piece is taken off at condition 0 and
   the effect ends. The Code Patch's fix 112 takes magnitude x duration off at once. [corrected; Play 2026-12-28 over
   r45_magic §2, r40_combat §1.3]
-- App: `92_wg_combat.js` `disintegrate`, `disintegrateStep` (Code Patch switch 112). Not read, and guessed there (TODO.md
-  "Disintegrate"): one with no duration, the armor order after the shield, a roll each frame. [open (M); Ghidra findings
-  2026-12-28]
+- With no duration the magnitude is rolled once and taken whole (0x518460); with one it is rolled every frame (flags
+  0x1d0 have no "applied once"). The armor order is shield, cuirass, left and right pauldron, left and right bracer, left
+  and right gauntlet, helmet, greaves, boots (slots 8, 1, 2, 3, 9, 10, 6, 7, 0, 4, 5), whatever the order of
+  the worn list; 2, 6 and 9 are the left ones by the slot names (0x7944f8) [settled; r69_open_rows §5, r72_guesses_and_rows §8].
+- App (as of r69): `92_wg_combat.js` `disintegrate`, `disintegrateStep` (Code Patch switch 112), in the game's order
+  (`DISINTEGRATE_ORDER`), a bracer known by its record's type (`ownSlot`, as of r72).
 
 ### 8.12 Corprus, Vampirism, Sun Damage, Stunted Magicka, Extra Spell
 - Corprus (132, 0x464490): resisted by Resist Corprus. It keeps an hour count on the spell instance (game hours, 1 per
@@ -868,7 +888,9 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   exactly those back. Weapons and lights untouched; no shipped spell has it (OpenMW's "all but the pants" is wrong about
   the helmet) [settled; r52_misc §5].
 
-Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r42_fight](archive/r42_fight.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r42_fight](archive/r42_fight.md), [r45_magic](archive/r45_magic.md), [r46_todo](archive/r46_todo.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_followups](archive/r52_followups.md), [r52_magic](archive/r52_magic.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
+[r69_open_rows](archive/r69_open_rows.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 9. Summons and bound items
 
@@ -974,8 +996,8 @@ Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r39_settle](archive/r39_
   Invisibility (sources 2 and 3) before the charge is looked at [settled; r60_enchanted_items §1].
 - Enchant is trained on a paid cast by the player only: use value 1 for cast when used, 3 for cast on strike, none for
   cast once [settled; r60_enchanted_items §1].
-- r39_spells described the (110 - Enchant) scale "for the player"; whether an NPC's cast-on-strike cost uses the same
-  scale with its own Enchant was not stated [open (M); r39_spells §2.3, r60_enchanted_items §2].
+- The (110 - Enchant) scale uses the caster's own Enchant, whoever casts [corrected; r70_open_rows §8 over r39_spells §2.3
+  ("for the player")].
 
 ### 12.2 Cast on strike (`game_combatHitRoll` 0x555290, `MobileProjectile::onActorCollision` 0x573860)
 - As the hit roll succeeds, before any block: a readied weapon of type 0-8 whose enchantment casts on strike activates
@@ -1001,4 +1023,5 @@ Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r39_settle](archive/r39_
   r60_enchanted_items §4].
 - App (as of r58/r60): Play has no item charges and does not model this [r58_open §14, r60_enchanted_items §4].
 
-Sources: [r39_spells](archive/r39_spells.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md)
+Sources: [r39_spells](archive/r39_spells.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
+[r70_open_rows](archive/r70_open_rows.md)

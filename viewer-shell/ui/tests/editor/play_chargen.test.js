@@ -64,7 +64,18 @@ module.exports = async (t) => {
   // ---- lists
   t.ok(J(C.races(M.D).map(r => r.id)) === '["Ape","Elf"]', 'playable races by name');
   t.ok(J(C.signs(M.D).map(r => r.id)) === '["A","B"]', 'every birthsign, by name without case');
-  t.ok(J(C.parts(M.D, 'elf', false, 0)) === '["b_n_elf_m_head_01"]', 'no vampire or other sex\'s head');
+  t.ok(J(C.parts(M.D, 'elf', false, 0)) === '["b_n_elf_m_head_01","b_v_elf_m_head_01"]', 'a playable vampire head is offered, not the other sex\'s (r70, 0x60aeb0)');
+  {
+    // r70: load order kept (no sort by id); a replaced part keeps its place (0x4c0d34), a new one goes at the end
+    // (0x4c0cee, 0x4f1a40); vampire and first-person-named parts offered if playable; a part not playable left out.
+    const p = (id, order, more) => [id.toLowerCase(), Object.assign({ id, race: 'Elf', part: 0, female: false, playable: true, vampire: false, order }, more)];
+    const D = { heads: Object.fromEntries([
+      p('Z_head', 0), p('a_head_replaced', 1), p('b_v_head', 2, { vampire: true }), p('c_head_1st', 3), p('m_shut', 4, { playable: false }),
+      p('a_new_head', 5), p('hair_x', 6, { part: 1 }),
+    ].sort((a, b) => a[0].localeCompare(b[0]))) };
+    t.ok(J(C.parts(D, 'Elf', false, 0)) === '["Z_head","a_head_replaced","b_v_head","c_head_1st","a_new_head"]', 'heads in load order: ' + J(C.parts(D, 'Elf', false, 0)));
+    t.ok(J(C.parts(D, 'elf', false, 1)) === '["hair_x"]' && J(C.parts(D, 'elf', true, 0)) === '[]', 'hair by part, sex kept');
+  }
 
   // ---- the numbers (3.3): female Elf warrior under the sign with Fortify Maximum Magicka and Agility
   const r = C.compute({ race: 'elf', female: true, cls: M.rec('classes', 'warrior'), sign: 'b' });
@@ -162,6 +173,31 @@ module.exports = async (t) => {
   t.ok(C.menu === 'review' && A.cls === 'Mage' && A.attr[0] === 30 && A.attr[1] === 60, 'a class changed from the review: back to it, computed anew: ' + J(A.attr));
   click('MenuStatReview_Okbutton');
   t.ok(!C.menu && !M.holds(), 'done');
+
+  // ---- the create-class window (cs-ghidra/archive/r70_open_rows.md): opens filled in, a repeated pick swaps, OK keeps the choices
+  const five = ['One', 'Two', 'Three', 'Four', 'Five'];
+  const val = (el) => +q1(el).value;
+  const slots = () => J([five.map(n => val('MenuCreateClass_MajorSkill' + n)), five.map(n => val('MenuCreateClass_MinorSkill' + n))]);
+  const choose = (el, v) => { const s = q1(el); s.value = String(v); s.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  C.show('create');
+  t.ok(q1('MenuCreateClass_Classname').value === 'Custom Class' && val('MenuCreateClass_Special') === 0 && val('MenuCreateClass_AttributeOne') === 0 && val('MenuCreateClass_AttributeTwo') === 1
+    && slots() === '[[0,1,2,3,4],[5,6,7,8,9]]', 'the create-class window opens filled in: ' + slots());
+  choose('MenuCreateClass_MajorSkillOne', 7);
+  t.ok(slots() === '[[7,1,2,3,4],[5,6,0,8,9]]', 'a skill already a minor one swaps the two slots: ' + slots());
+  choose('MenuCreateClass_MajorSkillTwo', 3);
+  t.ok(slots() === '[[7,3,2,1,4],[5,6,0,8,9]]', 'and one in the same column: ' + slots());
+  choose('MenuCreateClass_MinorSkillFive', 20);
+  t.ok(slots() === '[[7,3,2,1,4],[5,6,0,8,20]]', 'a skill not picked just takes the slot');
+  choose('MenuCreateClass_AttributeTwo', 0);
+  t.ok(val('MenuCreateClass_AttributeOne') === 1 && val('MenuCreateClass_AttributeTwo') === 0, 'a favored attribute already picked swaps the two');
+  choose('MenuCreateClass_Special', 2);
+  click('MenuCreateClass_Okbutton');
+  t.ok(!C.menu && C.c.cls && C.c.cls.n === 'Custom Class' && C.c.cls.spec === 2 && J(C.c.cls.fav) === '[1,0]' && J([C.c.cls.major, C.c.cls.minor]) === '[[7,3,2,1,4],[5,6,0,8,20]]',
+    'OK takes the class: ' + J(C.c.cls));
+  C.show('create');
+  t.ok(slots() === '[[7,3,2,1,4],[5,6,0,8,20]]' && val('MenuCreateClass_Special') === 2 && val('MenuCreateClass_AttributeOne') === 1 && q1('MenuCreateClass_Classname').value === 'Custom Class',
+    'reopened after OK, it shows the choices made');
+  C.close();
 
   C.script('disableplayermagic'); C.reset();
   t.ok(!C.off.size && M.allowed.stats && !C.c, 'a form start: everything on');

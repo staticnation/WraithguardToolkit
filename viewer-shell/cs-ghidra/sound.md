@@ -30,6 +30,10 @@ Set.exe. Open questions are gathered in OPEN.md.
   id (padded; the buffer is not cleared, only copied up to the NUL) then a 1-byte chance. A missing sound logs "Could not
   find sound '%s' in load for region '%s'." The script command ModRegion sets up to ten of these chance bytes and marks
   the region modified. [settled; r41_cs, r42_cs, r43_script]
+- Playing them (`updateEnvironmentSFX` 0x48a9e0, `chooseEnvironmentalSFX` 0x481250): outdoors and in behave-like-exterior
+  cells, after a random wait between the minimum and maximum of `[Weather]` (a maximum under the minimum + 1 becomes that),
+  the list is walked in order and the first with rand % 100 < chance plays, or none. The wait starts again when the sound
+  has ended. [settled; r69_open_rows §6] App (as of r69): `63_wg_sound.js` `worldSound` starts the wait there too.
 - Dialogue export and the text tables write the INFO's sound file (SNAM, INFO +0xa0, the voice) as a column of its own
   after the PC faction; an import into an existing response changes only its text and result, not the sound.
   [settled; r59_text_tables, r49_cs_compare] (Detail in the CS editor file.)
@@ -49,7 +53,8 @@ Set.exe. Open questions are gathered in OPEN.md.
   DefaultLand, Critical Damage, Miss, Hand to Hand Hit 2, Hand To Hand Hit, Drowning Damage, Drown, Health Damage,
   Heavy/Medium/Light Armor Hit, Weapon Swish; strings 0x7763f8-0x7765bc) and goes on. [settled; r18, r16 §5d]
 
-Sources: [r45_classes](archive/r45_classes.md), [r46_mwse](archive/r46_mwse.md), [r44_anim](archive/r44_anim.md), [r58_open](archive/r58_open.md), [r24](archive/r24.md), [q1_save](archive/q1_save.md), [q2_q7_limits](archive/q2_q7_limits.md), [r19](archive/r19.md), [r41_cs](archive/r41_cs.md), [r42_cs](archive/r42_cs.md), [r43_script](archive/r43_script.md), [r59_text_tables](archive/r59_text_tables.md), [r49_cs_compare](archive/r49_cs_compare.md), [r18](archive/r18.md), [r16](archive/r16.md)
+Sources: [r45_classes](archive/r45_classes.md), [r46_mwse](archive/r46_mwse.md), [r44_anim](archive/r44_anim.md), [r58_open](archive/r58_open.md), [r24](archive/r24.md), [q1_save](archive/q1_save.md), [q2_q7_limits](archive/q2_q7_limits.md), [r19](archive/r19.md), [r41_cs](archive/r41_cs.md), [r42_cs](archive/r42_cs.md), [r43_script](archive/r43_script.md), [r59_text_tables](archive/r59_text_tables.md), [r49_cs_compare](archive/r49_cs_compare.md), [r18](archive/r18.md), [r16](archive/r16.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 2. Volume settings
 
@@ -293,11 +298,11 @@ Sources: [r43_script](archive/r43_script.md), [r37](archive/r37.md), [r32](archi
 - A skill raise plays `skillraise` with no owner reference (0x56bbe0); the Code Patch's change there is
   fix 113's and 110's. [settled; r52_rest_level, Play 2026-12-28 over r40_mcp_c]
 - An armor hit's volume (`applyAR` 0x54d8e0-0x54d970): 250 (full, whatever the sliders) when what the armor took is at
-  least twice what was left, else the sliders' product x (200 + a part of the swing's strength) / 250. A blocked blow's
+  least twice what was left, else the sliders' product x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of it [r73_reading_list §6]. A blocked blow's
   (0x557502): the sliders' product less a part by the swing, less 10, as a byte that wraps round under 0. The Code
   Patch's fix 38 changes the three. [settled; Play 2026-12-28]
 
-Sources: [r52_misc](archive/r52_misc.md), [r61_stolen_goods](archive/r61_stolen_goods.md), [r67_teleports](archive/r67_teleports.md), [r63_paper_doll](archive/r63_paper_doll.md), [r66_books](archive/r66_books.md), [r52_rest_level](archive/r52_rest_level.md), [r40_mcp_c](archive/r40_mcp_c.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_misc](archive/r52_misc.md), [r61_stolen_goods](archive/r61_stolen_goods.md), [r67_teleports](archive/r67_teleports.md), [r63_paper_doll](archive/r63_paper_doll.md), [r66_books](archive/r66_books.md), [r52_rest_level](archive/r52_rest_level.md), [r40_mcp_c](archive/r40_mcp_c.md)
 
 ## 10. Weather and water sounds
 
@@ -326,6 +331,10 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
 - StreamMusic and the game's music go through 0x45c930. Unpatched, StreamMusic sets the music to full volume and cuts the
   old track; the Code Patch (fix 87) fades over 1000 ms (stub 0x403b14) and sets a music state byte
   (+0x350) to 2. [settled for the fix; open (M) for the byte's meaning; Play 2026-12-28 over r40_mcp_a §D]
+- Which music: `updateMusic` 0x40f7c0 plays Battle while any actor fights, else Explore. It picks a new track when that changes
+  or the old one ends, with a 1 s fade: a file at random (rand % the count, 0x410ea0) from `Data Files/Music/Explore` or
+  `Battle`, each draw on its own, so a track can repeat. [settled; r69_open_rows §6]
+- App (as of r69): `63_wg_sound.js` `musicPick` draws the same way; Play's Options have "Shuffled music" (off at first), not the game's rule.
 - Level-up: after the last hour of a rest (0x634d40) with enough progress, the music `Data Files/Music/Special/
   MW_Triumph.MP3` plays (call to the music change 0x410fa0 at 0x634e92) with the level-up menu. [settled; r52_rest_level]
 - Title music: while a movie plays without pause-music, `decodeFrame` 0x4252e0 gives the music system a turn each frame
@@ -341,4 +350,5 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
   r58_open §31]
 - Where movies start and how they are skipped is in the UI and video file.
 
-Sources: [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md)
+Sources: [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)

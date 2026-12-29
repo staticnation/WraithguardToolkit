@@ -208,6 +208,63 @@ const WgWalk={
   },
   lastFall:null,
 
+  /* ---- breath under water (cs-ghidra/archive/r70_open_rows.md, H) ------------------------------------------------------- */
+
+  /** Whether the head is under water: the eye below the water's surface, set at each step of the walk (06_gl.js
+   *  `_walkStep`). A swimmer's head stays just over the surface, so swimming along the top is not under. */
+  headUnder:false,
+  /** Play's player's breath: seconds left (null: full), the seconds out of breath since the last hit, and whose. */
+  breath:null, _choke:0, _breathOf:null,
+  /** The exe's own defaults (cs-ghidra/player_and_progress.md 6.2), when the load order's are not read. */
+  BREATH_GM:{fHoldBreathTime:20, fSuffocationDamage:3},
+  breathGm(k){
+    const P=typeof WgPlayFight==='object' && WgPlayFight.gmst? WgPlayFight : null, v=P? +P.gmst(k, this.BREATH_GM[k]) : NaN;
+    return isFinite(v)? v : this.BREATH_GM[k];
+  },
+  /** How long the player holds its breath: fHoldBreathTime. The exe has fHoldBreathEndMult (0.5) beside it; what it
+   *  scales is not read, so it is not used (TODO.md "Breath under water"). */
+  holdMax(){ return Math.max(0, this.breathGm('fHoldBreathTime')); },
+  /** Water Breathing on `A`: its effect slot 13 (+0x324; while above 0 the timer does not run, player_and_progress 6.2):
+   *  a spell's, an ability's (the Argonians' is a Water Breathing ability), a worn constant enchantment's, a script's
+   *  ModWaterBreathing (92_wg_combat.js `resist`). */
+  waterBreathing(A){ const C=typeof WgCombat==='object'? WgCombat : null; return !!(A && C && C.resist && C.resist(A, 13)>0); },
+  /** `dt` seconds of the player's breath, in Play's frame (95_wg_play_fight.js `frame`, so a menu stops it as it stops the
+   *  rest of the world), as the game's per-frame actor update does it (r70, H): with the head under water and no Water
+   *  Breathing, the breath runs down from fHoldBreathTime; knocked down, knocked out or with fatigue under 0 it is gone at
+   *  once; at 0 each second out of breath does fSuffocationDamage to health (not scaled by the difficulty, combat 7.6),
+   *  with the Drowning Damage sound, and Drown when that kills (sound.md, `applyHealthDamage` 0x557cf0). Out of the water
+   *  (or under Water Breathing) the breath is full again. Guesses (TODO.md "Breath under water"): the breath comes back
+   *  whole at once on surfacing; the damage is one hit a whole second out of breath, the first a second after it ran
+   *  out; Water Breathing fills it as surfacing does; the player only (NPCs do not swim in Play). */
+  breathe(S, A, dt){
+    if(!A) return;
+    if(this._breathOf!==A){ this._breathOf=A; this.breath=null; this._choke=0; }
+    if(!(dt>0)) return;
+    if(A.dead || !this.headUnder || this.waterBreathing(A)){ this.breath=null; this._choke=0; return; }
+    const max=this.holdMax();
+    if(this.breath==null || this.breath>max) this.breath=max;
+    if(A.out || +A.down>0 || (+A.fp||0)<0) this.breath=0;
+    else this.breath=Math.max(0, this.breath-dt);
+    if(this.breath>0){ this._choke=0; return; }
+    this._choke+=dt;
+    const C=typeof WgCombat==='object' && WgCombat.noise? WgCombat : null;
+    while(this._choke>=1 && !A.dead){
+      this._choke-=1;
+      const n=this.breathGm('fSuffocationDamage'); if(!(n>0) || !S || !S.hurt) continue;
+      if(C) C.noise(S, A, 'Drowning Damage');
+      if(S.say) S.say(A.id||'player', 'do', 'the player drowns: '+Math.round(n*10)/10);
+      S.hurt(A, Math.round(n*10)/10, null, null);
+      if(A.dead && C) C.noise(S, A, 'Drown');
+    }
+  },
+  /** The breath bar (`MenuSwimFillBar`, cs-ghidra/ui_menus_and_video.md 5): {cur, max, frac} while the head is under
+   *  water and the breath runs, else null (none shows). */
+  breathBar(A){
+    if(!A || A.dead || !this.headUnder || this.waterBreathing(A)) return null;
+    const max=this.holdMax(), cur=this.breath==null || this._breathOf!==A? max : Math.min(max, this.breath);
+    return {cur, max, frac:max>0? Math.max(0, Math.min(1, cur/max)) : 0};
+  },
+
   /* ---- collision --------------------------------------------------------------------- */
 
   /** The place renderer coordinates are of: which room (or the world outside) and where its origin is. */
@@ -290,13 +347,20 @@ const WgWalk={
     // The hit triangle's up-normal (either face), for the game's slope rule (95_wg_play.js).
     const j=bestI*9, e1=[T[j+3]-T[j], T[j+4]-T[j+1], T[j+5]-T[j+2]], e2=[T[j+6]-T[j], T[j+7]-T[j+1], T[j+8]-T[j+2]];
     const nx=e1[1]*e2[2]-e1[2]*e2[1], ny=e1[2]*e2[0]-e1[0]*e2[2], nzz=e1[0]*e2[1]-e1[1]*e2[0], nl=Math.hypot(nx, ny, nzz);
-    return {t:best, nz:nl>0? Math.abs(nzz)/nl : 1};
+    // And the whole normal (`n`, unit; which face is not known): the way a body slides along a wall it meets (`wallIn`).
+    return {t:best, nz:nl>0? Math.abs(nzz)/nl : 1, n:nl>0? [nx/nl, ny/nl, nzz/nl] : [0, 0, 1]};
   },
   /** The up-normal of the collision floor straight below `o`, or null (none, or the world not built). */
   floorNz(o){
     const W=this.worldOf(this); if(!W || !this.st.collide) return null;
     const h=this.rayIn(W, o, [0, 0, -1], 4096);
     return h && h.nz!=null? h.nz : null;
+  },
+  /** The normal of the collision floor straight below `o` (unit, `rayIn`'s), or null. */
+  floorN(o){
+    const W=this.worldOf(this); if(!W || !this.st.collide) return null;
+    const h=this.rayIn(W, o, [0, 0, -1], 4096);
+    return h && h.n? h.n : null;
   },
   /** Möller-Trumbore, both faces: the distance along d, or -1. */
   hit(o, d, T, j){
@@ -323,6 +387,9 @@ const WgWalk={
       const o=(App._scene && App._scene.origin)||[0,0];
       for(const A of WgScripts.actors.values()){
         if(A.key==='player' || A.dead || WgScripts.disabled.has(A.key) || (WgScripts.isBody && !WgScripts.isBody(A))) continue;   // a container's or activator's state is no body
+        // Only an actor of the loaded cells, the player's own interior indoors: one of a cell left behind is no body here
+        // (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+        if(WgScripts.cellHere && !WgScripts.cellHere(A)) continue;
         const q=WgScripts.posOf(A.t), qx=q[0]-o[0], qy=q[1]-o[1];
         if(feet+WALK.eye<q[2] || feet>q[2]+128) continue;
         if(in_(qx, qy, 30+r)) return true;
@@ -358,48 +425,207 @@ const WgWalk={
       this.build(picks, [o[0], o[1]], S);
     }
   },
-  /** Whether an actor's step from `o` (renderer units) along (dx, dy) runs into what the
-   *  body collides with: the camera's rays (06_gl.js `_blocked`), at the knee above a step
-   *  and at the chest, its half-width beyond. False while the world is not built yet, or
-   *  with the Collision shapes off. */
-  aiBlocked(o, dx, dy){
-    if(!this.st.collide) return false;
-    const l=Math.hypot(dx, dy); if(!(l>0)) return false;
-    const R=App.R; if(!R) return false;
-    // Built around the camera: the actors that walk are the ones near it (77_wg_ai.js NEAR).
+  /* ---- Walls, slopes and steps (cs-ghidra/archive/r71_theft_and_stairs.md, H) -------------------------------------------------------
+     The game's actors, the player among them, slide along walls instead of stopping, walk slopes less steep than 46
+     degrees, and are lifted onto steps under 32 units. An actor's collision is a step box under a body box that starts 32
+     above its feet (`MACT_setupCollision` 0x52b9d0, the float 32 at 0x7b1e1c), and a floor is stood on only when its
+     normal's up part is over cos 46 degrees (`FUN_00552290`; cs-ghidra/player_and_progress.md 6.1). Here the body box
+     is level rays from the feet (`AI_RAYS`, and 06_gl.js `_wall` for the player), and the floor where it would stand
+     a ray down (`topIn`). How far past a hit the floor is looked for and how the rise of a step is measured are not
+     in r71: guesses (TODO.md "Walls, slopes and steps"). */
+  /** cos 46 degrees: a surface whose normal's up part is over this is walked on, not a wall (player_and_progress 6.1). */
+  SLOPE_COS:Math.cos(46*Math.PI/180),
+  /** How far past (and short of) where a body ray met something the floor is looked for, to tell a step from a wall (a guess). */
+  STEP_PROBE:2,
+  /** A floor ahead rising less than this share of the step's length is not a climb (the slope rule; a guess). */
+  RISE_MIN:0.05,
+  /** Less of a step than this share left along a wall is no slide: head-on, the step stops (a guess). */
+  SLIDE_MIN:0.01,
+  /** An actor's body rays: [height over the feet, reach past the step]. The lowest just over the step box (its top, 32,
+   *  is where the body box starts; it was a step + 4), reaching half the body ahead; the chest's, as before, all of it.
+   *  The heights and reaches are Play's own, not the game's box (TODO.md "Walls, slopes and steps"). */
+  aiRays(){ return [[WALK.step+0.5, WALK.radius/2], [WALK.eye*0.6, WALK.radius]]; },
+  /** The walkable rule: a surface with up-normal `nz` is stood on (unknown counts as walkable). */
+  walkableNz(nz){ return nz==null || Math.abs(nz)>this.SLOPE_COS; },
+  /** Whether what a level body ray along `d` met (`h`, `rayIn`'s {nz, n}) is a slope walked up, not a wall: its normal,
+   *  turned to face the body, points up at more than cos 46 degrees. An overhang (the underside of a stair run, a
+   *  sloping ceiling) faces down and is a wall, though its |nz| is the same as a ramp's. With no whole normal known,
+   *  the up part alone (`nz`). */
+  slopeAhead(h, d){
+    if(!h || h.nz==null) return false;
+    const n=h.n, s=n? n[0]*d[0]+n[1]*d[1] : 0;
+    const up=n && Math.abs(s)>1e-6? (s>0? -n[2] : n[2]) : h.nz;
+    return up>this.SLOPE_COS;
+  },
+  /** `n`'s level part, of unit length and turned to face against `d` (toward the body that met it); null for a level surface. */
+  facing(n, d){
+    if(!n) return null;
+    const l=Math.hypot(n[0], n[1]); if(!(l>1e-6)) return null;
+    let x=n[0]/l, y=n[1]/l;
+    if(x*d[0]+y*d[1]>0){ x=-x; y=-y; }
+    return [x, y];
+  },
+  /** Whether what a body ray from a body with its feet at `o` = [x, y, feet] met `t` ahead along `d`, at the height `z`,
+   *  is a step onto which it is lifted rather than a wall: its top is under a step (`WALK.step`, 32) over the floor the
+   *  body's front stands over, short of it - the feet, or a tread nearer within a step of them, since the body's front
+   *  meets the next riser before its middle is over the first - and above `z` (else the floor was looked for from inside
+   *  it: taller than a step), and walkable. `top(x, y, z)`: the first surface under z there, {z, nz} or null. */
+  stepUp(top, o, d, t, z){
+    const S=WALK.step, feet=o[2], P=this.STEP_PROBE, hx=o[0]+d[0]*t, hy=o[1]+d[1]*t;
+    const b=top(hx-d[0]*P, hy-d[1]*P, feet+S), base=b && b.z>feet? b.z : feet;
+    const f=top(hx+d[0]*P, hy+d[1]*P, base+S);
+    return !!f && f.z>=z-0.5 && f.z<base+S && f.z<feet+2*S && this.walkableNz(f.nz);
+  },
+  /** What stands in the way of a body with its feet at `o` = [x, y, feet] stepping (dx, dy): null for nothing, else
+   *  {t, n} - n the wall's level normal facing the body (null when unknown, so no slide). `ray(o, d, max)`: the nearest
+   *  hit {t, nz, n} or null; `top(x, y, z, normal)`: the first surface under z at (x, y), {z, nz, n} (n and nz asked for
+   *  with `normal`), or null; `rays`: [[height over the feet, reach past the step]]; `slope`: the floor ahead steeper
+   *  than 46 degrees that rises is a wall too (the player's walk has its own, 06_gl.js `_wall`).
+   *  - What a body ray meets is no wall when it slopes less than 46 degrees (walked up: the floor follows it), or is a
+   *    step (`stepUp`): the body goes on, and its floor (`aiFloor`) lifts it once over it.
+   *  The probe ahead (`top`) is one point; where the body then stands is its footprint's floor (`aiFloor`, `bodyFloor`). */
+  wallIn(ray, top, o, dx, dy, rays, slope){
+    const l=Math.hypot(dx, dy); if(!(l>0)) return null;
+    const d=[dx/l, dy/l, 0], feet=o[2];
+    for(const [up, past] of rays){
+      const z=feet+up, reach=l+past, h=ray([o[0], o[1], z], d, reach);
+      if(!h || !(h.t<reach)) continue;
+      if(this.slopeAhead(h, d)) continue;   // a slope it walks up (an overhang facing down is a wall)
+      if(this.stepUp(top, o, d, h.t, z)) continue;
+      return {t:h.t, n:this.facing(h.n, d)};
+    }
+    if(slope){
+      const x=o[0]+dx, y=o[1]+dy, f=top(x, y, feet+WALK.step, false);
+      if(f && f.z-feet>l*this.RISE_MIN){
+        const g=f.nz!=null? f : top(x, y, feet+WALK.step, true);
+        if(g && !this.walkableNz(g.nz)) return {t:l, n:this.facing(g.n, d), slope:true};
+      }
+    }
+    return null;
+  },
+  /** The step (dx, dy) slid along the wall `w` met (`wallIn`): its part into the wall taken off. Null when the wall's
+   *  normal is not known, or next to nothing is left (head-on). */
+  slid(w, dx, dy){
+    if(!w || !w.n) return null;
+    const [nx, ny]=w.n, into=dx*nx+dy*ny, l=Math.hypot(dx, dy);
+    if(!(into<0)) return null;
+    const mx=dx-into*nx, my=dy-into*ny;
+    return Math.hypot(mx, my)>l*this.SLIDE_MIN? [mx, my] : null;
+  },
+  /** The first surface under `z` at (x, y) (renderer units) an actor stands on: the higher of the land and the collision
+   *  world `W` there, {z, nz, n, land}, or null. `normal`: the land's normal too (the collision's always comes). */
+  topIn(W, x, y, z, normal){
+    const R=App.R, gz=R && R.groundZ? R.groundZ(x, y) : null;
+    let best=gz!=null && isFinite(gz) && gz<=z+0.5? {z:gz, land:true} : null;
+    if(W){ const h=this.rayIn(W, [x, y, z], [0, 0, -1], 4096); if(h && isFinite(h.t) && (!best || z-h.t>best.z)) best={z:z-h.t, nz:h.nz, n:h.n}; }
+    if(best && best.land && normal){ const n=this.landNormal(x, y); if(n){ best.n=n; best.nz=n[2]; } }
+    return best;
+  },
+  /** The land's unit normal at (x, y) from its heights a quarter step round it (95_wg_play.js `landNormalZ`), or null. */
+  landNormal(x, y, e){
+    const R=App.R; if(!R || !R.groundZ) return null;
+    e=e||16;
+    const h=[R.groundZ(x-e, y), R.groundZ(x+e, y), R.groundZ(x, y-e), R.groundZ(x, y+e)];
+    if(!h.every(v=>v!=null && isFinite(v))) return null;
+    const gx=(h[1]-h[0])/(2*e), gy=(h[3]-h[2])/(2*e), l=Math.sqrt(1+gx*gx+gy*gy);
+    return [-gx/l, -gy/l, 1/l];
+  },
+  /** The actors' collision world, built around the camera (the actors that walk are the ones near it, 77_wg_ai.js NEAR),
+   *  or null: not built yet, or the Collision shapes off. */
+  aiWorld(o){
+    if(!this.st.collide) return null;
+    const R=App.R; if(!R) return null;
     const c=R.cam, at=c? [c.tx, c.ty] : [o[0], o[1]];
     this.watch(at, this._ai);
-    const W=this.worldOf(this._ai); if(!W) return false;
-    const d=[dx/l, dy/l, 0];
-    /* The knee ray reaches half the body ahead, the chest ray all of it (Static 2026-11-24:
-       NPCs stopped on stairs after a step). A stair of 45 degrees rises as far as it runs, so
-       a knee ray a whole half-width (29) and the step ahead found the stairs two treads up
-       above the knee and called them a wall; half that sees the next tread, which the floor
-       (`aiFloor`) climbs. A wall stands above the knee and the chest both, and the chest ray
-       still stops the body its half-width short of it. */
-    for(const [z, reach] of [[o[2]+WALK.step+4, l+WALK.radius/2], [o[2]+WALK.eye*0.6, l+WALK.radius]]){
-      const h=this.rayIn(W, [o[0], o[1], z], d, reach);
-      if(h && h.t<reach) return true;
+    return this.worldOf(this._ai);
+  },
+  /** How long a leg of `lineIn` is: `rayIn` walks its squares no further than 5.5 of them (1408). */
+  SIGHT_LEG:1280,
+  /** Whether the collision world `W` holds anything between `a` and `b` (renderer units): a ray from one to the other
+   *  through its triangles, both faces (`rayIn`), so a wall blocks from either side (cs-ghidra/archive/r71_theft_and_stairs.md, H: the
+   *  sight ray, 73_wg_scripts.js `los`). Actors are not in `W` (`make` keeps them apart), so neither end's own body and
+   *  no other actor stands in the way. */
+  lineIn(W, a, b){
+    const d=[b[0]-a[0], b[1]-a[1], b[2]-a[2]], len=Math.hypot(d[0], d[1], d[2]);
+    if(!(len>0)) return false;
+    const u=[d[0]/len, d[1]/len, d[2]/len], L=this.SIGHT_LEG;
+    for(let s=0; s<len; s+=L){
+      const m=Math.min(L, len-s), h=this.rayIn(W, [a[0]+u[0]*s, a[1]+u[1]*s, a[2]+u[2]*s], u, m);
+      if(h && h.t<m) return true;
     }
     return false;
+  },
+  /** What an actor at `o` (renderer units, its feet) stepping (dx, dy) meets in the collision world `W` (`wallIn`). */
+  aiWall(W, o, dx, dy){
+    return this.wallIn((a, d, m)=>this.rayIn(W, a, d, m), (x, y, z, n)=>this.topIn(W, x, y, z, n), o, dx, dy, this.aiRays(), true);
+  },
+  /** Whether an actor's step from `o` (renderer units) along (dx, dy), straight, runs into what the body collides with
+   *  (`aiWall`): a wall, a ledge of a step or more, a slope over 46 degrees. False while the world is not built yet, or
+   *  with the Collision shapes off. */
+  aiBlocked(o, dx, dy){
+    if(!(Math.hypot(dx, dy)>0)) return false;
+    const W=this.aiWorld(o); if(!W) return false;
+    return !!this.aiWall(W, o, dx, dy);
+  },
+  /** An actor's step from `o` (renderer units) along (dx, dy), as the game's actors move (r71): {m, wall} - m the step
+   *  it takes (as asked; slid along the wall it met; null for none: the slid step is blocked too, or head-on), wall what
+   *  it met (null for nothing; a door's swing is asked of it, 73_wg_scripts.js `stepTo`). */
+  aiMove(o, dx, dy){
+    if(!(Math.hypot(dx, dy)>0)) return {m:[dx, dy], wall:null};
+    const W=this.aiWorld(o); if(!W) return {m:[dx, dy], wall:null};
+    const w=this.aiWall(W, o, dx, dy); if(!w) return {m:[dx, dy], wall:null};
+    const m=this.slid(w, dx, dy);
+    return {m:m && !this.aiWall(W, o, m[0], m[1])? m : null, wall:w};
+  },
+  /** The body's floor from its footprint (cs-ghidra/archive/r71_theft_and_stairs.md, H): the floor height is taken from the body's four
+   *  corners as well as its middle, so a body half over a step's edge stands on the step, and one at a ledge's edge
+   *  stays up until its middle and all four corners are off it. `at(x, y, middle, best)`: the floor a body's feet can
+   *  stand on at (x, y) - within a step (32) over them, as `aiFloor` and 06_gl.js `_floorAt` find it - as {z, nz} (nz
+   *  its up-normal, null for unknown) or null; `best` the highest so far, so the land's normal is worked out only for a
+   *  corner that would count. The highest of the five is the floor (null when none has one), a corner counting only
+   *  where its floor is walkable (`walkableNz`, under 46 degrees: what is steeper is no floor, player_and_progress 6.1),
+   *  else a corner over a steep slope would lift the body up it. The corners are `r` (the body rays' half-width,
+   *  `WALK.radius` 29) out on both axes, the square kept level with the world's axes: Play's body does not turn (its rays
+   *  and the actors' room are round). The highest of the five, the steep corners left out and the square not turning are
+   *  guesses (TODO.md "The floor from the body's corners"). */
+  FOOT:[[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]],
+  bodyFloor(at, x, y, r){
+    let best=null;
+    for(const [a, b] of this.FOOT){
+      const mid=!a && !b, f=at(x+a*r, y+b*r, mid, best);
+      if(!f || !isFinite(f.z)) continue;
+      if(!mid && !this.walkableNz(f.nz)) continue;
+      if(best==null || f.z>best) best=f.z;
+    }
+    return best;
   },
   /** Where an actor standing at (x, y) with its feet at `feet` (renderer units) stands: as
    *  the walking camera finds its floor (06_gl.js `_floorAt`), the higher of the land and
    *  the first collision surface under a step above its feet - so it climbs stairs and
    *  raised floors up to a step high, walks down off them, and has a floor indoors, where
    *  there is no land. `gz` is the land's height there (null for none). Null for nothing
-   *  found (the world not built yet, Collision shapes off, nothing under it). */
-  aiFloor(x, y, feet, gz){
-    const top=feet+WALK.step;
-    let best=null;
-    if(gz!=null && isFinite(gz) && gz<=top+0.5) best=gz;
+   *  found (the world not built yet, Collision shapes off, nothing under it). `body`: the
+   *  floor under the body's footprint, its middle and four corners (`bodyFloor`, r71), not
+   *  only under (x, y) - for a walking actor; a spot asked for something else stays one point. */
+  aiFloor(x, y, feet, gz, body){
+    const top=feet+WALK.step, R=App.R;
+    let W=null;
     if(this.st.collide){
-      const R=App.R, c=R && R.cam;
+      const c=R && R.cam;
       if(c) this.watch([c.tx, c.ty], this._ai);
-      const W=this.worldOf(this._ai);
-      if(W){ const h=this.rayIn(W, [x, y, top], [0, 0, -1], 4096); if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best) best=z; } }
+      W=this.worldOf(this._ai);
     }
-    return best;
+    const at=(px, py, mid, sofar)=>{
+      const g=mid? gz : R && R.groundZ? R.groundZ(px, py) : null;
+      let best=null;
+      if(g!=null && isFinite(g) && g<=top+0.5) best={z:g, nz:null, land:true};
+      if(W){ const h=this.rayIn(W, [px, py, top], [0, 0, -1], 4096); if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best.z) best={z, nz:h.nz}; } }
+      if(best && best.land && !mid && (sofar==null || best.z>sofar)){ const n=this.landNormal(px, py); best.nz=n? n[2] : null; }
+      return best;
+    };
+    if(body) return this.bodyFloor(at, x, y, WALK.radius);
+    const f=at(x, y, true, null);
+    return f? f.z : null;
   },
   async build(picks, at, S){
     S=S||this;

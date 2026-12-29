@@ -37,11 +37,16 @@ const WgChargen={
   classes(D){ return this.byName(Object.values((D && D.classes)||{}).filter(r=>r.playable)); },
   signs(D){ return this.byName(Object.values((D && D.signs)||{})); },
   byName(list){ return list.sort((a, b)=>String(a.n||a.id).toLowerCase().localeCompare(String(b.n||b.id).toLowerCase(), 'en')); },
-  /** The skin heads (part 0) or hairs (part 1) of a race and sex that a player may take. */
+  /** The skin heads (part 0) or hairs (part 1) of a race and sex that a player may take, as Morrowind.exe 0x60aeb0 offers
+   *  them (cs-ghidra/archive/r70_open_rows.md): playable, the race and sex, skin, head or hair; no vampire test and no first-person
+   *  test, so a playable vampire head or a part named "1st" is offered too. In load order, not sorted: `order` is the
+   *  part's place (playdata.rs; a new part at the end, 0x4c0cee and 0x4f1a40, a replaced one in its place, 0x4c0d34).
+   *  A part a plugin deletes is left out (TODO.md: whether 0x60aeb0's list skips deleted records). */
   parts(D, race, female, part){
     const k=String(race||'').toLowerCase();
-    return Object.values((D && D.heads)||{}).filter(h=>h && h.part===part && String(h.race||'').toLowerCase()===k && !!h.female===!!female
-      && h.playable && !h.vampire && !/1st$/i.test(h.id)).map(h=>h.id).sort((a, b)=>a.toLowerCase().localeCompare(b.toLowerCase(), 'en'));
+    return Object.values((D && D.heads)||{}).map((h, i)=>[h, h && Number.isFinite(h.order)? h.order : i])
+      .filter(([h])=>h && h.part===part && String(h.race||'').toLowerCase()===k && !!h.female===!!female && h.playable)
+      .sort((a, b)=>a[1]-b[1]).map(([h])=>h.id);
   },
   /** The character the game computes for a race, a sex, a class and a birthsign (records of `play_data`):
    *  {attr, skills, hp, mp, fp, abilities, spells}. */
@@ -500,7 +505,18 @@ const WgChargen={
   },
   ui_create(){
     const M=this.M();
-    const d=this._custom||(this._custom={name:'', spec:-1, fav:[0, 1], major:[0, 1, 2, 3, 4], minor:[5, 6, 7, 8, 9], desc:''});
+    // The window opens filled in: a name, Combat, Strength and Intelligence, the first ten skills; it keeps what was
+    // chosen after OK, so going back to it shows the choices (cs-ghidra/archive/r70_open_rows.md).
+    // TODO(r70): the default name's text and its GMST (sCustomClassName is a guess), and which of the first ten skills
+    // are major and which minor (0-4 major, 5-9 minor is a guess): read ui_buildCreateClassMenu 0x5b8d40.
+    const d=this._custom||(this._custom={name:this.w('sCustomClassName', 'Custom Class'), spec:0, fav:[0, 1], major:[0, 1, 2, 3, 4], minor:[5, 6, 7, 8, 9], desc:''});
+    // A pick already in another slot swaps the two slots, as the game does, in place of an error (r70).
+    const pick=(lists, list, i, x)=>{
+      if(list[i]===x) return;
+      for(const L of lists){ const j=L.indexOf(x); if(j>=0 && !(L===list && j===i)) L[j]=list[i]; }
+      list[i]=x;
+      this.show('create');
+    };
     const select=(el, options, value, set)=>{
       const s=wgEl('select', {'data-el':el}, options.map(([v, t])=>wgEl('option', Object.assign({value:v}, v===value? {selected:true} : {}), t)));
       s.onchange=()=>set(+s.value);
@@ -510,14 +526,13 @@ const WgChargen={
     const specs=[[-1, this.w('sSpecialization', 'Specialization')]].concat(['Combat', 'Magic', 'Stealth'].map((n, i)=>[i, this.w('sSpecialization'+n, n)]));
     const five=['One', 'Two', 'Three', 'Four', 'Five'];
     const col=(head, el, list)=>wgEl('div', {style:'width:150px;margin:4px;display:flex;flex-direction:column;gap:3px'}, wgEl('div', {class:'wg-head'}, head),
-      list.map((v, i)=>select(el+five[i], skills, v, x=>{ list[i]=x; })));
+      list.map((v, i)=>select(el+five[i], skills, v, x=>pick([d.major, d.minor], list, i, x))));
     const name=wgEl('input', {type:'text', 'data-el':'MenuCreateClass_Classname', maxlength:31, value:d.name, spellcheck:'false', style:'flex:1;min-width:0;border:0;outline:none'});
     name.oninput=()=>{ d.name=name.value; };
     const desc=wgEl('textarea', {'data-el':'MenuCreateClass_DescriptionButton', rows:3, placeholder:this.w('sCreateClassMenu1', 'Class Description')});
     desc.value=d.desc; desc.oninput=()=>{ d.desc=desc.value; };
     const ok=()=>{
       const why=this.customProblem(d); if(why){ M.say(why); return; }
-      this._custom=null;
       this.takeClass({id:d.name.trim(), n:d.name.trim(), spec:d.spec, fav:d.fav.slice(), major:d.major.slice(), minor:d.minor.slice(),
         desc:d.desc.trim()||this.w('sUserDefinedClass', 'User Defined Class'), playable:true});
     };
@@ -528,7 +543,7 @@ const WgChargen={
         wgEl('div', {style:'width:150px;margin:4px;display:flex;flex-direction:column;gap:3px'},
           wgEl('div', {class:'wg-head'}, this.w('sChooseClassMenu1', 'Specialization:')), select('MenuCreateClass_Special', specs, d.spec, v=>{ d.spec=v; }),
           wgEl('div', {class:'wg-head'}, this.w('sChooseClassMenu2', 'Favorite Attributes:')),
-          select('MenuCreateClass_AttributeOne', attrs, d.fav[0], v=>{ d.fav[0]=v; }), select('MenuCreateClass_AttributeTwo', attrs, d.fav[1], v=>{ d.fav[1]=v; })),
+          select('MenuCreateClass_AttributeOne', attrs, d.fav[0], v=>pick([d.fav], d.fav, 0, v)), select('MenuCreateClass_AttributeTwo', attrs, d.fav[1], v=>pick([d.fav], d.fav, 1, v))),
         col(this.w('sSkillClassMajor', 'Major Skills'), 'MenuCreateClass_MajorSkill', d.major),
         col(this.w('sSkillClassMinor', 'Minor Skills'), 'MenuCreateClass_MinorSkill', d.minor)),
       desc,

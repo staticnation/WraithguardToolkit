@@ -121,7 +121,8 @@ module.exports = async (t) => {
   t.ok(S.pcFighting() && S.huntedBy(B), 'the player is in combat, hunting B');
   B.enemies = []; B.rates = [0, 0, 40, 0];
   t.ok(S.retarget(B) && B._hunted && B.combat.player && logged.some(l => /no foe left; the player hunts it/.test(l)), 'its own list empty: it takes the player and runs');
-  R._uvSecs = 60; S.actorStep(B, 0.01, 100, 200, W);
+  // In sight of the player: past the view distance it would have got away and stop.
+  R._uvSecs = 60; R.cam.ty = -3000; S.actorStep(B, 0.01, 100, 200, W); R.cam.ty = -90000;
   t.ok(B._fleeing === true, 'forced to flee');
   B.rates = [0, 0, 0, 0]; S.actorStep(B, 0.01, 100, 200, W);
   t.ok(!B._fleeing, 'with Flee 0 the flee drops (2.4 b)');

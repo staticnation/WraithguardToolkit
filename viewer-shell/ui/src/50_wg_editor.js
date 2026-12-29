@@ -378,7 +378,7 @@ const WgEditor={
           '<label class="from" title="Only the records the patch changes or makes - the active file"><input type="checkbox" id="edPatchOnly"> Patch only</label>'+
           '<label class="from" title="Only the records that differ from the masters:\n  modified - defined by a master and changed by a later plugin\n  new - not in any master\n  deleted - the last plugin that has it deletes it (D)\nRows are tinted the same way: amber modified, green new, red deleted"><input type="checkbox" id="edModOnly"> Modified only</label>'+
           '<input class="fld" id="edNewId" placeholder="New id" spellcheck="false" maxlength="31" style="width:110px;margin-left:6px">'+
-          '<button class="btn sm" id="edNew" title="A blank record of this type under that id, made by the patch (Insert)">New</button>'+
+          '<button class="btn sm" id="edNew" title="A blank record of this type under that id, made by the patch (Insert); a new NPC or creature starts as the Construction Set starts one">New</button>'+
           '<button class="btn dim ic edWrapBtn" id="edWrapObj" title="Wrap long names and paths onto more lines, or keep each row to one line">↵</button>'+
           '<span class="from" id="edCount"></span></div>'+
         '<div class="edTable" id="edTable"></div>'+

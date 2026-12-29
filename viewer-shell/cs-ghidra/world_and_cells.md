@@ -324,7 +324,8 @@ Sources: [r44_cells](archive/r44_cells.md)
   `Land_refreshGeometry` 0x5110d0, which, with no arrays yet, builds them from the templates
   (`BuildLandArraysFromTemplates`: height -2048, normals up, colours white, no texture) and ORs land flag 1; the
   vertex-colour brush (0x518840) ORs 2; none of them sets 4. So a first height stroke gives DATA = 9, no VCLR, no VTEX.
-  [open (M); r23 §5; r25 R25-7 still calls the question unanswered and names 0x516000 the height brush]
+  [settled; r23 §5, r69_open_rows §9] 0x5158a0 is the drag brush, 0x516000 the flatten brush (it takes a target height).
+  [corrected; r69_open_rows §9 over r25 R25-7 (0x516000 the height brush)]
   - App (as of r23): `flat_land` (places.rs) sets heights+normals+textures (writes VTEX with the chosen index) and a
     zero VCLR unflagged; it differs from the CS's first stroke in writing VTEX.
 
@@ -398,7 +399,8 @@ Sources: [r44_cells](archive/r44_cells.md)
   texture's alpha, and a LAND without bit 4 (its squares fade like any others). Wraithguard places no grass; it draws
   the grass plugins present, tinted by the ground as the chosen style does. [settled; r56_land_blend §8]
 
-Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r44_cells](archive/r44_cells.md), [r56_land_blend](archive/r56_land_blend.md), [r25](archive/r25.md)
+Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r44_cells](archive/r44_cells.md), [r56_land_blend](archive/r56_land_blend.md), [r25](archive/r25.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 8. Doors
 

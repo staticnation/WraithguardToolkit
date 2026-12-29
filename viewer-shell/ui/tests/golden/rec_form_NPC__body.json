@@ -3772,7 +3772,8 @@
        {
         "t": "table",
         "a": {
-         "class": "edList edT"
+         "class": "edList edT",
+         "data-ldrop": "spells"
         },
         "c": [
          {
@@ -7512,7 +7513,8 @@
              {
               "t": "table",
               "a": {
-               "class": "edList edT"
+               "class": "edList edT",
+               "data-ldrop": "spells"
               },
               "c": [
                {

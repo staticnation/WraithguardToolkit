@@ -73,6 +73,11 @@ module.exports = async (t) => {
   t.ok(near(L(gsp, 'az'), 270) && near(L(gsp, 'ax'), 0.1 * 180 / Math.PI), 'GetStartingAngle: Z -90 wrapped to 270, X as placed: ' + [L(gsp, 'az'), L(gsp, 'ax')]);
   learn('sp2', 'float x\nset x to GetStartingPos x');
   t.ok(L(run('sp2', guard), 'x') === 0, 'another reference keeps its own');
+  // An actor's is where it is now (cs-ghidra/archive/r72_guesses_and_rows.md 11); an object moved about keeps its own.
+  { const g0 = S.moved.get(guard.key), b0 = S.moved.get(box.key);
+    S.moved.set(guard.key, Object.assign({}, g0, { pos: [77, 0, 0] })); S.moved.set(box.key, Object.assign({}, b0, { pos: [500, 0, 0] }));
+    t.ok(L(run('sp2', guard), 'x') === 77 && L(run('sp2', box), 'x') === 10, 'an actor\'s follows it, a box\'s does not');
+    if (g0) S.moved.set(guard.key, g0); else S.moved.delete(guard.key); if (b0) S.moved.set(box.key, b0); else S.moved.delete(box.key); }
 
   // ---- PlaySound3D in a global script: nothing (cs-ghidra/archive/r43_script.md 2); at a reference it plays.
   S.log = [];

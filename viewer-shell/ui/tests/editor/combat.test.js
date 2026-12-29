@@ -205,11 +205,57 @@ module.exports = async (t) => {
   rolls = [0.5, 0.3]; C.swingStart(S, A, B);
   C.anim(S, A);
   const up = sets[sets.length - 1][0][1];
-  t.ok(up.group === 'WeaponOneHand' && up.from === 1 && up.to === 1.4 && up.hold && sets[sets.length - 1][0][0].group === 'Idle1h', 'winding up a chop: torso and arms from Chop Start to Max Attack, held; the legs stand: ' + JSON.stringify(up));
+  t.ok(up.group === 'WeaponOneHand' && up.from === 1 && up.to === 1.4 && up.hold, 'winding up a chop: torso and arms from Chop Start to Max Attack, held: ' + JSON.stringify(up));
+  // Standing still, the legs play the swing too (cs-ghidra/archive/r69_open_rows.md); moving, they keep walking under it.
+  t.ok(sets[sets.length - 1][0][0] === up, 'standing, the legs play the same stretch: ' + JSON.stringify(sets[sets.length - 1][0][0]));
+  A._moved = true; C.anim(S, A, true);
+  const mv = sets[sets.length - 1][0];
+  t.ok(mv[0].group === 'WalkForward1h' && mv[1].group === 'WeaponOneHand' && mv[3].group === 'WeaponOneHand', 'moving, the legs walk and the torso and arms swing: ' + JSON.stringify(mv.map(x => x.group)));
+  A._moved = false;
   // The weapon group plays at the weapon's Speed (cs-ghidra/archive/r52_anim.md 3), so Max Attack's 0.4 of clip comes after 0.4 / 1.35 s.
   t.ok(Math.abs(A._cb.swing.hold - Math.min(0.4 * 1.35, 0.4 / 1.35)) < 1e-9, 'held until s x the speed (0.54) or Max Attack (0.4 of clip at 1.35): ' + A._cb.swing.hold);
   t.ok(up.speed === 1.35 && A._cb.swing.rate === 1.35, 'the chop plays at the sword\'s Speed: ' + up.speed);
-  A._cb.swing = null; A._reactUntil = 0;
+  A._cb.swing = null;
+  // A cast and a draw likewise: standing, all four slots; moving, the legs walk.
+  const legsOf = (cb, moved) => { A._moved = moved; Object.assign(A._cb, cb); C.anim(S, A, true); const sl = sets[sets.length - 1][0]; A._cb.cast = null; A._cb.draw = null; return sl; };
+  const cast = { T: { keyed: true, start: 0.2, stop: 0.9 } }, draw = { keyed: true, g: 'WeaponOneHand', start: 3, stop: 3.5 };
+  let sl = legsOf({ cast }, false);
+  t.ok(sl.every(x => x.group === 'SpellCast' && x.from === 0.2 && x.to === 0.9), 'standing, a cast on the legs too: ' + JSON.stringify(sl.map(x => x.group)));
+  sl = legsOf({ cast: { T: cast.T } }, true);
+  t.ok(sl[0].group === 'WalkForward1h' && sl[1].group === 'SpellCast', 'moving, a cast over walking legs: ' + JSON.stringify(sl.map(x => x.group)));
+  sl = legsOf({ draw }, false);
+  t.ok(sl.every(x => x.group === 'WeaponOneHand' && x.from === 3 && x.to === 3.5), 'standing, a draw on the legs too: ' + JSON.stringify(sl.map(x => x.group)));
+  sl = legsOf({ draw }, true);
+  t.ok(sl[0].group === 'WalkForward1h' && sl[2].group === 'WeaponOneHand' && sl[2].from === 3, 'moving, a draw over walking legs: ' + JSON.stringify(sl.map(x => x.group)));
+  // Stopping in mid-swing (cs-ghidra/archive/r72_guesses_and_rows.md 7): the legs take the swing from its Start, and fall in
+  // step at the top.
+  {
+    A._reactUntil = 0; A._moved = true; rolls = [0.5, 0.3]; C.swingStart(S, A, B); C.anim(S, A, true);
+    const clock = ctx.App.R._uvSecs; ctx.App.R._uvSecs += 0.1; A._moved = false; C.anim(S, A, true);
+    let q = sets[sets.length - 1][0];
+    t.ok(q[0] !== q[1] && q[0].group === 'WeaponOneHand' && q[0].from === 1 && Math.abs(q[0].at - q[1].at - 0.1) < 1e-9, 'stopped in mid-swing the legs trail the arms: ' + JSON.stringify([q[0], q[1]]));
+    ctx.App.R._uvSecs += 1; C.anim(S, A);
+    q = sets[sets.length - 1][0]; t.ok(q[0] === q[1], 'and are in step once the arms are at the top');
+    A.sneak = true; C.anim(S, A, true); q = sets[sets.length - 1][0]; A.sneak = false;
+    t.ok(q[0].group !== 'WeaponOneHand' && q[1].group === 'WeaponOneHand', 'sneaking, never');
+    A._cb.swing = null; ctx.App.R._uvSecs = clock;
+    const o = x => Object.assign({ moved: false, sneak: false, swim: false, swimAttack: false }, x);
+    t.ok(!C.legsCopy('WeaponOneHand', 'IdleSpell', o()) && C.legsCopy('SpellCast', 'IdleSpell', o()), 'a readied spell\'s idle gives way only to SpellCast');
+    t.ok(!C.legsCopy('WeaponOneHand', 'IdleSwim', o({ swim: true })) && C.legsCopy('WeaponOneHand', 'Idle1h', o({ swim: true })), 'in water IdleSwim stays');
+    t.ok(!C.legsCopy('WeaponOneHand', 'IdleSwim', o({ swim: true, swimAttack: true })) && C.legsCopy('SwimAttack2', 'IdleSwim', o({ swim: true, swimAttack: true })), 'with SwimAttack1 only the swims\' own');
+    // The aim's weight over a shot, and the tilt it gives the spine.
+    const T = { keyed: true, start: 1, aimMin: 2, max: 3, minHit: 3, hit: 4, aimEnd: 5, stop: 6 }, at = (phase, tm) => C.aimWeight({ shot: true, T, phase, t: tm });
+    t.ok([at('wind', 0), at('wind', 0.5), at('wind', 9), at('swing', 1), at('swing', 1.5), at('swing', 2.5)].join() === '0,0.5,1,1,0.5,0', 'the aim rises to Min Attack, holds to Release, falls to Follow Start');
+    t.ok(C.aimWeight({ T, phase: 'wind', t: 9 }) === 0 && C.aimWeight(null) === 0, 'no tilt but for a shot');
+    const tilts = []; ctx.App.R.setBoneTilt = (b, n, y, z) => tilts.push([n, y, z]); LA.batches = [{}];
+    A._aimSin = 0.4; A._cb.swing = { shot: true, T, phase: 'wind', t: 1.5 }; C.torsoFrame(A);
+    t.ok(JSON.stringify(tilts) === '[["bip01 spine1",-0.1,0.30000000000000004],["bip01 spine2",-0.2,0.2]]', 'the spine tilted by the sine: ' + JSON.stringify(tilts));
+    tilts.length = 0; A._cb.swing = null; C.torsoFrame(A); C.torsoFrame(A);
+    t.ok(tilts.length === 2 && tilts.every(x => !x[1] && !x[2]), 'and put back once'); delete ctx.App.R.setBoneTilt; A._aimSin = 0;
+  }
+  A._moved = false; C.anim(S, A, true);
+  t.ok(sets[sets.length - 1][0].every(x => x.group === 'Idle1h'), 'nothing playing: the idle again');
+  A._reactUntil = 0;
   t.ok(C.react(S, A, 'Hit3') && A._reactUntil > 5 && sets[sets.length - 1][1].startsWith('react:Hit3'), 'a hit plays on the whole body');
   const n0 = sets.length; C.anim(S, A); t.ok(sets.length === n0, 'and the stance waits for it to end');
   A._deathGroup = 'Death2';

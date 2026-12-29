@@ -709,7 +709,8 @@ Object.assign(WgEditor, {
     });
   },
 
-  /** "New": a blank record of the tab's type, under the id typed, made by the patch. */
+  /** "New": a blank record of the tab's type, under the id typed, made by the patch (a new NPC or creature with the
+   *  Construction Set's starting values, `Editor::insert`). */
   async insertRecord(){
     const box=this.part('edNewId'); if(!box) return null;
     const newId=box.value.trim();

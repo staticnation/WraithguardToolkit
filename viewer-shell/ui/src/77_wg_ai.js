@@ -34,7 +34,8 @@
      each frame while no idle plays (the game has no AI tick: cs-ghidra/archive/r52_anim.md 4), each
      of the 8 idle slots rolls rand%100 against int(fIdleChanceMultiplier x its chance), the
      highest roll below its threshold winning (`pickIdle`, `wanderTick`), else it walks on; the group played is the game's for its
-     state (`chooseIdle`: crossbow, sneak, swim, spell, then the idle or the weapon's stance);
+     state (`chooseIdle`: crossbow, sneak, swim, spell, an NPC outdoors in a storm IdleStorm, then the idle or the weapon's
+     stance);
    - the walk: `WalkForward` (`RunForward` when it runs) on the actor's mesh while it moves,
      its idle when it stops (73_wg_scripts.js `playAnim`, `by: 'AI'`). A group a script plays
      on it wins: the AI's walk stands aside until it ends.
@@ -105,6 +106,8 @@ const WgAI={
   /** How far apart two actors keep. The Preview's own number: the exe has no such constant (it
    *  measures with the actors' bounding boxes; cs-ghidra/archive/r16.md 1d), so do not call it the game's. */
   ROOM:56,
+  /** Less of a step than this left to slide by, against one walking too, is a head-on meeting (`room`; a guess, TODO.md r71). */
+  HEAD_ON:0.1,
   /** How far an actor notices another to fight (FUN_00530750). */
   FIGHT_RANGE:7168,
   /** How far a fleeing actor runs from its foe before it stops (fFleeDistance). */
@@ -459,8 +462,8 @@ const WgAI={
 
   /* ---- the look (cs-ghidra/archive/r42_fight.md 1: the scan 0x558bc0 and the reaction chooser 0x530750) ---- */
   /** What an actor not engaged does on its look, once a second (73_wg_scripts.js `actorStep`): {kind, T, score} or null.
-   *  Candidates: the player, then every other living, enabled actor not in its ally group, within 7168 units (the same-cell
-   *  test for an interior is left out: the Preview's loaded cells are the scene). For each, in the game's order of
+   *  Candidates: the player, then every other living, enabled actor not in its ally group, within 7168 units, of a loaded
+   *  cell and, indoors, of the player's own interior (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md). For each, in the game's order of
    *  assignment, avoid (`avoidScore`), fight (`fightFor`) and, against the player, the bounty confront (`alarmScore`); a
    *  score counts at 100 and at least the best so far, so the last such wins. Then it must see the target (the notice
    *  test's line of sight, then the sneak roll `sneakNoticed` when the target is the player). The greeting is the Preview's own
@@ -473,6 +476,8 @@ const WgAI={
     for(const B of S.actors.values()){
       if(B===A || B.key==='player' || !B.t || B.dead || mine.has(B) || (B.tag!=='NPC_' && B.tag!=='CREA')) continue;
       if(B.t.key && S.disabled && S.disabled.has(B.t.key)) continue;
+      // Only an actor of the loaded cells, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+      if(S.cellHere && !S.cellHere(B)) continue;
       cands.push(B.t);
     }
     let best=0, pick=null;
@@ -786,6 +791,7 @@ const WgAI={
       const others=[];
       for(const B of S.actors.values()){
         if(B===A || !B.t || B.key==='player' || (S.isBody && !S.isBody(B)) || !this.headCan(B) || this.hiddenFrom(B)) continue;
+        if(S.cellHere && !S.cellHere(B)) continue;   // one of a cell left behind is not there to look at (cs-ghidra/archive/r71_theft_and_stairs.md)
         others.push({pos:S.posOf(B.t), scale:scaleOf(B.t), key:B.key});
       }
       if(!this.playerUnseen()) others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
@@ -1025,22 +1031,53 @@ const WgAI={
     }catch(e){ this.helloNote='Hello voice failed: '+String(e && e.message || e); return null; }
     finally{ A._helloBusy=false; }
   },
-  /** Room: `p`, where a moving actor is about to stand, pushed out of every other actor's. */
-  room(key, p){
+  /** Room: `p`, where a moving actor is about to stand, kept out of every other actor's circle (`ROOM` across, within
+   *  128 in height). As the game's actors do (cs-ghidra/archive/r71_theft_and_stairs.md, H), one meeting another slides past it rather
+   *  than pushing or being pushed back: of its step from `from` (where it stands now; its own position when not given)
+   *  only the part heading into the other's circle is taken off, the part along the circle kept. A head-on step, all
+   *  of it into the circle, is then cancelled and the walk makes no progress, which `stepTo` counts as blocked. One
+   *  already inside another's circle (placed there, or no step known) is put out of it the shortest way, as before.
+   *  `lastRoom` names the actor it slid on last (null for none), for `stepTo`'s report of a held-up walk. The circle
+   *  (56) and the height window (128) are the Preview's own: r71 does not give the game's. */
+  room(key, p, from){
     const S=WgScripts;
-    // The player too, while the camera walks as the player's body (its feet under the eye).
+    this.lastRoom=null;
+    if(!from){ const A=key && S.actors && S.actors.get(key); from=A && A.t? S.posOf(A.t) : null; }
+    const f=from? [from[0], from[1]] : null;
+    // One other circle, centred on `q`: `moving` says the other is walking too (the head-on tie below).
+    const one=(q, moving, who)=>{
+      const R=this.ROOM, dx=p[0]-q[0], dy=p[1]-q[1], d=Math.hypot(dx, dy);
+      if(!(d<R) || !(Math.abs(p[2]-q[2])<128)) return;
+      const fx=f? f[0]-q[0] : 0, fy=f? f[1]-q[1] : 0, fd=Math.hypot(fx, fy);
+      if(!f || fd<R-1e-3){
+        if(d<1e-3){ p[0]+=R; } else { p[0]+=dx/d*(R-d); p[1]+=dy/d*(R-d); }
+        this.lastRoom=who; return;
+      }
+      // Slide: the step less its part along the inward normal (from the other's centre to where it stood).
+      const nx=fx/fd, ny=fy/fd, mx=p[0]-f[0], my=p[1]-f[1], into=mx*nx+my*ny;
+      let sx=mx-Math.min(0, into)*nx, sy=my-Math.min(0, into)*ny;
+      const m=Math.hypot(mx, my);
+      /* Head-on, or all but (two walking one pathgrid edge toward each other), next to nothing is left to slide by,
+         and both would stand nose to nose until each gives its leg up. How the game parts such a pair r71 does not
+         say (its float noise and its turning may do it): here, while the other walks too, each slides to its own
+         right by half its step, so they pass (a guess: TODO.md "r71 room"). One standing in the way is not passed:
+         that walk makes no progress (`stepTo`). */
+      if(moving && m>1e-6 && Math.hypot(sx, sy)<m*this.HEAD_ON){ sx=-ny*m*0.5; sy=nx*m*0.5; }
+      p[0]=f[0]+sx; p[1]=f[1]+sy;
+      // Along the tangent the distance only grows; a rounding short of the circle is put on it.
+      const ex=p[0]-q[0], ey=p[1]-q[1], e=Math.hypot(ex, ey);
+      if(e<R && e>1e-6){ p[0]=q[0]+ex/e*R; p[1]=q[1]+ey/e*R; }
+      this.lastRoom=who;
+    };
+    // The player too, while the camera walks as the player's body (its feet under the eye); it is counted as standing.
     const R=App.R;
-    if(R && R.walk){
-      const q=S.posOf({player:true}), dx=p[0]-q[0], dy=p[1]-q[1], d=Math.hypot(dx, dy), need=this.ROOM;
-      if(d<need && Math.abs(p[2]-q[2])<128){ if(d<1e-3) p[0]+=need; else { p[0]+=dx/d*(need-d); p[1]+=dy/d*(need-d); } }
-    }
+    if(R && R.walk) one(S.posOf({player:true}), false, {player:true, id:'player'});
     for(const B of S.actors.values()){
       if(B.key===key || B.key==='player' || B.dead || S.disabled.has(B.key) || (S.isBody && !S.isBody(B))) continue;
-      const q=S.posOf(B.t), dx=p[0]-q[0], dy=p[1]-q[1], d=Math.hypot(dx, dy);
-      if(d<this.ROOM && Math.abs(p[2]-q[2])<128){
-        if(d<1e-3){ p[0]+=this.ROOM; continue; }
-        p[0]+=dx/d*(this.ROOM-d); p[1]+=dy/d*(this.ROOM-d);
-      }
+      // Only an actor of the loaded cells, the player's own interior indoors: one of a cell left behind stands at its own
+      // cell's coordinates and takes no room here (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+      if(S.cellHere && !S.cellHere(B)) continue;
+      one(S.posOf(B.t), !!(B._route || B._moving), {key:B.key, id:B.id});
     }
     return p;
   },
@@ -1164,14 +1201,16 @@ const WgAI={
   },
 
   /** The idle groups by the game's group number (cs-ghidra/archive/r44_anim.md 1b): 0 Idle, 1-8 Idle2-Idle9, 9-12 the stances' (Idlehh,
-   *  Idle1h, Idle2c, Idle2w), 13 IdleSwim, 14 IdleSpell, 15 IdleCrossbow, 16 IdleSneak, 17 IdleStorm (nothing read picks it). */
+   *  Idle1h, Idle2c, Idle2w), 13 IdleSwim, 14 IdleSpell, 15 IdleCrossbow, 16 IdleSneak, 17 IdleStorm (outdoors in strong wind: cs-ghidra/archive/r69_open_rows.md). */
   IDLES:['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6', 'Idle7', 'Idle8', 'Idle9', 'Idlehh', 'Idle1h', 'Idle2c', 'Idle2w', 'IdleSwim', 'IdleSpell', 'IdleCrossbow', 'IdleSneak', 'IdleStorm'],
   /** The idle the game plays (ChooseIdleGroup 0x53ded0, cs-ghidra/archive/r44_anim.md 1b), in its order: a drawn crossbow (weapon type 10)
    *  IdleCrossbow; sneaking, when the model has it, IdleSneak; in water, when it has it, IdleSwim; a spell readied
-   *  IdleSpell; else `index` -1 the plain Idle, a wander idle (`wander`) the group of that number (1-8: Idle2-Idle9),
+   *  IdleSpell; an NPC outdoors in a storm (`st.storm`, `stormNow`), when the model has it, IdleStorm (the storm idle
+   *  outdoors in strong wind, cs-ghidra/archive/r69_open_rows.md: where it stands in the game's order is a guess, TODO.md); else
+   *  `index` -1 the plain Idle, a wander idle (`wander`) the group of that number (1-8: Idle2-Idle9),
    *  otherwise the number plus the drawn weapon's stance (`st.sfx`: hh, 1h, 2c, 2w; none 0). A group the model lacks:
    *  the plain number's, and that lacking too, Idle. `st`: {crossbow, sneak, swim, spell, sfx, has(group)} (`has`
-   *  left out: every group is there). */
+   *  left out: every group is there; `storm`: see `idleState`). */
   chooseIdle(index, wander, st){
     st=st||{};
     const has=typeof st.has==='function'? g=>!!st.has(g) : ()=>true, I=this.IDLES;
@@ -1181,6 +1220,7 @@ const WgAI={
     else if(st.sneak && has('IdleSneak')) g='IdleSneak';
     else if(st.swim && has('IdleSwim')) g='IdleSwim';
     else if(st.spell) g='IdleSpell';
+    else if(st.storm && has('IdleStorm')) g='IdleStorm';
     else if(index==null || index<0) g='Idle';
     else if(wander) g=I[n];
     else g=I[n+({hh:9, '1h':10, '2c':11, '2w':12}[String(st.sfx||'').toLowerCase()]||0)] || I[n];
@@ -1189,15 +1229,47 @@ const WgAI={
   },
   /** What `chooseIdle` is told about an actor: in water (`swimming`); a readied spell, a drawn crossbow and its weapon's
    *  stance while it fights (92_wg_combat.js: `_cb.mode` spell or util, `_cb.drawn`, `stance`); sneaking from `A.sneak`
-   *  (nothing in the Preview sets it: its actors do not sneak); `has` from the model's groups (`groupsKnown`, else
-   *  every group). */
+   *  (nothing in the Preview sets it: its actors do not sneak); `storm` for an NPC (not a creature: r69 names the NPCs'
+   *  idle) out of a fight while `stormNow` has a storm where it stands; `has` from the model's groups (`groupsKnown`,
+   *  else every group). */
   idleState(A){
     const S=WgScripts, C=typeof WgCombat==='object'? WgCombat : null, cb=A && A._cb;
     const st={swim:!!(A && A.t && this.swimming(A)), sneak:!!(A && A.sneak), spell:!!(cb && (cb.mode==='spell' || cb.mode==='util')), crossbow:false, sfx:''};
+    st.storm=!!(A && A.t && !(A.move && A.move.creature) && !A.combat && this.stormNow(S.posOf(A.t)));
     if(C && A && A.combat && cb && cb.drawn){ const s=C.stance(A); st.sfx=s.sfx||''; st.crossbow=s.group==='Crossbow'; }
     const model=A && A.key && S.modelOfKey? S.modelOfKey(A.key) : '', list=model && S.groupsKnown && S.groupsKnown(model);
     if(list && list.length){ const have=new Set(list.map(x=>String(x[0]).toLowerCase())); st.has=g=>have.has(String(g).toLowerCase()); }
     return st;
+  },
+  /** The storm the storm idle answers (cs-ghidra/archive/r69_open_rows.md: IdleStorm outdoors in strong wind), or null. Null in
+   *  an interior, a room that behaves as outdoors included (the weather shows there, 44_wg_precip.js `_wxShown`, but
+   *  whether the game's test counts it is not read: TODO.md). "Strong wind" is the game's own wind test, not read: until
+   *  it is, an ash storm, a blight storm or a blizzard (25_sky.js `STORM_KINDS`) in the blend with its storm showing
+   *  (`stormAlpha` above 0: its weight past its Storm Threshold) stands for it (a guess, TODO.md). `pos` (world x, y):
+   *  where the wind is taken, for the ash and blight storms' blowing away from Red Mountain (25_sky.js `windNow`).
+   *  Returns {dir}: the wind's way there as a unit [x, y] (null with no wind). */
+  stormNow(pos){
+    const K=typeof Sky==='object' && Sky? Sky : null;
+    if(!K || typeof K.mix!=='function' || typeof K.stormAlpha!=='function') return null;
+    const R=typeof App==='object' && App? App.R : null;
+    if(R && R.opts && R.opts.room) return null;
+    // A room that behaves as outdoors has no `opts.room` (18_cellpreview.js lights it as an exterior), so the cell itself is asked.
+    const sc=typeof App==='object' && App? App._scene : null;
+    if(sc && sc.centre && sc.centre.kind==='int') return null;
+    const kinds=K.STORM_KINDS||['Ashstorm', 'Blight', 'Blizzard'];
+    if(!K.mix().some(([n, w])=>w>0 && kinds.includes(n) && K.stormAlpha(n)>0)) return null;
+    const v=typeof K.windNow==='function'? K.windNow(pos? [pos[0], pos[1]] : null) : [0, 0], sp=Math.hypot(v[0], v[1]);
+    return {dir:sp>0? [v[0]/sp, v[1]/sp] : null};
+  },
+  /** An actor playing the storm idle turned to face into the wind (a guess: r69 reads the idle as "facing into the
+   *  wind", M; whether the game turns the actor or only plays it on one already facing so is not read: TODO.md). Not
+   *  while a script plays on it or it greets the player (`greet` turns it to the player). */
+  faceWind(key, A){
+    if(!A || !A.t || this.scripted(key) || (A._greet && A._greet.left>0)) return;
+    const S=WgScripts, p=S.posOf(A.t), s=this.stormNow(p);
+    if(!s || !s.dir) return;
+    const at=[p[0]-s.dir[0]*256, p[1]-s.dir[1]*256, p[2]];
+    if(typeof S.face==='function') S.face(A.t, at); else this.turnTo(A.t, at);
   },
   /** One frame of a wanderer with no point to walk to (UpdateWanderTick 0x533f10 and PickWanderIdle 0x533be0,
    *  cs-ghidra/archive/r44_anim.md 2): while an idle it chose plays, nothing ('idle'); else one roll (`pickIdle`) - a winner is played
@@ -1411,12 +1483,13 @@ const WgAI={
     return w*sc;
   },
   /** The AI's looping walk off the actor, back to its idle (the plain one, the mesh's own; in water IdleSwim and so on:
-   *  `chooseIdle` with no index, played looping when it is not the plain Idle); an idle it chose is left to end. */
+   *  `chooseIdle` with no index, played looping when it is not the plain Idle); an idle it chose is left to end. While
+   *  the storm idle plays the actor turns into the wind (`faceWind`). */
   still(key, A){
     const cur=this.own(key);
-    if(cur && cur.loops!==Infinity) return;
+    if(cur && cur.loops!==Infinity){ if(/^idlestorm$/i.test(cur.group)) this.faceWind(key, A); return; }
     const g=A? this.chooseIdle(0, false, this.idleState(A)) : 'Idle';
-    if(g!=='Idle'){ this.loop(key, g, 0); return; }
+    if(g!=='Idle'){ this.loop(key, g, 0); if(g==='IdleStorm') this.faceWind(key, A); return; }
     if(cur) WgScripts.stopAnim(key, cur.group);
   },
   /** An idle played once on the actor by the AI (a wanderer's wait): `group` (Idle2 ... Idle9, `pickIdle`'s) as the game

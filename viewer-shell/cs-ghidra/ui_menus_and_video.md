@@ -221,15 +221,20 @@ Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open
 
 - The tooltip part (0x63f620; system `PartHelpMenu_*` at 0x7bcd88...) is a thin frame, padding 6, least 50 x 10, centered
   lines, the name in `color_header`; it appears after `Help Delay`. [settled; r58_menus §1.2, r50_ui §3]
-- Rows by item type (from OpenMW following the game's GMST labels, not read in the exe): name with count; weapon: sType,
-  the three attacks (sChop, sSlash, sThrust; sAttack for ranged), condition; armor: sArmorRating, sCondition, weight
-  class; light: sDuration; lockpick, probe, repair: sQuality, sUses; apparatus: sQuality; potion and ingredient: effects;
-  then sWeight and sValue; enchanted items their charge. [open (M); r52_misc §11 (r50_ui §3 had them untraced, L)]
-- Door tooltip: the name; a load door sTo and the destination; sLockLevel: N when locked, sUnlocked when a level remains;
-  sTrapped. Containers the same without the destination. [open (M, not read in the exe); r52_misc "Tooltip and compass"]
+- Built by 0x590d90 for the world and the menus alike, so an item aimed at shows its icon and every row. Order: name (count); the
+  type's rows; weight; value; effects; enchantment and charge bar. Weapon: sType with the skill (melee: one- or two-handed);
+  sAttack (bow, crossbow, thrown) or the three attacks; sCondition for types up to 10. Armor: rating, condition, its class in brackets
+  after the weight. Lockpick, probe, repair tool: uses, quality; apparatus: quality; a light: no duration. Weight one decimal,
+  quality two; no weight at 0, no value when it or the weight is 0; a filled soul gem's value is times its soul.
+  [corrected; r70_open_rows §5 over r52_misc §11 (from OpenMW)]
+- Doors and containers: "sLockLevel: N" when locked, "sLockLevel: sUnlocked" when a level remains, then sTrapped; a load door first
+  sTo and the destination. Nothing for a living actor in combat that is not knocked down. [settled; r70_open_rows §5]
+- App (as of r70): `95_wg_play_menus.js` `tipFor` shows an aimed item's whole tooltip and `95_wg_play.js` `lockLine` the lock row as above;
+  the rows' order and make-up in `itemTip` are not matched yet (TODO.md "Tooltips").
 - Activate reach: GMST `iMaxActivateDist` (name 0x79ed1c). [settled; r50_ui §3]
 
-Sources: [r52_misc](archive/r52_misc.md), [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md)
+Sources: [r52_misc](archive/r52_misc.md), [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 7. The windows of Menu Mode
 
@@ -359,7 +364,9 @@ Sources: [r58_menus](archive/r58_menus.md)
   has-water flag (0x2). [settled; r64_maps §1]
 - Interiors: the box of every reference's bounding sphere, along the turned axes, is cut into 8192-unit squares from its
   corner; one square and no turn: centered on the box. [settled; r64_maps §1]
-- People are not known to be left out of the picture in the game (not read in the exe). [open (unread); r64_maps §5]
+- Every reference that is not an activator, a container or a static is hidden for the picture (0x420fb0, shown again by 0x4212f0),
+  so people, creatures, doors, items and lights are not in it. [settled; r70_open_rows §7]
+- App (as of r70): `95_wg_play_map.js` `people`, `leftOut`, `hidden` and `06_gl.js` `mapPicture` `hide` leave out the same.
 
 ### 9.2 What was explored (fog of war)
 
@@ -407,7 +414,8 @@ Sources: [r58_menus](archive/r58_menus.md)
   WNAM; the wheel zooms; an interior's blob is 4 squares in both cases; a blob's middle is its square's middle; the
   game's Mark is not kept in Play.
 
-Sources: [r64_maps](archive/r64_maps.md), [r52_misc](archive/r52_misc.md)
+Sources: [r64_maps](archive/r64_maps.md), [r52_misc](archive/r52_misc.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 10. Book, scroll and journal windows
 
@@ -498,8 +506,8 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
 - Entry: `LoadScreenManager::startMovie` 0x4587e0 (7 args: file name, close-on-Esc flag, repeat flag, run-on-own-thread
   flag, "state after" flag, and two unused-looking flags including pause-music). It clears the splash, clears the camera,
   calls the player's vtable `openBink` (slot 3, 0x424cd0) and, if the player reports state 2 or 3, sets the manager state
-  to 1. [settled; r50_play_research §1.1] The meaning of "state after" (byte at +0x28: 0 after the movie for the new-game
-  intro, 3 for the others) was not read. [open (unread); r50_play_research §"Unread (topic 1)"]
+  to 1. [settled; r50_play_research §1.1] "State after" (byte at +0x28: 0 for the new-game intro, 3 for the others)
+  says whether the splash is shown afterwards. [open (M: the mapping to +0x28); r70_open_rows §10]
 - Per frame: `LoadScreenManager::render` 0x458910. In state 1 it pumps the Windows message queue (PeekMessage /
   Translate / Dispatch until empty), then calls the player's `decodeFrame` (vtable slot 1, 0x4252e0). If the player is
   no longer in state 2 or 3 it calls `stopMovie` 0x458cc0. [settled; r50_play_research §1.1]
@@ -508,8 +516,8 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
   from the disc; if both fail it shows the "could not find the movie" error box and the player stays in state 1 (closed).
   The drive letter is set by the disc check inside `_WinMain@16` 0x416e10 (0x416e59-0x41703b). [settled;
   r50_play_research §1.1, r57_names "The disc check"]
-- `openBink` then scales the video to the screen (screen width and height divided by the video's, so it fills the screen,
-  not letterboxed) [open (M, from the two divisions); r50_play_research §1.1], allocates two textures and a D3D state,
+- `openBink` then scales the video to the screen (screen width and height divided by the video's, each on its own, so it is
+  stretched, not letterboxed) [settled; r70_open_rows §10, r50_play_research §1.1], allocates two textures and a D3D state,
   unpauses Bink and sets player state 2. A second `openBink` while one plays (state 2 or 3) does not replace it: it opens
   the new file and queues it behind the current one (an 8-byte list entry: Bink handle + flags), so back-to-back movies
   chain. [settled; r50_play_research §1.1]
@@ -607,7 +615,8 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
 - Retail `[PreLoad]` lists two cells, the Imperial Prison Ship and then Seyda Neen; the intro plays after the first.
   [settled; r58_open §31 (r50_play_research §1.6 had only Cell 0 read)] App (as of r58): matches.
 
-Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r57_names](archive/r57_names.md), [r1_compiler](archive/r1_compiler.md), [r43_script](archive/r43_script.md), [r53_review](archive/r53_review.md), [r50_ui](archive/r50_ui.md)
+Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md), [r57_names](archive/r57_names.md), [r1_compiler](archive/r1_compiler.md), [r43_script](archive/r43_script.md), [r53_review](archive/r53_review.md), [r50_ui](archive/r50_ui.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 13. Keys, mouse and settings outside Morrowind.ini
 
@@ -644,6 +653,12 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
   Sensitivity. OpenMW and a clean Morrowind.ini carry none of it. [settled; r50_ui §5] Mouse Sensitivity and Horizontal
   Sensitivity are written as REG_DWORD holding the float's four bytes, as are Render Distance and Media Volume; Mouse Flip Y
   as REG_BINARY of one byte. The reader asks for no type. [settled; Play 2026-12-28]
+- Render Distance is held to 2500..7168 when read (0x428d0f); with none in the registry it is 4834 (0x4289c8). The game keeps it at game
+  object (0x7c6cdc) +0x4c, where the actors' sight test 0x53b200 reads it. The Video menu's slider (0x638140) changes the camera only;
+  `writeRegistrySettings` copies the camera's value there when an options page is left, and at exit. [settled; r72_guesses_and_rows §1]
+- That slider (`MenuVideo_RenderSlider`, built in 0x6372a0): sRender_Distance over it, sNear and sFar under it; 0 to 4668, the distance less
+  2500, an arrow moving it 46 and the track 466. A move sets the far plane of both cameras at once. [settled; Play 2026-12-28]
+- App: `95_wg_play_options.js` `viewDist` (Play's Video page), read by `73_wg_scripts.js` `viewDistance` and `25_sky.js` `farView`.
 
 ### 13.3 Mouse look
 
@@ -660,7 +675,7 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r
 - The retail INI keeps 32 exterior and 10 interior cells cached (the exe's defaults are 25 and 5: 0x48377c, 0x48378f) and
   sets PC Footstep Volume to 0.7. [settled; r58_open §31] Its `[Movies]` and `[PreLoad]`: 12.5, 12.6.
 
-Sources: [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
 
 ## 14. The main menu, saves and Options (Play 2026-12-28)
 
@@ -708,6 +723,9 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
   sAIDistance (sNear, sFar); then buttons saying sOn or sOff: sQuick_Save, sBestAttack, sSubtitles, sCursorOff. Defaults
   (0x40dac0): difficulty 0, help delay 0, menu alpha 0.8, AI distance 1/6, quick save on, the crosshair on, the other two
   off. [settled; Play 2026-12-28]
+- The three sliders under Difficulty always show (0x600fd0). Help delay x 0.02 is the wait in seconds, 0 to 2 (0x595f30); menu transparency is the alpha of
+  every `color_background` element, at once (0x602030); AI distance is 1000 + 6000 x its fraction, 2000 at the default (0x602170, 0x571510).
+  [settled; r73_reading_list §5]
 - sQuick_Save writes a save named `[SaveNames]` `Autosave` before every sleep, rest until healed and wait, once
   `CharGenState` is -1 (0x610490, 0x610640, 0x6107d0). [settled; Play 2026-12-28]
 - Audio: sMaster (0 to 250), sVoice, sEffects, sFootsteps, sMusic (0 to 100), sLow and sHigh, then s3dAudio. Kept as bytes
@@ -734,6 +752,9 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
   one. [settled; Play 2026-12-28]
 - What is picked up from a container is put in the player's inventory (and counted as stolen) as it goes on the cursor
   (0x5b4d70); a click on the world then drops it (0x58f810). So it is a take, then a drop. [settled; Play 2026-12-28]
+- Where it lands (0x590560, 0x49b090): where a ray from the camera through the cursor, iMaxActivateDist long, meets an object or the land with a normal's
+  z of 0.5 or more; else at the player's own position, straight down from half height. It is raised by its box's depth when under 128 and turned as the
+  player is. Bound items are refused (sBarterDialog12); nothing is dropped while bartering. [settled; r73_reading_list §2]
 - Esc (`ui_handleEscapeKey` 0x597f20) shuts no menu of the game's. In Menu Mode it asks the top menu's unfocus handler
   (property 0x8043). With none (inventory, stats, map, magic) or a yes, the main menu opens over it, and all the others are
   hidden until it shuts (0x596610); a no makes Esc do nothing. The menu button asks the same before it leaves Menu Mode
@@ -761,16 +782,20 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
 - ToggleGodMode: the player loses no health (0x557d0d) and no fatigue (0x5276d3), the readied weapon does not wear
   (0x55840f), and a spell always succeeds even without the magicka for it (0x4aab7c, 0x514e59), which is still spent.
   Nothing is filled up. [settled; Play 2026-12-28]
-- ToggleCollision turns collision off for everyone and zeroes their speeds (0x118). ToggleAI (0x113), ToggleSky (0x115),
+- ToggleCollision turns collision off for everyone and zeroes their speeds (0x118): no gravity and no jumps
+  for anyone, the player moving along the look's pitch at the usual speed (0x55eeac, 0x543a40), and all put back on the ground when it is on
+  again [settled; r73_reading_list §5]. ToggleAI (0x113), ToggleSky (0x115),
   ToggleWorld (TW, 0x116: objects, pick objects and land), ToggleWater (TWA, 0x129) and the rest say `Name -> On` or
   `Off`. TCB is the collision boxes, TCS the combat stats. [settled; Play 2026-12-28]
 - ResetActors (0x13c, `ProcessManager::resetActor` 0x570f40): each actor in the simulation goes to the position its plugin
   gives, its movement stopped; no turn, no healing, no raising, and no fight ended. [settled; Play 2026-12-28]
 - FixMe (0x131, 0x45d490): tries four sides at 128 units (ahead, right, behind, left, going on from the last
   one used) with a ray at the eye's height, and needs ground nearer than fFallDamageDistanceMin; the facing is kept, and
-  with none free the player stays. [settled; Play 2026-12-28]
+  with none free the player stays. [settled; Play 2026-12-28] The ray is level and 128 + the player's widest side long, and any hit blocks the side
+  (0x45d7a0). [settled; r73_reading_list §5]
 - FillMap (0x13e) marks every named exterior on the world map as ShowMap does (0x4c8540); it uncovers no ground.
   FillJournal (0x13d) adds every topic and journal entry. ToggleFogOfWar 0x13a. ToggleMenus (0x11e) also shuts an open
-  dialogue (0x5be5b0). [settled; Play 2026-12-28]
+  dialogue (0x5be5b0). [settled; Play 2026-12-28] It hides every window, the HUD, the tooltips and the cursor (0x583e24) until it is turned back or the
+  console opens (0x5b2d90). [settled; r73_reading_list §5]
 - ShowGroup (0x133) and ShowTargets (0x134) list the ids of the picked actor's friends and of those it fights; OutputRefInfo
   (0x13b) its id, file indexes, file, cell and 3D state. [settled; Play 2026-12-28]

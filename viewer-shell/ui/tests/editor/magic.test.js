@@ -2,6 +2,7 @@
    (92_wg_combat.js `effects`): the counters (Chameleon, Invisibility, Sanctuary, Paralyze, Silence, Levitate, Jump) and
    their queries, Charm, Command, a Summon and a Bound item from the GMSTs' records, the beast race's refusal, a recast,
    Dispel by spell type and per spell, the disease cures and Remove Curse on the actor's own list, Cure Paralyzation;
+   Dispel's and Remove Curse's shared numbers (cs-ghidra/archive/r70_open_rows.md: grown each frame, never reset) and fix 21;
    and the player's body (71_wg_walk.js): the fall rule, the air, Slow Fall and the player's effects. */
 'use strict';
 const vm = require('vm');
@@ -27,6 +28,7 @@ module.exports = async (t) => {
   vm.createContext(ctx);
   vm.runInContext(['38_wg_cellkey.js', '19_wg_codepatch.js', '73_wg_scripts.js', '77_wg_ai.js', '92_wg_combat.js', '93_wg_magic.js', '71_wg_walk.js'].map(src).join('\n'), ctx);
   const S = ctx.WgScripts, C = ctx.WgCombat, M = ctx.WgMagic, W = ctx.WgWalk;
+  t.ok(M.dispelChance === 0 && M.removeCurseChance === 0, 'Dispel\'s and Remove Curse\'s shared numbers are 0 as the program starts (cs-ghidra/archive/r70_open_rows.md)');
   const logged = []; S.say = (s, kind, text) => logged.push(text); S.drawState = () => {};
   let rolls = []; C.rng = () => (rolls.length ? rolls.shift() : 0.5);
 
@@ -273,8 +275,10 @@ module.exports = async (t) => {
   spell('dispel50', 0, [57, -1, 1, 0, 0, 50, 50]);
   rolls = [0, 0.6]; cast('dispel50', B);
   t.ok(M.chameleon(B) === 35, 'Dispel 50, rolled 60: the spell stays');
-  rolls = [0, 0.3]; cast('dispel50', B);
-  t.ok(M.chameleon(B) === 15 && Math.abs(C.resist(B, 3)) < 1e-9 && rolls.length === 0, 'rolled 30: both its effects off on one roll; the power stays');
+  t.ok(M.dispelChance === 50, 'the shared number is 50 after it: ' + M.dispelChance);
+  rolls = [0, 0.99]; cast('dispel50', B);
+  t.ok(M.chameleon(B) === 15 && Math.abs(C.resist(B, 3)) < 1e-9 && rolls.length === 0 && M.dispelChance === 100,
+    'a second Dispel 50 rolled 99: the shared number is 100, so it is certain; both effects off on one roll; the power stays');
 
   // ---- the cures and Remove Curse on the actor's own list; a Corprus blight spared.
   spell('ccd', 0, [69, -1, 1, 0, 0, 1, 1]); spell('cbd', 0, [70, -1, 1, 0, 0, 1, 1]); spell('rc', 0, [100, -1, 1, 0, 0, 10, 10]);
@@ -283,7 +287,8 @@ module.exports = async (t) => {
   cast('cbd', B);
   t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus,hex', 'Cure Blight Disease: Ash Woe off, Corprus spared');
   rolls = [0, 0.5]; cast('rc', B); t.ok(M.afflictions(S, B).length === 2, 'Remove Curse 10, rolled 50: the curse stays');
-  rolls = [0, 0.05]; cast('rc', B); t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus', 'rolled 5: the curse off');
+  rolls = [0, 0.15]; cast('rc', B);
+  t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus' && M.removeCurseChance === 20, 'a second Remove Curse 10 rolled 15: its own shared number is 20, the curse off');
 
   // ---- Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/archive/r52_magic.md): Fight and Flee, the kind tests.
   spell('calmh', 0, [49, -1, 1, 0, 2, 20, 20]); spell('calmc', 0, [50, -1, 1, 0, 2, 20, 20]); spell('frenzyc', 0, [52, -1, 1, 0, 2, 15, 15]);
@@ -304,12 +309,39 @@ module.exports = async (t) => {
   M.frame(S, 2);
   t.ok(B.rates[1] === 50 && R.rates[1] === 40 && R.rates[2] === 20, 'all undone at the end: ' + [B.rates[1], R.rates[1], R.rates[2]]);
 
-  // ---- Remove Curse with a duration rolls again every frame (cs-ghidra/archive/r52_magic.md).
+  // ---- Dispel and Remove Curse with a duration (cs-ghidra/archive/r70_open_rows.md): kept, each frame adding magnitude x the
+  // frame's seconds cut to a whole number to the shared number, then rolling against it.
+  M.dispelChance = 0;   // as at the program's start
+  rolls = [0, 0, 0.5]; cast('twofold', B);
+  spell('dispelweak', 0, [57, -1, 1, 0, 5, 10, 10]);
+  rolls = [0]; cast('dispelweak', B);
+  for (let i = 0; i < 60; i++) M.frame(S, 1 / 60);
+  t.ok(M.dispelChance === 0 && M.chameleon(B) === 35 && M.has(B, 57), 'a weak Dispel (10 x 1/60 s under 1 each frame): a second of frames adds 0, nothing rolled, the spell stays: ' + [M.dispelChance, M.chameleon(B)]);
+  rolls = [0.04]; M.frame(S, 0.5);
+  t.ok(M.dispelChance === 5 && M.chameleon(B) === 15, 'a frame of 0.5 s adds 5; rolled 4: the spell off');
+  M.frame(S, 4);
+  t.ok(!M.has(B, 57) && M.dispelChance === 45 && M.removeCurseChance === 20, 'it runs to its end, leaving 45 behind; Remove Curse\'s own number untouched: ' + [M.dispelChance, M.removeCurseChance]);
   M.afflictions(S, B).push(['hex2', 4, false]); spell('rc3', 0, [100, -1, 1, 0, 3, 10, 10]);
-  rolls = [0, 0.5]; cast('rc3', B);
-  t.ok(M.afflictions(S, B).some(a => a[0] === 'hex2'), 'Remove Curse 10 for 3 s, its first roll 50: the curse stays');
-  rolls = [0.99]; M.frame(S, 0.1); rolls = [0.05]; M.frame(S, 0.1);
-  t.ok(!M.afflictions(S, B).some(a => a[0] === 'hex2'), 'a later frame rolls 5: the curse off');
+  rolls = [0]; cast('rc3', B);
+  rolls = [0.99]; M.frame(S, 0.1);
+  t.ok(M.afflictions(S, B).some(a => a[0] === 'hex2') && M.removeCurseChance === 21, 'Remove Curse 10 for 3 s: a frame of 0.1 s adds 1 (21), rolled 99: the curse stays');
+  rolls = [0.05]; M.frame(S, 0.1);
+  t.ok(!M.afflictions(S, B).some(a => a[0] === 'hex2') && M.removeCurseChance === 22 && M.dispelChance === 45, 'the next frame rolls 5: the curse off; Dispel\'s number untouched');
+  M.frame(S, 3);   // to its end: 3 s more adds 30 (52)
+  t.ok(!M.has(B, 100) && M.removeCurseChance === 52, 'it runs to its end: ' + M.removeCurseChance);
+
+  // ---- The Code Patch's fix 21 (Dispel only): one try at the rolled magnitude, and nothing carries over.
+  ctx.WgCodePatch.forced[21] = true;
+  rolls = [0, 0, 0.5]; cast('twofold', B);   // the power has run out by now: Chameleon 20 alone
+  rolls = [0, 0.6]; cast('dispel50', B);
+  t.ok(M.chameleon(B) === 20 && M.dispelChance === 0, 'fix 21: Dispel 50 rolled 60 stays, and the shared number is cleared');
+  rolls = [0, 0.6]; cast('dispel50', B);
+  t.ok(M.chameleon(B) === 20 && M.dispelChance === 0, 'fix 21: a second Dispel 50 rolled 60 stays too (nothing carried over)');
+  rolls = [0, 0.05]; cast('dispelweak', B);
+  t.ok(M.chameleon(B) === 0 && !M.has(B, 57) && M.dispelChance === 0, 'fix 21: a Dispel 10 for 5 s tries once at 10 (rolled 5: off) and is not kept');
+  const rcWas = M.removeCurseChance; rolls = [0]; cast('rc', B);
+  t.ok(M.removeCurseChance === rcWas + 10, 'fix 21 leaves Remove Curse alone: its number still grows by 10: ' + [rcWas, M.removeCurseChance]);
+  ctx.WgCodePatch.forced = {};
 
   // ---- Invisibility ends on an attack, a potion and the worn share; Chameleon stays (cs-ghidra/archive/r52_followups.md 4).
   rolls = [0]; cast('invis', B); rolls = [0]; cast('cham30', B);
@@ -339,6 +371,20 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   t.ok(S.lockState(chest).locked && /too weak/.test(M.lockOpen(S, chest, 13, 20)), 'a plugin\'s lock: Open takes it');
   M.lockOpen(S, chest, 13, 40); t.ok(!S.lockState(chest).locked && S.lockState(chest).level === 40, 'and opens it');
   S.locks.delete('c9'); S.actorDefs.delete('chest');
+  // An organic container (CONT Organic flag): Lock leaves it unlocked; a plain container locks (cs-ghidra/archive/r69_open_rows.md).
+  S.actorDefs.set('plant', { tag: 'CONT', organic: true }); S.actorDefs.set('crate', { tag: 'CONT' });
+  const plant = { key: 'p9', id: 'Plant' }, crate = { key: 'k9', id: 'crate' };
+  { // At an object the hit sounds and shows, refused or not; an organic container does not glow (r72 6).
+    const fl = S.flash, so = S.sound, f0 = S.spellFx.get('lk'), d0 = S.spellDefs.get('lk'), seen = [];
+    S.flash = x => seen.push('glow ' + x.key); S.sound = (id, v, x) => seen.push(id + ' ' + x.key);
+    S.spellFx.set('lk', { list: [[12, 1]] }); S.spellDefs.set('lk', { effects: [[12, -1, 1, 0, 0, 5, 5]] });
+    M.castAtObject(S, plant, 'lk'); const refused = seen.splice(0).join();
+    M.castAtObject(S, { key: 'cr8', id: 'crate' }, 'lk'); S.locks.delete('cr8');
+    t.ok(refused === 'alteration hit p9' && seen.join() === 'glow cr8,alteration hit cr8', 'a refused Lock is heard, a lock taken glows too: ' + refused + ' / ' + seen);
+    S.flash = fl; S.sound = so; if (f0) S.spellFx.set('lk', f0); else S.spellFx.delete('lk'); if (d0) S.spellDefs.set('lk', d0); else S.spellDefs.delete('lk'); }
+  t.ok(/organic/.test(M.lockOpen(S, plant, 12, 50)) && !S.locks.has('p9') && !S.lockState(plant).locked, 'Lock 50 on an organic container: left unlocked');
+  t.ok(/locked at 50/.test(M.lockOpen(S, crate, 12, 50)) && S.locks.get('k9') === 50 && S.lockState(crate).locked, 'Lock 50 on a plain container: locked at 50');
+  S.locks.delete('k9'); S.actorDefs.delete('plant'); S.actorDefs.delete('crate');
   const urn = { key: 'u9', id: 'urn', _ref: { lock: { level: 10, locked: true, key: '', trap: '' } } };
   t.ok(/no door or container/.test(M.lockOpen(S, urn, 13, 50)) && S.lockState(urn).locked && /no door or container/.test(M.lockOpen(S, urn, 12, 50)) && !S.locks.has('u9'), 'neither a door nor a container: Lock and Open leave it');
 
@@ -372,4 +418,8 @@ const cham0 = M.chameleon(B); B._cb.swing.phase = 'swing'; M.frame(S, 0.01);
   t.ok(W.eff('jump') === 4 && W.speeds().jump > j0 && Math.abs(W.fall(800, false).d - (800 - 300 - 4)) < 1e-9, 'Jump 4 on the player: higher, and 4 units off the fall');
   spell('float', 0, [10, -1, 0, 0, 10, 20, 20]); rolls = [0]; C.effects(S, P, P, S.spellDefs.get('float').effects, 'float');
   t.ok(W.levitating() && M.mag(P, 'levitate') === 20, 'Levitate on the player: the body levitates');
+
+  // A new game (95_wg_play_chargen.js `newGame`: WgScripts reset) resets neither number (cs-ghidra/archive/r70_open_rows.md).
+  M.dispelChance = 30; M.removeCurseChance = 7; S.reset(false);
+  t.ok(M.dispelChance === 30 && M.removeCurseChance === 7, 'a new game\'s reset leaves both shared numbers as they were');
 };

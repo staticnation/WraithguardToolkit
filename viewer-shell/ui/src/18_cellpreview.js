@@ -19,18 +19,38 @@ const CORPSE_SLAB='__corpse_slab';
 /** Wraithguard: the mesh path the engine assembles an NPC for (viewcore npc.rs NPC_PREFIX),
  *  followed by the NPC's id. */
 const NPC_MESH_PREFIX='__npc/';
-/** Wraithguard: whether the game's NPCs have a torch out at this hour in the weather on screen, out of doors or in a
- *  room flagged to behave like an exterior (cs-ghidra/archive/r30.md 5): the hour is before 6:00 or after 20:00 and the
- *  weather's ambient colour sums to under 0.6 (1.2 after 20:00). The game thins 20:00-20:15 with a per-call chance (10%
- *  rising to 90%); an NPC here is either dressed or not, so the ramp is a threshold at 20:00. With no weather data the
- *  hours alone decide. */
+/** Wraithguard: whether it is dark enough out of doors for the game's NPCs to take out a torch, in the weather on screen
+ *  (out of doors or in a room flagged to behave like an exterior; cs-ghidra/archive/r30.md 5): the hour is before 6:00 or
+ *  after 20:00 and the weather's ambient color sums to under 0.6 (1.2 after 20:00). With no weather data the hours alone
+ *  decide. Which NPCs pass the game's roll is `npcNightTenths` and `npcRoll`. */
 function npcNightHour(){
-  const h0=+App.hour; if(!isFinite(h0)) return false;
-  const h=((h0%24)+24)%24;
+  const h=npcHourNow(); if(h==null) return false;
   if(!(h<6 || h>20)) return false;
   const amb=(typeof Sky==='object' && Sky.has && Sky.has())? Sky.at(h).ambient : null;
   return npcDarkSum(amb && (+amb[0]+amb[1]+amb[2]), h>20? 1.2 : 0.6);
 }
+/** The hour on the clock, 0-24, or null with none. */
+function npcHourNow(){ const h0=+App.hour; return isFinite(h0)? ((h0%24)+24)%24 : null; }
+/** How many of the game's 0-9 rolls let an NPC take out its torch out of doors at hour `h` (cs-ghidra/archive/r30.md 5,
+ *  0x524e40; cs-ghidra/archive/r72_guesses_and_rows.md 3): 1 (10%) from 20:00, 3 after 20.06, 5 after 20.12, 7 after 20.18, then everyone
+ *  after 20.24 and before 6:00; none from 6:00 to 20:00. The game's last step is 9 in 10, but it rolls again about once a
+ *  second until it passes and a torch once out stays out, so all of them have one within seconds; one roll an NPC here
+ *  (`npcRoll`), so the last step is all of them. */
+function npcNightTenths(h){
+  if(!(h<6 || h>20)) return 0;
+  return h<6 || h>20.24? 10 : h>20.18? 7 : h>20.12? 5 : h>20.06? 3 : 1;
+}
+/** An NPC's own 0-9 roll (`who`: its reference key, or its id), always the same: an NPC that has its torch out at 20:06
+ *  still has it at 20:12 and all night, as in the game. A torch is a different NPC to the engine, hence a stable roll. */
+function npcRoll(who){
+  let x=2166136261>>>0;
+  const s=String(who==null? '' : who);
+  for(let i=0; i<s.length; i++){ x^=s.charCodeAt(i); x=Math.imul(x, 16777619)>>>0; }
+  return x%10;
+}
+/** What the NPCs' torches out of doors depend on: '' by day, else the roll's share. The scene is drawn again when it
+ *  changes (`npcNightRefresh`, the scene keys). */
+function npcNightKey(){ return npcNightHour()? String(npcNightTenths(npcHourNow())) : ''; }
 /** An ambient colour sum under a limit; an unknown sum is dark (the hours alone decide). */
 function npcDarkSum(sum, limit){ return !isFinite(sum) || sum<limit; }
 /** A room not flagged to behave like an exterior (`roomIndoors`): its AMBI ambient colour's channels summed (0-1 each;
@@ -41,21 +61,35 @@ function roomAmbientSum(cells){
   const a=room.ambi && room.ambi.ambient;
   return Array.isArray(a)? ((+a[0]||0)+(+a[1]||0)+(+a[2]||0))/255 : 1.05;
 }
+/** The room on screen (one that behaves like an exterior too) carries the CELL flag "illegal to sleep here" (0x04;
+ *  17_cell.js `noSleep`). */
+function roomNoSleep(cells){
+  const room=(cells||[]).find(c=>c && c.kind==='int');
+  return !!(room && room.noSleep);
+}
 /** The game's NPCs hold the first light in their inventory (carriable or not in the unpatched game, cs-ghidra/archive/r33.md) when it is dark (cs-ghidra/archive/r30.md 5): in a room, at any hour,
- *  once its ambient colour sums to under 0.8 (`roomAmbientSum`); out of doors by `npcNightHour`. */
-function npcTorchOut(roomSum){ return roomSum==null? npcNightHour() : npcDarkSum(roomSum, 0.8); }
-/** Night falls or breaks, or the weather changes the light: the NPCs take out or put away their torches, which is a
- *  different NPC to the engine, so the scene is drawn again. */
+ *  once its ambient color sums to under 0.8 (`roomAmbientSum`); out of doors by `npcNightHour` and the NPC's roll
+ *  (`npcRoll` under `npcNightTenths`). Never in a room where sleeping is illegal (`noSleep`, cs-ghidra/archive/r69_open_rows.md);
+ *  out of doors the flag is not read, as in the game (cs-ghidra/archive/r72_guesses_and_rows.md 3, H). */
+function npcTorchOut(roomSum, who, noSleep){
+  if(noSleep) return false;
+  if(roomSum!=null) return npcDarkSum(roomSum, 0.8);
+  if(!npcNightHour()) return false;
+  return npcRoll(who)<npcNightTenths(npcHourNow());
+}
+/** Night falls or breaks, the dusk ramp climbs, or the weather changes the light:
+ *  the NPCs take out or put away their torches, which is a different NPC to the engine, so the scene is drawn again. */
 function npcNightRefresh(){
-  const night=npcNightHour();
+  const night=npcNightKey();
   if(App._npcNight!=null && night!==App._npcNight && (App.showActors!==false || inPlayMode()) && typeof schedulePreview==='function') schedulePreview();
   App._npcNight=night;
 }
-/** How the engine is asked to dress an NPC (viewcore npc.rs `npc_request`): a torch when it is dark (`npcTorchOut`; the
- *  room's ambient sum, or null out of doors), the weapon in the hand when the Preview says so. */
-function npcFlags(roomSum){
+/** How the engine is asked to dress an NPC (viewcore npc.rs `npc_request`) among the scene's `cells`: a torch when it is
+ *  dark (`npcTorchOut`; `who` is its reference key, or its id, for its roll), the weapon in the hand when the Preview
+ *  says so. */
+function npcFlags(cells, who){
   const f=[];
-  if(npcTorchOut(roomSum)) f.push('night');
+  if(npcTorchOut(roomAmbientSum(cells), who, roomNoSleep(cells))) f.push('night');
   if(App.npcDrawn && !inPlayMode()) f.push('drawn');
   return f.length? '?'+f.join('&') : '';
 }   // forward slash: VFS.norm turns every backslash into one
@@ -866,7 +900,7 @@ async function _rebuildCellPreview(){
      depends on and skipped whenever those are unchanged. */
   const sceneKey=JSON.stringify([
     target.kind, target.x, target.y, target.kind==='int'? CellKey.foldName(target.name||'') : (target.name||''),
-    App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightHour(), !!App.npcDrawn,
+    App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
     GameData.sig||'',
     /* The simplified patch is a cell whose *contents* change while its grid position
@@ -899,7 +933,7 @@ async function _rebuildCellPreview(){
   /* Round 17y: the same key with the target left out - what has to agree for a step to
      the next cell to keep what is already on the renderer (see `pan` below). */
   const panKey=JSON.stringify([
-    target.kind, App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightHour(), !!App.npcDrawn,
+    target.kind, App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
     GameData.sig||'', App.mode==='cell'? '' : (App.patchSig||''), play? 'play' : '',
     typeof WgEditor==='object'? WgEditor.liveSig : '',
@@ -1473,7 +1507,7 @@ async function _rebuildCellPreview(){
           const living=(play || App.showActors!==false) && !dead;
           if(spawns){ model=spawns.actorModel(ref, actor, cells); if(!model) continue; }
           else if(living){
-            if(actor.kind==='npc') model=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells));
+            if(actor.kind==='npc') model=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(cells, ref.key||ref.id);
             else if(actor.kind==='lev'){
               model=actor.model||'';
               /* Wraithguard: the Construction Set's creature marker, drawn with its fix

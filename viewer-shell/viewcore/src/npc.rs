@@ -1032,6 +1032,13 @@ fn is_vampire(npc: &NpcDef) -> bool {
     npc.spells.iter().any(|s| s.to_ascii_lowercase().starts_with("vampire"))
 }
 
+/// The light an NPC holds out in its left hand: its first light ([`choose_kit`]) when the page says it is dark
+/// (`night`), whatever its race - 0x524e40 has no race test, so the beast races carry one too
+/// (cs-ghidra/archive/r69_open_rows.md).
+fn held_torch<'a>(kit: &Kit<'a>, opts: &NpcOpts) -> Option<&'a WearDef> {
+    kit.torch.filter(|_| opts.night)
+}
+
 /// [`choose`], and the shield, weapon and torch the NPC carries.
 ///
 /// `worn`: what the game's auto-equip pass leaves on the NPC (the program's `auto_equip`, cs-ghidra/archive/r27.md 2 and cs-ghidra/archive/r37.md 3:
@@ -1300,8 +1307,8 @@ pub fn assemble(t: &NpcTables, vfs: &Vfs, id: &str, opts: NpcOpts) -> Option<Ass
     /* The left hand: a torch when the page says it is dark (`night`: the game's NPCs take the first light out
        when it is dark - a room's ambient under 0.8 at any hour, out of doors 20:00-6:00 under a dim weather; the page
        decides, 18_cellpreview.js `npcTorchOut`), in place of the shield; else the shield's own mesh when its armour
-       names no body parts. */
-    let torch = kit.torch.filter(|_| opts.night && !beast);
+       names no body parts. The beast races carry one too: 0x524e40 has no race test (cs-ghidra/archive/r69_open_rows.md). */
+    let torch = held_torch(&kit, &opts);
     let mut light: Option<CarriedLight> = None;
     match (torch, kit.shield) {
         (Some(w), _) if !w.model.is_empty() => {
@@ -1754,6 +1761,22 @@ mod tests {
         assert_eq!(first(&["strong", "weak"]), Some(50));
         assert_eq!(first(&["shield"]), None);
         assert_eq!(first(&["lamp", "weak"]), Some(7), "a non-carry light first: taken");
+    }
+
+    /// A beast (Argonian, Khajiit) takes its torch out at night as anyone else does (cs-ghidra/archive/r69_open_rows.md): 0x524e40
+    /// has no race test.
+    #[test]
+    fn a_beast_holds_its_torch_out_at_night_too() {
+        let mut t = NpcTables::default();
+        t.races.insert("argonian".into(), RaceDef { beast: true, ..Default::default() });
+        t.wear.insert("torch".into(), WearDef { torch: true, light: true, rank: 1, model: "l\\t.nif".into(), ..Default::default() });
+        let npc = NpcDef { race: "Argonian".into(), items: vec![(1, "torch".into())], ..Default::default() };
+        let beast = is_beast(&t, &npc);
+        assert!(beast);
+        let kit = choose_kit(&t, &npc, beast, None, false);
+        let night = NpcOpts { night: true, ..Default::default() };
+        assert_eq!(held_torch(&kit, &night).map(|w| w.rank), Some(1), "out at night, a beast too");
+        assert!(held_torch(&kit, &NpcOpts::default()).is_none(), "put away by day");
     }
 
     /// What the auto-equip pass leaves worn is what is drawn (cs-ghidra/archive/r37.md 3), and a weapon in both hands, a bow or a crossbow

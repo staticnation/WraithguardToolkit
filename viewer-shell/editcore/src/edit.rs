@@ -517,7 +517,8 @@ impl Editor {
     }
 
     /// Makes a blank record of a type under a new id, in the patch (and journals it):
-    /// every field at the type's default, a script a bare `begin`/`end`.
+    /// every field at the type's default, a script a bare `begin`/`end`, an NPC or a creature
+    /// with what the Construction Set's dialog gives one (`new_npc_defaults`, `cs_new_wander`).
     pub fn insert(&mut self, tag: &str, new_id: &str) -> Result<Found, EditError> {
         let mut t = tag.to_uppercase();
         while t.len() < 4 {
@@ -537,9 +538,50 @@ impl Editor {
         if record_type == "Script" {
             record["text"] = json!(format!("begin {rid}\n\nend\n"));
         }
+        if record_type == "Npc" {
+            self.new_npc_defaults(&mut record);
+        }
+        if record_type == "Creature" {
+            record["ai_packages"] = json!([cs_new_wander()]);
+        }
         self.queue.add_new_record(NewRecord { record_type: record_type.to_string(), key: rid.clone(), record: record.clone(), source: String::new(), topic: String::new() });
         self.save_journal();
         Ok(Found { tag: t, record_type: record_type.to_string(), key: rid, versions: vec![(PATCH.into(), record)], new: true })
+    }
+
+    /// What the Construction Set's NPC dialog gives a new NPC (`cs-ghidra/archive/r68_cs_editor.md`,
+    /// the dialog's init): not persistent, Auto Calculate on (so `data` has no `stats` and the
+    /// NPDT is the 12-byte one), level 1, disposition 50, reputation, rank and gold 0, no
+    /// faction, Hello, Fight and Flee 30, Alarm 0, and one Wander package (`cs_new_wander`).
+    /// Race and class are the first of their lists; head and hair are left empty (TODO.md,
+    /// "New NPCs").
+    fn new_npc_defaults(&self, record: &mut Value) {
+        record["npc_flags"] = json!("AUTO_CALCULATE");
+        record["data"]["level"] = json!(1);
+        record["data"]["disposition"] = json!(50);
+        for (field, value) in [("hello", 30), ("fight", 30), ("flee", 30), ("alarm", 0)] {
+            record["ai_data"][field] = json!(value);
+        }
+        record["ai_packages"] = json!([cs_new_wander()]);
+        // TODO(guess): "first in their lists" is taken as first by id, case-insensitive, as a
+        // sorted combo shows them; read how the NPC dialog fills its race and class combos and
+        // which index it selects (TODO.md, "New NPCs").
+        record["race"] = json!(self.first_id("RACE"));
+        record["class"] = json!(self.first_id("CLAS"));
+    }
+
+    /// The first id of a tag over the load order and the patch, by id with case ignored
+    /// (as the record has it spelled); empty when there is none.
+    fn first_id(&self, tag: &str) -> String {
+        let mut keys = self.session.plugin_ids(tag);
+        let record_type = type_of(tag).unwrap_or_default();
+        keys.extend(self.queue.new_records().filter(|n| n.record_type == record_type).map(|n| n.key.to_lowercase()));
+        let mut keys: Vec<String> = keys.into_iter().collect();
+        keys.sort();
+        keys.iter()
+            .find_map(|k| self.find(tag, k, None))
+            .map(|f| f.record().get("id").map(pyval::str_of).unwrap_or_else(|| f.key.clone()))
+            .unwrap_or_default()
     }
 
     /// Makes a copy of a record under a new id, in the patch (and saves the journal): the
@@ -725,6 +767,14 @@ impl Editor {
         // In the Python's order (`{"done", "what", **can_undo()}`).
         json!({"done": true, "what": pending_diff(&before, &after), "undo": u, "redo": r})
     }
+}
+
+/// The Wander package the Construction Set gives a new NPC or creature (one constructor for
+/// both, `cs-ghidra/archive/r68_cs_editor.md`): distance 512, duration 5, time of day 0, idles
+/// 60, 20 and 10, the rest 0. The CS leaves the reset byte unset; it is 0 here (TODO.md).
+fn cs_new_wander() -> Value {
+    json!({"type": "Wander", "distance": 512, "duration": 5, "game_hour": 0, "idle2": 60, "idle3": 20, "idle4": 10,
+        "idle5": 0, "idle6": 0, "idle7": 0, "idle8": 0, "idle9": 0, "reset": 0})
 }
 
 /// What differs between two pending lists, in words: the names of the records and

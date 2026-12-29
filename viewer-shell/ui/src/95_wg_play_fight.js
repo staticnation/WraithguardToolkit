@@ -178,9 +178,11 @@ const WgPlayFight={
     this.wearing(S, A, own.map(k=>[k, M.rec('spells', k).fx||[]]).concat(worn.map(id=>['en:'+id, M.rec('ench', this.itemRec(id).ench).fx||[]])));
     if(A._enchDid) C.enchApply(S, A, false);
     // Every effect slot, as commands.rs `resist_slot` has them for NPCs: the resistances, and Fortify Attack 0, Sanctuary
-    // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23.
-    const OTHER={117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23};
-    const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=OTHER[e[0]]!=null? [OTHER[e[0]], 1] : C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(+e[6]||0); } return out; };
+    // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23; and Water Breathing 13 (an Argonian's ability,
+    // a worn ring's: the breath under water, 71_wg_walk.js `breathe`), 1 whatever its magnitude, as a NoMagnitude
+    // effect's counter takes (93_wg_magic.js `NOMAG`).
+    const OTHER={117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23, 0:13};
+    const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=OTHER[e[0]]!=null? [OTHER[e[0]], 1] : C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(e[0]===0? 1 : (+e[6]||0)); } return out; };
     // [effect, skill, attribute, range, area, duration, least, most]; the magnitude in force (`held`) stands in the least's place.
     const inForce=(src, fx)=>fx.map((e, i)=>{ const x=e.slice(); x[6]=this.held1(A, src, i, e); x.lo=+e[6]||0; x.hi=+e[7]||0; return x; });
     const mine=own.flatMap(k=>inForce(k, M.rec('spells', k).fx||[])), on=worn.flatMap(id=>inForce('en:'+id, M.rec('ench', this.itemRec(id).ench).fx||[]));
@@ -558,6 +560,7 @@ const WgPlayFight={
     let best=null, bd=Infinity;
     for(const B of S.actors.values()){
       if(B===A || B.dead || !B.t || (S.disabled && S.disabled.has(B.key))) continue;
+      if(S.cellHere && !S.cellHere(B)) continue;   // no one of a cell left behind (cs-ghidra/archive/r71_theft_and_stairs.md)
       const q=S.posOf(B.t), dx=q[0]-p[0], dy=q[1]-p[1], flat=Math.hypot(dx, dy);
       if(flat-2*C.BODY>=reach || Math.abs(q[2]-p[2])>=reach || flat>=bd) continue;
       let turn=Math.abs(Math.atan2(dx, dy)-yaw); if(turn>Math.PI) turn=2*Math.PI-turn;
@@ -1011,6 +1014,8 @@ const WgPlayFight={
     if(!(typeof WgPlay==='object' && WgPlay.on) || !this.sheet(S, A)) return;
     this.safely('the player\'s gear', ()=>this.prepare(S, A));
     this.safely('the player\'s fight', ()=>this.step(S, A, dt));
+    // Its breath under water (71_wg_walk.js `breathe`, cs-ghidra/archive/r70_open_rows.md): after the tick, which knocks it out.
+    if(typeof WgWalk==='object' && WgWalk.breathe) this.safely('the player\'s breath', ()=>WgWalk.breathe(S, A, dt));
   },
   prepare(S, A){
     // The first-person animation, asked once: its keys' times (`WgCombat.times`) and its sounds.

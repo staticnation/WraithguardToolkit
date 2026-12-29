@@ -76,7 +76,7 @@ Sources: [r39_settle](archive/r39_settle.md), [r40_combat](archive/r40_combat.md
   against something is no failure. After a failure there is no walk: the next tick rolls an idle and picks again
   (`selectNextWanderPoint` 0x533d00). [corrected; Play 2026-12-28 over r58_open §10 ("six")]
 - With no grid: start plus an offset of 128 + rand % (distance - 128) on x and on y, with one of four sign pairs at 25% each. At the distance or more from its start: home. [settled; r58_open §10]
-- The unpatched game crashes on a path grid with no nodes in the random node pick (wander at 0x5339d8, flee at 0x549e76); MWSE patches both. [open (M, from the MWSE patch); r47_review]
+- Flee (0x549e76) takes rand % the node count and tests only for a missing grid, so a path grid with no nodes divides by zero and crashes. Wander's 0x5339d8, which MWSE also patches, is no node pick, and its start (0x533750) tests the count. [corrected; r69_open_rows §7 over r47_review (both, from the MWSE patch)]
 - App (as of r58): `77_wg_ai.js` `wanderPoint` keeps only nodes inside the range and within 512 in height, and without a grid takes a random spot in the circle: differs. [settled; r58_open §10]
 
 ### 3.2 Picking an idle
@@ -91,7 +91,8 @@ Sources: [r39_settle](archive/r39_settle.md), [r40_combat](archive/r40_combat.md
 ### 3.3 The idle voice line
 - fVoiceIdleOdds (0x45c, default 100) is rolled in `actionDataStateMachine` 0x53fba0 (called from 0x53e070; older name GUESS_SelectActorAnimationGroups). Rule: NPCs (not the player) with Hello above 0, not in a special idle, each frame `rand % 10000 < fVoiceIdleOdds x frame seconds`, within 3000 units with line of sight, say a Voice "Idle" line. [settled; r8 §4, r44_anim §2, r47_mwse_ida §8, r52_dialogue §4]
 
-Sources: [r8](archive/r8.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r47_review](archive/r47_review.md), [r52_dialogue](archive/r52_dialogue.md), [r58_open](archive/r58_open.md)
+Sources: [r8](archive/r8.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r47_review](archive/r47_review.md), [r52_dialogue](archive/r52_dialogue.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. Greeting (the Hello voice line)
 - Functions: FUN_00530750 (the reaction chooser, section 5.2), `aiActionGreetWeighting` 0x530df0 (greet score), 0x52eaa0 (state machine; state 0 = greeting), 0x528f80 `MACT::sayDialogueVoice` (say a Voice line), 0x4b2c00 (fetch the Voice topic by table), 0x5268f0 (turn toward a point). [settled; r8 §1, r9 §"For Wraithguard's Preview", r58_open §9]
@@ -285,7 +286,7 @@ All "x 0.01" constants are 0.01 (0x746918, 0x746608). [settled; r9 §"GMST defau
 ### 12.3 Run, swim, fly
 - Run (FUN_00527050): R = (fBaseRunMultiplier + fAthleticsRunBonus x Athletics x 0.01) x W (W already holds the encumbrance and sneak factors). [settled; r9 §"Formulas"]
 - Swim, not running (FUN_005270b0): (fSwimRunBase + fSwimRunAthleticsMult x Athletics x 0.01) x W x (1 + S x 0.01), S = the swim magnitude at +0x32c. Swim, running (FUN_00527130): the same swim factor x (1 + S x 0.01) x R. So fSwimWalkBase / fSwimWalkAthleticsMult are dead; the "Run" pair serves both swim cases. [settled; r9 §"Formulas"]
-- Disagreement: r45_magic §5.1 says swim-walk uses fSwimWalkBase + fSwimWalkAthleticsMult x Athletics and swim-run the Run pair; r9 found no code reading the Walk pair. No later round re-read it. [open; r9 §"Formulas", r45_magic §5.1]
+- r45_magic §5.1 had given swim-walk the Walk pair; nothing pushes 0x3c7 or 0x3c9. [corrected; r69_open_rows §7 over r45_magic §5.1]
 - Fly / levitate (FUN_005271f0): f = Speed x 0.01 (+ levitate magnitude at +0x334 x 0.01 when > 0); speed = (1 - fEncumberedMoveEffect x burden / capacity) x ((fMaxFlySpeed - fMinFlySpeed) x f + fMinFlySpeed), clamped >= 0. Flying creatures use the same function. [settled; r9 §"Formulas", r16 §1f]
 - Worked example (defaults, no burden, Speed 50, Athletics 50, no race term): W = 225; run = (1.5 + 0.75) x 225 = 506.25; swim factor 0.55; swim-walk = 0.55 x 225 x (1 + S / 100). [settled; r9 §"Formulas"]
 - App (as of r16): the body (`71_wg_walk.js`) matches the fly formula; its fallback fMaxFlySpeed 50 (OpenMW's) differs from the exe's 300 (the load order's value is read when present). [settled; r16 §1f]
@@ -296,13 +297,16 @@ All "x 0.01" constants are 0.01 (0x746918, 0x746608). [settled; r9 §"GMST defau
 
 ### 12.5 Animation rate
 - `movementAnimAndUpdate` 0x540a90 (older name ApplyActorAnimationSlotRequests): rate (anim +0x4d8) = actor speed / the group's reference speed x scale, clamped 0..10; x 0.75 first when neither the forward nor the back flag is set (strafing); x fWereWolfRunMult when the werewolf bit (+0x10 bit 10) is set, running and not flying. Details in the animation file. [settled; r9 §"Formulas", r52_anim §2]
-- r9 read fWereWolfRunMult only in this animation rate (not the physics speed); r45_magic says a running werewolf player's speed is x fWereWolfRunMult (1.5), with a looping sound. Not settled which (or both). [open; r9 §"Formulas", r45_magic §5.1]
+- fWereWolfRunMult is read twice: in this animation rate (0x540d19), and in the move itself (0x53e373) for the player only (actor kind 2), in werewolf form, running, neither swimming nor flying. [corrected; r69_open_rows §7 over r9 §"Formulas" (the rate alone)]
 
 ### 12.6 No keep-room radius
-- There is no GMST or constant for actor-to-actor separation in the AI: flee measures centre distance minus half of each actor's bounding size, and the movement integrator FUN_0053e270 collides against the actors' own bounds. A fixed 56 radius is not the game's (negative result; actor collision not traced). [open (L); r16 §1d]
+- There is no GMST or constant for actor-to-actor separation in the AI: flee measures centre distance minus half of each actor's bounding size, and the movement integrator FUN_0053e270 collides against the actors' own bounds. A fixed 56 radius is not the game's. [settled; r16 §1d, r71_theft_and_stairs §4]
+- Actor against actor (0x5511d0) is a slide along the other's box; nobody is pushed. An NPC meeting another nearly head on has the normal turned a
+  little sideways, so it goes round. After hitting a wall an NPC turns along it for 0.25 s + 50 / its speed (0x548af0). [settled; r71_theft_and_stairs §4]
 - App (as of r16): `ROOM:56` in `77_wg_ai.js` is the Preview's own constant. [settled; r16 §1d]
 
-Sources: [r9](archive/r9.md), [r16](archive/r16.md), [r32](archive/r32.md), [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r45_magic](archive/r45_magic.md), [r52_anim](archive/r52_anim.md)
+Sources: [r9](archive/r9.md), [r16](archive/r16.md), [r32](archive/r32.md), [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r45_magic](archive/r45_magic.md), [r52_anim](archive/r52_anim.md),
+[r69_open_rows](archive/r69_open_rows.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md)
 
 ## 13. Encumbrance
 - Capacity: `RecomputeActorCapacity` 0x527bc0 (the actor's stat-changed recompute) sets the encumbrance object's max (+4) to fEncumbranceStrMult (0x438, default 5) x CURRENT Strength (+0x254, fortify and drain counted), whenever Strength changes. The NPC init FUN_0054ccc0 does the same from the record's base Strength. The same in the Code Patch build (its changes there are to maximum magicka and a creature's fatigue, fix 124). [settled; r16 §4, r27 §5, r34 §"The rest of the list"]

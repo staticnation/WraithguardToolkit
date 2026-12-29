@@ -162,6 +162,11 @@ const WgPlayBody={
     this._shown=b; this.show(b);
     this.pace(b);
     this.pose(b);
+    // The torso follows the look while a shot plays, the first person's arms do not (92_wg_combat.js `torsoFrame`).
+    if(!b.first && b.real && typeof WgCombat==='object' && WgCombat.tilt && b.R.cameraLook){
+      const w=A.dead? 0 : WgCombat.aimWeight(A._cb && A._cb.swing), s=w? w*b.R.cameraLook()[2] : 0;
+      if(s || b.tilted===b.real){ b.tilted=s? b.real : null; WgCombat.tilt(b.real, s); }
+    }
     if(b.R.beforeDraw!==this._hook) b.R.beforeDraw=this._hook;
   },
   /** The speed over the last few frames, [forward, right] in units a second. */
@@ -234,7 +239,7 @@ const WgPlayBody={
     const tool=typeof WgPlayFight==='object' && WgPlayFight.tool && WgPlayFight.tool(A), k=tool? {group:'PickProbe', sfx:'1h'} : C? C.stance(A) : {group:'HandToHand', sfx:'hh'};
     const sfx=st.drawn? k.sfx : '', swim=!!(W && W.gs && A.t && W.swimming(A)), run=!WgPlay.walking(), sneak=!!R._sneaking;
     let low=this.legs({v:b.v||[0, 0], run, sneak, swim, air:!!(R.walk && R.walkSt && R.walkSt.ground===false), sfx}, has), rate=1;
-    const spell=!!st.magic;
+    const spell=!!st.magic, idle=!low;
     if(!low){
       const s={crossbow:!!st.drawn && k.group==='Crossbow', sneak, swim, spell, sfx, has};
       low=W && W.chooseIdle? W.chooseIdle(0, false, s) : has('Idle'+sfx)? 'Idle'+sfx : 'Idle';
@@ -242,6 +247,8 @@ const WgPlayBody={
     if(!has(low)) low='Idle';
     if(!has(low)) return;
     const act=this.act(A, st, now), on=act && has(act.group)? act : null;
+    // Whether standing legs join in, by the fight's rule (92_wg_combat.js `legsCopy`).
+    const still=!!on && idle && (C && C.legsCopy? C.legsCopy(on.group, low, {sneak, swim}) : !swim);
     const torch=!on && has('Torch') && this.torch(A), ready=spell && !on && has('IdleSpell');
     const label=low+'*'+rate+'|'+(on? on.group+'@'+on.id : ready? 'spell' : '')+(torch? '|torch' : '');
     if(label===L.spec) return;
@@ -249,11 +256,15 @@ const WgPlayBody={
     if(b.low!==low+'*'+rate){ b.low=low+'*'+rate; b.lowAt=now; }
     const base={group:low, at:b.lowAt, speed:rate}, sl=[base, base, base, base];
     if(ready){ const s={group:'IdleSpell', at:now, speed:1}; sl[1]=sl[2]=sl[3]=s; }
-    if(on){ const s=this.stretch(b, on, now); for(const i of on.all && !on.left? [0, 1, 2, 3] : on.left? [2] : [1, 2, 3]) sl[i]=s; }
+    if(on){ const s=this.stretch(b, on, now); for(const i of this.parts(on, still)) sl[i]=s; }
     if(torch) sl[2]={group:'Torch', at:now, speed:1};
     if(!WgAnimPool.set(L, sl, true, label)) L.spec=label;
     R.dirty=true;
   },
+  /** Which slots (0 the legs, 2 the left arm) an `act` plays on: a block the left arm, a reaction all of
+   *  them, a swing, cast or draw the torso and arms, and with `still` (standing legs that join in, 92_wg_combat.js `legsCopy`)
+   *  the legs too. Pure. */
+  parts(on, still){ return on.left? [2] : on.all || still? [0, 1, 2, 3] : [1, 2, 3]; },
   /** An `act` as a slot of this body: held on its last frame, in its own clip's times. */
   stretch(b, a, now){
     if(a.from==null) return {group:a.group, at:now-(a.t||0), speed:1, from:0, to:+b.lib[a.group.toLowerCase()][0]||0, hold:true};

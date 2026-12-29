@@ -33,7 +33,9 @@ module.exports = async (t) => {
       actorOf(){ let A=this.actors.get('player'); if(!A){ A={attr:[40,50,50,50,50,50,50,50], items:new Map(), equipped:new Set(), pcSkills:new Array(27).fill(30)}; this.actors.set('player', A); } return A; },
       posOf(){ return [0,0,0]; }, cellOf(){ return ''; }};
     var WgPlayFight={ups:[], everyone(){}, player(){ return WgScripts.actorOf(); }, requirement(){ return 3.5; },
-      skillUse(i, n){ const A=this.player(); this.ups.push([i, n]); A.pcSkills[i]++; return true; }};`);
+      gmst(k, d){ return {iLevelupMajorMult:3, iLevelupMinorMult:2, iLevelupMiscMultAttriubte:5}[k] || d; },
+      kind:'misc', skillType(){ return {type:this.kind, attr:2, spec:0}; }, baseSkill(A, i){ return A.pcSkills[i]; }, skillName(i){ return 'Skill'+i; },
+      levelDue(A){ return (A.levelProgress|0)>=10; }, skillUse(i, n){ this.ups.push([i, n]); return true; }};`);
   w.HTMLCanvasElement.prototype.getContext = () => null;
   const B = w.WgPlayBooks, M = w.WgMenus;
   await M.load();
@@ -84,7 +86,15 @@ module.exports = async (t) => {
   // ---- a skill book counts once
   await B.show('bk_skill', null); B.close();
   await B.show('bk_skill', null); B.close();
-  t.ok(J(w.WgPlayFight.ups) === '[[4,4]]' && A.pcSkills[4] === 31, 'a skill book raises its skill once a session: ' + J(w.WgPlayFight.ups));
+  // A path of its own (cs-ghidra/archive/r72_guesses_and_rows.md 10): +1, a misc skill's attribute alone, no ordinary use.
+  t.ok(J(w.WgPlayFight.ups) === '[]' && A.pcSkills[4] === 31 && !A.levelProgress && A.attrCount[2] === 5, 'a skill book raises its skill once, not as a use: ' + J([A.pcSkills[4], A.levelProgress, A.attrCount]));
+  {
+    const F = w.WgPlayFight, P = { pcSkills: new Array(27).fill(30), skillXp: new Array(27).fill(7), levelProgress: 0 };
+    F.kind = 'minor'; B.point(P, 3); t.ok(P.levelProgress === 3 && P.attrCount[2] === 3, 'a minor skill counts by the major setting (swapped, as in the game)');
+    F.kind = 'major'; B.point(P, 3); t.ok(P.levelProgress === 5 && P.attrCount[2] === 5, 'a major one by the minor');
+    P.pcSkills[3] = 100; B.point(P, 3); t.ok(P.pcSkills[3] === 100 && P.levelProgress === 7, 'at 100 the skill stays and the level still counts');
+    t.ok(P.skillXp[3] === 7 && !P.specCount, 'practice is kept, nothing for the specialization'); F.kind = 'misc';
+  }
   t.ok(B.read.has('bk_skill') && asked.filter(x => x === 'bk_skill').length === 1, 'its text read once: ' + J(asked));
 
   // ---- from the world: Take is Play's take path, a theft when owned

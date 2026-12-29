@@ -1,7 +1,8 @@
 /* A record dragged from the Object Window onto an edit dialog's list (src/50_wg_editor_record.js `dropList`,
    `listTakes`, `dropOnList`; src/51_wg_editor_ui.js `fieldAt`, `dragMove`): the lists the Construction Set
    takes drops on (cs-ghidra/archive/r42_cs.md 1, drag) and its kind rules; a leveled list's level, self test and
-   sort (cs-ghidra/archive/r52_cs.md 1). */
+   sort (cs-ghidra/archive/r52_cs.md 1); an inventory item dropped again adds to its count,
+   and an NPC's or creature's spell list takes spells, an auto-calculated NPC's none (cs-ghidra/archive/r68_cs_editor.md). */
 'use strict';
 const { page, EDITOR } = require('./harness');
 
@@ -33,7 +34,8 @@ module.exports = async (t) => {
   t.ok(table('LEVI', F('items', [])).dataset.ldrop === 'items', 'an empty leveled item list too');
   for (const tag of ['CONT', 'NPC_', 'CREA']) t.ok(table(tag, F('inventory', [[2, 'gold_001']])).dataset.ldrop === 'inventory', tag + ' inventory takes drops');
   t.ok(table('BSGN', F('spells', ['s1'])).dataset.ldrop === 'spells', 'a birthsign\'s spells take drops');
-  t.ok(!table('NPC_', F('spells', ['s1'])).dataset.ldrop, 'an NPC\'s spells do not (the CS drops only on its inventory)');
+  for (const tag of ['NPC_', 'CREA']) t.ok(table(tag, F('spells', ['s1'])).dataset.ldrop === 'spells', tag + ' spells take drops (r68_cs_editor)');
+  t.ok(!table('CONT', F('spells', [])).dataset.ldrop, 'a container has no spell list to drop on');
   t.ok(!table('FACT', F('reactions', [{ faction: 'H', reaction: 1 }])).dataset.ldrop, 'nor any other list');
   t.ok(!table('LEVC', F('creatures', [['rat', 1]], { editable: false })).dataset.ldrop, 'nor a read-only one');
 
@@ -54,9 +56,21 @@ module.exports = async (t) => {
     ['LEVI', 'items', [], { tag: 'ENCH', id: 'e' }, null],
     ['CONT', 'inventory', [[3, 'gold_001']], { tag: 'MISC', id: 'cup' }, [[3, 'gold_001'], [1, 'cup']]],
     ['NPC_', 'inventory', [], { tag: 'LEVI', id: 'l_loot' }, [[1, 'l_loot']]],
+    // An item already in the inventory: one more in its count, not a second row (r68_cs_editor), its id's case ignored.
+    ['CONT', 'inventory', [[3, 'gold_001'], [1, 'cup']], { tag: 'MISC', id: 'Gold_001' }, [[4, 'gold_001'], [1, 'cup']]],
+    ['NPC_', 'inventory', [[1, 'l_loot']], { tag: 'LEVI', id: 'l_loot' }, [[2, 'l_loot']]],
+    ['CREA', 'inventory', [[2, 'sword']], { tag: 'WEAP', id: 'sword' }, [[3, 'sword']]],
+    // A leveled list may hold an id twice: a new entry.
+    ['LEVI', 'items', [['sword', 2]], { tag: 'WEAP', id: 'sword' }, [['sword', 2], ['sword', 2]]],
+    ['LEVC', 'creatures', [['rat', 1]], { tag: 'CREA', id: 'rat' }, [['rat', 1], ['rat', 1]]],
     ['CREA', 'inventory', [], { tag: 'SPEL', id: 'fire' }, null],
     ['BSGN', 'spells', ['a'], { tag: 'SPEL', id: 'b' }, ['a', 'b']],
     ['BSGN', 'spells', [], { tag: 'ENCH', id: 'e' }, null],
+    // An NPC's and a creature's spells take spells, a new entry like the birthsign's (r68_cs_editor); a container refuses them.
+    ['NPC_', 'spells', ['a'], { tag: 'SPEL', id: 'fire' }, ['a', 'fire']],
+    ['CREA', 'spells', [], { tag: 'SPEL', id: 'fire' }, ['fire']],
+    ['NPC_', 'spells', [], { tag: 'WEAP', id: 'sword' }, null],
+    ['CONT', 'inventory', [[1, 'cup']], { tag: 'SPEL', id: 'fire' }, null],
   ];
   for (const [tag, path, list, rec, want] of cases) {
     const el = table(tag, F(path, list));
@@ -70,6 +84,35 @@ module.exports = async (t) => {
     } else {
       t.ok(sets().length === n && toasts.length > k, `${tag} ${path} ${rec.tag}: refused, and said`);
     }
+  }
+
+  // An auto-calculated NPC takes no spells (r68_cs_editor), and says why: by its form's box as the dialog has it now,
+  // else by its npc_flags as last drawn (an edit waiting in the patch first).
+  {
+    const auto = (on) => {
+      const el = table('NPC_', F('spells', []));
+      const lb = d.createElement('label');
+      const cb = d.createElement('input');
+      cb.type = 'checkbox'; cb.dataset.fflag = 'npc_flags'; cb.dataset.name = 'AUTO_CALCULATE'; cb.checked = on;
+      lb.appendChild(cb); el.parentElement.appendChild(lb);
+      return el;
+    };
+    const fire = { tag: 'SPEL', id: 'fire' };
+    let el = auto(true);
+    let n = sets().length, k = toasts.length;
+    t.ok(!E.listTakes(el, fire), 'an auto-calc NPC refuses a spell');
+    t.ok(E.dropOnField(el, fire) === true, 'the refused drop is the list\'s');
+    await p.wait(0);
+    t.ok(sets().length === n && toasts.length > k && /auto-calculated/.test(JSON.stringify(toasts[toasts.length - 1])), 'refused, and says it is the auto calc');
+    el = auto(false);
+    t.ok(E.listTakes(el, fire), 'its box cleared: the spell is taken');
+    E._fields = [{ path: 'npc_flags', value: 'FEMALE', queued: 'FEMALE | AUTO_CALCULATE' }];
+    t.ok(!E.listTakes(table('NPC_', F('spells', [])), fire), 'no form box: the queued npc_flags with AUTO_CALCULATE refuses');
+    E._fields = [{ path: 'npc_flags', value: 'AUTO_CALCULATE', queued: 'FEMALE' }];
+    t.ok(E.listTakes(table('NPC_', F('spells', [])), fire), 'the flag taken off in the patch: taken');
+    E._fields = [{ path: 'npc_flags', value: 'AUTO_CALCULATE' }];
+    t.ok(E.listTakes(table('CREA', F('spells', [])), fire), 'a creature has no auto calc rule for spells');
+    E._fields = null;
   }
 
   // A leveled list's level edited: refused below 1, else the list sorted by level (equal levels keep their order).

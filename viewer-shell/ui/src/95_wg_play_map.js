@@ -2,7 +2,8 @@
    Wraithguard: Play's maps, as Morrowind.exe makes them (cs-ghidra/archive/r64_maps.md):
    - the local map: a picture of each cell from straight above, 512 pixels to its 8192 units, drawn by the Preview's own
      renderer once the cell stands (06_gl.js `mapPicture`, spread one at a time after the player is in); an interior is cut
-     into such squares over what it holds, turned so that its north marker points up;
+     into such squares over what it holds, turned so that its north marker points up; people, doors, items and lights
+     are left out of it (cs-ghidra/archive/r70_open_rows.md);
    - only what was explored shows: sixteen by sixteen squares a cell, one marked each 256 units walked, each lit by a soft
      blob (the install's `Textures\MapFOWTexture.tga`);
    - on it the teleport doors with where they lead, the Detect effects' marks, the Mark spell's mark, map notes
@@ -84,12 +85,34 @@ const WgPlayMap={
 
   /* ---- the pictures -------------------------------------------------------------------- */
 
-  /** The batches of people: they are not on the game's map. */
+  /** The batches of people: they are not on the game's map (cs-ghidra/archive/r70_open_rows.md). */
   people(){
     const out=new Set(), L=App._liveRefs, sc=App._scene;
     if(L && sc && typeof CellData==='object' && CellData.actors) for(const c of sc.cells||[]) for(const r of c.refs||[])
       if(r.key && L.has(r.key) && CellData.actors.has(String(r.id||'').toLowerCase())) for(const b of L.get(r.key).batches||[]) out.add(b);
     if(typeof WgPlayBody==='object') for(const b of WgPlayBody.drawn()) out.add(b);
+    return out;
+  },
+  /** Doors, items and lights: not on the game's map picture either (cs-ghidra/archive/r70_open_rows.md, rated H). An item is any
+   *  record of Play's item table (the twelve carriable kinds, every LIGH among them, whether it can be carried or not). */
+  leftOut(r){
+    if(!r) return false;
+    if(r.door || r.doorDef) return true;
+    const id=String(r.id||'').toLowerCase(), M=typeof WgMenus==='object' && WgMenus.rec? WgMenus : null;
+    if(M && M.rec('items', id)) return true;
+    // TODO(r70): every LIGH, carriable or not, is left out here; whether the game keeps a light that cannot be carried
+    // (a fire, a glow) on the picture is not read (TODO.md "Play's map picture").
+    return typeof CellData==='object' && !!CellData.lights && CellData.lights.has(id);
+  },
+  /** Where the scene draws the doors, items and lights its cells place: their slots in the batches (95_wg_play_spawn.js
+   *  `slot`), [{batches, arr, i}], for the picture to draw them nowhere (06_gl.js `mapPicture` `hide`). */
+  hidden(){
+    const out=[], sc=App._scene, Sp=typeof WgPlaySpawn==='object' && WgPlaySpawn.slot? WgPlaySpawn : null;
+    if(!sc || !Sp) return out;
+    for(const c of sc.cells||[]) for(const r of c.refs||[]) if(r && r.key && this.leftOut(r)){
+      const at=Sp.slot(r.key); if(!at) continue;
+      out.push(at.L? {batches:at.L.batches, arr:at.L.arr, i:at.L.i} : {batches:at.batches, arr:at.arr, i:at.i});
+    }
     return out;
   },
   /** The squares the scene holds that want a picture, the player's first: a cell's is drawn when it comes in, and once more
@@ -113,7 +136,7 @@ const WgPlayMap={
     const P=this.place(), R=App.R, sc=P.sc, o=(sc && sc.origin)||[0, 0], C=this.CELL;
     if(!R || !R.mapPicture) return false;
     const m=this.world(q.u+C/2, q.v+C/2, P), p=this.player();
-    const px=await R.mapPicture({x:m[0]-o[0], y:m[1]-o[1], z:P.inside? p[2] : 0, half:C/2, up:P.up, size:this.SIZE, dry:P.inside, skip:this.people()});
+    const px=await R.mapPicture({x:m[0]-o[0], y:m[1]-o[1], z:P.inside? p[2] : 0, half:C/2, up:P.up, size:this.SIZE, dry:P.inside, skip:this.people(), hide:this.hidden()});
     if(!px) return false;
     let t=this.tiles.get(q.key); if(!t){ t={key:q.key, tries:0}; this.tiles.set(q.key, t); }
     Object.assign(t, {x:q.x, y:q.y, u:q.u, v:q.v, inside:P.inside, scene:sc, tries:t.tries+1});
@@ -298,7 +321,8 @@ const WgPlayMap={
     if(!Object.keys(by).length) return out;
     const has=(id, e)=>{ const r=M.rec('items', id); return !!r && (e===65? !!r.ench : !!r.key); };
     const put=(e, q)=>{ if(Math.hypot(q[0]-p[0], q[1]-p[1], q[2]-p[2])<=by[e]*22.1){ const [u, v]=this.uv(q, P); out.push({u, v, e}); } };
-    for(const B of S.actors.values()) if(B.key!=='player' && B.t && !(S.disabled && S.disabled.has(B.key))){
+    // The loaded cells' actors, as the items below are the loaded cells' (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+    for(const B of S.actors.values()) if(B.key!=='player' && B.t && !(S.disabled && S.disabled.has(B.key)) && (!S.cellHere || S.cellHere(B))){
       const q=S.posOf(B.t);
       if(by[64] && !B.dead && (!S.isActorRef || S.isActorRef(B.t))) put(64, q);
       for(const e of [65, 66]) if(by[e] && B.items && [...B.items].some(([id, n])=>n>0 && has(id, e))) put(e, q);

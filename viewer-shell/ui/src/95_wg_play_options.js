@@ -8,10 +8,10 @@
      `wipe`), Save and Load (the save and load lists of 95_wg_play_save.js), Options (the window below, which goes back to this menu), Credits (`mw_credits.bik`, as
      `ui_MenuOptions_CreditsButton_onClick` 0x5fd740 plays it) and Exit (leaves Play, asked first). Which of them show, the
      questions and the pictures are the game's (`ui_mainMenu` 0x5fc540, `ui_buildMainMenu` 0x5fb660; `MAIN`, `hides`).
-   - Options: from the main menu's Options. The game's pages Preferences and Audio (0x600fd0, 0x5a10d0; the last one used
-     opens first), and Wraithguard's own page. The master, effects and music sliders are the Preview's own three, the
+   - Options: from the main menu's Options. The game's pages Preferences, Audio and Video (0x600fd0, 0x5a10d0, 0x6372a0; the
+     last one used opens first), and Wraithguard's own page. Video has the view distance alone (`viewDist`). The master, effects and music sliders are the Preview's own three, the
      difficulty is the fight's (95_wg_play_fight.js), Subtitles Morrowind.ini's [General] Subtitles for the session.
-     Controls, Video, the help delay, the menus' transparency and the AI distance are not here (cs-ghidra 14.3).
+     Controls, Video's other rows, the help delay, the menus' transparency and the AI distance are not here (cs-ghidra 14.3).
    - Console: the key left of 1 (scan code 0x29, one of the three fixed keys, cs-ghidra/archive/r50_ui.md 5) shows or hides
      it. A line runs as a one-line script (73_wg_scripts.js), with the object clicked in the view as its reference, as the
      game's console takes the picked one (0x5b29b0); `player->` and any id work as in a script. A function that answers a value
@@ -69,6 +69,25 @@ const WgPlayOptions={
   },
   voiceVolume(){ return this.ownVolume('voice'); },
   setOwnVolume(k, v){ try{ localStorage.setItem(this.OWN[k][0], String(Math.max(0, Math.min(100, Math.round(+v||0))))); }catch(_){ return false; } return true; },
+  /** The game's view distance slider (`MenuVideo_RenderSlider`, 0x6372a0, 0x638140): 0 to 4668 over 2500, so 2500 to 7168.
+   *  Kept in the browser; null while it was never moved, when an OpenMW install's own distance stands (73_wg_scripts.js
+   *  `viewDistance`, 25_sky.js `farView`). It ends both the fog and what anyone can see, as the game's does. */
+  VIEW:{key:'wgPlayViewDist', min:2500, max:7168},
+  viewDist(){
+    let v=NaN; try{ v=parseFloat(localStorage.getItem(this.VIEW.key)); }catch(_){}   // no storage: never moved
+    return isFinite(v)? Math.max(this.VIEW.min, Math.min(this.VIEW.max, v)) : null;
+  },
+  /** The distance set (null: back to the install's own); the view is drawn again with it. */
+  setViewDist(v){
+    try{
+      if(v==null) localStorage.removeItem(this.VIEW.key);
+      else localStorage.setItem(this.VIEW.key, String(Math.max(this.VIEW.min, Math.min(this.VIEW.max, Math.round(+v||0)))));
+    }catch(_){ return false; }
+    if(typeof App==='object' && App && App.R) App.R.dirty=true;
+    return true;
+  },
+  /** Where the slider stands: the distance sight ends at now. */
+  viewNow(){ const v=this.viewDist(); return v!=null? v : typeof WgScripts==='object' && WgScripts.viewDistance? WgScripts.viewDistance() : this.VIEW.max; },
   /** A switch of the window's kept in the browser: Quick save (before a rest or a wait) and the crosshair, both on at first
    *  (the constructor 0x40dac0). */
   kept(k){ try{ return localStorage.getItem(k)!=='0'; }catch(_){ return true; } },
@@ -86,9 +105,11 @@ const WgPlayOptions={
     out.alwaysRun=!!(P && P._alwaysRun);
     out.bestAttack=!!(F && F.bestAttack && F.bestAttack());
     out.restSave=this.quickSaveRest(); out.crosshair=this.crosshair();
+    out.viewDistance=this.viewNow(); out.viewInstall=this.viewDist()==null;
     out.subtitles=!!(T && T.subtitles && T.subtitles());
     out.allTopics=!!(T && T.allTopics && T.allTopics());
     out.videos=!!(P && P.videosOn && P.videosOn());
+    try{ out.musicShuffle=localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ out.musicShuffle=false; }   // 63_wg_sound.js `musicShuffle`
     return out;
   },
   /** One setting changed: true when it took. */
@@ -104,9 +125,12 @@ const WgPlayOptions={
       if(k==='crosshair') this.drawCross();
       return true;
     }
+    if(k==='viewDistance') return this.setViewDist(+v||0);
+    if(k==='viewInstall') return this.setViewDist(v? null : this.viewNow());
     if(k==='subtitles'){ if(!T) return false; T._subs=!!v; return true; }
     if(k==='allTopics'){ try{ localStorage.setItem('wgTalkAllTopics', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videos'){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){ return false; } return true; }
+    if(k==='musicShuffle'){ try{ localStorage.setItem('wgPlayMusicShuffle', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
   _page:'prefs',        // the page shown last, which opens first (`global_MenuOptions_selectedTab`, 0x5fd4f0)
@@ -137,10 +161,15 @@ const WgPlayOptions={
         sw('crosshair', W('sCursorOff', 'Crosshair'))]],
       audio:[W('sAudio', 'Audio'), ()=>[...[['master', 'sMaster', 'Master'], ['voice', 'sVoice', 'Voice'], ['effects', 'sEffects', 'Effects'], ['footsteps', 'sFootsteps', 'Footsteps'], ['music', 'sMusic', 'Music']]
         .map(([k, w, d], i)=>slider(k, W(w, d), i===4? {ends:[W('sLow', 'Low'), W('sHigh', 'High')]} : null))]],
+      video:[W('sVideo', 'Video'), ()=>[
+        slider('viewDistance', W('sRender_Distance', 'View Distance'), {max:this.VIEW.max-this.VIEW.min, at:x=>x-this.VIEW.min, to:x=>x+this.VIEW.min, ends:[W('sNear', 'Near'), W('sFar', 'Far')]})]],
       own:['Wraithguard', ()=>[
         sw('alwaysRun', 'Always Run', 'As its key turns it'),
         sw('allTopics', 'All topics in dialogue', 'Not the game\'s rule: the game lists only the topics the player has learned'),
-        sw('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game')]],
+        sw('viewInstall', 'OpenMW\'s view distance', 'On, the viewing distance of the install\'s settings.cfg; off, the Video page\'s slider, which turns this off when moved'),
+        sw('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game'),
+        // cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh, so one can play twice in a row; off is the game's rule.
+        sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats')]],
     };
     if(!PAGES[this._page]) this._page='prefs';
     const tabs=Object.entries(PAGES).map(([k, [name]])=>{ const b=wgEl('button', {'data-page':k, 'aria-pressed':k===this._page? 'true' : 'false'}, name); b.onclick=()=>{ this._page=k; M.undialog('MenuPrefs'); this.show(true); }; return b; });

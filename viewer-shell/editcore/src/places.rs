@@ -49,7 +49,9 @@ pub const REF_KINDS: [(&str, &str); 19] = [
 
 /// The fields of a reference the patch may change (`refedit.REF_FIELDS`). A reference's `disabled` (its
 /// `ZNAM`) is not one: that is a save's disabled flag, which the Construction Set cannot set (`cs-ghidra/archive/r41_cs.md`
-/// 2, corrected); a plugin that has one keeps it as it is, and Verify warns of it.
+/// 2, corrected; confirmed by `cs-ghidra/archive/r68_cs_editor.md`: 0x547bb0's three callers are none of them in a
+/// dialog, the reference dialog 0x41ef80 never calls it, only the loader's ZNAM case 0x5369f0 sets it); a plugin that
+/// has one keeps it as it is, and Verify warns of it.
 pub const REF_FIELDS: [&str; 19] = [
     "translation", "rotation", "scale", "deleted", "moved_cell", "owner", "owner_global", "owner_faction",
     "owner_faction_rank", "lock_level", "key", "trap", "soul", "charge_left", "health_left", "object_count", "blocked",
@@ -65,6 +67,8 @@ const SCALE: (f64, f64) = (0.5, 2.0);
 /// The tags whose references are placed persistent, Wraithguard's own choice (vanilla's NPC_ and CREA
 /// references carry the flag). Nothing in the Construction Set forces it: persistence is a per-record
 /// "Persistent" checkbox, and the cell writer takes the flag from the base record (`cs-ghidra/archive/r25.md` R25-9).
+/// A new NPC's Persistent box is off in the CS (its NPC dialog init, `cs-ghidra/archive/r68_cs_editor.md`), so placing
+/// NPC_ and CREA references persistent stays Wraithguard's own choice.
 const PERSISTENT_TAGS: [&str; 2] = ["NPC_", "CREA"];
 
 /// The longest cell name the game reads (64 bytes with the terminator).

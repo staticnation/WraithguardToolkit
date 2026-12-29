@@ -372,9 +372,10 @@ function animMatrixAt(anim, secs, from, f, turn){
     return new Float32Array([m[0]*s,m[3]*s,m[6]*s,0, m[1]*s,m[4]*s,m[7]*s,0, m[2]*s,m[5]*s,m[8]*s,0, m[9],m[10],m[11],1]);
   }
   for(const L of anim.nodes){
-    const pre=mulTS(m,s,L.pre,L.preS==null? 1 : +L.preS);
-    const n=blendTS(from && from[j++], animNodeAt(L,secs), f);
-    const c=mulTS(pre.m,pre.s,n.m,n.s);
+    const n=blendTS(from && from[j++], animNodeAt(L,secs), f), tn=turn? isTurnNode(L, turn) : null;
+    let c;
+    if(tn) c=turnedNode({m, s}, L, n, tn);
+    else{ const pre=mulTS(m,s,L.pre,L.preS==null? 1 : +L.preS); c=mulTS(pre.m,pre.s,n.m,n.s); }
     m=c.m; s=c.s;
   }
   // Column-major, scale folded into the rotation, translation last.
@@ -410,7 +411,7 @@ function skinBoneMats(skin, secs, from, f, turn){
   const T=skinTree(skin);
   skinTreePose(T, secs, turn);
   // Blending (a few tenths of a second after an animation changes; 78_wg_animblend.js `begin`).
-  if(from && f<1) return skinBlended(skin, T, secs, from, f);
+  if(from && f<1) return skinBlended(skin, T, secs, from, f, turn);
   /* Wraithguard (Static 2026-11-23: "fps drop when actors are moving"): each node once. A bone's
      chain runs from the root, so the spine was worked out again for every bone under it, and
      again for each of an actor's skinned parts, each step a few new arrays: thousands of
@@ -433,7 +434,8 @@ function skinTreePose(T, secs, turn){
      the same skeleton read. The nodes above it stay shared. */
   let hot=null;
   if(turn){
-    if(!T.hotFor || T.hotFor!==turn.name){ T.hotFor=turn.name; T.isTurn=N.map(nd=>isTurnNode(nd.L, turn)); }
+    const key=turn.key||turn.name;
+    if(!T.hotFor || T.hotFor!==key){ T.hotFor=key; T.isTurn=N.map(nd=>!!isTurnNode(nd.L, turn)); }
     hot=T.hot||(T.hot=new Uint8Array(N.length));
     hot.fill(0);
   }
@@ -448,7 +450,7 @@ function skinTreePose(T, secs, turn){
     const par=nd.parent<0? SKIN_ROOT : out[nd.parent], L=nd.L;
     const a=animNodeAt(L,secs);
     let r;
-    if(own && T.isTurn[k]) r=turnedNode(par, L, a, turn);
+    if(own && T.isTurn[k]) r=turnedNode(par, L, a, isTurnNode(L, turn));
     else{
       const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
       r=mulTS(pre.m,pre.s,a.m,a.s);
@@ -458,16 +460,24 @@ function skinTreePose(T, secs, turn){
     if(!own) SKIN_NODES.set(nd.sig, r);
   }
 }
-/** Wraithguard (NPC head tracking): whether a link is the node a turn names ("Bip01 Head", any case). */
+/** Wraithguard (NPC head tracking, the ranged aim): the turn of a batch's chain (`next`) that names this link ("Bip01
+ *  Head", any case), or null. */
 function isTurnNode(L, turn){
-  if(!L || !L.name) return false;
+  if(!L || !L.name) return null;
   if(L._ln===undefined) L._ln=String(L.name).toLowerCase();
-  return L._ln===turn.name;
+  for(let t=turn; t; t=t.next) if(L._ln===t.name) return t;
+  return null;
 }
 /** A turn as a row-major 3x3: the yaw about the node's Z (up) axis, then the pitch about its X. */
 function turnRot(yaw, pitch){
   const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
   return mul3x3([1,0,0, 0,cp,-sp, 0,sp,cp], [cy,-sy,0, sy,cy,0, 0,0,1]);
+}
+/** The spine's tilt as a row-major 3x3: about Z, then about Y, each in the engine's sense (a positive angle takes X
+ *  toward -Y about Z, and toward +Z about Y). */
+function tiltRot(y, z){
+  const cy=Math.cos(y), sy=Math.sin(y), cz=Math.cos(z), sz=Math.sin(z);
+  return mul3x3([cy,0,-sy, 0,1,0, sy,0,cy], [cz,sz,0, -sz,cz,0, 0,0,1]);
 }
 /** A node posed with a turn: its local transform (the still part before it, then its motion) with the
  *  turn left-multiplied onto the rotation, the node's own place under its parent kept. */
@@ -488,7 +498,7 @@ function partHasNode(skin, anim, name){
  *  its whole old transform (`{full}`), or nothing. A node two bones share was in the same old
  *  pose for both, so it is blended once (from the first bone with links that has it); a bone
  *  with a whole transform is its unblended chain blended from it, as `boneFullTS` has it. */
-function skinBlended(skin, T, secs, from, f){
+function skinBlended(skin, T, secs, from, f, turn){
   const N=T.nodes, out=T.out, bl=T.bl||(T.bl=new Array(N.length));
   const done=T.done||(T.done=new Uint8Array(N.length));
   const pose=T.pose||(T.pose=new Array(N.length));   // the old pose each blended node was given
@@ -511,8 +521,9 @@ function skinBlended(skin, T, secs, from, f){
       done[k]=1; pose[k]=w[j];
       const nd=N[k], L=nd.L, pk=nd.parent;
       const par=pk<0? SKIN_ROOT : (done[pk]? bl[pk] : out[pk]);
+      const n=blendTS(w[j], animNodeAt(L,secs), f), tn=turn? isTurnNode(L, turn) : null;
+      if(tn){ bl[k]=turnedNode(par, L, n, tn); continue; }
       const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
-      const n=blendTS(w[j], animNodeAt(L,secs), f);
       bl[k]=mulTS(pre.m,pre.s,n.m,n.s);
     }
   }
@@ -550,7 +561,8 @@ function animChainCached(anim, secs, turn){
     const L=nodes[j];
     const a=animNodeAt(L,secs);
     let r;
-    if(own && isTurnNode(L, turn)) r=turnedNode(par, L, a, turn);
+    const tn=own? isTurnNode(L, turn) : null;
+    if(tn) r=turnedNode(par, L, a, tn);
     else{
       const pre=mulTS(par.m,par.s,L.pre,L.preS==null? 1 : +L.preS);
       r=mulTS(pre.m,pre.s,a.m,a.s);

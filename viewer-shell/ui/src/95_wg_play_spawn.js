@@ -43,7 +43,7 @@ const WgPlaySpawn={
   actorModel(ref, a, cells){
     if(a.kind==='lev') return '';
     if(a.kind!=='npc') return a.twin||a.model||'';
-    const m=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(roomAmbientSum(cells)), r=ref.key && this.rolls.get(ref.key);
+    const m=NPC_MESH_PREFIX+(ref.id||'')+npcFlags(cells, ref.key||ref.id), r=ref.key && this.rolls.get(ref.key);
     return r? m+(m.includes('?')? '&' : '?')+r.worn : m;
   },
   /** A scripted thing not met before whose script can disable it. */

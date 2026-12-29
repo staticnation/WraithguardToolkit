@@ -116,10 +116,18 @@ module.exports = async (t) => {
   {
     const filed = [], F = w.WgPlayFight;
     F.refData = async () => ({ owner: 'fargoth' }); F.owned = () => 'npc'; F.crime = (type, o) => filed.push([type, o.known]);
-    S.actors.set('n', { key: 'n', tag: 'NPC_', t: { key: 'n' } }); S.dist = () => 9000;
+    S.actors.set('n', { key: 'n', tag: 'NPC_', t: { key: 'n' } }); S.dist = () => 7000;
     w.eval(`var WgAI={sneakNoticed:()=>true};`);
     R.enemiesNear = () => false; R.wet = () => false;
-    t.ok(await R.fromScript({ key: 'bed' }) === false && JSON.stringify(filed) === '[["Trespass",true]]' && !M.holds(), 'seen, however far: filed, no menu: ' + JSON.stringify(filed));
+    t.ok(await R.fromScript({ key: 'bed' }) === false && JSON.stringify(filed) === '[["Trespass",true]]' && !M.holds(), 'seen just inside the view distance: filed, no menu: ' + JSON.stringify(filed));
+    // r69: the sight test stops at the view distance (7168 without an install's own), so one in sight beyond it never sees.
+    filed.length = 0; S.dist = () => 7200;
+    t.ok(R.viewDistance() === 7168 && !R.seen() && await R.fromScript({ key: 'bed' }) === true && !filed.length && M.holds(), 'in sight beyond the view distance: unseen, the menu opens');
+    M.undialog();
+    // The scripts' own distance (73_wg_scripts.js `viewDistance`) is what it asks.
+    S.viewDistance = () => 3000; S.dist = () => 3100;
+    t.ok(R.viewDistance() === 3000 && !R.seen(), 'a shorter view distance: unseen at 3100');
+    delete S.viewDistance; S.dist = () => 7000;
     w.eval(`WgAI.sneakNoticed=()=>false;`); filed.length = 0;
     t.ok(await R.fromScript({ key: 'bed' }) === true && !filed.length && M.holds(), 'unseen: the menu opens, nothing filed');
     M.undialog();

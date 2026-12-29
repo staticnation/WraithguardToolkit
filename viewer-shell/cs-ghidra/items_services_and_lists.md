@@ -24,7 +24,7 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 - Equip is `Actor_equipItem` 0x4958b0 (3330 bytes); unequip is 0x496710; the equipped lookups are 0x496d90-0x496eb0. [open (M); r46_classes §2.4]
 - The actor's slot fields: +0x388 weapon, +0x38c ammo-side slot, +0x390 the equipped shield (armor type 8; filled by 0x52d5b0 and 0x496e60(8), cleared by 0x496710 when the item is unequipped or removed), +0x394 light. [settled; r39_settle §6]
 - +0x58 on the actor is the worn list. 0x496710 finds the entry there, clears the weapon, shield, light or armor slot that points to it, resets the OnPCEquip local, marks body parts for refresh, and unlinks the entry. 0x4958b0 calls it to take off the worn piece of the same slot before wearing a new one (a swap does not destroy the old piece); 0x496680 loops it over every worn entry. [open (M-H); r39_wear]
-- Not traced: whether 0x4958b0 refuses a weapon at 0 condition. [open (L); r39_wear]
+- 0x4958b0 has no condition test: a weapon at 0 can be equipped. [settled; r70_open_rows §8]
 
 ### 2.2 Slot rules in 0x4958b0
 - Boots and shoes unequip each other, and so do gauntlets and gloves: of two items of the other kind, the later one equipped replaces the earlier. [settled; r27 §2, r37 §3]
@@ -37,16 +37,18 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 ### 2.3 Constant effects and the end of a fight
 - An NPC's or creature's worn constant effects are on from load, because the NPC and creature clone code equips the best items (0x49ef60, 0x4d9a20) through the equip routine. [settled; r52_followups §1] How that runs before the actor has a mobile was not re-read. [open; r52_followups §1]
 - `stopCombat` 0x558720 calls 0x52d010 (at 0x55888c), which drops the effects of every constant-effect item (enchantment type 3) on the actor's record entry list (reference +0x28, list at +0x58). It runs for every actor except the player (the test is the kind byte +0x228 != 2: 0 creature, 1 NPC, 2 player), once per end of combat, and also clears the friendly-fire counter +0x36e. `startCombat` 0x530470 / AddEnemy (0x530656) calls the mirror 0x52cf40, which adds them again; for the player it also shows a message. So NPCs and creatures carry their constant effects while peaceful, lose them when a fight ends, and get them back at the next fight. [corrected; r52_followups §1, r39_settle §8 over r37 §3, which said nothing puts them back until the item is equipped again and that the player was only probably excluded]
-- 0x52d010 does not test "equipped"; whether unequipped constant-effect items are affected depends on 0x454a60's own filter, not read (an unequipped one has no effect in normal play). [open (M); r39_settle §8]
+- 0x52d010 does not test "equipped", but the list it walks is the worn list (r69_open_rows §10); whether an unequipped item can be on it was not read (an unequipped one has no effect in normal play). [open (M); r39_settle §8]
 - The Code Patch (fix 190) removes the 0x52d010 call. [settled; r37 §3, r39_settle §8]
   App (as of r37): the Preview keeps worn effects (the patched state).
 
 ### 2.4 Armor piece rating used when equipping
 - `Armor::calcItemARWithNPCBase` 0x4a0fd0 (also called `ComputeArmorPieceRatingAlt`) and `calcActorARWithMACT` 0x4a1120: rating × the actor's skill for the piece's weight class ÷ iBaseArmorSkill. Weight classes are light (skill 0x15), medium (skill 2), heavy (skill 3); r27 read them as the NPC skill offsets Light +0x9b, Medium +0x88, Heavy +0x89. [settled; r52_misc §2, r27 §2]
-- A piece of weight 0 returns the record's rating unscaled, whatever the skill; `getWeightClass` 0x4a0f30 gives light for weight 0. This is how bound armor is rated (a fresh bound piece is whole). [settled; r52_misc §2] Any condition scaling is the caller's. [open (M); r52_misc §2, r10 §3]
+- A piece of weight 0 returns the record's rating unscaled, whatever the skill; `getWeightClass` 0x4a0f30 gives light for weight 0. This is how bound armor is rated (a fresh bound piece is whole). [settled; r52_misc §2] Any condition scaling is the caller's. [settled; r69_open_rows §10]
   App (as of r52_misc): `92_wg_combat.js` `armorRating` and `boundPick` count a bound piece's record rating unscaled in its slot.
 
-Sources: [r27](archive/r27.md), [r30](archive/r30.md), [r34](archive/r34.md), [r37](archive/r37.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_mcp_a](archive/r40_mcp_a.md), [r46_classes](archive/r46_classes.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r10](archive/r10.md)
+Sources: [r27](archive/r27.md), [r30](archive/r30.md), [r34](archive/r34.md), [r37](archive/r37.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_mcp_a](archive/r40_mcp_a.md), [r46_classes](archive/r46_classes.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r10](archive/r10.md),
+[r69_open_rows](archive/r69_open_rows.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 3. The NPC auto-equip pass (0x4d9a20)
 
@@ -67,17 +69,18 @@ Sources: [r27](archive/r27.md), [r30](archive/r30.md), [r37](archive/r37.md), [r
 Lights are equipped by the actor state machine: `RunActorStateMachine` 0x52eaa0 calls 0x524e40 (701 bytes) after the scan 0x558bc0, about once a second per actor (1.0 s plus a per-actor offset +0xac). [settled; r30 §5, r42_fight]
 
 - Only when the base form allows it (virtual +0x16c; an NPC) and the "is dark" test 0x524d00 is true. [settled; r30 §5]
-  - Exterior (no interior cell loaded): the weather's current ambient colour channels summed (floats at weather +0xac, +0xb0, +0xb4), minus 3 × a player-side float (0x56b8a0 = player +0x5c8), is below 0.6 when the hour is 20.0 or earlier, below 1.2 when later. [settled; r30 §5] That the player float is a Night Eye or light bonus is a guess. [open (L); r30 §5]
-  - Interior (cell flag 0x4 clear): the cell's ambient colour sum minus the same player term is below 0.8. [settled; r30 §5] An interior with the "behave like exterior" bit returns not-dark. [open (M); r30 §5] 0x524e40 is one of the 21 callers of the behave-like-exterior (0x80) test. [settled; r44_cells]
-- Time gate, exterior only (no cell, or behave-like-exterior): the hour (GameSettings+0xa8 -> +0x34) must be below 6.0 or above 20.0, and a random 0-9 roll thins it after dusk: below 6 or above 20.24 passes on 90% of calls, above 20.18 on 70%, above 20.12 on 50%, above 20.06 on 30%, 20.0-20.06 on 10%; between 6.0 and 20.0 never. Retried every call. In an interior there is no hour gate: any hour, if dark by the ambient test. [settled; r30 §5]
+  - Exterior (no interior cell loaded): the weather's current ambient colour channels summed (floats at weather +0xac, +0xb0, +0xb4), minus 3 × a player-side float (0x56b8a0 = player +0x5c8), is below 0.6 when the hour is 20.0 or earlier, below 1.2 when later. [settled; r30 §5] The player float is the vision modifier: Night Eye (magnitude / 100, held to +-1) and SetPCVisionBonus. [settled; r69_open_rows §4]
+  - Interior (cell flag 0x4 clear): the cell's ambient colour sum minus the same player term is below 0.8. [settled; r30 §5] Flag 0x4 is "sleeping is illegal": such an interior is never dark; an exterior cell's flag is not looked at [r72_guesses_and_rows §3]. An interior with the "behave like exterior" bit is tested the same way, and by the hour below as well. [corrected; r69_open_rows §4 over r30 §5 (not dark)] 0x524e40 is one of the 21 callers of the behave-like-exterior (0x80) test. [settled; r44_cells]
+- Time gate, exterior only (no cell, or behave-like-exterior): the hour (GameSettings+0xa8 -> +0x34) must be below 6.0 or above 20.0, and a random 0-9 roll thins it after dusk: below 6 or above 20.24 passes on 90% of calls, above 20.18 on 70%, above 20.12 on 50%, above 20.06 on 30%, 20.0-20.06 on 10%; between 6.0 and 20.0 never. Retried every call. In an interior there is no hour gate: any hour, if dark by the ambient test. So the chance rises every 0.06 hour (3.6 game minutes) and is full from about 20:15. [settled; r30 §5, r72_guesses_and_rows §3]
 - It takes the FIRST light in the inventory (list order), carriable or not: the unpatched test at 0x524fba is the type alone. It equips it through 0x52c770 -> 0x4958b0 and sets state bit 0x80000 ("torch out"); there is no value or time ranking. [corrected; r33, r40_mcp_a fix 134 over r30 §5, which read the Can Carry test (LIGH flags & 2) in the Code Patch build]
 - The Code Patch (fix 134) adds the Can Carry test (+0x6c & 2). [settled; r33, r40_mcp_a fix 134]
-- If the actor is in the 0x10000 state it puts the torch away instead; that the state is combat or readied is uncertain. [open (M-L); r30 §5]
+- In combat (state 0x10000) it keeps a torch only with a one-handed weapon and no shield, else puts it away. None while swimming. [settled; r69_open_rows §4]
 - When it is no longer dark, the torch is unequipped and the first shield (ARMO slot 8) in the inventory is equipped again, or the shield that was displaced (+0x390). [settled; r30 §5]
-- There is no beast test in this routine, only the base-form check +0x16c; creatures and beasts not resolved. [open; r30 §5]
-- App (as of r30): `viewcore/src/npc.rs` 839-841 gives a torch only when `opts.night && !beast`, replacing the shield (agrees on the shield); it uses `kit.torch`, not the first light in the inventory; it has no interior rule.
+- There is no beast test: +0x16c is "walks", always true for an NPC (vtable 0x749f68), so beasts take torches. [settled; r69_open_rows §4]
+- App (as of r72): `18_cellpreview.js` `npcTorchOut` gives none in a room where sleeping is illegal (`roomNoSleep`) and, out of doors after 20:00, one to each NPC whose own lasting roll (`npcRoll`) passes `npcNightTenths`, everyone after 20.24, where the game rolls again until it passes. `viewcore/src/npc.rs` `held_torch` has no race test and replaces the shield.
 
-Sources: [r30](archive/r30.md), [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r42_fight](archive/r42_fight.md), [r44_cells](archive/r44_cells.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r30](archive/r30.md), [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r42_fight](archive/r42_fight.md), [r44_cells](archive/r44_cells.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 5. Prices, haggling and the barter window
 
@@ -137,11 +140,11 @@ The arithmetic is read instruction by instruction. [settled; r52_services §3]
 
 [settled; r52_services §3]
 
-- `d = 1 - 0.02*|disp - 50|`. Targets, each raised to `iPerMinChance` if lower: admire and taunt `d*(pc.r1 - npc.r1 + 50)`; intimidate `d*(pc.r2 - npc.r2 + 50)`; bribe `d*(pc.r3 - npc.r3 + 50) + fBribe10Mod / fBribe100Mod / fBribe1000Mod`. Success when `rand 0..99 <= target`. [settled; r52_services §3]
+- `d = 1 - 0.02*|disp - 50|`. Targets, each raised to `iPerMinChance` if lower: admire and taunt `d*(pc.r1 - npc.r1 + 50)`; intimidate `d*(pc.r2 - npc.r2 + 50)`; bribe `d*(pc.r3 - npc.r3 + 50) + fBribe10Mod / fBribe100Mod / fBribe1000Mod`. Success when `rand 0..99 <= target`, but Taunt needs `<`. [corrected; r72_guesses_and_rows §12 over r52_services §3 (`<=` for all)]
 - `temp` is the disposition change shown during the talk, `perm` what stays after Goodbye. [settled; r52_services §3]
 - Admire and bribe: `c = trunc(fPerDieRollMult*(target - roll))`; on success `c` is at least `iPerMinChange` (no floor on failure, c <= 0). `temp = trunc(c*fPerTempMult)`; `perm = trunc(applied temp / fPerTempMult)`, where "applied" is after disposition is held to 0..100. [settled; r52_services §3]
 - Intimidate: `m = trunc(target - roll)` (1 if equal), `f = m*fPerDieRollMult*fPerTempMult`, `c = -|trunc(m*fPerDieRollMult)|`. Success: flee rises by `trunc(f)` and fight falls by the same, each at least `iPerMinChange`; disposition rises now by `|trunc(c*fPerTempMult)|` and the same divided by `fPerTempMult` is subtracted permanently. If `|c| < iPerMinChange` on success, disposition does not change at all. Failure: `temp = trunc(c*fPerTempMult)`, `perm = c`. [settled; r52_services §3]
-- Taunt: `m = |trunc(target - roll)|`, `f` as above. Success: fight rises and flee falls, each at least `iPerMinChange`. `c = trunc(-m*fPerDieRollMult)` (on success at least `iPerMinChange` in size, negative). `temp = trunc(c*fPerTempMult)`, `perm = trunc(applied / fPerTempMult)`. A failed taunt also lowers disposition. [settled; r52_services §3] When the roll equals the target exactly, `m` is a leftover value. [open (L); r52_services §3]
+- Taunt: `m = |trunc(target - roll)|`, `f` as above. Success: fight rises and flee falls, each at least `iPerMinChange`. `c = trunc(-m*fPerDieRollMult)` (on success at least `iPerMinChange` in size, negative). `temp = trunc(c*fPerTempMult)`, `perm = trunc(applied / fPerTempMult)`. A failed taunt also lowers disposition. [settled; r52_services §3] When the roll equals the target the taunt fails with `m` = 0: disposition, fight and flee do not change (0x52a62e-0x52a785). [corrected; r72_guesses_and_rows §12 over r52_services §3 (a leftover value)]
 - Fight and flee are held to 0..100 and are not undone at Goodbye. [settled; r52_services §3]
 - Practice: success gives Speechcraft use 0, failure use 1. A successful bribe gives Speechcraft use 0, then Mercantile receives Speechcraft's use-1 amount (not a Mercantile value). Gold moves only when the bribe succeeds. [settled; r52_services §3]
 - The reply is the Persuasion-type dialogue for that outcome (persuasion table at 0x7932d0: Info Refusal, Admire Success/Fail, Intimidate S/F, Taunt S/F, Service Refusal, Bribe Success/Fail), and its result script runs. [settled; r52_services §3, r14]
@@ -149,7 +152,7 @@ The arithmetic is read instruction by instruction. [settled; r52_services §3]
   disposition, Flee and Fight only. A fight comes from the reply's result script or from the actor's next look round (once
   a second, ai_and_actors 5.2), after the window. [settled; Play 2026-12-28]
 
-Sources: [r52_services](archive/r52_services.md), [r14](archive/r14.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r52_services](archive/r52_services.md), [r14](archive/r14.md)
 
 ## 7. Service refusal
 - Each service button first filters the "service refusal" persuasion dialogue (index 7) for the speaker. A passing response with text is shown, its script runs, and the window does not open. [open (M); r52_services §4]
@@ -223,6 +226,8 @@ the values window 0x61a690-0x61c830. [settled; Play 2026-12-28, over r52_service
   armor and clothing when used; constant after these with a soul of iSoulAmountForConstantEffect or more (not for a scroll,
   ammunition or a thrown weapon).
 - Choosing an item writes its name in the name box; only scrolls of the books, nothing enchanted already (0x5c6b40).
+  Worn things are offered too, with the worn mark (0x5d3e70, 0x5d46b0). [settled; r73_reading_list §2] The one used is removed with its own data
+  (0x499550); that nothing takes it off the worn list first is [open (M); r73_reading_list §2].
 - Create or Buy (0x5c3d90), in order: at a service, an item or gem stolen from that NPC or its faction is kept, reported as a
   theft (sNotifyMessage49), and the talk ends (0x5c6ca0); no gem sNotifyMessage52; points over the item's (0 with no item)
   sNotifyMessage29; no effect sEnchantmentMenu11; no name sNotifyMessage10; no item sNotifyMessage11; cast cost 0
@@ -241,7 +246,7 @@ the values window 0x61a690-0x61c830. [settled; Play 2026-12-28, over r52_service
 - The exe's own defaults: fSpellMakingValueMult 1, fEnchantmentValueMult 1, fEnchantmentMult 1, fEnchantmentChanceMult 3,
   fEnchantmentConstantDurationMult 100, fEnchantmentConstantChanceMult 0.5, iSoulAmountForConstantEffect 400, fSoulGemMult 3.
 
-Sources: [r52_services](archive/r52_services.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_services](archive/r52_services.md)
 
 ## 13. Locks, keys and traps
 
@@ -251,7 +256,7 @@ Sources: [r52_services](archive/r52_services.md)
 - Activating a scripted thing (`Reference::activate` 0x4e9610): the script is told first; when its `Activate` runs the default action, the lock, key and trap are tested then as for any other. A locked container sounds `LockedChest`, a door `LockedDoor`. [settled; r61_stolen_goods §5]
 
 ### 13.2 The Lock and Open effects
-- Lock (0x45f9a0): a door or container (some containers are refused by a test not identified). It locks at the magnitude when the object is unlocked or its level is lower; it never lowers a level. [settled; r52_followups §3]
+- Lock (0x45f9a0): a door or container, not an organic one. It locks at the magnitude when the object is unlocked or its level is lower; it never lowers a level. Refused, it shows no message (sMagicInvalidTarget is Soul Trap's alone); the effect's hit visual and sound still play (0x518460). Success plays "Open Lock" and shows sMagicLockSuccess. [settled; r52_followups §3, r69_open_rows §5, r72_guesses_and_rows §6]
 - Open (0x45fb40): the same object kinds, and only one that already has lock or trap data. It unlocks when the lock level is at most the magnitude, plays "Open Lock" and shows `sMagicOpenSuccess`. It does not touch the trap. [settled; r52_followups §3]
 - Open on an owned object the player may not use is a trespass, whether or not it unlocks, when someone notices and witnesses. Allowed: no owner; the player; an NPC's object whose global is set and not 0; a faction's object when the player is a member with the required rank. [settled; r52_followups §3]
 
@@ -263,7 +268,7 @@ Sources: [r52_services](archive/r52_services.md)
   - Trap: x = (x + `fTrapCostMult` × the trap spell's magicka cost) × quality × fatigue term. Disarmed when x > 0 and rand%100 <= x (the trap is removed). Otherwise `sTrapFail` when x > 0, else `sTrapImpossible`.
   [settled; r54_play_skills §4]
 
-Sources: [r52_misc](archive/r52_misc.md), [r52_followups](archive/r52_followups.md), [r54_play_skills](archive/r54_play_skills.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r52_misc](archive/r52_misc.md), [r52_followups](archive/r52_followups.md), [r54_play_skills](archive/r54_play_skills.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
 
 ## 14. Leveled lists and leveled spawns
 
@@ -298,8 +303,12 @@ Sources: [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](a
 - The exe's own fallback for both delays is 6 hours; the masters set 72. It counts game time and is looked at only as the cell comes in. [settled; r65_leveled_spawns §4]
 - The Respawn flag is bit 0x4 of an NPC's FLAG and 0x2 of a creature's or container's. [settled; r65_leveled_spawns §4]
 - Dispose of Corpse (`ui_showContentsMenu`, button 0x5b7b60): offered for a dead actor, not for a container, a companion or a pickpocketed one. It first takes everything (the same routine as Take All). Then the body is deleted, unless its record is persistent: `sDisposeCorpseFail` shows and the emptied body stays. [settled; r65_leveled_spawns §4] One that respawns still lives again when its time is up (the scan reads the same stamp). [open (M); r65_leveled_spawns §4]
+- A companion's things (0x5b4220, 0x5b4d70, 0x5b5d00, 0x5b7830): worn gear is offered (0x5b67e0). The profit starts at the script's float `minimumProfit`, shown only
+  when there is one; what is given adds its value x count, what is taken subtracts it. Closing (0x5b7330) writes it back; under 0 a box asks first
+  (sCompanionWarningMessage, 0x5b7970): the first answer writes it and ends the talk, the second stays. [settled; r73_reading_list §2]
+- Copies that differ in condition, charge or owner are separate tiles (0x632db0, 0x632fc0), so a sale takes the tile's own. [settled; r73_reading_list §2]
 
-Sources: [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r58_open](archive/r58_open.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r58_open](archive/r58_open.md)
 
 ## 16. Containers fill again
 - When the month turns (`advanceDay` 0x40ff50, in play and in rest alike) the global `MonthsToRespawn` drops by one; at exactly 0 `respawnContainers` 0x4c3b00 runs and the count goes back to `iMonthsToRespawn` (4). [settled; r58_open §13, r65_leveled_spawns §5, r52_rest_level]

@@ -112,8 +112,11 @@ module.exports = async (t) => {
   // Deep water over the floor: swimming; E rises, but the head stays at the surface.
   body.water = { z: 400 };
   played.length = 0;
+  run(1, {});
+  t.ok(W.headUnder === true, 'on the floor under deep water: the head is under (the breath runs, r70)');
   run(120, { E: true });
   const e2 = body._eye();
+  t.ok(W.headUnder === false, 'swimming at the surface: the head is out: eye ' + Math.round(e2[2]) + ' over water 400');
   t.ok(near(e2[2] - 116, 400 - W.g('fSwimHeightScale') * W.BODY_H + 0.5) || e2[2] - 116 <= 400 - 115 + 0.6, 'swimming up stops at the surface: feet ' + Math.round(e2[2] - 116));
   run(100, { W: true });
   await new Promise(r => setTimeout(r, 5));
@@ -160,4 +163,42 @@ module.exports = async (t) => {
   body.cam.tz = 100000; body.walkSt.ground = false; body.walkSt.vz = -4000;
   run(3, {});
   t.ok(W.TERMINAL_FALL === 4005.5 && near(body.walkSt.vz, -4005.5), 'terminal fall speed: ' + body.walkSt.vz);
+
+  /* A wall slanted 45 degrees across the way (the plane x + y = 400), on the floor at 100: walking +x into it the body
+     slides along it, as the game's actors do (cs-ghidra/archive/r71_theft_and_stairs.md); each axis on its own it stood still. */
+  {
+    const T = [-1000, -1000, 100, 1000, -1000, 100, 1000, 1000, 100, -1000, -1000, 100, 1000, 1000, 100, -1000, 1000, 100,
+      1400, -1000, 100, -600, 1000, 100, -600, 1000, 400, 1400, -1000, 100, -600, 1000, 400, 1400, -1000, 400];
+    const tris = new Float32Array(T), grid = new Map();
+    for (let gx = -4; gx <= 6; gx++) for (let gy = -4; gy <= 4; gy++) grid.set(gx + ',' + gy, [0, 1, 2, 3]);
+    Object.assign(W, { _world: { tris, grid, actors: [], count: 4 }, _picksRef: picks, _builtAt: [0, 0], _building: false });
+    Object.assign(body.cam, { tx: 0, ty: 0, tz: 216, az: Math.PI, el: 0 });
+    Object.assign(body.walkSt, { vz: 0, ground: true, mom: null }); body.fly.vel = [0, 0, 0];
+    run(1, {});
+    run(150, { W: true });
+    const e = body._eye();
+    t.ok(e[0] + e[1] < 400 && e[1] < -150 && e[0] > 300, 'the body slides along a slanted wall it walks into: ' + e.map(Math.round));
+  }
+  /* The floor from the body's middle and four corners (cs-ghidra/archive/r71_theft_and_stairs.md, `_bodyFloorAt`): a ledge at 100 for
+     x < 300 over a floor at 0, and a 30-unit step up at x = -300. Corners 29 (WALK.radius) out, level with the axes. */
+  {
+    const quad = (x0, x1, z) => [x0, -1000, z, x1, -1000, z, x1, 1000, z, x0, -1000, z, x1, 1000, z, x0, 1000, z];
+    const T = [...quad(-300, 300, 100), ...quad(300, 2000, 0), ...quad(-2000, -300, 70)];
+    const tris = new Float32Array(T), grid = new Map();
+    for (let gx = -12; gx <= 12; gx++) for (let gy = -6; gy <= 6; gy++) grid.set(gx + ',' + gy, [0, 1, 2, 3, 4, 5]);
+    Object.assign(W, { _world: { tris, grid, actors: [], count: 6 }, _picksRef: picks, _builtAt: [0, 0], _building: false });
+    t.ok(near(body._bodyFloorAt(-310, 0, 70), 100) && near(body._floorAt(-310, 0, 70), 70), 'middle 10 short of a 30-unit step, its corners over it: on the step, ' + [body._bodyFloorAt(-310, 0, 70), body._floorAt(-310, 0, 70)]);
+    t.ok(near(body._bodyFloorAt(320, 0, 100), 100) && near(body._floorAt(320, 0, 100), 0), 'at a ledge\'s edge, middle 20 past it: stays up, ' + body._bodyFloorAt(320, 0, 100));
+    t.ok(near(body._bodyFloorAt(340, 0, 100), 0), 'wholly past it: the floor below, ' + body._bodyFloorAt(340, 0, 100));
+    // Standing at the edge it stays on the ledge; a step on, wholly past, it walks off and falls.
+    Object.assign(body.cam, { tx: 320, ty: 0, tz: 216, az: Math.PI, el: 0 });
+    Object.assign(body.walkSt, { vz: 0, ground: true, mom: null }); body.fly.vel = [0, 0, 0];
+    run(5, {});
+    t.ok(near(body._eye()[2], 216) && body.walkSt.ground, 'standing with a corner over the ledge: up, ' + Math.round(body._eye()[2]));
+    Object.assign(body.cam, { tx: 340 });
+    run(1, {});
+    t.ok(!body.walkSt.ground, 'wholly past it: off the edge');
+    run(200, {});
+    t.ok(near(body._eye()[2], 116) && body.walkSt.ground, 'and down on the floor below: ' + Math.round(body._eye()[2]));
+  }
 };

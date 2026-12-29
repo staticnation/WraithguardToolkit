@@ -3,7 +3,8 @@
    some of its bone groups - asked of the engine by `__grp/<spec>/<model>` (an NPC: `group=`
    among its flags), the spec naming each bone group's group and when it began; back to the
    idle when its loops are done, and what was queued behind it plays then. PlayGroup's flag
-   queues (0), starts at once (1) or loops (2). A group the `.kf` lacks is reported and
+   queues (0) or starts at once (1, and 2 for a looping group); PlayGroup loops a looping group until something else
+   is asked for, and LoopGroup keeps its count with flag 2 (cs-ghidra/archive/r70_open_rows.md). A group the `.kf` lacks is reported and
    nothing changes. A Lua script or MWScript turned off is not run, and the choice is kept;
    a Lua change starts the Lua again without it. */
 'use strict';
@@ -161,12 +162,32 @@ module.exports = async (t) => {
   t.ok(g() === was + 1, 'and again once on');
 
   // MWScript's flags (the guard's script ran in those frames): PlayGroup's 1 at once, its
-  // default 0 queued behind it; then LoopGroup's 2 at once and looping until something else.
+  // default 0 queued behind it; then LoopGroup's 2 at once, its count kept (cs-ghidra/archive/r70_open_rows.md).
   S.anims.delete('n1'); S.inst.get('n1').locals = null;
   S.frame(0.05); await tick();
   t.ok(slot('n1', 0) && slot('n1', 0).group === 'Idle' && S.anims.get('n1').queue.length === 1 && S.anims.get('n1').queue[0].group.toLowerCase() === 'idle3', 'PlayGroup 1 at once, PlayGroup queued ' + JSON.stringify(S.animSlots('n1')));
+  // PlayGroup Idle loops until something else is asked for; the queued Idle3 ends it at the end of its loop.
+  t.ok(slot('n1', 0).loops === Infinity && slot('n1', 0).ends === slot('n1', 0).t0 + 2000, 'PlayGroup on a looping group loops, to the end of the loop the queued one waits for ' + JSON.stringify(slot('n1', 0)));
   S.frame(0.05); await tick();
-  t.ok(slot('n1', 0).group === 'Idle3' && slot('n1', 0).loops === Infinity && slot('n1', 0).ends === null, 'LoopGroup with flag 2 cuts in and loops ' + JSON.stringify(slot('n1', 0)));
+  const lg2 = slot('n1', 0);
+  t.ok(lg2.group === 'Idle3' && lg2.loops === 2 && lg2.ends === lg2.t0 + 4 * 3 * 1000, 'LoopGroup 2 with flag 2 cuts in and plays its two loops more ' + JSON.stringify(lg2));
+
+  // PlayGroup on a looping group, through the script: past its length until another group is asked for (r70).
+  const run = (fn, args) => S.call({ fn, args, ref: null }, { run: { script: 'r70', locals: new Map() }, self: strider });
+  const Wd = v => ({ k: 'word', v }), Nm = v => ({ k: 'num', v });
+  S.anims.delete('c1'); now = 0;
+  run('playgroup', [Wd('Idle2'), Nm(1)]); await tick();
+  t.ok(slot('c1', 0) && slot('c1', 0).group === 'Idle2' && slot('c1', 0).loops === Infinity && slot('c1', 0).ends === null, 'PlayGroup Idle2 1: looping, no end ' + JSON.stringify(slot('c1', 0)));
+  now = 101000; S.animsFrame();
+  t.ok(slot('c1', 0) && slot('c1', 0).group === 'Idle2', 'still looping long past its 4 seconds');
+  run('playgroup', [Wd('Idle')]); await tick();
+  t.ok(S.anims.get('c1').queue.length === 1 && slot('c1', 0).ends === 104000, 'another group asked (queued): the loop ends where its pass does ' + slot('c1', 0).ends);
+  now = 104000; S.animsFrame(); await tick();
+  t.ok(slot('c1', 0) && slot('c1', 0).group === 'Idle' && S.anims.get('c1').queue.length === 0, 'and the asked group plays');
+  // Flag 2 on a play-once group (KnockDown) does what flag 0 does: queued behind what plays, once.
+  run('playgroup', [Wd('KnockDown'), Nm(2)]);
+  t.ok(S.anims.get('c1').queue.length === 1 && S.anims.get('c1').queue[0].loops === 0, 'PlayGroup KnockDown 2: queued and once, as flag 0 ' + JSON.stringify(S.anims.get('c1').queue));
+  S.stopAnim('c1');
 
   // A group with no length (a banner's Idle, its still pose) is the mesh's own idle: nothing
   // played, nothing said. The same group asked for again while it plays: not started over.

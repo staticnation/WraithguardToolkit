@@ -27,7 +27,7 @@ module.exports = async (t) => {
   vm.createContext(ctx);
   vm.runInContext(['ctrlTime', 'keyAt', 'quatAt', 'quatMat3', 'mat3Quat', 'slerpQ', 'blendTS', 'animLinksAt', 'mul3x3', 'mulTS', 'animNodeAt', 'animChainTS', 'boneFullTS', 'sameChain', 'eulerMat3'].map(n => { try { return pick(n); } catch (_) { return ''; } }).join('\n')
     + '\n' + (() => { const i = cp.indexOf('function skinBoneMats('), j = cp.indexOf('/** Wraithguard: a bone\'s chain and still tail', i); return cp.slice(i, j); })()
-    + '\n' + pick('skinLinkSig') + '\n' + pick('skinTree') + '\nthis.partHasNode=partHasNode;this.turnRot=turnRot;', ctx);
+    + '\n' + pick('skinLinkSig') + '\n' + pick('skinTree') + '\nthis.partHasNode=partHasNode;this.turnRot=turnRot;this.tiltRot=tiltRot;', ctx);
   const turnOf = (yaw, pitch) => ({ name: 'bip01 head', yaw, pitch, rot: ctx.turnRot(yaw, pitch) });
   const same = (a, b) => a.s === b.s && a.m.every((v, i) => Math.abs(v - b.m[i]) < 1e-6);
   const near = (v, w) => Math.abs(v - w) < 1e-5;
@@ -59,7 +59,7 @@ module.exports = async (t) => {
   // The renderer's `setBoneTurn`: only a live batch, its own pose, the part shared with others untouched.
   const m0 = gl.indexOf('  setBoneTurn(b, name'), m1 = gl.indexOf('  moveInstance(b, k, m){', m0);
   t.ok(m0 > 0 && m1 > m0, 'setBoneTurn is in the renderer');
-  const R = vm.runInContext('({' + gl.slice(m0, m1).replace(/,\s*$/, '') + '})', ctx);
+  const R = vm.runInContext('new (class{' + gl.slice(m0, m1) + '})()', ctx);
   R.dirty = false;
   const part = { skin: skinOf(), anim: null, _skinAt: 7 };
   const b1 = { live: true, skin: part, anim: null }, b2 = { live: true, skin: part, anim: null }, still = { live: false, skin: part };
@@ -75,4 +75,19 @@ module.exports = async (t) => {
   t.ok(b1.skin._skinAt === undefined && Math.abs(b1._turn.yaw - 0.4) < 1e-9, 'a changed turn clears the batch\'s pose cache');
   R.setBoneTurn(b1, 'bip01 head', 0, 0);
   t.ok(!b1._turn && !b1.skin._turn, 'zero turns it back');
+
+  // Two nodes of one batch at once (the ranged aim over the spine, `setBoneTilt`): each keeps its own, one put back leaves the other.
+  const b3 = { live: true, skin: { skin: skinOf(), anim: null }, anim: null };
+  t.ok(R.setBoneTurn(b3, 'bip01 head', 0.3, 0) && R.setBoneTilt(b3, 'bip01 spine', -0.2, 0.6), 'a head turn and a spine tilt');
+  t.ok(b3._turn.key === 'bip01 head|bip01 spine' && b3._turn.next.name === 'bip01 spine', 'both are kept: ' + b3._turn.key);
+  const two = ctx.skinBoneMats(b3.skin.skin, 6, null, 1, b3.skin._turn), headOnly = ctx.skinBoneMats(skinOf(), 6, null, 1, turnOf(0.3, 0)), plain = ctx.skinBoneMats(skinOf(), 6, null, 1);
+  t.ok(!same(two[0], plain[0]) && !same(two[1], headOnly[1]) && !same(headOnly[1], plain[1]), 'the spine and the head are each turned');
+  const blend = ctx.skinBoneMats(b3.skin.skin, 6, skinOf().bones.map(b => b.chain.map(() => ({ m: I, s: 1 }))), 0.5, b3.skin._turn);
+  t.ok(same(blend[0], two[0]), 'and stay turned while an animation blends in');
+  R.setBoneTurn(b3, 'bip01 head', 0, 0);
+  t.ok(b3._turn && b3._turn.name === 'bip01 spine' && !b3._turn.next && b3._turn.key === 'bip01 spine', 'the head put back leaves the spine\'s');
+  // The sense: with X up the spine and Y ahead (the game's spine nodes), an upward aim (a positive Z) leans the body back.
+  const q = ctx.tiltRot(0, 0.5), y = ctx.tiltRot(-0.5, 0);
+  t.ok(q[0] > 0 && q[3] < -0.4 && Math.abs(q[6]) < 1e-9, 'a positive Z takes up (X) back (-Y): ' + q);
+  t.ok(y[6] < -0.4, 'a negative Y takes X toward -Z: ' + y);
 };

@@ -833,14 +833,16 @@ const WgScripts={
       // actor's live facing).
       case 'getangle': { const i=this.axis(a[0]); if(i==null) return 0; const own=!this.patched(143) && this.isActorRef(t) && this.refRot(t); return (own || (t && t.key && this._held.get(t.key)) || this.rotOf(t))[i]*180/Math.PI; }
       // The reference's stored placement (cs-ghidra/archive/r43_script.md 2): as placed, until a Position, PositionCell or SetPos writes it
-      // (`_startAt`).
-      case 'getstartingpos': { const i=this.axis(a[0]); const r=this.refOf(t); if(i==null || !r) return 0; const s0=this._startAt.get(t.key); return s0 && s0.pos? s0.pos[i] : (t.base? t.base.pos[i] : r.pos[i]); }
+      // (`_startAt`). An actor's is written as it walks, so its (and the player's) is where it is now
+      // (cs-ghidra/archive/r72_guesses_and_rows.md 11, H); the angle is not.
+      case 'getstartingpos': { const i=this.axis(a[0]); if(i!=null && t && (t.player || this.isActorRef(t))) return this.posOf(t)[i]; const r=this.refOf(t); if(i==null || !r) return 0; const s0=this._startAt.get(t.key); return s0 && s0.pos? s0.pos[i] : (t.base? t.base.pos[i] : r.pos[i]); }
       case 'getstartingangle': { const i=this.axis(a[0]); const r=this.refOf(t); if(i==null || !r) return 0; const s0=this._startAt.get(t.key); return (s0 && s0.rot? s0.rot[i] : (t.base? t.base.rot[i] : r.rot[i]))*180/Math.PI; }
       // The player's own cell only, its name's start, case ignored (cs-ghidra/archive/r43_script.md 2: not any loaded neighbor).
       case 'getpccell': { const want=String(a[0]).toLowerCase(), sc=App._scene, c=sc && (sc.centre || (sc.cells||[])[0]); return c && String(c.name||'').toLowerCase().startsWith(want)? 1 : 0; }
       case 'getcurrentweather': { const w=$('#p_weather'); return w? Math.max(0, w.selectedIndex) : 0; }
-      // Both moons on the one 24-day clock, 0-7 (cs-ghidra/archive/r43_sky.md 3; 25_sky.js `moonPhase`, days passed as the sky counts them).
-      case 'getmasserphase': case 'getsecundaphase': return typeof Sky==='object' && Sky.moonPhase? Sky.moonPhase().phase : 0;
+      // Both answer Secunda's phase, 0 (new) to 4 (full), as the unpatched game does (cs-ghidra/archive/r69_open_rows.md, rated H;
+      // `getMoonPhase` 0x442500 reads Secunda for either index). No Code Patch fix for it is noted (cs-ghidra/code_patch.md).
+      case 'getmasserphase': case 'getsecundaphase': return this.moonPhaseValue('secunda');
       case 'getinterior': { const sc=App._scene; return sc && sc.centre && sc.centre.kind==='int'? 1 : 0; }
       case 'getwaterlevel': { const R=App.R; return R && R.water? R.water.z : 0; }
       case 'getscale': { const m=t && this.moved.get(t.key); const r=this.refOf(t); return m && m.scale!=null? m.scale : (r && r.scale) || 1; }
@@ -857,7 +859,8 @@ const WgScripts={
         const o=this.target(String(a[0]).toLowerCase(), ctx) || t; if(!o) return 0;
         const mine=new Set(this.allies(o).map(B=>B.t && B.t.key));
         for(const B of this.actors.values()){
-          if(B.dead || !B.t || this.sameRef(B.t, o) || mine.has(B.t.key)) continue;
+          // Only an observer of the loaded cells, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
+          if(B.dead || !B.t || this.sameRef(B.t, o) || mine.has(B.t.key) || !this.cellHere(B)) continue;
           const d=this.actorDefs.get(String(B.id||'').toLowerCase()); if(!d || d.tag!=='NPC_') continue;
           if(this.dist(B.t, o)<2000 && this.los(B.t, o)) return 1;
         }
@@ -1050,12 +1053,12 @@ const WgScripts={
         const id=String(a[0]), n=Math.min(200, want), dist=this.num(a[2]), dir=this.num(a[3])|0;
         if(want>200) this.say(ctx.run.script, 'warn', 'PlaceAtMe '+want+': the Preview places 200 (the game places them all)');
         const sc=App._scene, pc=sc && sc.centre? this.cellOf({player:true}) : null;
-        const p=this.posOf(at), r=this.rotOf(at.player? null : at), cell=pc!=null && (pc || !(sc.centre && sc.centre.kind==='int'))? pc : this.cellOf(at);
-        const off=[[0,1],[0,-1],[-1,0],[1,0]][dir]||[0,1];
+        const r=this.rotOf(at), cell=pc!=null && (pc || !(sc.centre && sc.centre.kind==='int'))? pc : this.cellOf(at);
+        // Out from the anchor, the next direction when the way is blocked, onto the surface (`placeSpot`, cs-ghidra/archive/r69_open_rows.md).
+        const pos=this.placeSpot(at, dist, dir, id);
         for(let k=0;k<n;k++){
-          const w=this.local(r, [off[0]*dist, off[1]*dist, 0]);
-          // The anchor's rotation, all three axes (cs-ghidra/archive/r46_todo.md 2).
-          this.placed.push({id, pos:[p[0]+w[0], p[1]+w[1], p[2]], rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+          // The anchor's whole rotation, all three axes (the player's is its heading): cs-ghidra/archive/r69_open_rows.md.
+          this.placed.push({id, pos:pos.slice(), rot:[r[0]||0, r[1]||0, r[2]||0], scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
         }
         this._dirtyScene=true; did(fn==='placeatpc'? 'PlaceAtPC '+id : 'PlaceAtMe '+id); return;
       }
@@ -1188,18 +1191,26 @@ const WgScripts={
         did(label+' ('+what+')'); return;
       }
       case 'playgroup': case 'loopgroup': {
-        // Played on the object's mesh (`playAnim`): once for PlayGroup, the count's times
-        // more for LoopGroup, then back to its idle. The flag: 0 (the default) after what a
-        // script already plays on it, 1 at once, 2 at once and looping until something else.
+        // Played on the object's mesh (`playAnim`). The unpatched game asks PlayGroup's group with the loop count -1
+        // and LoopGroup's with its count (r43_script 2.2), and a group's kind decides what the count does
+        // (cs-ghidra/archive/r70_open_rows.md, rated H; animation_and_nif 7.4): a looping group (`groupLoops`: the idles, the walks,
+        // Torch...) played by PlayGroup loops until something else is asked for on those bones, by LoopGroup the count's
+        // times more; a play-once group plays once either way. Then back to its idle. The flag: 0 (the default) after
+        // what a script already plays on it (a looping group then ends at the end of its loop, `loopCut`), 1 at once,
+        // 2 at once for a looping group - its count kept (r70: flag 2 does not make LoopGroup loop for ever) - and
+        // nothing for a play-once group (r70), which it plays as flag 0 does.
         // The unpatched game asks for a script's group on its first slot alone, the lower body (Bip01, the pelvis, spine
         // and legs): an NPC's upper body and arms stay in what they played (cs-ghidra/archive/r37.md 1, against r29: the
         // all-three-slots request it read is the Morrowind Code Patch's own code). A creature whose bones are not Biped
         // is all lower body, so it plays whole. Mask 1, the LowerBody bone group; with fix 132 switched on, the whole body.
         if(!t || t.player) return;
-        const lg=fn==='loopgroup', flag=this.num(a[lg? 2 : 1])|0;
+        const lg=fn==='loopgroup', kind=this.groupLoops(String(a[0])), f0=this.num(a[lg? 2 : 1])|0;
+        // Flag 2 on a play-once group does nothing: flag 0's (r70). A name outside the game's 150 groups (the compiler
+        // refuses it; Play still runs it) counts as play-once for PlayGroup and keeps its count for LoopGroup.
+        const flag=f0===2 && kind!==true? 0 : f0;
         // Asked again while it plays (every frame, in some scripts): nothing to do or to say.
         if(flag!==0 && this.animPlaying(t.key, String(a[0])) && !lg) return;
-        const loops=flag===2? Infinity : lg? Math.max(0, this.num(a[1])|0) : 0;
+        const loops=kind===false? 0 : lg? Math.max(0, this.num(a[1])|0) : kind? Infinity : 0;
         this.playAnim(t.key, String(a[0]), loops, 1, lg? 'LoopGroup' : 'PlayGroup', {queued:flag===0, mask:this.patched(132)? 15 : 1});
         did((fn==='playgroup'? 'PlayGroup ' : 'LoopGroup ')+a.join(' ')); this.drawLive(); return;
       }
@@ -1414,13 +1425,42 @@ const WgScripts={
     return A;
   },
   dist(a, b){ if(!a || !b) return Infinity; const p=this.posOf(a), q=this.posOf(b); return Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]); },
-  /** Whether a can see b: nothing the scene draws between their heads. */
+  /** How high an actor's head stands over its feet (scene units), for the sight ray (`los`): Play's eye height, the
+   *  player's 116 (06_gl.js `WALK.eye`), an actor's 116 times its scale (77_wg_ai.js `HEAD.EYE`, as its head turn). The
+   *  game passes each actor's own height (its float at +0x2c, r43_script 2.5); the same height for every actor, a
+   *  creature's too, is a guess (TODO.md "Line of sight"). */
+  headOf(t){
+    if(t.player) return (typeof WALK==='object' && WALK.eye) || 116;
+    const m=t.key? this.moved.get(t.key) : null, r=this.refOf(t);
+    const s=(m && m.scale!=null? m.scale : (r && r.scale)) || 1;
+    return ((typeof WgAI==='object' && WgAI.HEAD && WgAI.HEAD.EYE) || 116)*s;
+  },
+  /** The distance sight ends at: the game's Render Distance setting, held to 2500..7168 (cs-ghidra/archive/r72_guesses_and_rows.md 1,
+   *  H): in Play its Options' slider (95_wg_play_options.js `viewDist`). Until that is moved, an OpenMW install's viewing
+   *  distance (25_sky.js `openmwFog`) stands in, held to the same limits, else 7168, the slider's top (M; the exe's own
+   *  default is 4834). */
+  viewDistance(){
+    const own=typeof WgPlay==='object' && WgPlay && WgPlay.on && typeof WgPlayOptions==='object' && WgPlayOptions.viewDist? WgPlayOptions.viewDist() : null;
+    if(own!=null) return own;
+    const f=typeof Sky==='object' && Sky && Sky.data && Sky.data.renderer && Sky.data.renderer.fog, v=f? +f.viewingDistance : 0;
+    return v>0? Math.max(2500, Math.min(7168, v)) : 7168;
+  },
+  /** Whether a can see b: a ray from head to head (`headOf`) through the collision shapes, both faces, as the game's
+   *  (cs-ghidra/archive/r71_theft_and_stairs.md, H; walls blocking from either side, M): the actors' collision world, the one their
+   *  walking meets (71_wg_walk.js `aiWorld`, `lineIn`), where no actor's own body is. Every sight test asks it: theft and
+   *  the other crimes seen (`commitCrime`), GetLOS, GetDetected, the AI's picks and its flee, combat, sneaking, resting.
+   *  Past the view distance (`viewDistance`, 3D) nothing is seen (cs-ghidra/archive/r72_guesses_and_rows.md 1, H).
+   *  With the Collision shapes off or that world not built yet: what the scene draws (back faces culled, so through a
+   *  wall from behind), past a's own body and short of b's. */
   los(a, b){
     if(!a || !b) return false;
-    const R=App.R; if(!R || !R.pickRay) return true;
     const o=(App._scene && App._scene.origin)||[0,0];
-    const p=this.posOf(a), q=this.posOf(b), up=a.player? 116 : 100, upB=b.player? 116 : 100;
-    const eye=[p[0]-o[0], p[1]-o[1], p[2]+up], to=[q[0]-o[0], q[1]-o[1], q[2]+upB];
+    const p=this.posOf(a), q=this.posOf(b);
+    if(Math.hypot(q[0]-p[0], q[1]-p[1], q[2]-p[2])>this.viewDistance()) return false;
+    const eye=[p[0]-o[0], p[1]-o[1], p[2]+this.headOf(a)], to=[q[0]-o[0], q[1]-o[1], q[2]+this.headOf(b)];
+    const Wk=typeof WgWalk==='object' && WgWalk.lineIn && WgWalk.aiWorld? WgWalk : null, W=Wk? Wk.aiWorld(eye) : null;
+    if(W) return !Wk.lineIn(W, eye, to);
+    const R=App.R; if(!R || !R.pickRay) return true;
     const d=[to[0]-eye[0], to[1]-eye[1], to[2]-eye[2]], len=Math.hypot(...d)||1;
     const dir=d.map(x=>x/len);
     // Start past a's own body, so it does not hide b from itself.
@@ -1481,8 +1521,10 @@ const WgScripts={
       // water's pace (the walk or the run, times the swim factor). The dispatcher's order (cs-ghidra/archive/r9.md 1).
       if(W && W.flying && W.flying(A)) pace={walk:pace.fly||pace.walk, run:pace.fly||pace.walk};
       else if(W && W.swimming(A)) pace={walk:pace.swimWalk, run:pace.swimRun};
+      // Only an actor of a loaded cell, and of the player's own interior indoors, thinks and walks (`cellHere`;
+      // cs-ghidra/archive/r71_theft_and_stairs.md): one of a cell left behind keeps its state and goes on when its cell is loaded again.
+      if(!this.cellHere(A)) continue;
       // One actor's failure is said once and does not stop the others' frame.
-      if(!this.here(A)) continue;
       if(!A.dead && !this.disabled.has(A.key)){
         try{
           // A Lua script that took the AI off drives it itself (`self.controls`); else the AI does.
@@ -1500,6 +1542,8 @@ const WgScripts={
       if(A._moved && A._running && typeof WgCombat==='object' && WgCombat.runCost) WgCombat.runCost(A, dt);
       // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
       if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
+      // And its torso along its shot (92_wg_combat.js `torsoFrame`).
+      if(typeof WgCombat==='object' && WgCombat.torsoFrame) WgCombat.torsoFrame(A);
       // The walk while it moves, at the game's rate (a follower's eased toward its leader's: `WgAI.leadOf`); its idle
       // once it stops (a script's own group wins, `WgAI.loop`).
       // Only near the camera: farther off a walk is not seen, and each change is a new mesh.
@@ -1827,7 +1871,10 @@ const WgScripts={
    *  outside the player's group within fAlarmRadius sees the player (`detectAttack` 0x570c60: its line of sight, the same cell
    *  indoors; then its sneak roll, `WgAI.sneakNoticed`; a creature counts) every NPC within fAlarmRadius of the player is one too
    *  (`checkAlarmRadius` 0x5704b0: the same cell indoors, no sight needed, no creatures). A Killing (the kill branch
-   *  0x557840): only the second kind, and the dying victim is not one. With no witness there is no crime. The game files the
+   *  0x557840): only the second kind, and the dying victim is not one. A Theft or Trespass is seen by an NPC alone
+   *  (`detectPresence` 0x570a60: no creature notices either; cs-ghidra/archive/r71_theft_and_stairs.md, r58_open.md 11). Every list holds only
+   *  actors in a loaded cell, and in the player's own cell when the player is indoors (`crimeHere`; crime_and_stealth.md
+   *  5.1-5.3, 11.2; r71). With no witness there is no crime. The game files the
    *  crime and reports it on the criminal's or victim's next decision (`crimeReport` 0x521eb0, then each witness's
    *  `processCrimes` 0x522040); the Preview runs it at once. Answers the ids of the witnesses that reacted. */
   commitCrime(type, o){
@@ -1835,10 +1882,13 @@ const WgScripts={
     const W=typeof WgAI==='object'? WgAI : null; if(!W) return [];
     const mine=this.allies({player:true}), rad=this.cg('fAlarmRadius')||4096, P={player:true};
     const V=o.victim? this.actorOf(o.victim, true) : null;
-    const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)));
+    // Only actors where the game's crime code looks: a loaded cell, and the player's own cell indoors (`crimeHere`).
+    // `actors` keeps those of cells left behind, at their own cell's coordinates (cs-ghidra/archive/r71_theft_and_stairs.md).
+    const live=[...this.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && this.disabled && this.disabled.has(B.t.key)) && this.crimeHere(B));
     const near=B=>this.dist(B.t, P)<=rad;
-    // A creature notices no trespass (cs-ghidra/archive/r58_open.md 11).
-    const seen=o.known || live.some(B=>!mine.includes(B) && (type!=='Trespass' || B.tag==='NPC_') && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
+    // A creature notices no trespass (cs-ghidra/archive/r58_open.md 11) and no theft (cs-ghidra/archive/r71_theft_and_stairs.md).
+    const npcOnly=type==='Trespass' || type==='Theft';
+    const seen=o.known || live.some(B=>!mine.includes(B) && (!npcOnly || B.tag==='NPC_') && near(B) && (!this.los || this.los(B.t, P)) && W.sneakNoticed(this, B, P));
     const wit=seen? live.filter(B=>B.tag==='NPC_' && near(B) && B!==V) : [];
     // The Attack's own victim is on the list whether or not anyone saw it (0x556f40 adds its planner after the radius).
     if(type==='Attack' && V && !V.dead) wit.unshift(V);
@@ -1851,6 +1901,27 @@ const WgScripts={
     const out=[];
     for(const B of wit) if(this.crimeSeen(B, ev)) out.push(B.id);
     return out;
+  },
+  /** Whether actor `B` is one the game's crime code looks at (cs-ghidra/crime_and_stealth.md 5.1-5.3, 11.2; cs-ghidra/archive/r71_theft_and_stairs.md):
+   *  an active actor, one in a loaded cell (`here`: Play's room, or its 3x3 outdoors), and, when the player is indoors (the
+   *  data handler's interior flag +0xac), in the player's own cell; outdoors any loaded exterior cell, never an interior. */
+  crimeHere(B){ return !!B && !!B.t && this.cellHere(B); },
+  /** The game's same-cell test, one for every place that looks for actors near something (cs-ghidra/archive/r71_theft_and_stairs.md, H):
+   *  only actors of a loaded cell (`here`: Play's room, or its 3x3 outdoors) and, when the player is indoors, of the
+   *  player's own interior; outdoors any loaded exterior cell, never an interior. `actors` keeps the actors of cells left
+   *  behind, at their own cell's coordinates, and interiors sit near the same origin: without the test they are unseen
+   *  bodies in the room. Their state is kept as it is, so they go on when their cell is loaded again. With no scene, or one
+   *  with no centre, no cell is known and every actor counts, as before. Used by crimes (`crimeHere`), the AI's frame
+   *  (`actorsFrame`), its look and avoid (77_wg_ai.js `look`, `nearFighter`), the head turn and the spacing (77_wg_ai.js
+   *  `headFrame`, `room`), the player's body (71_wg_walk.js `actorAt`), blows and arrows (95_wg_play_fight.js `aimed`,
+   *  92_wg_combat.js `arrowsFrame`), GetDetected, the sneak eye, rest, Idle lines, Detect on the map, the door's way, the actor info overlay. */
+  cellHere(B){
+    if(!B) return false;
+    if(!this.here(B)) return false;
+    const sc=App._scene; if(!B.t || !sc || !sc.centre) return true;
+    const pc=this.cellOf({player:true}), k=B.t.key;
+    const at=k? this.cellNow(k, this.cellOf(B.t), B.t.id) : this.cellOf(B.t);
+    return pc? at===pc : !at || this.isGrid(at);
   },
   /** What one witness does with a crime (the witness's `processCrimes` 0x522040 into `crimeWitnessed` 0x530fb0; cs-ghidra/archive/r48_crimes.md 2).
    *  processCrimes: no creature; a crime against a creature that is not of the witness's group is no one's business; the
@@ -2015,10 +2086,11 @@ const WgScripts={
     }
     const P=this.actors.get('player'); if(P) P.enemies=[];
   },
-  /** The nearest fighter within 640 units of A that it can see (0x531f20 `MACT::aiActorAvoid`; the player counts), or null. */
+  /** The nearest fighter within 640 units of A that it can see (0x531f20 `MACT::aiActorAvoid`; the player counts), or null.
+   *  Only fighters of the loaded cells, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md). */
   nearFighter(A){
     const W=typeof WgAI==='object'? WgAI : null; let best=null, bd=640;
-    const ts=[...this.actors.values()].filter(B=>B!==A && B.key!=='player' && !B.dead && B.t && (B.combat || (B.enemies && B.enemies.length)) && !(B.t.key && this.disabled.has(B.t.key))).map(B=>B.t);
+    const ts=[...this.actors.values()].filter(B=>B!==A && B.key!=='player' && !B.dead && B.t && (B.combat || (B.enemies && B.enemies.length)) && !(B.t.key && this.disabled.has(B.t.key)) && this.cellHere(B)).map(B=>B.t);
     if(W && W.inCombat(this, {key:'player'})) ts.push({player:true});
     for(const t of ts){ const d=this.dist(A.t, t); if(d<=bd && (!this.los || this.los(A.t, t))){ bd=d; best=t; } }
     return best;
@@ -2377,8 +2449,15 @@ const WgScripts={
       // Without that test a corner is taken early (a turn begun a stride before the point), not walked into.
       const st=this.stepTo(A.t, R.pts[0], sp*sc*dt, last? near : Math.max(48, sp*sc*0.6));
       if(st==='blocked'){
-        // Held by a wall or an object: a moment, then this leg is given up - a wanderer
-        // picks somewhere else, anything else plans its way again.
+        // Held by a wall or an object, or by another actor (no progress, `stepTo`): a moment, then this leg is given
+        // up - a wanderer picks somewhere else, anything else plans its way again. It stands meanwhile: it no longer
+        // counts as walking (cs-ghidra/archive/r71_theft_and_stairs.md).
+        /* Temporary, for Static's stairs test (r71): what holds it up, once as it first counts as blocked. */
+        if(A._heldBy && !(A._blockedT>0)){
+          const h=A._heldBy;
+          this.say(A.id, 'do', A.id+' is held up: '+(h.id? 'it slid on '+h.id+' and made no progress' : 'it made no progress'));
+        }
+        A._heldBy=null; A._moving=false;
         A._blockedT=(A._blockedT||0)+dt;
         if(A._blockedT>0.75){ A._blockedT=0; A._route=null; return true; }
         return false;
@@ -2399,6 +2478,8 @@ const WgScripts={
      and the collision surfaces' unevenness) rather than jittering, and takes a step - a stair,
      a ledge - of more than `STEP_Z` at once. */
   TURN:8, STEP_Z:8, CLIMB_LAG:2,
+  /** Less of the asked step than this moved counts as no progress (`stepTo`; a guess, TODO.md r71). */
+  NO_PROGRESS:0.1,
   /** b - a, the short way round, in (-π, π]. */
   angleTo(a, b){ const T=Math.PI*2; let d=((b-a)%T+T)%T; if(d>Math.PI) d-=T; return d; },
   /** A yaw turned toward `want` by at most TURN·dt: [the new yaw, what is left to turn]. */
@@ -2421,39 +2502,64 @@ const WgScripts={
     const s=Math.min(step*k, d-near*0.9);
     if(!(s>0.01)){ this.place(t, {rot:r}); return false; }
     const o=(App._scene && App._scene.origin)||[0,0];
-    /* What the walking camera collides with stops an actor too (71_wg_walk.js `aiBlocked`:
-       the objects' collision shapes, at the knee and the chest): it stands, facing the way
-       it meant to go, and `go` gives the leg up after a moment. */
-    if(typeof WgWalk==='object' && WgWalk.aiBlocked && t.key && WgWalk.aiBlocked([p[0]-o[0], p[1]-o[1], p[2]], fx*s, fy*s)){
-      this.place(t, {rot:r});
+    /* What the walking camera collides with holds an actor too (71_wg_walk.js `aiMove`: the objects' collision shapes,
+       the body's rays at the knee and the chest), as the game's actors move (cs-ghidra/archive/r71_theft_and_stairs.md, H): along a wall
+       it slides, the part of its step into the wall taken off; a slope under 46 degrees or a step under 32 is no wall
+       (the floor, `floorAt`, follows it). Only a slid step blocked too, or one head-on, stops it: it stands, facing the
+       way it meant to go, and `go` gives the leg up after a moment. */
+    let mv=[fx*s, fy*s];
+    if(typeof WgWalk==='object' && t.key && (WgWalk.aiMove || WgWalk.aiBlocked)){
+      const at=[p[0]-o[0], p[1]-o[1], p[2]];
+      const r2=WgWalk.aiMove? WgWalk.aiMove(at, mv[0], mv[1]) : {m:WgWalk.aiBlocked(at, mv[0], mv[1])? null : mv, wall:null};
       // A swinging door it walks into it opens, as the game's NPCs do (95_wg_play.js `npcDoor`): it stands while it swings.
-      if(typeof WgPlay==='object' && WgPlay.on && WgPlay.npcDoor){ const A=this.actors.get(t.key); if(A && WgPlay.npcDoor(A, p, fx, fy)) return 'door'; }
-      return 'blocked';
+      if((r2.wall || !r2.m) && typeof WgPlay==='object' && WgPlay.on && WgPlay.npcDoor){
+        const A=this.actors.get(t.key); if(A && WgPlay.npcDoor(A, p, fx, fy)){ this.place(t, {rot:r}); return 'door'; }
+      }
+      if(!r2.m){ this.place(t, {rot:r}); return 'blocked'; }
+      mv=r2.m;
     }
-    p[0]+=fx*s; p[1]+=fy*s;
-    // Room: out of the other actors' way, and the walking player's (77_wg_ai.js).
-    if(typeof WgAI==='object' && t.key) WgAI.room(t.key, p);
+    const from=p.slice();
+    p[0]+=mv[0]; p[1]+=mv[1];
+    // Room: out of the other actors' way, and the walking player's (77_wg_ai.js): sliding past them, as the game's do.
+    let held=null;
+    if(typeof WgAI==='object' && t.key){
+      WgAI.room(t.key, p, from);
+      /* The room's slide (or push out) is a move of its own, off the step the walls were asked about: asked of them too
+         (`aiBlocked`), so sliding round another actor never carries it through a wall beside it. Held there, it stands:
+         no progress, below. */
+      const rx=p[0]-from[0]-mv[0], ry=p[1]-from[1]-mv[1];
+      if((rx*rx+ry*ry)>1e-6 && typeof WgWalk==='object' && WgWalk.aiBlocked && WgWalk.aiBlocked([from[0]-o[0], from[1]-o[1], from[2]], p[0]-from[0], p[1]-from[1])){
+        p[0]=from[0]; p[1]=from[1];
+      }
+      /* No progress: an actor that moved less than `NO_PROGRESS` of the step it asked (met another head-on, or pressed
+         against one standing in its way) counts as blocked, as the game's does (cs-ghidra/archive/r71_theft_and_stairs.md, H for the
+         rule): `go`'s timer runs and gives the leg up, rather than the walk going on in place forever. What the game
+         measures (the distance to the goal, or the movement) r71 does not state: the movement (TODO.md, a guess). */
+      if(Math.hypot(p[0]-from[0], p[1]-from[1])<s*this.NO_PROGRESS) held=WgAI.lastRoom || {};
+    }
     const z0=p[2], z=this.floorAt(p, goal, s/d);
     p[2]=Math.abs(z-z0)>this.STEP_Z? z : z0+(z-z0)*Math.min(1, dt*14);
     /* Going up it trails the floor by `CLIMB_LAG` at most (Static 2026-11-24: "npcs seem to get
        stuck on stairs? one step and then they stop"): eased on its own, the height fell up to
-       STEP_Z behind a rising stair or ramp, and the knee probe (71_wg_walk.js `aiBlocked`),
+       STEP_Z behind a rising stair or ramp, and the knee probe (71_wg_walk.js `aiWall`),
        measured from those trailing feet, met the stairs ahead as a wall. */
     if(z>p[2]+this.CLIMB_LAG) p[2]=z-this.CLIMB_LAG;
     this.place(t, {pos:p, rot:r});
+    if(held){ const A=this.actors.get(t.key); if(A) A._heldBy=held; return 'blocked'; }
     return false;
   },
   /** The land's height at `p` (world units), NaN for none. */
   landAt(p){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0], z=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null; return z==null? NaN : z; },
   /** The height an actor stepping to `p` (world units, its feet's height still the old one)
-   *  stands at: on the land and on the objects' collision surfaces, a step up at most
-   *  (71_wg_walk.js `aiFloor`); with neither under it, the land, else toward the goal's
+   *  stands at: on the land and on the objects' collision surfaces, a step up at most, the highest under its middle and
+   *  its four corners (71_wg_walk.js `aiFloor`, `bodyFloor`; r71); with neither under it, the land, else toward the goal's
    *  height by `frac` of the way, as before. */
   floorAt(p, goal, frac){
     const R=App.R, o=(App._scene && App._scene.origin)||[0,0];
     const gz=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null;
     if(typeof WgWalk==='object' && WgWalk.aiFloor){
-      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz);
+      // The floor under the body's middle and its four corners, as the game's (cs-ghidra/archive/r71_theft_and_stairs.md, `bodyFloor`).
+      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz, true);
       // In Play no one steps down onto the sea bed under a dock that has not come in.
       if(typeof WgPlay==='object' && WgPlay.on && WgWalk.floorUnknown && WgWalk.floorUnknown(p[0]-o[0], p[1]-o[1])) return p[2];
       if(f!=null) return f;
@@ -2535,6 +2641,108 @@ const WgScripts={
     const b=Math.asin(Math.max(-1, Math.min(1, -N[2][0]))), al=Math.atan2(N[2][1], N[2][2]), ga=Math.atan2(N[1][0], N[0][0]);
     return [-al, -b, -ga];
   },
+  /** A moon's phase as the game's scripts see it, 0 (new) to 4 (full) (cs-ghidra/archive/r69_open_rows.md, r52_sky 1): the phase day
+   *  the moon holds in the sky (25_sky.js `moons`, else the 24-day clock), its texture folded onto the distance from new:
+   *  one_wan 1, new 0, one_wax 1, half_wax 2, three_wax 3, full 4, three_wan 3, half_wan 2
+   *  (cs-ghidra/archive/r72_guesses_and_rows.md 4, H). */
+  MOON_PHASE_VALUE:[1, 0, 1, 2, 3, 4, 3, 2],
+  moonPhaseValue(name){
+    if(typeof Sky!=='object' || !Sky.moonPhase) return 0;
+    // The held phase day only while it is that of today or the day before (a moon still up past midnight); one left from
+    // an earlier day (the sky not drawn since, a load) gives way to the clock.
+    const h=Sky._moonHeld && Sky._moonHeld[name], day=Math.max(0, Math.floor(+Sky.days||0));
+    const stage=h && h.stage!=null && day-h.day>=0 && day-h.day<=1? h.stage : Sky.moonPhase().stage;
+    return this.MOON_PHASE_VALUE[Math.floor(stage/3)%8]|0;
+  },
+  /** Where PlaceAtMe / PlaceAtPC put a copy of `id` (the position helper 0x45d960 with its try-function 0x45dc60;
+   *  cs-ghidra/archive/r72_guesses_and_rows.md 5, H). `dist` out from the anchor's position at the direction's angle (0 in front, 1 behind, 2
+   *  to its left, 3 to its right) plus its heading alone. A spot with something in the way (`placeBlocked`) or no ground
+   *  (`placeGround`) passes to the next direction, 0 -> 3 -> 1 -> 2 -> 0, four tries in all; with all four gone, exactly the
+   *  anchor's own position. Then the copy goes onto the surface near it (`placeFloor`). World units. */
+  placeSpot(at, dist, dir, id){
+    const p=this.posOf(at), h=this.rotOf(at)[2]||0, wide=this.placeWide(id);
+    const DEG=[0, 180, 270, 90], NEXT=[3, 2, 0, 1];
+    let d=(dir>=0 && dir<=3)? dir : 0;
+    for(let i=0;i<4;i++, d=NEXT[d]){
+      const a=(DEG[d]*Math.PI/180)+h, u=[Math.sin(a), Math.cos(a)], q=[p[0]+u[0]*dist, p[1]+u[1]*dist, p[2]];
+      if(this.placeBlocked(at, p, u, dist+wide) || !this.placeGround(p, q)) continue;
+      q[2]=this.placeFloor(q, dist);
+      return q;
+    }
+    return p.slice();
+  },
+  /** The wider side, x or y, of an object's model: one the scene draws, else its mesh read before; 0 when neither is known. */
+  placeWide(id){
+    const k=String(id||'').toLowerCase(), pk=((App.R && App.R.pickables)||[]).find(o=>String(o.id||'').toLowerCase()===k);
+    let v=pk && pk.visAabb;
+    if(!v && typeof CellData==='object' && CellData.models && App.meshCache){
+      const m=CellData.models.get(k), M=m && typeof meshKey==='function'? App.meshCache.get(meshKey('Meshes\\'+m)) : null;
+      v=M && M.visAabb;
+    }
+    const w=v? Math.max(v.x1-v.x0, v.y1-v.y0) : 0;
+    return w>0 && isFinite(w)? w : 0;
+  },
+  /** Whether a drawn object is one the game keeps under its world object root, the statics: doors, containers, activators,
+   *  items and actors hang elsewhere. By the engine's list (`staticIds`), else by what the page can tell. */
+  isStaticObj(o){
+    if(!o) return false;
+    const id=String(o.id||'').toLowerCase();
+    if(this.staticIds.size) return this.staticIds.has(id);
+    return !(o.door || o.doorDef || o.light || this.actorDefs.has(id) || this.objScript.has(id) || (typeof WgMenus==='object' && WgMenus.rec && WgMenus.rec('items', id)));
+  },
+  staticIds:new Set(),
+  /** A ray through the scene (scene units) that passes through what `through(obj)` lets it. */
+  rayPast(o, d, max, through){
+    const R=App.R; if(!R || !R.pickRay) return null;
+    let from=o.slice(), gone=0;
+    for(let i=0;i<64;i++){
+      const h=R.pickRay(from, d, max-gone);
+      if(!h || !(h.t>=0)) return null;
+      if(!(through && through(h.obj))) return Object.assign({}, h, {t:h.t+gone});
+      const step=h.t+1; gone+=step; if(gone>=max) return null;
+      from=from.map((x, k)=>x+d[k]*step);
+    }
+    return null;
+  },
+  /** Whether a static stands in the way: a level ray from the anchor at its height + the player's camera height, `len` (the
+   *  distance + the object's wider side) along `u`. The anchor itself is passed through. No view, nothing blocks. */
+  placeBlocked(at, p, u, len){
+    const R=App.R; if(!R || !R.pickRay || !(len>0)) return false;
+    const o=(App._scene && App._scene.origin)||[0,0], eye=(typeof WALK==='object' && WALK.eye)||116, own=at.player? null : at.key;
+    const h=this.rayPast([p[0]-o[0], p[1]-o[1], p[2]+eye], [u[0], u[1], 0], len, x=>!!x && ((own && x.refKey===own) || !this.isStaticObj(x)));
+    return !!h && h.t<len;
+  },
+  /** The land's height at a scene point, or null. */
+  placeLand(x, y){
+    const R=App.R; let z=null; try{ z=R && R.groundZ? R.groundZ(x, y) : null; }catch(_){ z=null; }
+    return z!=null && isFinite(z)? z : null;
+  },
+  /** Whether a spot has ground: out of doors, land at or above the anchor, less than fFallDamageDistanceMin under it, or not
+   *  loaded; else something straight below within that length. No view, there is. */
+  placeGround(p, q){
+    const R=App.R; if(!R || !R.pickRay) return true;
+    const sc=App._scene, o=(sc && sc.origin)||[0,0], x=q[0]-o[0], y=q[1]-o[1];
+    const drop=(typeof WgAI==='object' && +WgAI.gs.ai.fFallDamageDistanceMin)||300;
+    if(!(sc && sc.centre && sc.centre.kind==='int')){ const z=this.placeLand(x, y); if(z==null || p[2]-z<drop) return true; }
+    // From a little over the anchor's height, or a floor exactly at it would be missed.
+    return !!this.rayPast([x, y, p[2]+1], [0, 0, -1], drop+1, null);
+  },
+  /** The surface at a copy's spot `q` (world units): the first thing or land a ray meets from `dist` over the anchor's height
+   *  to `dist` under it, taken when its normal's z is at least 0.5; else the anchor's height stays, as it does at a distance
+   *  of 0. The normal is read from the heights a unit to each side (the renderer's ray gives none). */
+  placeFloor(q, dist){
+    const R=App.R; if(!R || !(dist>0)) return q[2];
+    const o=(App._scene && App._scene.origin)||[0,0], x=q[0]-o[0], y=q[1]-o[1], top=q[2]+dist, low=q[2]-dist;
+    const zAt=(a, b)=>{
+      const g=this.placeLand(a, b), h=R.pickRay? R.pickRay([a, b, top], [0, 0, -1], 2*dist) : null;
+      const z=Math.max(g!=null && g<=top? g : -Infinity, h && h.t>=0 && h.t<=2*dist? top-h.t : -Infinity);
+      return z>=low? z : null;
+    };
+    const z=zAt(x, y); if(z==null) return q[2];
+    // The gentler of the two sides: an edge beside the spot is not its slope.
+    const slope=(a, b)=>{ const s=[zAt(x+a, y+b), zAt(x-a, y-b)].filter(v=>v!=null).map(v=>Math.abs(v-z)); return s.length? Math.min(...s) : 0; };
+    return 1/Math.hypot(1, slope(1, 0), slope(0, 1))>=0.5? z : q[2];
+  },
   local(rot, v){
     const [rx, ry, rz]=rot||[0,0,0];
     let [x, y, z]=v;
@@ -2612,6 +2820,38 @@ const WgScripts={
     const m=pk && pk.model || '';
     return m.replace(/^__grp\/[^\/]+\//, '').replace(/([?&])group=[^&]*&?/, '$1').replace(/[?&]$/, '');
   },
+  /** The game's looping groups (`AnimationGroupKindTable` 0x78b0a8 kind 1, cs-ghidra animation_and_nif 6.1 and 6.3,
+   *  r44_anim 1d), lower case: the idles, Torch, KnockOut, the swims' walks, runs and turns, every stance's walks, runs,
+   *  sneaks, turns and Jump, SpellTurnLeft / Right and the Inventory groups. */
+  LOOP_GROUPS:new Set(['idle', 'idle2', 'idle3', 'idle4', 'idle5', 'idle6', 'idle7', 'idle8', 'idle9', 'idlehh', 'idle1h', 'idle2c',
+    'idle2w', 'idleswim', 'idlespell', 'idlecrossbow', 'idlesneak', 'idlestorm', 'torch', 'knockout', 'swimknockout',
+    'swimwalkforward', 'swimwalkback', 'swimwalkleft', 'swimwalkright', 'swimrunforward', 'swimrunback', 'swimrunleft',
+    'swimrunright', 'swimturnleft', 'swimturnright', 'spellturnleft', 'spellturnright',
+    'inventoryhandtohand', 'inventoryweapononehand', 'inventoryweapontwohand', 'inventoryweapontwowide']
+    .concat(...['', 'hh', '1h', '2c', '2w'].map(x=>['walkforward', 'walkback', 'walkleft', 'walkright', 'turnleft', 'turnright',
+      'runforward', 'runback', 'runleft', 'runright', 'sneakforward', 'sneakback', 'sneakleft', 'sneakright', 'jump'].map(g=>g+x)))),
+  /** The game's other groups, played once whatever the count (kinds 0 and 2 to 7: the hits, deaths and knock-downs, the
+   *  attacks, the weapon, spell, shield and pick groups). */
+  ONCE_GROUPS:new Set(['hit1', 'hit2', 'hit3', 'hit4', 'hit5', 'swimhit1', 'swimhit2', 'swimhit3', 'death1', 'death2', 'death3',
+    'death4', 'death5', 'deathknockdown', 'deathknockout', 'knockdown', 'swimdeath', 'swimdeath2', 'swimdeath3',
+    'swimdeathknockdown', 'swimdeathknockout', 'swimknockdown', 'spellcast', 'attack1', 'attack2', 'attack3', 'swimattack1',
+    'swimattack2', 'swimattack3', 'handtohand', 'crossbow', 'bowandarrow', 'throwweapon', 'weapononehand', 'weapontwohand',
+    'weapontwowide', 'shield', 'pickprobe']),
+  /** Whether the game loops `group` (true), plays it once (false), or does not know the name (null). */
+  groupLoops(group){
+    const g=String(group||'').toLowerCase();
+    return this.LOOP_GROUPS.has(g)? true : this.ONCE_GROUPS.has(g)? false : null;
+  },
+  /** A looping play that a queued request for another group waits behind on its bones ends at the end of the loop it is in, whatever its
+   *  count: the game starts the pending group at a looping group's Loop Stop (cs-ghidra animation_and_nif 7.4, r44_anim 1d;
+   *  cs-ghidra/archive/r70_open_rows.md: PlayGroup's loop goes on until something else is asked for). Play loops the whole group,
+   *  Start to Stop, so its loop ends where the group's length does. */
+  loopCut(st, p){
+    if(!p || !(p.len>0) || !(p.loops>0) || !st.queue.some(q=>q.mask & p.mask && q.group.toLowerCase()!==p.group.toLowerCase())) return;
+    const per=p.len/p.speed*1000, first=p.t0+per*(1-p.startPoint);
+    const end=first+Math.max(0, Math.ceil((performance.now()-first)/per))*per;
+    if(p.ends==null || end<p.ends) p.ends=end;
+  },
   /** A script plays `group` on the object `key`, on the bone groups in `mask` (OpenMW's
    *  BLEND_MASK: 1 lower body, 2 torso, 4 left arm, 8 right arm; 15, the default, the whole
    *  body). Drawn from the group's first frame, `loops` times more after the first
@@ -2637,6 +2877,7 @@ const WgScripts={
       // Queued once: a script asking every frame does not pile up a queue.
       const g=p.group.toLowerCase();
       if(!st.queue.some(q=>q.group.toLowerCase()===g && q.mask===mask) && !st.slots.some((x, i)=>x && (mask>>i)&1 && x.group.toLowerCase()===g)) st.queue.push(p);
+      for(const x of new Set(st.slots.filter(Boolean))) this.loopCut(st, x);
       return null;
     }
     this.startPlay(key, st, p);
@@ -2678,6 +2919,7 @@ const WgScripts={
       // startPoint: the clock the clip runs on set back, so the first loop starts that far in (and ends sooner).
       if(p.startPoint>0) p.at=Math.round((p.at-p.startPoint*p.len/p.speed)*1000)/1000;
       if(isFinite(p.loops)) p.ends=p.t0+p.len*(p.loops+1-p.startPoint)/p.speed*1000;
+      this.loopCut(st, p);   // something already waits for its bones
       this.redraw(p, key);
     });
   },
@@ -3144,8 +3386,8 @@ const WgScripts={
    *  capped at 100; a weakness makes it stronger): what lands is the magnitude x (1 - resist / 100), and at 100 nothing lands
    *  ("resisted"). Feather and Fortify Strength are never resisted. The game's Willpower and Luck saving throw adds under
    *  one point to the resist for these effects (they have a magnitude), so it is left out. Area (cs-ghidra/archive/r30.md 3): a Touch or Target
-   *  effect with an area also lands on every other living actor whose position is within area x 22.1 units (3D) of
-   *  the one it hit, the caster never among them (`areaActors`); each rolls its own magnitude. Self effects have none. A
+   *  effect with an area also lands on every other living actor whose mid-body is strictly within area x 22.1 units (3D) of
+   *  the one it hit, the caster never among them (`areaActors`; r69); each rolls its own magnitude. Self effects have none. A
    *  duration under 1 second lasts nothing and is not applied. `phase` splits a Cast that launches a bolt
    *  (`launchBolt`): 'now' is what the cast itself lands (Self and Touch, at the release), 'bolt' what the bolt
    *  lands when it hits (the Target-range effects, on whoever it hit); left out, all of it at once. `cast` is the
@@ -3174,7 +3416,7 @@ const WgScripts={
       // so its own roll (cs-ghidra/magic.md 3.4, r39_spells 3).
       const span=Math.max(low, high)-low, fix20=this.patched(20);
       const roll=()=>{ const draw=Math.min(32767, Math.floor(this.rng()*32768)); return fix20? low+Math.trunc(draw/32768*(span+1)) : low+Math.trunc(draw/32767*span); };
-      const onto=(pt? [] : [A]).concat(range>0 && area>0? this.areaActors(target, area, caster) : []);
+      const onto=(pt? [] : [A]).concat(range>0 && area>0? this.areaActors(range===2 && !target.point? Object.assign({}, target, {point:this.midBody(target)}) : target, area, caster) : []);
       const me=this.actorOf(caster), WC=typeof WgCombat==='object' && WgCombat.absorbs? WgCombat : null;
       for(const B of onto){
         // Another actor's Spell Absorption takes it first (Reflect is not asked for a script's Cast; cs-ghidra/magic.md 4.1).
@@ -3229,16 +3471,33 @@ const WgScripts={
   },
   /** The other actors a Touch or Target effect's area reaches (cs-ghidra/archive/r30.md 3): the living ones (the player and the
    *  scene's NPCs and creatures that are not disabled, also those a script placed) within `area` x 22.1 units, 3D, of `hit` (whoever the
-   *  effect landed on), not `hit` itself and never the caster. The game measures to each actor's body centre (its
-   *  position plus half its height) from the impact point; the Preview takes their positions, the same offset for
-   *  actors of one height. Only actors with a body (`move`), and (unpatched) only those that can act. */
+   *  effect landed on), not `hit` itself and never the caster. The game measures from the impact point to each actor's
+   *  mid-body (its position plus half its own height, `bodyHeight`) and takes it only strictly inside: distance < radius,
+   *  one on the edge is missed (cs-ghidra/archive/r69_open_rows.md, cs-ghidra/archive/r72_guesses_and_rows.md 2, H). Only actors with a body
+   *  (`move`), and (unpatched) only NPCs and creatures that can act; the player counts even when knocked down (r69). */
+  /** An actor's own height: 133 for the player and an NPC (cs-ghidra/archive/r71_theft_and_stairs.md 2), a creature's from the box of its
+   *  drawn model, else 128, times its scale. The game keeps each actor's own; the box standing in for it is M. */
+  BODY_HEIGHT:133,
+  bodyHeight(t){
+    if(!t || t.player || t.key==='player') return this.BODY_HEIGHT;
+    const m=t.key? this.moved.get(t.key) : null, r=this.refOf(t), s=(m && m.scale!=null? m.scale : (r && r.scale)) || 1;
+    const d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
+    if(d && d.tag==='NPC_') return this.BODY_HEIGHT*s;
+    const L=typeof App==='object' && App._liveRefs && t.key? App._liveRefs.get(t.key) : null;
+    const pk=L? null : ((App.R && App.R.pickables)||[]).find(o=>o.refKey===t.key), v=(L && L.vis) || (pk && pk.visAabb), h=v? v.z1-v.z0 : 0;
+    return (h>0 && isFinite(h)? h : (this.BOLT_BODY && this.BOLT_BODY.h) || 128)*s;
+  },
+  /** The middle of an actor's body: where a bolt or an arrow that hit it is taken to have hit. */
+  midBody(t){ const p=this.posOf(t); return [p[0], p[1], p[2]+this.bodyHeight(t)/2]; },
   areaActors(hit, area, caster){
     const rad=area*22.1, at=hit && hit.point? hit.point.slice() : this.posOf(hit), out=[];
     const skip=new Set([hit && (hit.player? 'player' : hit.key), caster && (caster.player? 'player' : caster.key)]);
-    const near=t=>{ const p=this.posOf(t); return Math.hypot(p[0]-at[0], p[1]-at[1], p[2]-at[2])<=rad; };
+    // To the mid-body, strictly inside (cs-ghidra/archive/r69_open_rows.md): one exactly on the radius is not reached.
+    const near=t=>{ const p=this.posOf(t), dx=p[0]-at[0], dy=p[1]-at[1]; return Math.hypot(dx, dy)<rad && Math.hypot(dx, dy, p[2]+this.bodyHeight(t)/2-at[2])<rad; };
     // The unpatched game's list (0x5702b0) takes only actors that can act (CanActorAct: fatigue at or above 0, not knocked
     // down or out); the Code Patch's fix 192 drops that test, so only the dead are left out (cs-ghidra/archive/r40_mcp_b.md).
-    const acts=A=>this.patched(192) || !(A.out || +A.down>0 || +A.fp<0);
+    // The player is never put to that test: knocked down, out or under 0 fatigue, it still counts (cs-ghidra/archive/r69_open_rows.md).
+    const acts=A=>A.key==='player' || this.patched(192) || !(A.out || +A.down>0 || +A.fp<0);
     const take=t=>{ const A=this.actorOf(t, true); if(A && A.move && !A.dead && acts(A) && !out.includes(A)) out.push(A); };
     if(!skip.has('player') && near({player:true})) take({player:true});
     const refs=[];
@@ -3530,6 +3789,9 @@ const WgScripts={
     for(const [row] of tb.actor_flies||[]) if(rows[row]) rows[row].flies=true;
     for(const [row] of tb.actor_bipeds||[]) if(rows[row]) rows[row].biped=true;
     for(const [row] of tb.actor_respawns||[]) if(rows[row]) rows[row].respawns=true;
+    // The containers with the Organic flag (CONT FLAG 0x1): the Lock spell leaves them alone (93_wg_magic.js `lockOpen`,
+    // cs-ghidra/archive/r69_open_rows.md).
+    for(const [row] of tb.actor_organic||[]) if(rows[row]) rows[row].organic=true;
     // An NPC whose class id is "guard" (the fight score's guard rule, cs-ghidra/archive/r27.md 4) and its abilities' constant effects:
     // Burden, Feather and the change to Strength (Fortify less Drain; cs-ghidra/archive/r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
@@ -3606,7 +3868,7 @@ const WgScripts={
     for(const [k, e, attr, range, area, dur, lo, hi, skill] of tb.potion_all||[]) if(potionDefs[k]) potionDefs[k].effects.push([e, attr, range, area, dur, lo, hi, skill==null? -1 : skill]);
     // The magic effects' data (93_wg_magic.js): beast races, own afflictions, the Summon and Bound GMSTs' records.
     const magic=typeof WgMagic==='object'? WgMagic.readTables(tb, rows) : null;
-    return {magic, objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
+    return {magic, statics:(tb.statics||[]).map(r=>r[0]), objects:Object.fromEntries(tb.objects||[]), scripts:Object.fromEntries((tb.scripts||[]).map(([k,id,text])=>[k,{id,text}])),
             start:(tb.start||[]).map(r=>r[0]), globals:(tb.globals||[]).map(([name,kind,value])=>({name, kind, value})), actors, itemWeights, abilityConsts, spellEffects, spellBolts, weapons, spellDefs, mgefInfo, spellFx, potionDefs, itemEnch, armorDefs, armorRules:rules? {base:+rules[0]||30, bare:+rules[1]||0} : null};
   },
   /** The scene's scripted objects, read again when the scene changes (state kept by key). */
@@ -3632,6 +3894,7 @@ const WgScripts={
     for(const [k, s] of Object.entries(got.scripts||{})) if(!this.parsed.has(k) || this.parsed.get(k).error==='loading') this.learn(k, s);
     for(const [id, s] of Object.entries(got.objects||{})) this.objScript.set(id, s);
     for(const [id, d] of Object.entries(got.actors||{})) this.actorDefs.set(id, d);
+    for(const id of got.statics||[]) this.staticIds.add(id);
     for(const [id, x] of Object.entries(got.itemWeights||{})) this.itemWeights.set(id, x);
     for(const [id, x] of Object.entries(got.abilityConsts||{})) this.abilityConsts.set(id, x);
     for(const [id, x] of Object.entries(got.spellEffects||{})) this.spellEffects.set(id, x);
@@ -3954,7 +4217,7 @@ const WgScripts={
     this.disabled.clear(); this._idOff.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
-    this.actors.clear(); this.actorDefs.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this._cellNow.clear(); this._homeRef.clear(); this._onSeen=null; this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
+    this.actors.clear(); this.actorDefs.clear(); this.staticIds.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this._cellNow.clear(); this._homeRef.clear(); this._onSeen=null; this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();
     this.fade(0, 0);
     if(typeof WgLua==='object') WgLua.stop();
     if(off){ cancelAnimationFrame(this._raf); this._raf=0; if(this._el) this._el.hidden=true; }

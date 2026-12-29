@@ -1434,6 +1434,10 @@ fn interior_data(
            density, colours as bytes. A room with no AMBI at all is sent null and the page
            falls back to a flat grey. */
         .bool("quasi", room.quasi)
+        /* Wraithguard: the CELL flag "illegal to sleep here" (0x04). The game's NPCs take out no torch in such a room
+           (cs-ghidra/archive/r69_open_rows.md; the is-dark test 0x524d00, cs-ghidra/archive/r30.md 5); 18_cellpreview.js
+           `npcTorchOut`. */
+        .bool("noSleep", room.flags & 0x04 != 0)
         .raw(
             "ambi",
             &match room.ambi {
@@ -3913,7 +3917,9 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
    game's auto-equip pass: 1 Light, 2 Medium, 3 Heavy; none without boots; cs-ghidra/archive/r27.md 2),
    `actor_flies` `u` (the rows of the creatures with the Flies flag; cs-ghidra/archive/r16.md), `actor_bipeds` `u` (the
    rows of the creatures with the Biped flag, who open swinging doors; cs-ghidra/archive/r67_teleports.md 3), `actor_respawns` `u`
-   (the containers, NPCs and creatures with the Respawns flag), `actor_guard` `u`
+   (the containers, NPCs and creatures with the Respawns flag), `actor_organic` `u` (the containers with the Organic
+   flag, which the Lock spell leaves alone; cs-ghidra/archive/r69_open_rows.md), `statics` `s` (the ids asked about that are
+   statics; PlaceAtMe, cs-ghidra/archive/r72_guesses_and_rows.md 5), `actor_guard` `u`
    (the NPCs of class "guard") and `actor_consts` `uiiii` (row, Burden, Feather, change to
    Strength, Resist Magicka less Weakness to Magicka: an NPC's abilities, cs-ghidra/archive/r27.md 5, cs-ghidra/archive/r31.md). An actor's
    Strength is `actor_stats`' fifth. Read by `WgScripts.readScene` (73_wg_scripts.js). */
@@ -3921,6 +3927,7 @@ const MOVEMENT_GMSTS: [(&str, f32); 29] = [
 fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
     let mut objects: Vec<(String, &String)> = Vec::new();
+    let mut statics: Vec<String> = Vec::new();
     let mut want: std::collections::BTreeSet<String> = w.start_scripts.iter().map(|s| s.to_ascii_lowercase()).collect();
     // The actors and containers among them: their type, what they carry, their health,
     // magicka and fatigue (the scripts' GetItemCount, GetHealth, AI and combat).
@@ -3950,6 +3957,9 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
             objects.push((k.clone(), sc));
         }
         let tag = w.records.placed_type(&k);
+        if tag.as_ref() == Some(b"STAT") {
+            statics.push(k.clone());
+        }
         if let Some(t @ (b"NPC_" | b"CREA" | b"CONT")) = tag.as_ref() {
             let items = w.inventories.get(&k).map(|v| v.as_slice()).unwrap_or(&[]);
             actors.push((k.clone(), String::from_utf8_lossy(t).into_owned(), w.actor_stats.get(&k), items));
@@ -3968,6 +3978,11 @@ fn scene_scripts(ids: Vec<String>, state: State) -> Result<tauri::ipc::Response,
     tb.table("objects", "ss", objects.len());
     for (k, s) in &objects {
         tb.s(k).s(s);
+    }
+    // The statics among them: what PlaceAtMe's test for something in the way counts (73_wg_scripts.js `isStaticObj`).
+    tb.table("statics", "s", statics.len());
+    for k in &statics {
+        tb.s(k);
     }
     tb.table("scripts", "sss", scripts.len());
     for (k, (id, text)) in &scripts {
@@ -5006,6 +5021,11 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     let respawns: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| w.respawning.contains(&a.0)).map(|(row, _)| row).collect();
     tb.table("actor_respawns", "u", respawns.len());
     for row in &respawns {
+        tb.u(*row as u64);
+    }
+    let organic: Vec<usize> = actors.iter().enumerate().filter(|(_, a)| a.1 == "CONT" && w.organic.contains(&a.0)).map(|(row, _)| row).collect();
+    tb.table("actor_organic", "u", organic.len());
+    for row in &organic {
         tb.u(*row as u64);
     }
 }
@@ -6696,6 +6716,8 @@ mod actor_body_tests {
         w.flyers.insert("fish".into());
         w.bipeds.insert("rat".into());
         w.bipeds.insert("fish".into());
+        w.organic.insert("plant".into());
+        w.organic.insert("rat".into());
         let it = |v: &[(&str, i32)]| -> &'static [(String, i32)] { Box::leak(v.iter().map(|(a, n)| (a.to_string(), *n)).collect::<Vec<_>>().into_boxed_slice()) };
         let row = |id: &str, tag: &str, items: &'static [(String, i32)]| (id.to_string(), tag.to_string(), None, items);
         let actors = vec![
@@ -6707,6 +6729,7 @@ mod actor_body_tests {
             row("rat", "CREA", it(&[])),
             row("fish", "NPC_", it(&[])),                                                // not a creature
             row("bat", "CREA", it(&[("light_boots", 1)])),
+            row("plant", "CONT", it(&[])),
         ];
         let mut tb = Tables::new();
         actor_body_tables(&w, &actors, &mut tb);
@@ -6718,6 +6741,9 @@ mod actor_body_tests {
         // The Biped flag: only a creature's row (the NPC named "fish" is none).
         let bipeds: Vec<f64> = table(&t, "actor_bipeds").rows.iter().map(|r| r[0].num()).collect();
         assert_eq!(bipeds, vec![5.0]);
+        // The Organic flag (cs-ghidra/archive/r69_open_rows.md): only a container's row (the creature named "rat" is none).
+        let organic: Vec<f64> = table(&t, "actor_organic").rows.iter().map(|r| r[0].num()).collect();
+        assert_eq!(organic, vec![8.0]);
         // The load order's own GMSTs move the limits: a Boots base of 40 makes the iron boots Medium.
         w.gmst.insert("ibootsweight".into(), 40.0);
         let mut tb = Tables::new();

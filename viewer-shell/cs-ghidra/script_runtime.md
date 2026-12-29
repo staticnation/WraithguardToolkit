@@ -189,19 +189,26 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   0x500298, 0x5002f4, 0x50034c) copies one byte as the number and reads the other as text; under 256 that byte is 0
   and ends the expression. So in `if` and `while`, whatever follows `Random N` is lost, the comparison included, and
   the test is true when the roll is not 0. [corrected; r58_open §30 (H) over r37 §2 (medium-low, untested)]
-- With Random last (`if ( 50 > Random 100 )`) the comparison is kept. [open (M); r58_open §30 (the closing
-  parentheses)]
+- With Random last (`if ( 50 > Random 100 )`) the comparison is kept: 0x4ffcc0 evaluates each side apart. [settled;
+  r69_open_rows §1]
 - `set` reads the number whole (0x479903) but also stops at the first zero byte (0x47912b-0x479164), so an operator
-  after a Random under 256 is likely lost too; a maximum that is a multiple of 256 reads as 0 in a condition (a
-  division by zero). [open (M); r58_open §30]
+  after a Random under 256 is lost; one that needed the Random as its second value (`5 + Random 100`) fails the script.
+  [settled; r69_open_rows §1]
+- A maximum of 65, 66, 68, 70, 71, 76, 77, 79, 82, 83 or 84 (the letters A B D F G L M O R S T) gets its high byte replaced by 4 as the
+  operand is copied (0x478f6a-0x478f99), so `set x to Random 70` rolls 0..1093. 67 (C) is safe in `set`; in a condition 0x478620 changes it
+  too. [settled; r69_open_rows §1] What a condition reads past such a maximum is not predictable, and these are likely the patch
+  notes' "65 to 84". [open (M); r69_open_rows §1]
+- A maximum that is a multiple of 256: its low byte is 0 and its high byte is left from the buffer, usually 0 (a division
+  by zero). [open (M); r69_open_rows §1]
 - Tag letters: the letters that start a tag, with a short length byte after them, are A B C D F G L M O R S T; X
   starts a function; s, l, f start a local. [corrected; r58_open §30 over r37 §2 (the range 0x41-0x54, "65 to 84" in
   the patch notes, medium)]
-- App (as of r58): `check.rs` `game_bugs` could warn when anything follows a Random under 256 in a condition (not
-  done).
+- App (as of r69): `check.rs` `game_bugs` warns on a multiple of 256, on the letters' maxima, and on a Random under 256 with something
+  after it, in a condition or a `set`.
 
 Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r12](archive/r12.md), [r22](archive/r22.md),
-[r37](archive/r37.md), [r58_open](archive/r58_open.md)
+[r37](archive/r37.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. Control flow
 
@@ -360,7 +367,8 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
   tests. Bits: 1 and 2 (activation), 0x10 OnDeath, 0x20 OnKnockout, 0x40 OnMurder.
   The readers test the bit, return it, then clear it unconditionally: one shot per event, and a second read in the
   same frame (or a `ref->` read from another script) sees 0. [settled; r39_settle §7, r12 row 29, r43_script §2.1,
-  §2.4] (r39_settle labels bit 1 "activated" and bit 2 "another event"; the OnActivate case reads bit 2, r12 and r43.)
+  §2.4] Bit 1: the default action is allowed; bit 2: activated, waiting for the script.
+  Activating while bit 1 is clear only sets bit 2 (0x4e9610). [corrected; r70_open_rows §4 over r39_settle §7 (the labels)]
 - **OnActivate** (op 0x1018, case 0x5072af): needs a ref (else 0). Returns event bit 2 of the ref's kind-9 node, then clears bits 1 and 2. It is
   not "once per frame": the bit stays set until some script reads it, so a script that returns before reaching
   OnActivate (for example `if ( MenuMode ) return`) gets the activation later. [settled; r12 row 29, r43_script
@@ -428,7 +436,8 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
   to -1 (0x5f2170). Whichever script reads first gets the press. [settled; r43_script §2.1]
 
 Sources: [r12](archive/r12.md), [r38](archive/r38.md), [r39_settle](archive/r39_settle.md), [r42_fight](archive/r42_fight.md),
-[r43_script](archive/r43_script.md)
+[r43_script](archive/r43_script.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 10. The functions at run time
 
@@ -454,7 +463,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   only when the player is in that region. ForceWeather is not in the game's function table. [settled; r43_script
   §2.2, §2.6]
 - **GetWindSpeed** (op 0x10A0, case 0x50c3d5): the current wind speed from the weather controller (0x4420e0). [settled; r43_script §3]
-- **GetMasserPhase** (op 0x1146, case 0x50c786) / **GetSecundaPhase** (op 0x1147, case 0x50c7d8): the moon's phase 0..7 (0x442500). [settled; r43_script §3]
+- **GetMasserPhase** (op 0x1146, case 0x50c786) / **GetSecundaPhase** (op 0x1147, case 0x50c7d8): both read Secunda's phase, whichever moon is asked for, as 0 (new) to 4 (full) (0x442500); by picture in sky_weather_and_render.md 8.2. [corrected; r69_open_rows §3, r72_guesses_and_rows §4 over r43_script §3 (0..7)]
 - **TurnMoonRed** (op 0x11B7, case 0x50d473) / **TurnMoonWhite** (op 0x11B8, case 0x50d48d): set Masser's colour to red for the cell (0x445760) / back to white (0x445770).
   [settled; r43_script §3]
 - **FadeIn** (op 0x1131, case 0x50c486) / **FadeOut** (op 0x1130, case 0x50c443) / **FadeTo** (op 0x1145, case 0x50c4c8): seconds are the float operand; FadeTo takes an int percent then float seconds
@@ -557,11 +566,13 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   [settled; r34 (table row GetAngle), r43_script §2.2, r52_misc §7]
 - **SetAngle** (op 0x100D, case 0x506e55): writes one axis (degrees to radians) into the ref's rotation vector (0x4e5970), rebuilds the node's
   rotation matrix from the ref (0x4e8450, 0x50e020) and shares the tail of Move (0x50677b: a plain world object
-  registers with the mob manager). [settled; r43_script §2.2] SetAngle was not compared between the two builds. [open
-  (M); r34]
-- **GetStartingPos** (op 0x100E, case 0x506d60) / **GetStartingAngle** (op 0x100F, case 0x506ee5): need a ref; read the stored placement block (angle times 57.29578), the
-  same block that Position and SetPos write, so after a script moves the ref with Position or SetPos they return the
-  NEW place, not the original. [open (M); r43_script §2.2 (Move and MoveWorld's effect on that block not decoded)]
+  registers with the mob manager). [settled; r43_script §2.2] The Code Patch only changes where an NPC's or creature's
+  angle is kept (reference +0x2c, not the stored orientation), for GetAngle too. [settled; r70_open_rows §3]
+- **GetStartingPos** (op 0x100E, case 0x506d60) / **GetStartingAngle** (op 0x100F, case 0x506ee5): need a ref; read the reference's own position (+0x38) and
+  rotation (+0x2c; times 57.29578). Position and SetPos write that position, so after them it is the NEW place. Move and MoveWorld
+  do not: a prop's new place goes to the node and to the type-10 attachment (0x563af0). Walking does (0x55fd20), so for an
+  NPC or a creature GetStartingPos is where it is now. SetAngle and Rotate write the type-10 attachment, so the starting
+  angle stays. [corrected; r72_guesses_and_rows §11 over r43_script §2.2 (Move's effect not decoded)]
 - **Position** (op 0x1004, case 0x5062b8): needs a ref. The player: teleports within the cell (0x45cef0 with the new position and the current
   rotation). Otherwise: finds the ref's cell; if it is an exterior and the new X/Y fall outside it (8192-unit grid,
   coordinate >> 13) the exterior cell for the new grid square is looked up (0x4baa10); then the placement routine
@@ -575,15 +586,15 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   (+0xb264) for the first cell whose name equals it (`_stricmp`). No match: the statement exits with no message and
   nothing happens. An exterior destination is the cell at the grid square of the target X/Y (>> 13). So a region name
   works only when some cell is literally named that; an exterior "named" by its region in the Cell View has an empty
-  name and never matches. [settled; r15 §1c, r43_script §2.2] Two details differ between the readings: r15 compares
-  with the PLAYER's current cell and lets a named exterior cell match (then corrected by grid), r43 compares with the
-  REF's current cell and calls the lookup "the interior cell by that name"; r15 was also medium that the vfunc +0x20
-  string is the plain cell name. [open (M); r15 §1c, r43_script §2.2]
+  name and never matches. [settled; r15 §1c, r43_script §2.2] The current cell is the moved REF's
+  own. [corrected; r69_open_rows §3, r43_script §2.2 over r15 §1c (the player's)] The lookup 0x4ba9b0 walks every
+  cell by name with no interior test [settled], so a named exterior can match [open (M)]. [r70_open_rows §10]
 - **Move** (op 0x1006, case 0x506526): needs the node. Displacement along the ref's own axis (the node's local basis) of speed x dt (dt =
   world+0x2c). An actor: the vector is added to its instant-velocity accumulators (0x55ea90), which the movement system
-  applies with collision at its next update. A non-actor: moves the node, copies the position, and when it is a door,
-  container, activator or static (a 0x4f7210-style test, non-persistent) registers it with the mob manager (0x563a20)
-  so the move is kept. [settled; r43_script §2.2]
+  applies with collision at its next update. A door, container, activator or static (a 0x4f7210-style test, non-persistent):
+  its node gets a velocity and it is registered with the mob manager (0x563a20), whose `processProps` 0x563af0 moves the node and
+  writes the type-10 attachment. Anything else: the node only. The reference's own position is not written. [corrected;
+  r72_guesses_and_rows §11 over r43_script §2.2 (moves the node and copies the position)]
 - **MoveWorld** (op 0x1008, case 0x5067da): needs the node. World axes: X and Y move by speed x dt; Z moves by speed PLUS dt every frame (0x506826,
   `FADD`; the Code Patch's fix 175 makes it `FMUL`). Then the same tail as Move for non-actors; actors have no velocity
   path here (the position is set). [settled; r34 (table row MoveWorld Z), r43_script §2.2, r52_misc §7]
@@ -624,8 +635,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   (unless DontSaveObject); PlayGroup ends in the shared tail 0x50c5fb. The request on all three slots (Lower, Upper,
   Special) is the Code Patch's routine 0x745b78. [corrected; r37 §1, r43_script §2.2 over r29 §1 (which read the
   patched routine)]
-- What PlayGroup's optional flag argument does inside 0x470ae0 is not visible in the case (it does not read the flag
-  operand as an integer; the group operand slot 0x7cebe0 is passed through). [open (M); r43_script §2.2]
+- The flag (0x7cebe0) is passed on unchanged as the request mode; 0x7a91c0 is the group. PlayGroup's loop count is -1, so a looping
+  group goes on until something else is asked; LoopGroup's count holds in every mode; mode 2 does nothing for a once-only
+  group (animation_and_nif.md 7.4). [corrected; r70_open_rows §2 over r43_script §2.2]
 - **SkipAnim** (op 0x1016, case 0x507237): needs a ref with an animation controller; sets the hold mask to 0xffff (all held) on it (0x507252,
   `FUN_0046c850(ctl, 0xffff)`). The animation's +0x54 is a 3-bit hold mask, one bit per body slot (lower 1, upper 2,
   left arm 4), and `update` 0x46c860 does not advance a held slot's time; `proceduralAnimation` runs its aim and head
@@ -687,7 +699,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - **RemoveItem** (op 0x10D5, case 0x508d06): needs a ref. Finds the stack (0x496dd0), then calls remove-one (0x4965d0) `count` times: count <= 0
   removes nothing, removing more than carried just stops. Each remove-one first takes a worn one off (`unequipItem` 0x496710,
   no sound), then takes one off the stack, so RemoveItem 1 of three with one worn leaves two unworn; the actor does not
-  dress again. [settled; Play 2026-12-28] NPC and creature: equipment refresh (0x4e8b50, animation
+  dress again. [settled; Play 2026-12-28] The one taken is the stack's first copy with data of its own (0x499370, index 0; the last such copy
+  moves into its place), as-new copies last. [settled; r73_reading_list §2] NPC and creature: equipment refresh (0x4e8b50, animation
   update). Player: UI refresh and, with the Dialogue window open, a message (settings 0x23b / 0x23c). [settled; r22 §2,
   r43_script §2.4]
 - **Drop** (op 0x110D, case 0x50b353): actor only. Calls 0x52c460(actor, item, 0, count, 1): the actor drops that many of the item into the world
@@ -769,8 +782,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   a voice line). For the player the HUD bar updates. **SetMagicka** (op 0x1090, case 0x507fb0) / **SetFatigue** (op 0x1093, case 0x508012): the same without the death part.
   [corrected; r43_script §2.4 over r10 §5 ("sets the BASE health")]
 - **ModHealth** (op 0x108E, case 0x508258) / **ModMagicka** (op 0x1091, case 0x508338) / **ModFatigue** (op 0x1094, case 0x50835e): actor only: add the float to the base (clamped at 0, no upper clamp)
-  through 0x401060; health <= 0 kills as SetHealth. [settled; r43_script §2.4] That the current value moves with it:
-  [open (M); r43_script §2.4]
+  through 0x401060; health <= 0 kills as SetHealth. [settled; r43_script §2.4] The current value moves by the
+  same amount. [settled; r69_open_rows §3]
 - **ModCurrentHealth** (op 0x1132, case 0x508383) / **ModCurrentMagicka** (op 0x1133, case 0x508465) / **ModCurrentFatigue** (op 0x1134, case 0x5084cd): actor only: StatAddDelta on the CURRENT value,
   clamped to 0..base; health <= 0 kills; fatigue goes through the knockout machinery (OnKnockout). [settled; r43_script
   §2.4, r10 §5]
@@ -814,14 +827,22 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   row 34]
 - PlaceAtMe position (0x45d960 with the try-function 0x45dc60): from the anchor's position, angle = the table 0x78847c
   indexed by direction (0 -> 0 degrees, 1 -> 180, 2 -> 270, 3 -> 90) PLUS the anchor's heading (its rotation Z,
-  +0x34); x += sin(angle) x distance, y += cos(angle) x distance, z unchanged. So direction 0 = in front, 1 = behind,
+  +0x34); x += sin(angle) x distance, y += cos(angle) x distance (z: see below). So direction 0 = in front, 1 = behind,
   2 = to its left, 3 = to its right (angles run clockwise from +y). A collision ray from the anchor to the spot
   (0x6f3050) tests it; if blocked it tries the next direction in the order 0 -> 3 -> 1 -> 2 -> 0 (up to 4 tries); if
   all are blocked the copy goes exactly onto the anchor's position. Direction 5 is an internal "next in rotation" code
   (global 0x78848c), not scriptable. [settled; r46_todo §2, r12 row 34]
-- In exteriors a terrain-height check (0x48e410) can also lift or clamp z. [open (M); r46_todo §2]
+- A direction is taken only when a level ray at the anchor's z + the player's camera height is clear for the distance +
+  the object's widest extent, and there is ground: outdoors land less than fFallDamageDistanceMin below, else a ray down
+  that far that hits. The level ray tests the world object root (data handler +0x8c, where each cell's statics node hangs), not the
+  pick root with the doors, containers and activators; "widest" is the larger of x and y. [settled; r69_open_rows §2, r72_guesses_and_rows §5]
+- Then a ray down from z + distance, 2 x distance long (0x590c50), puts the copy on the nearest surface whose normal has
+  z >= 0.5; with no hit it keeps the anchor's z. The land lift in 0x4c0e80 is for a null reference only. [corrected;
+  r69_open_rows §2 over r46_todo §2 (z unchanged, or a land check)]
+- App (as of r72): `73_wg_scripts.js` `placeSpot`, `placeBlocked`, `placeGround`, `placeFloor` follow the rays above; the engine names the statics
+  (`scene_scripts` `statics`). Left: TODO.md "PlaceAtMe's spot".
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the
-  direction. [open (M); r46_todo §2]
+  direction. [settled; r69_open_rows §2]
 - `FUN_004e7050` creates the new ref's script instance right after placement, so its script is active from the next
   script pass (not run inside PlaceAtMe). [open (M); r46_todo §2, r43_script §2.5]
 - A new NPC or creature is re-registered with the AI registry ([0x7c67dc]+0x5c, 0x5636a0) and enabled (vfunc +0x70,
@@ -919,9 +940,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   **GetPCSleep** (op 0x10E0, case 0x5094e3): 1 while the player sleeps or waits (0x50fa00). **WakeUpPC** (op 0x10E1, case 0x50953c): ends the sleep or rest (0x50fa10) and
   runs the wake-up routine (0x56bbb0). **GetPCInJail** (op 0x11BB, case 0x50d4f5; calls 0x50fa20), **GetPCTraveling** (op 0x11BC, case 0x50d54f; calls 0x50fa30): 1 while in jail /
   travelling. [settled; r43_script §3]
-- **ShowRestMenu** (op 0x10E5, case 0x509583): opens the rest / wait menu; for an NPC with a bed (owned beds) where the setting forbids it, it
-  prints the "not allowed" message instead (0x56f810, 0x5f90c0); game settings are checked first. [open (M);
-  r43_script §3]
+- **ShowRestMenu** (op 0x10E5, case 0x509583): opens the rest / wait menu; when enemies near forbid rest
+  (0x56f810) it prints the "not allowed" message instead (0x5f90c0). 0x56f810 is no bed or setting test. [corrected;
+  r69_open_rows §3 over r43_script §3]
 - **EnableStatsMenu** (op 0x1117, case 0x50b8b0; calls 0x5969b0; opens it on first use in character creation), **EnableInventoryMenu** (op 0x1118, case 0x50b8c7; calls 0x5968d0),
   **EnableMapMenu** (op 0x1119, case 0x50b8df; calls 0x596b70), **EnableMagicMenu** (op 0x111A, case 0x50b8f7; calls 0x596a90): enable the menu. **EnableNameMenu** (op 0x1126, case 0x50b90e),
   **EnableRaceMenu** (op 0x1127, case 0x50b918), **EnableClassMenu** (op 0x1128, case 0x50b922), **EnableBirthMenu** (op 0x1129, case 0x50b92c), **EnableLevelupMenu** (op 0x1158, case 0x50b936), **EnableStatReviewMenu** (op 0x1160, case 0x50b940): open
@@ -958,6 +979,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   **PCExpell** (op 0x10D2, case 0x508aa4): expels the player (the NPC's faction when no operand; 0x4ad2e0). **PCClearExpelled** (op 0x10D3, case 0x508afc): clears the mark.
   **GetPCRank** (op 0x110C, case 0x50b299): the player's rank in the given (or the NPC's) faction, -1 when not a member (0x4ad880). [settled;
   r43_script §3]
+- With no faction given these take that of the script's own reference when it is an NPC, else do nothing (so `player->PCRaiseRank` alone does
+  nothing). PCRaiseRank makes an outsider a member and no more; else one up while under 9 and the next rank has a name. PCLowerRank stops at 0.
+  PCExpell tests no membership and shows sExpelledMessage with the faction's name. [settled; r73_reading_list §1]
 - **SameFaction** (op 0x109E, case 0x5086ab): NPC: 1 when the executing NPC and the operand NPC share the faction (0x50fb30). **PCExpelled** (op 0x109F, case 0x50871a): 1
   when the player is expelled from the NPC's faction (0x50fb40). **GetPCFacRep** (op 0x10D7, case 0x508edc; calls 0x50fb50) / **SetPCFacRep** (op 0x10D8, case 0x508f47)
   (0x50fb60) / **ModPCFacRep** (op 0x10D9, case 0x508f99; calls 0x50fb70): the player's reputation in a faction. [settled; r43_script §3]
@@ -983,11 +1007,13 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   werewolf test is IsWerewolf; `RemoteLocalVar` is no function or keyword in either program (it is the morromod.htm
   heading for `ref.var`). [settled; r43_script §2.6, r43_script "Name coverage", r15 §1b]
 
-Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md),
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r10](archive/r10.md), [r12](archive/r12.md), [r15](archive/r15.md), [r22](archive/r22.md),
 [r29](archive/r29.md), [r30](archive/r30.md), [r33](archive/r33.md), [r34](archive/r34.md), [r37](archive/r37.md),
 [r39_settle](archive/r39_settle.md), [r43_script](archive/r43_script.md), [r46_todo](archive/r46_todo.md),
 [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r52_followups](archive/r52_followups.md),
-[r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
+[r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 11. Other facts read in the same rounds
 

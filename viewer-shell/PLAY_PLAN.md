@@ -112,7 +112,17 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   sneaking player's eye and arms drop `i1stPersonSneakDelta` x race height (r62 1, `sneakDrop`). Third person stands 180
   units behind the head with no zoom, pulled in by objects and the land, round a pivot at race height x 124, FOV 75
   (r52_followups 6, r58_open 8). First person draws the game's arms and weapon from the first-person skeleton; third person draws the player's own body
-  (`95_wg_play_body.js`, r62_first_person).
+  (`95_wg_play_body.js`, r62_first_person). Standing still, a swing, cast or draw plays on the legs too; moving, the legs
+  walk or run under it (r69; the same for NPCs in `92_wg_combat.js` `anim`).
+  NPCs out of doors in an ash storm, a blight storm or a blizzard play the storm idle and turn into the wind (r69,
+  `77_wg_ai.js` `stormNow`; which weathers count, the turn and rooms that behave as outdoors are guesses, TODO.md
+  "Storm idle").
+  Breath under water as the game's (r70, `71_wg_walk.js` `breathe`): fHoldBreathTime with the breath bar, fSuffocationDamage
+  a second at 0, a knockdown, knockout or fatigue under 0 empties it, Water Breathing stops it; the player only (the
+  refill, the damage's timing and the bar's place are guesses, TODO.md "Breath under water").
+  NPC torches as the game's (r69, r30 5): none in a room where sleeping is illegal, out of doors each NPC's own
+  lasting roll after 20:00 (10% rising in steps, everyone after 20.24; r72), the beast races too (`18_cellpreview.js`
+  `npcTorchOut`, npc.rs `held_torch`).
 - **Open:**
   - Joystick: in (stack 76), the game's joystick bindings on a game controller; the left stick's pace and Run as the game's (player_and_progress 2.2)
     (TODO.md).
@@ -153,13 +163,13 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   used, on strike, recharging, worn constant effects (r60). Mark, Recall and the Interventions (r67). Skill gain per use
   and the game's level-up window with its coins and the `iLevelup*` settings (r54, r52_rest_level 4-5). Crime:
   `commitCrime` with witnesses for theft, attack, killing and trespass (r48_crimes 1, 3), theft from taking, trespass from
-  a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
+  a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). A crime's observers and witnesses are actors in a loaded cell, in the player's own cell indoors, and no creature notices a theft or trespass (crime_and_stealth 5.1-5.3; r71; what "active" covers is a guess: TODO.md "Who is looked at for a crime"). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
   the sneak attack is the critical strike; a hidden player (Invisibility or Chameleon) rolled for again on every step of an
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4), and unnoticed with no one else to fight, the fighter runs from the player when the player fights it, else its fight ends (combat 2.5, 0x54a7a0); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
-  spell's Touch and Target area reaches the other actors around the impact, a bolt meeting a wall, the land or the water
+  spell's Touch and Target area reaches the other actors around the impact (to their mid-body, strictly inside, the player even knocked down; r69; each actor's own height, r72: TODO.md "Body heights"), a bolt meeting a wall, the land or the water
   goes off there, and an arrow's on-strike enchantment goes off where it hits an actor, the land or the water. A
-  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame (magic 8.11;
-  Code Patch switch 112). Items used from the pack (`95_wg_play_items.js`): a potion drunk
+  script's Cast of Burden, Feather or Strength meets the target's Spell Absorption, never its Reflect (magic 4.1). An NPC takes the best weapon it carries at each decision by the game's score, never one at condition 0 and no bow, crossbow or thrown weapon while it swims (combat 14.2; r70; `92_wg_combat.js` `weaponPick`; the depth, shield and shown mesh are guesses or open: TODO.md "Weapon choice"). Disintegrate Weapon and Armor wear the worn piece down as the unpatched game does, a whole number a frame, the armor's
+  after the shield in the game's order (magic 8.11; r69; Code Patch switch 112). The Lock spell leaves an organic container (CONT flag 0x1) alone (magic 8.7; r69), though its hit is seen and heard (r72). Dispel and Remove Curse roll against one shared number each, never reset, grown each frame they run by magnitude x frame time cut to a whole number (magic 8.8; r70; `93_wg_magic.js` `chanceStep`; Code Patch switch 21 for Dispel; the order, the no-duration case and the rest are guesses: TODO.md "Dispel and Remove Curse"). Items used from the pack (`95_wg_play_items.js`): a potion drunk
   as the NPCs drink one; an ingredient eaten (its first effect; cs-ghidra/player_and_progress.md 15).
   Pickpocketing: Activate on a living NPC while sneaking, or on one knocked out, opens its pockets in the Contents window; each stack taken and
   the closing roll against being caught (0x52afd0, cs-ghidra/crime_and_stealth.md 4.3); caught is the Pickpocket crime, known to
@@ -178,27 +188,36 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **In** (`95_wg_play_menus.js`, `95_wg_play_look.js`, r58_menus): Menu Mode on the right mouse button, holding the world.
   The inventory (the game's four filters, equip by slot, drop, tooltips, weight against encumbrance, the player's
   figure with what it wears, a first version), stats, magic, the map (local and world, fog of war, notes, door marks;
-  `95_wg_play_map.js`, r64), the container, the message box with buttons, the journal, books and scrolls (skill books
+  `95_wg_play_map.js`, r64; its picture without people, doors, items and lights, r70), the container, the message box with buttons, the journal, books and scrolls (skill books
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
   message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
   `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Exit
-  with a question; Credits only on the first menu, before a game; Shift+Esc lets the mouse go), Options from it (the game's Preferences and Audio pages, and Wraithguard's own; its OK goes back to the main menu) and
+  with a question; Credits only on the first menu, before a game; Shift+Esc lets the mouse go), Options from it (the game's Preferences and Audio pages, its Video page with the View Distance slider alone, and Wraithguard's own, with "Shuffled music" as the one non-game switch for the music; its OK goes back to the main menu) and
   the console on the key left of 1 (a line runs as a one-line script with the clicked object as its reference). The
   HUD's active-effects row and the target's health bar (fNPCHealthBarTime, its end fading over fNPCHealthBarFade). Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
   it with the best of each kind; the potion made is the player's own record, drunk from the pack, kept with the session
   (the game's numbers, cs-ghidra/player_and_progress.md 14). New game and character creation (`95_wg_play_chargen.js`): the load
-  order's CharGen scripts, the name, race (with the 3D head, framed as it is drawn), class with the quiz, birthsign and
-  stat review windows. Only the player, NPCs and creatures walk, settle, block and are hit: a container's or activator's
+  order's CharGen scripts, the name, race (with the 3D head, framed as it is drawn; every playable skin head and hair of
+  the race and sex, vampire and "1st" parts too, in load order, r70 0x60aeb0; deleted parts left out, TODO.md "Race menu
+  heads and hairs"), class with the quiz, birthsign and
+  stat review windows; the create-class window opens filled in, a repeated pick swaps the two slots, and it keeps its
+  choices after OK (r70; the default name and the major/minor split guessed, TODO.md "Create class"). Only the player, NPCs and creatures walk, settle, block and are hit: a container's or activator's
   state is kept beside theirs but is no body (`isBody`). A script's Enable or Disable of an object not loaded is done when
-  its cell loads (CharGenClassNPC's ship and dock).
+  its cell loads (CharGenClassNPC's ship and dock). A script's PlayGroup loops a looping group until something else is
+  asked for, LoopGroup keeps its count with flag 2, and flag 2 is flag 0 for a play-once group (r70; open: whether the
+  game's AI takes the loop back, TODO.md "PlayGroup and LoopGroup"). Sound and weather as the game's (r69): each music track a fresh
+  random pick, so one can repeat at once (`63_wg_sound.js` `musicPick`; Options' "Shuffled music" for a shuffle), the next
+  region sound counted from the end of the last one (`worldSound`), and a snow flake under the water rippling every frame
+  (`44_wg_precip.js` `_snowStep`); the rest is guessed, TODO.md "Music, region sounds and snow ripples".
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).
   - (Pinned windows: in 2026-12-26, a pin on each of the four; at first those Morrowind.ini has undocked, [MenuStates] docked 0.)
   - (The main menu, the save and load lists, QuickSave and QuickLoad: read 2026-12-28, ui_menus_and_video.md 14.) The console's commands were
     read the same day (14.6); filljournal, the view switches and the stats are not run yet.
-  - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M).
+  - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M; r70's row fixes not in
+    this tree, TODO.md "Tooltips"). The world item's full tooltip and "Lock Level: Unlocked" are in (r70).
 
 ### P5: Services, rest and wait, starting from a save
 
@@ -210,7 +229,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   gem in the pack; the made item strikes, casts or is worn as the load order's. Soultrap fills
   the smallest gem that holds the soul (cs-ghidra/magic.md 8.9); a filled gem sells at its value x the soul. Guild
   commands: join, rank, expulsion, faction reputation. Rest and wait (`95_wg_play_rest.js`, r52_rest_level 2-3, read in the exe in R53): the checks, the hourly pass, recovery, the
-  interruption roll and spawn, effects run on, level-up after a sleep.
+  interruption roll and spawn, effects run on, level-up after a sleep. Another's bed: an NPC sees the player only within
+  the view distance (r72; `WgScripts.viewDistance`: Options' View Distance, or until it is moved an OpenMW install's held to 2500..7168, else 7168).
 - **From a save** (the start card's "From a save…", `toolscore/src/save_ess.rs`, `save.rs`): a Morrowind save gives
   where the player stands, the stats, level, race, class and sex, what is carried and equipped, the spells known, the
   charges left, what was stolen from whom, the factions joined with their ranks (the player record's `FNAM`s; not yet
@@ -246,9 +266,26 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   record of it (r44_cells 1.1, `WgCellCache` in `95_wg_play_spawn.js`); a room's dead are looked at on each entry, an
   exterior cell's each time it comes into the 3x3. References move between cells: an NPC or creature outdoors is in the
   square it stands in, Position and PositionCell send a thing to another cell (script_runtime 10.4), and each is drawn,
-  and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`. An actor walking to a
+  and runs its script, where it is now (`73_wg_scripts.js` `cellNow`, `overlay`). Test: `play_cells`. An actor of a cell
+  left behind keeps its state but does not think, walk, block, take room or get looked at (the AI's look and avoid, blows,
+  arrows, sneak, rest, Idle lines, Detect) until its cell is loaded again (`cellHere`; r71; which eight places r71 names is
+  a guess: TODO.md "The same cell test beyond crimes"). Test: `play_cell_r71`. An actor walking to a
   point stops by the game's arrival test, |dx| + |dy| within 64 (animation_and_nif 9.4). A wanderer drops
-  its path grid after seven points in a row with no way to them (ai_and_actors 3.1).
+  its path grid after seven points in a row with no way to them (ai_and_actors 3.1). Actors slide past each other
+  instead of pushing, and one making no progress counts as blocked and gives its leg up after 0.75 s, not walking in
+  place (r71; what "no progress" measures and the head-on pass are guesses: TODO.md "Actors sliding past each
+  other"). Test: `room_slide_r71`. Actors, the player too, slide along walls, walk slopes under 46 degrees (steeper is
+  a wall) and step onto what is under 32 above the floor their front is over, so stairs are climbed (r71; the body's
+  rays, the probe and the slide are guesses: TODO.md "Walls, slopes and steps"). Test: `walls_slopes_steps_r71`. An
+  overhang facing down (the underside of stairs) is a wall whatever its tilt, and the slide round another actor is
+  asked of the walls too, so it never carries an NPC through one (88g; test: `walls_review_r71`). Their
+  floor is the highest under the body's middle and four corners (29 out, square to the world), so half over a step's
+  edge they stand on it and at a ledge they stay up until wholly off (r71; the highest of five, the steep corners left
+  out and the square not turning are guesses: TODO.md "The floor from the body's corners"). Tests:
+  `walls_slopes_steps_r71`, `walk_body`.
+  Sight (`los`) runs from head to head through the collision shapes, both faces, no actor's own body in it, so a
+  wall blocks from either side and a low table does not; every sight test uses it (r71; heads at Play's eye 116 times
+  scale, both faces and the ranged heights are guesses: TODO.md "Line of sight"). Test: `sight_los_r71`.
 - **Open:** Seyda Neen sends 283 MB of textures; a merchant's stock is rolled apart from what lies on its body; spawns
   and the cells' rules not yet run on a real install.
 

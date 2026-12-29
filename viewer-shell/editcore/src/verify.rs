@@ -384,7 +384,9 @@ pub fn scale_outside(cell: &str, at: &str, scale: Option<f64>) -> Option<Value> 
 }
 
 /// A plugin's reference that carries `ZNAM`: a save's disabled flag, not something the Construction Set sets
-/// (`cs-ghidra/archive/r41_cs.md` 2, corrected; the tes3 library reads it from plugins only so the cell is not refused).
+/// (`cs-ghidra/archive/r41_cs.md` 2, corrected; confirmed by `cs-ghidra/archive/r68_cs_editor.md`: 0x547bb0's three
+/// callers are none of them in a dialog, only the loader's ZNAM case 0x5369f0 sets it; the tes3 library reads it from
+/// plugins only so the cell is not refused).
 /// Morrowind.exe starts the reference disabled; OpenMW's reader does not know the subrecord and stops reading the
 /// cell's references there. The patch writes it back as it is, so it is said here. `None` when it has none.
 pub fn save_flag(cell: &str, at: &str, reference: &Value) -> Option<Value> {

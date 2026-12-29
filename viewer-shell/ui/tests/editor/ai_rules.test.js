@@ -135,5 +135,45 @@ module.exports = async (t) => {
     anims.set('w1', { slots: [{ group: 'WalkForward', loops: Infinity, speed: 1, by: 'AI' }] });
     W.still('w1', Wn);
     t.ok(swimLoop && swimLoop.slots[0].group === 'IdleSwim' && swimLoop.slots[0].loops === Infinity && !anims.has('w1'), 'still in water loops IdleSwim; on land the walk comes off to the mesh\'s own Idle');
+
+    // The storm idle (cs-ghidra/archive/r69_open_rows.md: IdleStorm outdoors in strong wind; strong wind taken as an ash storm,
+    // a blight storm or a blizzard past its Storm Threshold, a guess): an NPC outdoors plays it and turns into the wind.
+    t.ok(CI(0, false, { storm: true }) === 'IdleStorm' && CI(3, true, { storm: true }) === 'IdleStorm' && CI(0, false, { storm: true, swim: true }) === 'IdleSwim'
+      && CI(0, false, { storm: true, spell: true }) === 'IdleSpell' && CI(0, false, { storm: true, has: has(['Idle']) }) === 'Idle',
+      'in a storm: IdleStorm over the idle and a wander idle; after the swim and spell tests; a model without it keeps its idle');
+    let weather = [['Ashstorm', 1]];
+    ctx.Sky = { STORM_KINDS: ['Ashstorm', 'Blight', 'Blizzard'], mix: () => weather, stormAlpha: n => (weather.find(x => x[0] === n) || [0, 0])[1] >= 0.7 ? 1 : 0, windNow: () => [0, 50] };
+    const Ns = { key: 's1', t: { pos: [0, 0, 0], rot: [0, 0, 0] }, move: { creature: false } };
+    const groupOf = k => { const a = anims.get(k); return a ? a.slots[0].group : 'Idle'; };
+    anims.clear(); turned.length = 0;
+    W.still('s1', Ns);
+    t.ok(groupOf('s1') === 'IdleStorm' && turned.length === 1, 'an ash storm outdoors: the NPC loops IdleStorm and turns into the wind: ' + groupOf('s1'));
+    for (let i = 0; i < 20; i++) W.still('s1', Ns);
+    t.ok(near(Math.abs(Ns.t.rot[2]), Math.PI, 1e-6), 'facing into the wind (blowing toward +y: it faces -y) ' + Ns.t.rot[2]);
+    weather = [['Clear', 1]];
+    W.still('s1', Ns);
+    t.ok(groupOf('s1') === 'Idle', 'the weather calm again: back to its own Idle');
+    weather = [['Ashstorm', 0.6], ['Clear', 0.4]];
+    W.still('s1', Ns);
+    t.ok(groupOf('s1') === 'Idle', 'an ash storm under its Storm Threshold: no storm idle');
+    weather = [['Blizzard', 1]];
+    anims.clear(); ctx.App.R = { opts: { room: { name: 'Room' } } };
+    W.still('s1', Ns);
+    t.ok(groupOf('s1') === 'Idle' && !W.idleState(Ns).storm, 'the same storm in an interior: the normal idle');
+    ctx.App.R = { opts: { room: { name: 'Room', quasi: true } } };
+    t.ok(!W.idleState(Ns).storm, 'a room that behaves as outdoors: no storm idle (not read; exteriors only)');
+    // As the cell preview sets it: such a room has no `opts.room` (lit as an exterior), only an interior centre.
+    const scene0 = ctx.App._scene;
+    ctx.App.R = { opts: { room: null } }; ctx.App._scene = { centre: { kind: 'int', quasi: true } };
+    t.ok(!W.idleState(Ns).storm, 'a room that behaves as outdoors, as the scene has it: no storm idle');
+    ctx.App._scene = { centre: { kind: 'ext' } };
+    t.ok(W.idleState(Ns).storm, 'an exterior scene: the storm idle');
+    ctx.App._scene = scene0;
+    ctx.App.R = null;
+    t.ok(W.idleState(Ns).storm && !W.idleState({ key: 'c1', t: { pos: [0, 0, 0] }, move: { creature: true } }).storm && !W.idleState(Object.assign({ combat: true }, Ns)).storm,
+      'a blizzard outdoors: an NPC is in the storm; a creature and a fighter are not');
+    weather = [['Thunderstorm', 1]];
+    t.ok(!W.idleState(Ns).storm, 'a thunderstorm is not one of the storms');
+    delete ctx.Sky; anims.clear();
   }
 };

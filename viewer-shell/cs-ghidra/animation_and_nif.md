@@ -580,9 +580,11 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
 - Script PlayGroup / LoopGroup (opcode 0x1014; cases 0x507166 / 0x5071bf): the unpatched game makes one request, on slot
   0 (Lower). The Code Patch replaces it with its own `patchPlayGroup` 0x745b78 that requests the group on slots 0, 1, 2.
   r28, r29 and r44 read the patched routine and said all three slots. [corrected; r37 §1, r40_mcp_a (fix 132), r47_mwse_ida §8 over r29 §1, r44_anim §1d]
-- r44's mapping of the script flag (0 queued, 1 start now, 2 start now keep clock; a queue request dropped when a looping
-  group already reached Loop Stop; kind 0 with mode 0 stored with loop count -1) was read in the patch's routine and may
-  be the patch's. [open (M); r44_anim §1d, r47_mwse_ida §8]
+- The script's flag is the request mode itself, unpatched too: 0 queued, 1 now, 2 now with playback mode 2. Kind 1 is groups 0-18, 35,
+  41, 43-127, 129, 130 and 146-149 (table 0x78b0a8); kind 0 (19-34, 36-40, 42) takes modes 0 and 1 only, with loop count -1. A kind 1
+  group asked again before its Loop Stop is not restarted. [settled; r70_open_rows §2, r44_anim §1d]
+- App (as of r70): `73_wg_scripts.js` `playgroup` / `loopgroup`, `groupLoops` (the kind 1 groups), `loopCut`: PlayGroup loops a looping
+  group, LoopGroup keeps its count with flag 2, flag 2 on a once-only group acts as flag 0. Guesses: TODO.md "PlayGroup and LoopGroup".
 
 ### 7.5 Stored requests and the per-frame reconcile
 
@@ -608,7 +610,8 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   that accumulated delta. Root motion is read from slot 0 only (follows the +0x38 group). A NaN guard logs
   "Animation::UpdateDelta QNAN" and "Animation::Update ... movementroot qnan". [settled; r44_anim §1a, r28 §"What a slot is"]
 
-Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27](archive/r27.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_wear](archive/r39_wear.md), [r39_down](archive/r39_down.md), [r40_mcp_a](archive/r40_mcp_a.md), [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r58_open](archive/r58_open.md)
+Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27](archive/r27.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_wear](archive/r39_wear.md), [r39_down](archive/r39_down.md), [r40_mcp_a](archive/r40_mcp_a.md), [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r58_open](archive/r58_open.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 8. Which group plays where
 
@@ -636,7 +639,12 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
   = 1..8); otherwise index + stance offset (HandToHand 9 Idlehh; Crossbow / Bow / Throw / OneHand / PickProbe 10 Idle1h;
   TwoHand 11 Idle2c; TwoWide 12 Idle2w; no weapon 0). A missing group falls back to the plain index, then Idle (0).
   [settled; r44_anim §1b, r28 §"Which groups"]
-- IdleStorm (17) is selected by nothing read. [open (L); r44_anim §1b, r44_anim §"Open items"]
+- IdleStorm (17) is put on Upper by 0x53fba0, outdoors or in a behave-like-exterior cell, when the wind is over
+  fStromWindSpeed and the actor faces against it (dot under -0.5), nothing is drawn or readied, Upper holds the plain
+  stance idle, and the actor is neither submerged nor a werewolf. [corrected; r69_open_rows §8 over r44_anim §1b (nothing)] That the dot
+  means "against the wind": [open (M); r69_open_rows §8]
+- App (as of r69): `77_wg_ai.js` `chooseIdle`, `stormNow`, `faceWind` play it out of doors in an ash storm, a blight storm or a blizzard
+  and turn the actor into the wind; the wind speed is not tested, and the game was not seen to turn anyone (TODO.md "Storm idle").
 
 ### 8.3 What each slot plays
 
@@ -645,9 +653,17 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
 - Lower plays the move or the stance idle; Upper copies Lower when idle. Drawing (state 8, start mode 3 "Equip Start")
   and sheathing (state 9, mode 4 "Unequip Start") put the weapon group on Upper only, so an NPC draws or sheathes while
   its legs walk. [settled; r39_wear §3.2-3.3, r38 §2]
-- An attack writes Upper only, so the legs walk while the torso and arms swing (r38); the ranged wind-up plays on the
-  upper body (r52_anim §5). r39_backlog instead lists "attack/cast/hit groups" as written to all three slots, though the ids
-  it gives (0x13.., 0x22, 0x23, 0x29, 0x2a) are hit and knock groups. [open (M); r38 §2, r52_anim §5, r39_backlog §S10]
+- An attack, a cast, a draw and a sheathe write Upper. Lower then copies it when Lower holds the stance idle: not moving
+  and not sneaking (exceptions: in water, and with the ready-spell idle, which only SpellCast replaces). So a standing
+  swing plays on the whole body, and in a moving one the legs walk. [corrected; r69_open_rows §8 over r38 §2 (Upper only)
+  and r39_backlog §S10 (all three)]
+- In water: a model without SwimAttack1 keeps IdleSwim on its legs; one with it lets them copy only the groups between Attack3 and
+  HandToHand (the swim groups). [settled; r72_guesses_and_rows §7]
+- It is worked out every frame. Starting to move in mid-swing gives the legs the move at once; stopping gives them the swing's group from
+  that attack's Start key, and they fall in step when the swing's time is forced on every slot (held at the top 0x541518, the
+  release 0x541862, the start of the follow-through). [settled; r72_guesses_and_rows §7]
+- App (as of r72): `92_wg_combat.js` `legsCopy` holds these rules for `anim` and the player's body (`95_wg_play_body.js`): sneaking, water,
+  IdleSpell. Legs that stop in mid-swing trail from Start and fall in step (`anim`, for actors; not the player's body).
 - Special: if it holds no group of its own it copies Upper's when Upper is busy, else Lower's (default fill
   0x540762-0x5407ba). It plays a group alone in two cases: [settled; r39_backlog §S10, r52_misc §8, r38 §2]
   - Shield (0x90 = 144, mode 1) at 0x53fc60-0x53fc72, when the actor's defence byte +0xde == 2 and the controller timer
@@ -667,9 +683,7 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
   knocked out (state 0xf) requests 0x23 (0x29 swimming) on all three with mode 1 each tick; knocked down (state 0xe)
   plays KnockDown (0x22; 0x2a swimming) and waits on the lower slot. Knockdown and knockout are whole-body.
   [settled; r39_backlog §S10, r39_down §1b, r28 §"Which groups"]
-- Which slots SpellCast plays on is not settled: r29 read the spell request (0x541a90 -> controller +8) as one group
-  for the whole body, which r38's "an attack writes Upper only" and r39_backlog's "cast on all three" read differently.
-  [open (M); r29 §4, r38 §2, r39_backlog §S10]
+- SpellCast plays on Upper and is copied as an attack is. [settled; r69_open_rows §8]
 - r44 said the whole-body group is written to all three slots with no per-slot choice. [corrected; r38 §2, r39_backlog §S10, r39_wear §3.2 over r44_anim §1b]
 - App (as of r37/r39): the Preview plays a script's group on the lower body (mask 1); its per-bone-group mask is OpenMW's
   extension (BLEND_MASK). [settled; r37 §1, r29 §6]
@@ -694,7 +708,8 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r27
   14, 0x568910), which also hides a held shield or torch; the weapon is not drawn while casting, so "spell with a weapon"
   is a stance change, not a slot split. [settled; r29 §4]
 
-Sources: [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_wear](archive/r39_wear.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_misc](archive/r52_misc.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r28](archive/r28.md), [r29](archive/r29.md), [r37](archive/r37.md), [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_wear](archive/r39_wear.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_misc](archive/r52_misc.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. Playback rate
 
@@ -791,8 +806,8 @@ Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_a
   vertical over 0.9. [settled; r9 §3, r44_anim §"Head tracking", r52_followups §7]
 - Output: +0x24 (`headLookTargetAngleX`) = minus the horizontal sine held within +-0.6; +0x28 (`headLookTargetAngleZ`) =
   minus the vertical sine within +-0.8. [settled; r52_followups §7, r47_mwse_ida §4, r9 §3]
-- The head takes both values as radians: the head's local rotation times a turn about X, then about Z. [open (M: order;
-  which field turns which axis not re-read); r52_followups §7]
+- The head takes both values as radians: the head's local rotation, then a turn about X by +0x24, then about Z by +0x28.
+  [settled; r70_open_rows §10, r52_followups §7]
 - Easing (in `proceduralAnimation` 0x46e970): current (+0x2c / +0x30) += (target - current) x 0.2 x ticks for each angle,
   snapping when the difference is under 0.01. `ticks` (world +0x18) = 15 / frames per second, smoothed 0.75 old + 0.25
   new every 3 frames (`initFrameTimers` 0x4535d0 sets 15; `updateDeltaTime`). That is about 3.0 per second toward the
@@ -808,7 +823,12 @@ Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_a
   or thrown group plays on the upper body: Spine1 gets angle x 0.75 about Z and x -0.25 about Y, Spine2 x 0.5 about Z
   and x -0.5 about Y. The angle is weighted: rising from Shoot Start to Shoot Min Attack, held at 1 until Shoot Release,
   then falling to 0 at Shoot Follow Start. Code Patch fix 30 makes all four 0.347. [settled; r52_anim §5]
-- Where the aim angle (anim +0x1c) is set was not read. [open (unread); r52_anim §"Still unread"]
+- The value (anim +0x1c) is the sine of the aim's pitch, set only by 0x46fd70. The player's body: in the input handler, in a frame
+  where the mouse moved up or down (0x569472-0x569498; the first-person arms get 0). Anyone else: once, as the shot leaves
+  (0x572fd0-0x572fed in the launch 0x572970), so the draw uses the previous shot's. No reset was found. [settled;
+  r72_guesses_and_rows §9]
+- App (as of r72): `92_wg_combat.js` `torsoFrame`, `tilt`, `aimWeight` through `06_gl.js` `setBoneTilt`; the player's third-person body follows
+  the look. The turns' sense and order are M (an upward aim leans a side-on body back along the shot). Fix 30 has no switch.
 
 ### 10.3 SkipAnim
 
@@ -816,7 +836,8 @@ Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_a
   aim and head code only when the mask is 0xffff and then clears it, and `update` ends by setting 0xffff for any reference
   with a mobile. So SkipAnim holds for one frame: a script has to call it every frame. [settled; r52_anim §6]
 
-Sources: [r8](archive/r8.md), [r9](archive/r9.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r8](archive/r8.md), [r9](archive/r9.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_anim](archive/r52_anim.md), [r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 11. Eye blink and lip sync
 

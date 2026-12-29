@@ -110,8 +110,8 @@ Sources: [r49_cs_compare](archive/r49_cs_compare.md), [r52_cs](archive/r52_cs.md
   §"intro"].
 - The clamp helper FUN_0046b180(hwnd, controlId, min, max) (thunk 0x4044c6) reads the control's integer (a non-number
   reads as 0) and silently clamps it to [min, max]; there is no message. 24 calls were found [settled; q2_q7_limits §Q2].
-  r21 names the NPC dialog's clamp helper FUN_0046d580(ctrl, min, max); the two addresses were not reconciled [open (M);
-  r21 §3, q2_q7_limits §Q2].
+  Two more helpers clamp: 0x46d580 hooks an edit box with a range as it is typed in, and 0x48b610 clamps a plain number,
+  which is what the NPC dialog's OK uses [settled; r68_cs_editor §3].
 - There are no per-field out-of-range messages and no hard-coded limits for health, enchant points or weight beyond the
   helper's ranges [settled; q2_q7_limits §Q2].
 
@@ -157,10 +157,13 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
   fatigue 0x49b each 0..65535 (record u16 at +0xba/+0xbc/+0xbe); disposition 0x3ed 0..100 (u8 +0xc0); reputation 0x3ee
   0..255 (u8 +0xc1). The CS also reads level with 0..0xffff and attributes with 0..0xff while typing [corrected; r21 §3
   over r18 §3 (only level and attributes clamped) and q2_q7_limits §Q2's first version (every NPC number 0..255)].
-- Which of 0x3ed / 0x3ee is disposition and which reputation is inferred from the record offset order [open (M); r21 §3].
+- 0x3ed is disposition and 0x3ee reputation: the template labels them "Disp:" and "Rep:", they fill from and store to +0xc0
+  and +0xc1, and Auto Calc All greys out and computes 0x3ee only. OK clamps 0x3ed to 0..255; only the edit box's own hook
+  holds it to 100 [settled; r68_cs_editor §3].
 - NPC skills (27; list view 0x43f, in-place edit, editable only when not auto-calc): atoi of the text; a value below 0
   or above 255 is reset to 0 (not clamped to 255); stored as a byte at +0x9e+skill [settled; r21 §3].
-- NPC rank is a combo; no clamp call was seen for it [open (M); r21 §3].
+- NPC rank is a combo; its row is clamped to 0..255 on a change and on OK, so no choice reads as 0 [corrected; r68_cs_editor
+  §3 over r21 §3 (no clamp seen)].
 - AI Data dialog FUN_004a7900: Fight, Flee, Alarm (0x626-0x628) 0..100; Hello 0x629 0..65535. Record sizes: AI Hello is
   an i16, fight/flee/alarm i8; disposition/reputation/rank i8 in the codec [settled; r21 §3, r18 §3].
 - AI packages: Wander (FUN_004aa510): seven idle chance boxes 0x3ed-0x3f3 each 0..100, duration 0x5f4 0..24, time of
@@ -181,8 +184,9 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
 - The record stores weapon damage as bytes (WPDT), so a value over 255 is cut on save (not decoded) [open (M); r18 §3].
 - Spell (0x432f0b/0x432f6e) and Enchanting (0x433f66/0x433fc9) numeric boxes: 0..2147483647 [settled; q2_q7_limits
   §Q2, r18 §3].
-- Other clamp calls whose dialog was not identified: control 0x405 -32768..32767 (0x430443) and the full signed range
-  (0x430471); 0x3ea/0x3eb 0..255 (0x42edb5/0x42ee11); control 0x427 0..100 (0x420cd6); 0x400 0..2^31-1 (0x4210ac)
+- Globals dialog (0x42fd40): the value 0x405 is clamped to -32768..32767 for a short (0x430443), the full signed range for a
+  long (0x430471). Sound dialog (0x42e4e0): minimum and maximum range 0x3ea/0x3eb 0..255 [settled; r69_open_rows §9].
+- Other clamp calls whose dialog was not identified: control 0x427 0..100 (0x420cd6); 0x400 0..2^31-1 (0x4210ac)
   [open (M); q2_q7_limits §Q2].
 - Leveled lists: a level edited in place is accepted only when it is 1 or more (4 characters at most); "Chance None" is
   held to 0..100 as it is typed [settled; r52_cs §1].
@@ -234,20 +238,27 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
 - Leveled list dialogs FUN_0051d5e0 / FUN_00520240: only the ID checks and the 4-char chance field; no empty-list or
   empty-entry refusal [settled; r17 §4].
 - NPC dialog: refuses to open a new NPC when there is no race ("You need to add a race first.") or no class ("You need
-  to add a class first."), title "Create NPC Error" [settled; r18 §3]. The defaults a new NPC gets (including its
-  persistent flag) were not read [open; r25 §R25-9, q2_q7_limits §Q2].
+  to add a class first."), title "Create NPC Error" [settled; r18 §3].
+- A new NPC (init 0x423060, constructor 0x52c3c0) starts with: Corpses Persist, Blocked, Essential, Respawn and Female off;
+  Auto Calc All on (`FLAG` 0x18); blood type 0; level 1; disposition 50; reputation, rank and gold 0; the first race and
+  class of their combos; no faction; a random playable head and hair of that race and sex (0x4029b9: srand(time) once a session, then rand; r69_open_rows §9); Hello, Fight and Flee 30, Alarm
+  0; no services; one Wander package (0x4aec60: distance 512, duration 5, hour 0, idles 60, 20, 10, then five 0). Its stats
+  and spells are auto-calculated, so `NPDT` is saved in its 12-byte form [settled; r68_cs_editor §2]. The combos are sorted
+  by the template, so "first" is by name [open (M); r68_cs_editor §2].
 - The only CS warning about required records is on deleting "Player": "Deleting the Player Character can cause the game
   to crash" (0x694b94) [settled; r18 §2].
 
 ### 2.6 The persistent flag
 - The persistent flag (0x400 of the form flags) is set or cleared by FUN_00547910, called from the OK handler of about
   twenty record dialogs from their "Persistent" check box, and copied (bit 10) by the copy constructors [settled;
-  r25 §R25-9]. Nothing was found that forces NPC_ or CREA persistent; the cell writer reads the flag from the base
-  object [open (M); r25 §R25-9].
+  r25 §R25-9]. Nothing forces NPC_ or CREA persistent: the setter's callers are the dialogs, the copies, the
+  record loader, the built-in objects and the Object Window, and a new NPC starts without it [settled; r68_cs_editor §2].
+  The cell writer reads the flag from the base object [open (M); r25 §R25-9].
 - The check box is captioned "References Persist" (control 0x693) on object dialogs and "Corpses Persist" on NPC and
   Creature [settled; r24 §1].
 
-Sources: [q2_q7_limits](archive/q2_q7_limits.md), [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r24](archive/r24.md), [r25](archive/r25.md), [r52_cs](archive/r52_cs.md)
+Sources: [q2_q7_limits](archive/q2_q7_limits.md), [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r24](archive/r24.md), [r25](archive/r25.md), [r52_cs](archive/r52_cs.md), [r68_cs_editor](archive/r68_cs_editor.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 3. Record dialog layouts
 
@@ -427,8 +438,8 @@ menu items send the same command ids was not read [open; r3 §4b].
   [corrected; r3 §4b over r2_load_prefs §7 (which said there is no clipboard, that 0x9cd7 duplicates the selection in
   place and the copy lands exactly on the original)].
 - The duplicate helper FUN_00465da0 ("REFR CopyReference", 0x6973b4) creates a new reference of the same base object,
-  copying position, rotation and scale (if not 1.0); owner and other extra data are not copied [open (M); r2_load_prefs
-  §7].
+  copying position, rotation, scale (if not 1.0) and one attachment's two values; the owner is not copied [settled;
+  r69_open_rows §9].
 - Paste and paste-first are refused while path grid, landscape or another mode is active (0x6cf790/791/792); cut
   (0x9cd6) also when Shift or modifier flags 0x6cf781/783/784 are set [settled; r3 §4b].
 
@@ -481,7 +492,8 @@ menu items send the same command ids was not read [open; r3 §4b].
   -0.085..0.085 by -0.17..0.18 at 0x417880) [corrected; r5 §3 over r3 §3 (normal game FOV not found)].
   App (as of r39): `06_gl.js` and its FOV test use 53.13 for the Editor view: matches.
 
-Sources: [r3](archive/r3.md), [q7_pathgrid_keys](archive/q7_pathgrid_keys.md), [r2_load_prefs](archive/r2_load_prefs.md), [r25](archive/r25.md), [r26](archive/r26.md), [r39_backlog](archive/r39_backlog.md), [r5](archive/r5.md), [r42_cs](archive/r42_cs.md), [q2_q7_limits](archive/q2_q7_limits.md)
+Sources: [r3](archive/r3.md), [q7_pathgrid_keys](archive/q7_pathgrid_keys.md), [r2_load_prefs](archive/r2_load_prefs.md), [r25](archive/r25.md), [r26](archive/r26.md), [r39_backlog](archive/r39_backlog.md), [r5](archive/r5.md), [r42_cs](archive/r42_cs.md), [q2_q7_limits](archive/q2_q7_limits.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 6. Path grid mode
 
@@ -585,11 +597,12 @@ Sources: [q2_q7_limits](archive/q2_q7_limits.md), [q7_pathgrid_keys](archive/q7_
 - The first stroke on a cell with no land: r23 (in the world topic) reads that the height, texture-style and slope
   brushes (FUN_005158a0, 00516000, 00517650) build the arrays from templates (height -2048, normals up, colours white, no
   texture) and set land flag 1, the vertex-colour brush (FUN_00518840) flag 2, so a first height stroke saves DATA = 9,
-  no VCLR, no VTEX. r25 still lists it as unanswered [open (M); r23 §5, r25 §R25-7].
+  no VCLR, no VTEX. The writer and the new record's empty flags bear it out [settled; r23 §5, r69_open_rows §9].
 - The Landscape Edit Settings dialog (template 203) is run by proc 0x44d470, which also opens the Land Texture dialog
   [settled; r49_cs_compare §2].
 
-Sources: [r25](archive/r25.md), [r23](archive/r23.md), [r49_cs_compare](archive/r49_cs_compare.md)
+Sources: [r25](archive/r25.md), [r23](archive/r23.md), [r49_cs_compare](archive/r49_cs_compare.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 8. Preferences
 
@@ -771,8 +784,9 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
   model nif of each selected item ("Meshes\\%s") for tabs with a model, and captures the mouse. On release (0x202) it
   posts message 0x407 with the drop point to (a) the render window, except for Spellmaking, Enchanting and Leveled Item
   (tabs 19, 20, 22): new references are placed at the cursor; or (b) a child list of an edit dialog (list ids 0x3fa,
-  0x5cd, 0x3eb, 0x639) when that dialog's title contains Leveled, Container, NPC, Creature or Birth. The not-allowed
-  cursor shows otherwise (mouse move 0x200) [settled; r42_cs §"Double click, drag, menus (H)", r49_cs_compare §4.3].
+  0x5cd, 0x3eb, 0x639) when that dialog's title contains Leveled, Container, NPC, Race, Creature, AI or Birth. The not-allowed
+  cursor shows otherwise (mouse move 0x200) [settled; r42_cs §"Double click, drag, menus (H)", r49_cs_compare §4.3; Race and AI
+  r68_cs_editor §4].
 - The Object Window's own source-tab limits: a "Leveled Creature" dialog takes only the NPC, Creature and Leveled
   Creature tabs (16, 17, 18); a Birthsign dialog only the Spellmaking tab (19). A Leveled Item list is not limited here
   [corrected; r49_cs_compare §4.3 over r42_cs §"Double click, drag, menus (H)" (Leveled Item: items only)].
@@ -788,8 +802,15 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
     again adds another entry.
   - After a drop and after a level edit the list is sorted by level, ascending, equal levels keeping their order
     (0x51ffe0, 0x51d1b0; both first test bit 3 of the record's flags word). Delete removes the selected entries.
-- Container, NPC and Creature inventories take items (leveled items included) [open (M); r42_cs §"Double click, drag,
-  menus (H)"].
+- Container (0x41afd0), NPC (0x423060) and Creature (0x425560) inventories add through one function (0x4b4210, then
+  0x4b6f50), a count of 1 each [settled; r68_cs_editor §4]:
+  - It refuses, silently, ACTI, BODY, CONT, CREA, DOOR, ENCH, LEVC, NPC_, SPEL and STAT; the item types and leveled item
+    lists go in. There is no carriable test on lights.
+  - A spell dropped on an NPC or a creature goes to its spells instead, from either tab, once each; an NPC with Auto Calc
+    All on ignores it. A container refuses it.
+  - An item already there gets one more, not a second row (a restocking count goes one further down).
+  - `Gold_005` to `Gold_100` become `Gold_001` times the value (0x4b8d40).
+- The Race dialog (0x429670, list 0x5cd) takes spells only [settled; r68_cs_editor §4].
 
 ### 9.9 Dropping mesh files
 - WM_DROPFILES (0x233) on the Object Window is handled only on tabs 0-17 and 21 (Activator ... Creature, and Alchemy).
@@ -810,7 +831,7 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
 - App (as of r42): the Editor's Object Window adds "Defined in", "Modified", a text filter and a stable sort; it had no
   drag and drop and no file drop.
 
-Sources: [r42_cs](archive/r42_cs.md), [r41_cs](archive/r41_cs.md), [r52_cs](archive/r52_cs.md), [r49_cs_compare](archive/r49_cs_compare.md), [r26](archive/r26.md), [r2_load_prefs](archive/r2_load_prefs.md), [q2_q7_limits](archive/q2_q7_limits.md)
+Sources: [r42_cs](archive/r42_cs.md), [r41_cs](archive/r41_cs.md), [r52_cs](archive/r52_cs.md), [r49_cs_compare](archive/r49_cs_compare.md), [r26](archive/r26.md), [r2_load_prefs](archive/r2_load_prefs.md), [q2_q7_limits](archive/q2_q7_limits.md), [r68_cs_editor](archive/r68_cs_editor.md)
 
 ## 10. Use Info and the report lists
 

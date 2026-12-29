@@ -54,13 +54,14 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
 
 ### 2.2 Order of work each frame
 1. Bail out if the actor is knocked down or out (state 0x12 / 0x13); the movement part stops while +0x5b0 is set. [settled; r45_magic §4]
-2. Joystick: axis 2 (Y) other than 0 presses Forward or Back, axis 1 (X) Slide Left or Right (with `Joystick X Turns` it
+2. Joystick: axis 2 (Y) other than 0 presses Forward or Back, axis 1 (X) Slide Left or Right (with `Joystick X Turns`, `[General]`, 1 without a line and on only at 1, it
    turns the player, and so do the Slide keys). The speed scale is the axis pushed farther x 0.02, capped at 1, so half way
    is the whole pace; an axis above 98 presses Run. The look adds a fifth of the axes the INI names (`Joystick Look
    Left/Right` 3, `Joystick Look Up/Down` 6) as mouse counts each frame, with no frame time. An axis runs -100 to 100 with
    a tenth of it dead (`gamepadEnumCallback` 0x407010). The joystick is on when `Morrowind.ini` `[General] Use Joystick` is
    not 0 (default 0; `InputController` 0x4061e0, the Controls menu's switch 0x5bce70) and DirectInput finds one: +0x18f0 is
-   the count of pads. [settled; Play 2026-12-28 over r45_magic §4 (M)]
+   the count of pads. [settled; Play 2026-12-28 over r45_magic §4 (M)] Button N is DirectInput's own, 0 to 31 (0x4067f0); a code of 0x20 or more is a
+   direction of the hat in steps of 45 degrees, a diagonal counting for both neighbors (0x406dc0). [settled; r73_reading_list §4]
 3. Run state: action 10 (pressed) toggles the always-run byte +0x5b7; action 9 (held) inverts it while held (always-run on
    + Run = walk; off + Run = run). When any direction bit is set and the actor is not flying, walk 0x100 (not running) or
    run 0x200 (running) is OR'd into the movement word. Always Run starts from `Morrowind.ini` `[General] Always Run`, 0
@@ -133,7 +134,7 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   slots, the tenth with the Hand-to-hand icon and no click; a click on a slot asks `sQuickMenu1` with the buttons
   `sQuickMenu2` to `sQuickMenu4` and `sCancel` (0x6076c0). [settled; Play 2026-12-28]
 
-Sources: [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r52_misc](archive/r52_misc.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r52_misc](archive/r52_misc.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
 
 ## 3. Speeds and the movement integrator
 
@@ -141,8 +142,9 @@ Sources: [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r5
 - Walk = (fMinWalkSpeed 150 + (fMaxWalkSpeed 300 - fMinWalkSpeed) x Speed/100) x (1 - fEncumberedMoveEffect 0.75 x
   burden/capacity), x fSneakSpeedMultiplier 0.5 with the sneak bit, floor 0. [settled; r45_magic §5.1]
 - Run = Walk x (fBaseRunMultiplier 1.5 + fAthleticsRunBonus 1.5 x Athletics/100) (skill 8 through the fortify-aware vfunc). [settled; r45_magic §5.1]
-- Swim walk / run: fSwimWalkBase / fSwimRunBase 0.5 plus fSwimWalkAthleticsMult 0.02 / fSwimRunAthleticsMult 0.1 x
-  Athletics, times the walk or run speed, times (1 + Swift Swim magnitude/100) (+0x32c). [settled; r45_magic §5.1]
+- Swim walk / run: both (fSwimRunBase 0.5 + fSwimRunAthleticsMult 0.1 x Athletics/100) (0x5270b0, 0x527130), times the walk
+  or run speed, times (1 + Swift Swim magnitude/100) (+0x32c). fSwimWalkBase and fSwimWalkAthleticsMult are read by
+  nothing. [corrected; r69_open_rows §7, r9 over r45_magic §5.1 (the Walk pair for the walk)]
 - Fly (Levitate): fraction = Speed/100 + Levitate magnitude/100 (+0x334); speed = (1 - fEncumberedMoveEffect x
   burden/capacity) x (fMinFlySpeed 5 + (fMaxFlySpeed 300 - 5) x fraction). The fly bit 0x2000 selects it. [settled; r45_magic §5.1, r16 §5b]
 - Choice by flags: flying 0x2000 first, then swimming 0x800 (run or walk variant), then run 0x200, then walk 0x100;
@@ -177,7 +179,8 @@ Sources: [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r5
 ### 3.4 Ash storms
 - Ash-storm wind (fStromWindSpeed 0.7, fStromWalkMult 0.2) bends the walk vector in a weather path inside 0x53e270. [open (M); r45_magic §5.1]
 
-Sources: [r16](archive/r16.md), [r39_backlog](archive/r39_backlog.md), [r45_magic](archive/r45_magic.md), [r53_review](archive/r53_review.md)
+Sources: [r16](archive/r16.md), [r39_backlog](archive/r39_backlog.md), [r45_magic](archive/r45_magic.md), [r53_review](archive/r53_review.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. The jump (`StartActorJump` / `jumpActor` 0x541ca0)
 
@@ -284,11 +287,21 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   normal and counts the floor as standing ground only when normal . (0, 0, 1) > cos(46 deg) (settings +0x1c); steeper
   floors take the "unsupported" branch (the actor keeps falling / slides). [corrected; r50_ui §6, r47_review over
   r39_backlog §S3 (role of 46 as the slope limit medium)]
-- Step height: the float 32.0 at 0x7b1e1c. `MACT_setupCollision` 0x52b9d0 builds an actor's collision as two boxes, a
-  lower step box and a body box starting 32 above the feet; if the body height minus 32 is not positive the game logs
+- Step height: the float 32.0 at 0x7b1e1c. `MACT_setupCollision` 0x52b9d0 builds an actor's collision as two boxes, one
+  of the full height and a body box starting 32 above the feet [corrected; r71_theft_and_stairs §4 over r50_ui §6 ("a lower step box")]; if the body height minus 32 is not positive the game logs
   "Step box height of 0" and drops the collision. The clamp lets an actor step onto a floor up to 2 x 32 = 64 above its
   feet (string 0x7b1b44, "ignoring clamp for object over 2*stepheight above actor's footpoint"), and within 64 (float at
   0x7b1e18) of the floor counts as grounded; farther is airborne and falling begins. [settled; r50_ui §6]
+- Contacts with statics while walking (0x54f940): a face under 46 degrees turns the move along it; a steeper one touched by the full box
+  alone (under 32) turns it up over the step; one touched by the body box is slid along. None just stops the body.
+  [settled; r71_theft_and_stairs §4]
+- The floor is the highest of a ray at the middle and, when that is over 2 from the feet, four at the box's corners (0x553180, 0x525ee0), each
+  from 32 above the feet; the feet go 2 above it. [settled; r71_theft_and_stairs §4]
+- App (as of r71): `71_wg_walk.js` `wallIn` / `aiMove` (NPCs) and `06_gl.js` `_wall` (the player) slide along walls, walk faces under 46
+  degrees (an overhang facing down is a wall) and step onto what is under 32; actors slide past each other (`77_wg_ai.js` `room`). The floor
+  is the highest under the middle and four corners 29 out (`bodyFloor`, `_bodyFloorAt`), the corners asked always and a steep one left out.
+  Guesses: TODO.md "Walls, slopes and steps", "The floor from the body's corners", "Actors sliding past each other". Before, NPCs stopped at
+  any face and stood on the middle ray alone (r71_theft_and_stairs §5).
 - App (as of r39_backlog): no slope-limit constant in the walk code. [r39_backlog §S3]
 
 ### 6.2 Water and swimming
@@ -297,7 +310,12 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
 - Water Walking (+0x328) lets the actor stand on the surface (the near-water test 0x5293b0 with 64 / 50 unit bands) and
   ends by calling the actor vfunc +0x74(1). Levitate sets the flying flag 0x2000 through vfunc +0x68 / +0x50. [settled; r45_magic §5.4]
 - Breath: fHoldBreathTime 20 s, fHoldBreathEndMult 0.5, fSuffocationDamage 3/s, used by the per-frame update, not by the
-  effect handler; Water Breathing (+0x324 > 0) turns the timer off. [settled; r45_magic §5.4]
+  effect handler; Water Breathing (+0x324 > 0) turns the timer off. [settled; r45_magic §5.4] `canBreathe` 0x5299f0: no when feet z +
+  the actor's height is under the surface of a cell with water, or knocked out with the feet under it; swimming creatures always can.
+  The time is refilled on coming up, runs down by the frame's time (0x5298e0), is emptied by a knockdown, a knockout or no fatigue, and
+  below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6]
+- App (as of r70): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the eye (116), not the
+  actor's height, and takes the damage in one hit a second. Guesses: TODO.md "Breath under water".
 
 ### 6.3 Fatigue spent by moving (read in 0x567cb0, 0x524070, 0x527800, 0x527870, 0x565b80)
 - Run (bit 9), each tick: dt x (fFatigueRunBase + fFatigueRunMult x burden/capacity), clamped at 0; the player
@@ -308,7 +326,8 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
 - Sneak (bit 10): charged only in 0x524070 (0x52431f), the non-player tick; sneaking costs the player nothing. [settled; r39_down Addendum, r45_magic §4]
 - Jump: 4.4.
 
-Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r50_ui](archive/r50_ui.md)
+Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r45_magic](archive/r45_magic.md), [r47_review](archive/r47_review.md), [r50_ui](archive/r50_ui.md), [r71_theft_and_stairs](archive/r71_theft_and_stairs.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 7. Cameras
 
@@ -424,15 +443,21 @@ armor-or-Block at 0x556ca8, and left the jump site as Athletics or Acrobatics)]
   test. [settled; r52_rest_level §0, r52_rest_level §3.2]
 - Jail (`crimePrisonTime` 0x56a620, `modSkillCapped` 0x401060): a Security or Sneak point of a major or minor skill adds 1
   to level progress and 1 to the attribute count; skills stop at 100; losses undo nothing. [settled; r53_review "Jail and level progress"]
-- Books' skill raises were not read. [open (unread); r52_rest_level §4.4, r52_rest_level §7]
+- Skill books (0x4a2700, from activation and from the inventory): base skill +1, held to 100. For the player level progress and the attribute's
+  count rise by the class settings swapped as in training (iLevelupMajorMult for a minor skill, iLevelupMinorMult for a major;
+  a misc skill iLevelupMiscMultAttriubte, attribute only), at 100 too; no specialization count, and practice is kept. Message
+  sBookSkillMessage then sNotifyMessage39; sound `Fx\inter\levelUp.wav`; sLevelUpMsg as usual. Then the book record's skill becomes -1 and the
+  record is marked changed, so every copy is spent. [settled; r72_guesses_and_rows §10] That it stays so in a save: [open (M); r72_guesses_and_rows §10]
+- App (as of r72): `95_wg_play_books.js` `point`; the ids read are in Play's save.
 - A save stores level progress in one byte (UESP). [open (M); r52_rest_level §4.4]
 
-Sources: [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
 
 ## 9. Level-up
 
 ### 9.1 Opening
-- After a completed sleep (10.4) or by `EnableLevelupMenu` (opcode 0x1158, case at 0x50b936). Built by 0x5d90a0 (MWSE
+- After a completed sleep (10.4) or by `EnableLevelupMenu` (opcode 0x1158, case at 0x50b936; 0x5da820 opens it with no
+  test, r70_open_rows §10). Built by 0x5d90a0 (MWSE
   `preLevelUp`, called at 0x5da091), shown by 0x5da050, layout at 0x5da181; finish 0x5da818, attribute select 0x5db0fc,
   tooltip 0x5dc407 (labels). [settled; r52_rest_level §1, r52_rest_level §5.1]
 - Title sLevelUpMenu1 and the new level; the text is from Morrowind.ini: the section named by sLevelUp, key sLevel + the
@@ -468,7 +493,8 @@ Sources: [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_le
   count is 3, else Acrobat; S 7 Thief. Nightblade's picture is in the table but no mix reaches it. Healer, Assassin and
   Monk comparing raw counts with 3 is the game's own code (not an OpenMW slip). [settled; r58_menus §5, r52_rest_level §5.3, r52_rest_level §0]
 
-Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/r54_play_skills.md), [r58_menus](archive/r58_menus.md)
+Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/r54_play_skills.md), [r58_menus](archive/r58_menus.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 10. Rest and wait
 
@@ -506,7 +532,7 @@ Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/
   water (0x5293b0 with 64), and its fight weight toward the player (`getActionWeightFight` 0x530a20) is 100 or more. That
   weight: 100 if the player is on its hostile list; else 0 with Invisibility, or Chameleon above 74, on the player; else 0
   if the player is its friend (followers); 100 if a friend of it fights the player; guards in the function's special cases
-  (the player in combat, a werewolf, or wanted) 100; otherwise Fight (+ iWereWolfFightMod for guards against a werewolf),
+  (the player in combat, a werewolf, or wanted) 100; otherwise Fight (+ iWereWolfFightMod for any NPC against a werewolf: corrected; r69_open_rows §7 over r52_rest_level §2.1),
   plus, when Fight is not 0, iFightDistanceBase - fFightDistanceMultiplier x distance (height left out for a flying or
   swimming actor), plus for NPCs fFightDispMult x (50 - disposition); below 100 counts as 0. There is no follower, guard
   or range rule beyond that number. [settled; r52_rest_level §2.1, r52_rest_level §0]
@@ -517,8 +543,8 @@ Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/
   werewolf test; always the Rest form, so beds work in forbidding cells. [settled; r52_rest_level §2.2, r58_open §12]
 - Owned bed (0x5096a0-0x5097b3): when the scripted reference belongs to another (an NPC other than the player with no
   permitting global, or a faction whose required rank the player lacks) and some NPC (no creature) outside the player's
-  group sees the player (`detectPresence` 0x570a60: line of sight and the sneak roll, the same cell indoors, no distance
-  limit), sNotifyMessage64 shows and no menu opens; a Trespass is filed only if there are witnesses, the NPCs within
+  group sees the player (`detectPresence` 0x570a60: line of sight and the sneak roll, the same cell indoors, up to the
+  view distance), sNotifyMessage64 shows and no menu opens; a Trespass is filed only if there are witnesses, the NPCs within
   fAlarmRadius. Unseen: the menu opens and nothing is filed. The activation before it files nothing when the script has
   OnActivate (`Reference::activate` 0x4e9610 only notes it, 0x4e9743). [settled; r58_open §11, r52_rest_level §2.2]
 - App (as of r58_open): the reverse: `95_wg_play_fight.js` `activateHook` files a Trespass for every owned scripted
@@ -579,7 +605,8 @@ Sources: [r52_rest_level](archive/r52_rest_level.md), [r54_play_skills](archive/
   does not level (the interruption closes the menu from inside the hour first); the next completed sleep does. Training
   and travel pass time without this test. [settled; r52_rest_level §3.2, r52_rest_level §0]
 
-Sources: [r39_down](archive/r39_down.md), [r52_rest_level](archive/r52_rest_level.md), [r58_menus](archive/r58_menus.md), [r58_open](archive/r58_open.md)
+Sources: [r39_down](archive/r39_down.md), [r52_rest_level](archive/r52_rest_level.md), [r58_menus](archive/r58_menus.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 11. Powers once a day (`activateMagic` 0x454a60, `process` 0x514380, `simulate` 0x567cb0 and 0x524070)
 - An actor keeps a map of used powers with the game-hour count of the cast (`getSimulationTimestamp` 0x411000: (year x
@@ -591,7 +618,7 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
 
 ## 12. Character creation
 
-### 12.1 The script chain (read from Morrowind.esm; the served order includes `nopopup-chargen.esp`, which comments out some message boxes, so their texts and waits were not checked against vanilla)
+### 12.1 The script chain (read from Morrowind.esm; the served order includes `nopopup-chargen.esp`, which comments out some message boxes; vanilla's boxes are listed below the table)
 | Step | Script | What happens | Menu opened |
 |---|---|---|---|
 | 0 | `Main` then `CharGen` | when CharGenState is 1, `Main` starts `Startup`, `VampireCheck` and `CharGen`. `CharGen` disables player controls, jumping, view switch, vanity, fighting and magic, moves the player to `Imperial Prison Ship` at 61, -135, 24 facing 340, forces weather 1 in the Bitter Coast Region, sets CharGenState to 10 and stops | |
@@ -606,9 +633,17 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
 | 9 | `CharGenFatigueBarrel` | courtyard, within 400 | `EnableMapMenu`, jumping, fighting, magic |
 | 10 | `CharGenDoorExitCaptain` | exit only with `bk_a1_1_caiuspackage` in the inventory: sets CharGenState to -1, enables every menu | |
 [settled for the script calls; r50_play_research §3.1]
+- Vanilla's message boxes (Morrowind.esm alone), each with one "Ok", in order: `CharGenWalkNPC` (moving, before the controls come on);
+  `CharGenCustomsDoor` (the hatch, within 300); `CharGenClassNPC` (1 s after the stat review: the Stats menu; next pass, using menus;
+  1 s after his last line, the papers); `CharGenStatsSheet` (the Inventory menu, then using it); `CharGenStuffRoom` (bread or crab
+  meat, candle, pick, whiskey, note, and standing there: once each); `CharGenDagger` (activated, then equipped); `CharGenBed` (first
+  activation, which also turns on Rest); `CharGenDoorEnterCaptain` (without the ring); `CharGen_ring_keley` (three, one a pass);
+  `CharGenFatigueBarrel` (the Map menu, within 400); `CharGenDialogueMessage` (the captain, within 300); `CharGenDoorExitCaptain`
+  (without the package); `CharGenJournalMessage` (within 300). [settled; r72_guesses_and_rows §14] A following box waits for the one before
+  because the scripts return in menu mode. [open (M: that a box counts as menu mode); r72_guesses_and_rows §14]
 - The chain between steps is each script's own local `state` and the player's distance, not CharGenState. [settled; r50_play_research §3.1]
-- Writers of CharGenState found: the engine (0 and 1), `CharGen` (10), the captain's door (-1); `CharGenDisable` and
-  dialogue results were not read. [open (M); r50_play_research §3.1]
+- Writers of CharGenState: the engine (0 and 1), `CharGen` (10), the captain's door (-1); no other script and no dialogue
+  result of the three masters. [settled; r70_open_rows §11, r50_play_research §3.1]
 - The main menu shows the Save buttons only when CharGenState is -1, the Return button only when it is not 0, and hides
   Credits when it is not 0 (`ui_mainMenu` 0x5fc540). [settled; r50_play_research §3.1]
 - The menu functions (opcodes 0x1126-0x1129 and 0x1160): name 0x5f8490, race 0x60bcb0, class choice 0x5b0870, birthsign
@@ -616,7 +651,7 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
 
 ### 12.2 What each menu sets
 - Name (`ui_MenuName_onOK` 0x5f8090; frame 0x5f7e00, 31 characters): an empty name is not accepted; the menu closes only
-  with text. It shows sNotifyMessage37 on some branch. [settled for the empty-name rule, open (M) for the message's branch; r50_play_research §3.2, r58_menus §5]
+  with text. An empty name shows sNotifyMessage37. [settled; r70_open_rows §11, r50_play_research §3.2, r58_menus §5]
 - Race (`ui_MenuRaceSex_changeRace` 0x60bb60, `changeSex` 0x60b9b0, `changeFace`, `changeHair`, `onClickOK` 0x60b750):
   each change writes the player's base NPC record at once (`setRaceById` 0x4d7750, the female flag, head, hair). OK
   rebuilds the player's body, unequips and re-equips, sets up the cameras and adds the player to collision. No attribute
@@ -624,11 +659,16 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
   0x4a7ec0) and set the model scale, the collision shape, the camera height and the actor size. [settled; r50_play_research §3.2]
 - The race list (`ui_buildRaceSexMenu`, loop near 0x60a156): playable races only (flag bit 0), sorted by name.
   [corrected; r52_misc §12 over r50_play_research "Unread" (unread)]
-- Heads and hairs: body parts of the race and sex, type skin, playable, not first-person (from OpenMW). [open (M); r52_misc §12]
+- Heads and hairs (0x60aeb0): skin parts of the race and sex without the not-playable bit, in load order (a replaced part keeps
+  its first place); no test for vampire or first-person parts. The player's own is chosen, else the first. [corrected;
+  r70_open_rows §11 over r52_misc §12 (from OpenMW)] App (as of r70): the same (`95_wg_play_chargen.js` `parts`, `playdata.rs`
+  `tables`), a part a plugin deletes left out (a guess: TODO.md "Race menu heads and hairs").
+- The head's picture: fixed scale 9, not fitted; ambient 0.25 and one white directional light; the slider starts at 60 of 100, 50
+  facing front, a full sweep one turn. [settled, open (M) that the camera is the menus' own; r70_open_rows §11]
 - Class (`ui_showClassChoiceMenu`): three routes, the quiz (12.4), pick from a list, or create (12.5); each ends in
   `setClassById` 0x4d77d0 on the base NPC; no stats yet. [settled; r50_play_research §3.2]
-- The pick list shows playable classes sorted by name (OpenMW `PickClassDialog`; in the exe the decompiler mistypes the
-  flag field). [open (M); r50_play_research §3.2, r52_misc §12]
+- The pick list shows playable classes sorted by name: records with the byte at +0x84 set
+  (0x5ae902). [settled; r70_open_rows §10, §11]
 - Birthsign (`ui_MenuBirthSign_onOK` 0x5a9150) is where the character is computed. In order: retire and process running
   magic; level = 1; `calcActorAutoSpells` 0x4d78f0 (computes attributes, skills, health, magicka, fatigue and the starting
   spells into the base NPC record); copy them to the mobile player (`setupDataFromNPC` 0x54ccc0); apply permanent
@@ -637,7 +677,7 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
 - The birthsign list (0x5a8b10, sort 0x5a8a60): every birthsign, sorted by name without case; with none chosen yet the
   first is taken. [corrected; r52_misc §12 over r50_play_research "Unread" (unread)]
 - A second path in the birthsign OK: a flag byte moves the player to Seyda Neen (-10198.9, -71534.2, 232, heading 0.785);
-  what sets it was not read (looks like a quick-start aid). [open (L); r50_play_research §3.2]
+  only the main menu's Quickstart button sets it (ini Quickstart=1, 0x5fe070). [settled; r70_open_rows §11, r50_play_research §3.2]
 - Stat review (`ui_showStatReviewMenu` 0x62ce60): runs `calcDerivedStats` and shows the result. Any edit from it (race
   by `ui_MenuRaceSex_onClickNext` 0x60b940, class by `ui_MenuChooseClass_onNext` 0x5aee90 or `ui_MenuCreateClass_onOK2`
   0x5ba260, name 0x5f8260, or the birthsign's OK) closes the review, runs `ui_MenuBirthSign_onOKWithStatReview` 0x5a9300,
@@ -661,7 +701,7 @@ L = level - 1 (0 at creation). Attribute order: Str, Int, Wil, Agi, Spd, End, Pe
 - The magicka multiplier (actor +0x2e4) is set when the actor is made: fPCbaseMagickaMult for the player (0x565c2a),
   fNPCbaseMagickaMult for an NPC (0x51f851); `calcDerivedStats` 0x527bc0 keeps maximum magicka = multiplier x
   Intelligence. [corrected; r52_misc §12 over r50_play_research §3.3 (M: the multiplier's base value not read)]
-- Fortify Maximum Magicka (effect 84, handler 0x4626e0) raises that multiplier, by 0.1 per point. [open (M); r52_misc §12, r50_play_research §3.3]
+- Fortify Maximum Magicka (effect 84, handler 0x4626e0) raises that multiplier, by 0.1 per point. [settled; r70_open_rows §11, r52_misc §12, r50_play_research §3.3]
 - Fatigue = Strength + Willpower + Agility + Endurance. Encumbrance limit = Strength x fEncumbranceStrMult. [settled; r50_play_research §3.3]
 - Starting spells (the player): spell records of type Spell flagged as a player start spell; cost no more than the
   magicka; not already a race ability; every effect's governing skill or attribute at least iAutoSpellAttSkillMin; chance
@@ -709,8 +749,12 @@ L = level - 1 (0 at creation). Attribute order: Str, Int, Wil, Agi, Spd, End, Pe
   sMessageQuestionAnswer1 and the class name in `MenuClassMessage` (frame 0x5b1190). [settled; r50_play_research §3.4, r58_menus §5]
 
 ### 12.5 Custom class
-- `ui_buildCreateClassMenu` 0x5b8d40: name, specialization, two favoured attributes, five major and five minor skills.
-  [open (M); r50_play_research §3.5]
+- `ui_buildCreateClassMenu` 0x5b8d40: name, specialization, two favoured attributes, five major and five minor skills, a
+  description. It opens filled: sCustomClassName, Combat, Strength and Intelligence, majors skills 0 to 4, minors 5 to 9
+  (0x4a7ee0), and keeps its choices when opened again. [settled; r70_open_rows §11, r50_play_research §3.5]
+- Picking a skill or attribute that is used already trades the two slots' places (0x61dc90, 0x59f730), so the messages below about
+  doubles, and the one about no specialization, cannot come up by hand. [settled; r70_open_rows §11] App (as of r70): the same
+  (`95_wg_play_chargen.js` `ui_create`).
 - `charGen_validateCustomClass` 0x5baf70: the two favoured attributes must differ (sNotifyMessage25); no skill may appear
   twice among the ten (sNotifyMessage24). [settled; r50_play_research §3.5]
 - OK (`MenuCreateClass_onOK1` 0x5b9f50), after the validation: sNotifyMessage26 when the specialization label still reads
@@ -718,7 +762,8 @@ L = level - 1 (0 at creation). Attribute order: Str, Int, Wil, Agi, Spd, End, Pe
   sUserDefinedClass, adds the class to the class list and sets it on the player. [corrected; r52_misc §12 over
   r50_play_research §3.5 (M: which fields the two messages check not followed)]
 
-Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r52_misc.md), [r58_menus](archive/r58_menus.md), [r58_open](archive/r58_open.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r52_misc.md), [r58_menus](archive/r58_menus.md), [r58_open](archive/r58_open.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 13. Starting a new game
 - `game_startNewGame` 0x5faea0: creates the player and starts the scripts if there is none yet; holds CharGenState at 0
@@ -735,15 +780,17 @@ Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r
   `initScriptGlobals` 0x40ebf0 gives the global when no plugin defines it. [corrected; r52_sky §2, r52_misc §12 over
   r50_play_research §4 (0, as the served order gave it)]
 - `resetAlteredData` then re-reads every global that came from a plugin, so a new game starts at the plugins' GLOB
-  values (DaysPassed is declared by Tribunal.esm and overridden by a mod in the served order). [open (M); r52_sky §2, r50_play_research §4]
+  values (DaysPassed is declared by Tribunal.esm and overridden by a mod in the served order). [settled; r70_open_rows §11, r52_sky §2, r50_play_research §4]
 - Globals set by the start: CharGenState 0, then 1, then 10 by `CharGen`; `RaceCheck` sets the race global after the stat
   review. [settled; r50_play_research §4]
 - Inventory and gold: the `player` NPC record as Tribunal.esm gives it: `common_shirt_01`, `common_pants_01`,
-  `common_shoes_01`, gold 0. The record's race, class, attributes (30) and skills are placeholders chargen overwrites.
+  `common_shoes_01`, gold 0. The record's race, class, attributes (30) and skills are placeholders chargen overwrites
+  (male Dark Elf, head and hair `b_n_dark elf_m_head_01`, `b_n_dark elf_m_hair_01`; r70_open_rows §11).
   Everything else comes from the rooms; the release fee the captain pays is a dialogue result (not traced here). That
   nothing else adds items at the start is M. [open (M); r50_play_research §4, r52_misc §12]
 
-Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r52_misc.md), [r52_sky](archive/r52_sky.md), [r58_open](archive/r58_open.md)
+Sources: [r50_play_research](archive/r50_play_research.md), [r52_misc](archive/r52_misc.md), [r52_sky](archive/r52_sky.md), [r58_open](archive/r58_open.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 14. Alchemy (`AttemptPotionBrew` 0x59c030, the window 0x599040-0x59eb90)
 All read in /Morrowind.Original.exe; magnitudes and durations in the disassembly. [settled; Play 2026-12-28]

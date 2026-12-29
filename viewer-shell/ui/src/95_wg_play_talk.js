@@ -668,6 +668,7 @@ const WgTalk={
     const r=rand||Math.random; let n=0;
     for(const A of S.actors.values()){
       if(A.key==='player' || A.tag!=='NPC_' || !((A.rates && +A.rates[0])>0) || A.combat || A._helloBusy) continue;
+      if(S.cellHere && !S.cellHere(A)) continue;   // an NPC of a cell left behind says nothing here (cs-ghidra/archive/r71_theft_and_stairs.md)
       if(Math.floor(r()*32768)%10000>=odds*dt) continue;
       if(S.dist(A.t, {player:true})>3000 || (S.los && !S.los(A.t, {player:true}))) continue;
       this.speak(A, 'idle'); n++;

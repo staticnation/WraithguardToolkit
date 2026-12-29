@@ -275,8 +275,12 @@ Object.assign(Renderer.prototype,{
    *  below back to High Kill above. One that falls past Low Kill with more falling than wanted
    *  is not sent back. */
   _snowStep(S, want, eye, dt, snap, waterZ){
-    // Snow Ripples (Morrowind.ini, off in the retail one): a flake that falls through the water within Snow Ripple Radius
-    // of the eye rings it, Snow Ripples Per Flake times, in the ripple field the rain uses (43_wg_rain.js `rainHit`).
+    // Snow Ripples (Morrowind.ini, off in the retail one): a flake under the water within Snow Ripple Radius of the eye
+    // rings it, Snow Ripples Per Flake times, in the ripple field the rain uses (43_wg_rain.js `rainHit`), and does so every
+    // frame it is still under, not once as it goes in (cs-ghidra/archive/r69_open_rows.md, H): a flake keeps falling to Low Kill, so
+    // one in the water rings it frame after frame, and more often at a higher frame rate. `rainHit` keeps at most 256 a
+    // step, as before; with many flakes under the water near the eye that cap is reached and the rest of that frame's are
+    // dropped. GUESS: the game's own cap on its ring sprites is not read (TODO.md "Music, region sounds and snow ripples").
     const rip=want.ripples && waterZ!=null && isFinite(waterZ) && !snap && this.rainHit? want : null;
     const n=Math.max(want.wanted|0, Math.ceil(want.max)|0, 1);
     if(!S.p || S.n<n){
@@ -303,9 +307,8 @@ Object.assign(Renderer.prototype,{
     const w=want.wind||[0,0], mx=w[0]*dt, my=w[1]*dt, mz=-(want.fall||0)*dt;
     for(let i=0;i<S.n;i++){
       const k=i*4; if(!S.p[k+3]) continue;
-      const z0=S.p[k+2];
       S.p[k]+=mx; S.p[k+1]+=my; S.p[k+2]+=mz;
-      if(rip && z0>=waterZ && S.p[k+2]<waterZ && Math.hypot(S.p[k]-eye[0], S.p[k+1]-eye[1])<=rip.rippleRadius)
+      if(rip && S.p[k+2]<waterZ && Math.hypot(S.p[k]-eye[0], S.p[k+1]-eye[1])<=rip.rippleRadius)
         this.rainHit(S.p[k], S.p[k+1], Math.max(1, Math.round(+rip.ripplesPerFlake||1)), rip.rippleScale);
       const dx=S.p[k]-eye[0], dy=S.p[k+1]-eye[1];
       if(dx>half) S.p[k]-=box*Math.ceil((dx-half)/box); else if(dx<-half) S.p[k]+=box*Math.ceil((-half-dx)/box);

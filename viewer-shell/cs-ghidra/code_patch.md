@@ -225,10 +225,10 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
   two bytes (CS 0x55ff50); the condition reader (0x4ffcc0; tables 0x500298, 0x5002f4, 0x50034c) copies one as a number
   and takes the other as text, so under 256 that byte is 0 and ends the expression: in `if` / `while` what follows
   `Random N` is lost, the comparison included, and the test is true when the roll is not 0 (H). With Random last
-  (`if ( 50 > Random 100 )`) the comparison is kept (M). `set` reads the number whole (0x479903) but also stops at the
-  first zero byte (0x47912b-0x479164), so an operator after it is likely lost too (M). A maximum that is a multiple of
-  256 reads as 0 in a condition (M: a division by zero; the patch notes call it a crash). [settled for conditions;
-  r58_open §30 over r37 §2]
+  (`if ( 50 > Random 100 )`) the comparison is kept (H). `set` also stops at the first zero byte
+  (0x47912b-0x479164), so an operator after it is lost (H). A maximum whose low byte is one of the letters A B D F G L M O R S T
+  rolls to N + 1023 in `set` (H). Details in script_runtime.md 3.4. [corrected; r69_open_rows §1, r58_open §30 over r37 §2]
+- App (as of r69): Script Edit also warns on those maxima, and on anything after a Random under 256 in a `set`.
 - The 34th local's index byte (0x22) is refused (the compiler's WARNING_LOCALVAR34). [settled; r37 §2, r32 "Done"]
 - App (as of r37): Script Edit (`check.rs` `game_bugs`) warns on `Random` with a multiple of 256, gives an info on a
   set of the 65th-84th local of its type to an expression naming a global or object id, and runs these notes on
@@ -369,7 +369,8 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
 Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r33](archive/r33.md),
 [r34](archive/r34.md), [r35](archive/r35.md), [r37](archive/r37.md), [r40_mcp_a](archive/r40_mcp_a.md),
 [r43_script](archive/r43_script.md), [r44_cells](archive/r44_cells.md), [r46_todo](archive/r46_todo.md),
-[r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md)
+[r52_followups](archive/r52_followups.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 4. Magic
 
@@ -395,6 +396,7 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
 - **Fix 192, spell area hits** (`GUESS_CollectActorsInRadius` 0x5702b0, at 0x570341): unpatched, an actor in the area
   must also pass `FUN_00527580` (not knocked down or incapacitated) besides the states 0x12 / 0x13; the patch drops
   that test, so knocked-down actors are hit. [settled; r35, r40_mcp_b]
+  The player is reached knocked down either way, so the switch matters for NPCs and creatures only. [settled; r69_open_rows §5]
 - **Fix 6, restore and drain attributes** (0x455290 active-effect loop, 0x462180 Fortify Attribute handler, 0x45ffe0
   and 0x461ec0 restore / drain handlers; added 0x736640, 0x736680, 0x7366b8, 0x736ba8): unpatched, restore stops at
   the base value and fortify is not counted. Patched, a table of 8 per-attribute "fortify so far" totals (0x78a420) is
@@ -425,7 +427,9 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   r40_mcp_a B, r47_mwse_ida]
 - **Fix 21, Dispel** (handler 0x461cc0, and effect 57's flag in the table, 0x747e6d): unpatched, a Dispel that
   succeeded stays in the list and works again every frame; patched, its state is set to 6 (ending) and 0x7c830c
-  cleared at once, and the effect counts as applied once. 0x4556c0 is fix 194's. [settled; Play 2026-12-28]
+  cleared at once, and the effect counts as applied once: one try at the rolled magnitude. Unpatched, the sum is never cleared and
+  weak Dispels add nothing at common frame rates (r70_open_rows §1). 0x4556c0 is fix 194's. [settled; Play 2026-12-28]
+  App (as of r70): both ways, switch 21 (`93_wg_magic.js` `chanceStep`, `land`).
 - **Fix 194, magic effect retirement** (0x4556c0 at 0x4557df; 0x516d90 at 0x517109; new code 0x68fd60): unpatched, a replaced spell stays
   in the list one more frame and a dispelled summoner's spells are left to expire; patched, both removal calls go to
   0x68fd60, which also calls UpdateActiveSpell(null) so the active-spell record retires at once. [open (M); r40_mcp_a
@@ -449,7 +453,8 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   mult x ratio), the formula the settings suggest. App (2026-12-28): `92_wg_combat.js` `castStart`, with a switch.
   [corrected; r35 over r16 §5; r40_mcp_a B]
 - **Fix 18, exhaust NPCs with Damage Fatigue** (0x460300 at 0x460377-0x4603b0; not in Static's full build): unpatched,
-  Damage and Drain Fatigue stop at fatigue 0, so they never knock an NPC out. 0x519850 and 0x519110, once tied here,
+  Damage Fatigue stops at fatigue 0, so it never knocks an NPC out; Drain Fatigue has no floor (magic.md 5.4) [corrected; r73_reading_list §3 over Play
+  2026-12-28 (both)]. 0x519850 and 0x519110, once tied here,
   are fixes 9, 13 and 44. App (2026-12-28): `92_wg_combat.js` `fatigueFloor`, with a switch. [settled; Play 2026-12-28]
 - **Fixes 13 and 44 in `game_attributeSpellEffect` 0x519110**: 13 (0x5194cf) shows the enemy health bar when a spell
   heals an NPC or creature; unpatched only the player's bar is refreshed. 44 (0x5193d5): unpatched, Fortify Health
@@ -483,7 +488,7 @@ Sources: [r12](archive/r12.md), [r29](archive/r29.md), [r32](archive/r32.md), [r
   handler holds fix 146 (arrow de-nocker, 0x56952c: ready weapon does nothing while an arrow is held; patched it lets
   the arrow go) and fix 45 (toggle sneak, 0x5697c5: sneaking lasts while the key is held). [settled; Play 2026-12-28]
 
-Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r33](archive/r33.md), [r34](archive/r34.md),
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r70_open_rows](archive/r70_open_rows.md), [r16](archive/r16.md), [r31](archive/r31.md), [r33](archive/r33.md), [r34](archive/r34.md),
 [r35](archive/r35.md), [r37](archive/r37.md), [r39_settle](archive/r39_settle.md), [r40_mcp_a](archive/r40_mcp_a.md),
 [r40_mcp_b](archive/r40_mcp_b.md), [r40_mcp_c](archive/r40_mcp_c.md), [r40_mcp_d](archive/r40_mcp_d.md),
 [r45_magic](archive/r45_magic.md), [r47_mwse_ida](archive/r47_mwse_ida.md)
@@ -563,8 +568,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r33](archive/r33.md), [r
   reaches a threshold built from a combat-distance setting (index 0x4b4), scaled by (index 0x501 + 1) for an airborne
   foe, compared to the attack reach, and capped at 1000 -> infinite; patched, the threshold is the single setting index
   0x502. [settled; r40_mcp_b]
-- MWSE patches the random path-grid node pick at 0x549e76 (flee) and 0x5339d8 (wander) because the unpatched game
-  crashes on a path grid with zero nodes. [settled; r47_review]
+- MWSE patches 0x549e76 (flee) and 0x5339d8 (wander) against a path grid with zero nodes. In the unpatched game flee
+  divides by zero there; 0x5339d8 is no node pick. [corrected; r69_open_rows §7 over r47_review]
 - **Fix 24, NPC potion use** (`ChooseCombatAction` 0x538f00; 0x5386b0): unpatched, an NPC below half health tries
   three restore items and drinks any ready potion on every call, with no gap. Patched, 0x5386b0 then jumps to cave
   0x736da0, which tries two more item kinds (0x51, 0x4c) when the other stat (+0x2c0, magicka) fraction is below the
@@ -631,7 +636,8 @@ Sources: [r16](archive/r16.md), [r32](archive/r32.md), [r33](archive/r33.md), [r
 [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r40_mcp_a](archive/r40_mcp_a.md),
 [r40_mcp_b](archive/r40_mcp_b.md), [r40_mcp_d](archive/r40_mcp_d.md), [r47_mwse_ida](archive/r47_mwse_ida.md),
 [r47_review](archive/r47_review.md), [r48_combat_stats](archive/r48_combat_stats.md), [r52_anim](archive/r52_anim.md),
-[r52_dialogue](archive/r52_dialogue.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
+[r52_dialogue](archive/r52_dialogue.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 6. AI packages and NPC behaviour (fix 134)
 
@@ -925,8 +931,9 @@ Sources: [r30](archive/r30.md), [r33](archive/r33.md), [r34](archive/r34.md), [r
   it and month 0 has none; after the last month comes month 1, not 0; and the year's day sums are one entry off too,
   four of them a day too many; patched, months 0..11 with their own length, and 0 after 11. **Fix 193, container
   respawn** (0x4a41b0, 0x4a4460, `respawnContainers` 0x4c3b00, new code 0x4c3cf4; first put here): unpatched, a
-  container that respawns rolls its leveled lists with the same seed again and gives the same things; patched, a
-  counter (0x77446a) is added to the seed. **Fix 167** (0x40ffff / 0x41003b): unpatched, the count down to a respawn
+  container that respawns rolls its leveled lists with the same seed again and gives the same things (the seed is the
+  address of its scene node, 0x4a428d, so only while that node stays: M; r69_open_rows §10); patched, a counter
+  (0x77446a) is added to the seed. **Fix 167** (0x40ffff / 0x41003b): unpatched, the count down to a respawn
   (iMonthsToRespawn) goes down by one as a MONTH begins; patched, every day. 0x60d580 has no calendar in it: fixes 93,
   144, 171, 262. [settled; Play 2026-12-28]
 - **Fix 136, resolution options** (0x429f90, 0x42bb90, 0x42bea0, 0x42c1e0, `setSceneRootViewports` 0x596c50; 0x4293a0
@@ -961,7 +968,8 @@ Sources: [r30](archive/r30.md), [r33](archive/r33.md), [r34](archive/r34.md), [r
 Sources: [r5](archive/r5.md), [r13](archive/r13.md), [r25](archive/r25.md), [r26](archive/r26.md),
 [r34](archive/r34.md), [r35](archive/r35.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](archive/r40_mcp_b.md),
 [r40_mcp_c](archive/r40_mcp_c.md), [r40_mcp_d](archive/r40_mcp_d.md), [r47_mwse_ida](archive/r47_mwse_ida.md),
-[r52_anim](archive/r52_anim.md)
+[r52_anim](archive/r52_anim.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. What is left
 

@@ -396,14 +396,27 @@ fn scan(buf: &[u8]) -> Vec<(&'static str, String, Option<Value>)> {
 /// The tables, the plugins merged in load order: `{items, spells, ench, effects, races, classes,
 /// signs, factions, skills, heads, player, levc, levi, regions, cells, names}`, each an object by id (a cell
 /// by its key, and only where sleeping is forbidden; `names` the names of the NPCs, creatures, containers and activators;
-/// `souls` each creature's soul value, where it has one).
+/// `souls` each creature's soul value, where it has one). Each head and hair carries `order`, its body part's place in
+/// the load order: the number its id got when a plugin first had it, kept when a later plugin replaces the part, so that
+/// chargen offers the parts in the game's own order (cs-ghidra/archive/r70_open_rows.md: Morrowind.exe 0x4c0cee and 0x4f1a40 put a
+/// new part at the end of the list, 0x4c0d34 keeps a replaced part in its place).
 pub fn tables(plugins: impl IntoIterator<Item = Vec<u8>>) -> Value {
     let mut all: Map<String, Value> = ["items", "spells", "ench", "effects", "races", "classes", "signs", "factions", "skills", "heads", "player", "levc", "levi", "regions", "cells", "names", "souls"]
         .iter()
         .map(|k| ((*k).to_string(), Value::Object(Map::new())))
         .collect();
+    // Every body part's id is numbered when it is first read, whatever its type, as the game's list holds every part.
+    // TODO(r70, M): whether a part a plugin deletes keeps its number if a still later plugin brings it back.
+    let mut part_order: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
     for p in plugins {
-        for (table, id, v) in scan(&p) {
+        for (table, id, mut v) in scan(&p) {
+            if table == "heads" {
+                let next = part_order.len() as u64;
+                let n = *part_order.entry(id.clone()).or_insert(next);
+                if let Some(o) = v.as_mut().and_then(Value::as_object_mut) {
+                    o.insert("order".into(), json!(n));
+                }
+            }
             let Some(t) = all.get_mut(table).and_then(Value::as_object_mut) else { continue };
             match v {
                 Some(v) => {
@@ -540,6 +553,24 @@ mod tests {
     }
     fn words(v: &[i32]) -> Vec<u8> {
         v.iter().flat_map(|x| x.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn body_parts_are_numbered_in_load_order() {
+        // cs-ghidra/archive/r70_open_rows.md: Morrowind.exe 0x4c0cee, 0x4f1a40 (a new part goes at the end), 0x4c0d34 (a replaced
+        // part keeps its place).
+        let body = |name: &str, part: u8, kind: u8| {
+            rec(b"BODY", &[(b"NAME", format!("{name}\0").into_bytes()), (b"FNAM", b"Elf\0".to_vec()), (b"BYDT", vec![part, 0, 0, kind])])
+        };
+        let first = [body("Head_B", 0, 0), body("arm_1", 3, 1), body("Head_A", 0, 0), body("hair_1", 1, 0)].concat();
+        let second = [body("hair_new", 1, 0), body("head_b", 0, 0)].concat();
+        let t = super::tables([first, second]);
+        let h = &t["heads"];
+        let order = |id: &str| h[id]["order"].as_u64();
+        assert_eq!((order("head_b"), order("head_a"), order("hair_1"), order("hair_new")), (Some(0), Some(2), Some(3), Some(4)));
+        // The replacing plugin's record is the one kept, at the first one's place; the armor part is not sent but counted.
+        assert_eq!(h["head_b"]["id"], "head_b");
+        assert!(h.get("arm_1").is_none());
     }
 
     #[test]

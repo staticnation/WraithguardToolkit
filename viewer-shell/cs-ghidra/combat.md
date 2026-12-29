@@ -137,7 +137,9 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   a target with Invisibility (+0x34c > 0) or Chameleon (+0x31c > 0) must pass the detection roll 0x570600; then in reach
   and visible (0x53b830) is valid at once; otherwise a non-flyer is valid only if the actor can path to it (0x528630)
   and the distance is positive; flyers and swimmers get a height test from fCombatDistance and the reach (0x5584c0).
-  [settled; r39_settle §1]
+  [settled; r39_settle §1] The test: an actor that cannot fly refuses a flying target, outdoors, that is higher than the
+  reach above both the actor and the land; the reach is the attack reach, times fCombatDistance when it is under that.
+  [settled; r69_open_rows §7]
 - No valid enemy: fallback 0x54a7a0: if the player is in combat, alive, and the actor is in the player's enemy list,
   the target becomes the player and the mode is forced to 7 (flee); else the fight ends (forced). [settled; r39_settle §1] App: `73_wg_scripts.js` `retarget` (no enemy left) and `actorStep` (the hidden player unnoticed, `hiddenPick`; Ghidra
   findings 2026-12-28).
@@ -179,7 +181,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
 - The death routine 0x523aa0 empties the dead actor from every list (+0x84 / +0x98) and runs 0x558720(1). [settled;
   r38 §1, r39_settle §9k]
 
-Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_combat](archive/r40_combat.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r39_ranged](archive/r39_ranged.md), [r39_down](archive/r39_down.md)
+Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_combat](archive/r40_combat.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r39_ranged](archive/r39_ranged.md), [r39_down](archive/r39_down.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 3. The combat loop and its timing
 - The per-actor state machine `aiGeneralBehaviour` 0x52eaa0 runs for every simulated actor every frame (called from
@@ -195,7 +198,7 @@ Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_sett
   r58_open §17 over r39_spells §1.4 ("no periodic re-decision") and r40_combat §2 (writer not found, "treat as 0")]
 - Line of sight (0x53b200, before the mode switch): a ray between the two actors from 5 units above each origin; for
   ranged and target-spell modes (2, 5) from the shooter's feet + 0.7 x its height to the target's feet + 0.05 x its
-  height, other modes full heights; also limited by the view distance (renderer far value at DAT_007c6cdc+0x4c).
+  height, other modes full heights; also limited by the view distance (DAT_007c6cdc+0x4c, the registry's Render Distance: ui_menus_and_video.md 13.2).
   Blocked, and the mode is not 6 or 7: the blocked flag is cleared, the actor goes to the search / path routine
   0x52fa00 and does not attack or cast that tick. [settled; r39_ranged §1, r39_spells §1.5]
 - An unarmed actor with a spell chosen (+0x378) reaches 1.0, not fHandToHandReach (0x5584f5). [settled; Play
@@ -458,8 +461,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
 - On a knockout: state 0xf, OnKnockout (0x20) raised (0x4e55a0; also set by the script path 0x508521), +0xdc = 0xe and
   the knock-out group. When the swim flag (+8 bit 11) is set, +0xdc = 0xe and the short +0x36c is set to iGreetDuration
   (0x4a8, 3), purpose unknown; for the player also flag 0x8000. [settled; r39_down §1a, r39_backlog S4, r39_settle §7]
-- The player is exempt when the settings flag (game +0x2e4) +0x24 bit 2 is set (a cheat / god-mode toggle; role
-  medium). [open (M); r39_backlog S4, r39_wear §1.1]
+- The player is exempt when the settings flag (game +0x2e4) +0x24 bit 2 is set: god mode.
+  [settled; r69_open_rows §3]
 - Standing up (0x53fba0 case 0xf): each tick it requests group 0x23 on all three slots in mode 1 (SwimKnockOut 0x29 when
   swimming or +0xdc = 0xe), clears the pending reaction, then tests current fatigue > 0.0 strictly (not a GMST, not a
   fraction, not a timer). While fatigue <= 0 the looping group holds. When fatigue > 0: anim record +0x48/+0x4c/+0x50 :=
@@ -475,7 +478,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   staggered, and the AI treats it as unavailable (0x527580); fists go to health (7.2); DeathKnockDown / DeathKnockOut
   are used for a death while down / out. Nothing else (no timer, no extra damage type). [settled; r39_down §1b]
 
-Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_settle](archive/r39_settle.md), [r38](archive/r38.md), [r39_wear](archive/r39_wear.md)
+Sources: [r39_backlog](archive/r39_backlog.md), [r39_down](archive/r39_down.md), [r39_settle](archive/r39_settle.md), [r38](archive/r38.md), [r39_wear](archive/r39_wear.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. Death
 - Two thresholds. After a blow (`applyHealthDamage` 0x557cf0, used by weapon hits 0x5568f0 and by 0x5577f0): health -=
@@ -547,8 +551,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_backlog](archive/r39
 - At condition <= 0: condition 0; unequipped (0x496710); the drawn flag and hand model cleared (0x528000); +0x388 = 0;
   the player's screen refreshed. The mode check (0x539410) then sees the empty slot (or condition < 1) and the chooser
   re-picks another weapon or hand to hand. [settled; r39_wear §1.1]
-- A weapon at 0 condition would deal 0 damage; whether the equip path 0x4958b0 refuses one was not traced; a creature
-  carrying a weapon entry would wear it (not seen). [open (L); r39_wear §1.2, r39_wear §1.1]
+- A weapon at 0 condition would deal 0 damage; the equip path 0x4958b0 has no condition test, so it can be equipped
+  [settled; r70_open_rows §8]. A creature carrying a weapon entry would wear it (not seen). [open (L); r39_wear §1.1]
 
 ### 11.2 Armor wear
 - On an unblocked hit that reaches the armor routine: the hit slot (7.5) loses trunc(absorbed) (the part of d the
@@ -566,7 +570,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_backlog](archive/r39
   parts, unlinks the entry from +0x58); equip 0x4958b0 uses it to swap, 0x496680 loops it. So a broken item is only
   unequipped and stays in the inventory (the inventory itself not read). [open (M-H); r39_wear §1.5]
 
-Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_wear](archive/r39_wear.md), [r58_open](archive/r58_open.md)
+Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_wear](archive/r39_wear.md), [r58_open](archive/r58_open.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 12. Strafing (0x549b80)
 - A step of the combat loop for modes 1, 2, 3, 4, 5, 6 and 8 (not flee 7, not 9 / 10), after the approach step, once
@@ -636,7 +641,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - A mode goes stale (0x539410): 1 no weapon in the slot or its count < 1; 2 the ammo test fails, the weapon's stack
   condition is under 1 or the slot is empty (a thrown weapon no longer equipped); 4, 8 (and 5, 6 by fall-through)
   magicka exactly 0 or the readied spell cleared; 5 and 6 also run the active-effect cleanup; 5 also when 0x5293b0(50.0)
-  is true (looks like a caster-submerged test, height against water + 50: medium-low); 7 not while paralyzed, ends when
+  is true (the caster is submerged by at least its swim height + 50; r69_open_rows §5); 7 not while paralyzed, ends when
   the target is valid again; 9 and 10 at once. There is no check that magicka >= cost once in mode 4/5: a caster short
   of magicka stays and its casts fail at the start. [settled; r39_spells §1.4, r39_ranged §1]
 - Controller scan bytes: +0x48 has potions, +0x49 has usable spells, +0x4a has enchanted items (0xff unknown, 1 / 0
@@ -650,16 +655,15 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   crossbow / thrown Marksman 23. Melee (type < 9): fAIMeleeWeaponMult (1216, 0x4c0, 2.0), no condition. Bow (9) /
   crossbow (10): needs ammo of its class in the inventory (arrow 12, bolt 13; 0x5374d0 takes the first matching AMMO
   entry and adds its chop max; it need not be equipped), multiplier fAIRangeMeleeWeaponMult (1217, 0x4c1, 5.0). Thrown
-  (11): no inventory check, but skipped unless the model has ThrowWeapon (group 140; 0x470a50 test, M). No ammo: 0.
+  (11): no inventory check, but skipped unless the model has ThrowWeapon (group 140; 0x470a50 test). No ammo: 0.
   Ties: the later weapon wins (>=). [settled; r39_ranged §1, r38 §3]
 - W also adds fAIMeleeArmorMult (1220) x the actor's armor rating (vtable +0xe4 = 0x54d3b0, unarmored base included),
   so armor makes the weapon choice stronger. [corrected; r39_spells §0 over an r38 pass (fAIMeleeArmorMult unused)]
-- A stack with condition data under 0.001 is skipped; the extra factor the decompiler shows is a lost x87 return.
-  [open (M); r39_ranged §1]
+- A stack at condition 0 is never picked. [settled; r70_open_rows §8]
 - A ranged weapon scores 0 when the shooter is swimming (movement bit 0x800) or under water with the surface above 0.7
-  of its height (r39_ranged, M-H, says this is the shooter, correcting an r38 pass that said the target); r39_spells
-  §1.4 instead lists "the target is not swimming and a line to it exists" for the x5. The two readings disagree. [open
-  (M); r39_ranged §1, r39_spells §1.4]
+  of its height. [corrected; r70_open_rows §8, r39_ranged §1 over r39_spells §1.4 (the target)]
+- App (as of r70): `92_wg_combat.js` `weaponPick` / `takePick` score every carried weapon at each decision, skip one at condition 0, and
+  skip ranged ones while Play's own swim test holds (not the 0.7 of its height). The best shield is not put on (TODO.md "Weapon choice").
 - Equipping the choice: through 0x52c770 and, for NPCs, the best shield too if the shield slot is empty (hidden while a
   bow, crossbow or two-hander is drawn). [settled; r39_ranged §1]
 
@@ -686,10 +690,10 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 ### 14.4 Order of a decision (H)
 1. Werewolf (flag +0x10 bit 10): mode 3, nothing else. [settled; r40_combat §2.1]
 2. Potion block (+0x48; no roll, no magicka), see 14.6. [settled; r40_combat §2.1]
-3. Enchanted-item block (0x538940, +0x4a): a "cast when used" item (enchantment type not 1 or 3) with enough charge, a
-   harmful effect and no 0x10000 effect scores 5.0 x charge cost if it has a flag-0x2 effect, else 3.0 x charge cost; any
-   non-zero result sets mode 10 and returns. [settled; r39_spells §1.4, r40_combat §2.1] (The source-type bytes were not
-   matched to names. [open (M); r39_spells §1.4])
+3. Enchanted-item block (0x538940, +0x4a): a "cast when used" item (cast type not 1 or 3) with a full charge, not already on the
+   target, with a harmful effect and no 0x10000 effect scores 5.0 x its maximum charge if it has a flag-0x2 effect, else 3.0 x;
+   any non-zero result sets mode 10 and returns. [corrected; r70_open_rows §8, r40_combat §2.1 over r39_spells §1.4 (enough
+   charge, the charge cost)]
 4. Spell block (+0x49): with rand%100 < 33 and spells and magicka present, the utility roll (14.5); a pick readies the
    spell (0x52b390 -> +0x378), mode 8, return. [settled; r40_combat §2.1, r39_spells §1.4]
 5. With no roll: summons (0x537fc0, effects 102-116) when no summon is active (no active-effect node with byte +0x11
@@ -725,7 +729,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - Which effects set node byte +0x10 (probably the effect-table bit 0x20: 14-16, 18, 23, 27, the visible damage over
   time). [open (M); r40_combat §2.3]
 - e. Situational buffs (`selectSpellDefensive` 0x538240) switch on the current mode: 1, 3, 4: Levitate (10) when the
-  base record's predicate (vfunc +0x170) is false and either own z + 128 < target z or the target flies (flag bit 13),
+  base record's predicate "flies" (vfunc +0x170) is false and either own z + 128 < target z or the target flies (flag bit 13),
   then Sanctuary (42), then Shield (3); 2, 5: Chameleon (40); 7: Invisibility (39), Chameleon (40). The switch's tail
   (0x5382da) runs in every mode: against a target holding a spell ready (target flag bit 14), Silence (46), Reflect (68),
   Resist Magicka (93). No target: nothing. [corrected; r40_combat §2.4 (r48 re-read), r50_stealth §5 over r39_spells §1.4
@@ -733,7 +737,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - At a decision from mode 0 only the tail runs (the mode-specific buffs need a decision while in a mode); with the 3 s
   pulse (section 3) such decisions do happen, so the mode buffs are reachable. [open (M); r40_combat §2.4, r58_open §17
   (r40 called them "nearly unreachable" assuming the pulse byte was always 0)]
-- What vfunc +0x170 of the base record is (probably "can fly"). [open (M); r40_combat §2.4]
+- Base record vfuncs: +0x168 "swims", +0x16c "walks", +0x170 "flies". [settled; r69_open_rows §4]
 
 ### 14.6 Potions (the +0x48 block)
 - Order: summon potions (0x538540: dead, the pick is wiped because +0x2c stays 0 and +0x30 is zeroed); bound-item
@@ -786,9 +790,12 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   r58_open §17]
 - The "re-cast until magicka 0" consequence rests on a byte-pattern search for other writers over 0x537000-0x55d000.
   [open (M-H); r40_combat §6]
-- The health-damage reaction 0x5577f0 was not pushed to high. [open (M); r39_spells §6]
+- The health-damage reaction 0x5577f0: nothing for the dead, the dying or a player in god mode; else the health loss, then
+  the knockdown test and the crime report. [settled; r69_open_rows §5]
 
-Sources: [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
+Sources: [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_spells](archive/r39_spells.md), [r40_combat](archive/r40_combat.md), [r50_stealth](archive/r50_stealth.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md),
+[r69_open_rows](archive/r69_open_rows.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 15. Ranged weapons and projectiles
 

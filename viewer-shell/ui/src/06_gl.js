@@ -4520,23 +4520,36 @@ class Renderer{
    *  skeleton - the pose of this batch is its own (a copy of the part with a pose texture of its
    *  own, `_turnPart`; the nodes from the named one down are kept out of the shared pose cache,
    *  see `skinTreePose`). Zero turns it back. Only a live batch can turn. True when it took. */
-  setBoneTurn(b, name, yaw, pitch){
+  setBoneTurn(b, name, yaw, pitch){ return this._setTurn(b, name, +yaw||0, +pitch||0, turnRot); }
+  /** Wraithguard: the same for a node turned about its parent's Y and Z axes (the spine under a bow's aim,
+   *  92_wg_combat.js `tilt`), radians in the game's sense. Several nodes of one batch can be turned at once. */
+  setBoneTilt(b, name, y, z){ return this._setTurn(b, name, +y||0, +z||0, tiltRot); }
+  /** One node's turn, kept in the batch's chain of them (`_turn`, each one's `next`; `key` the names in it). */
+  _setTurn(b, name, yaw, pitch, make){
     if(!b || !b.live) return false;
     name=String(name||'').toLowerCase();
-    yaw=+yaw||0; pitch=+pitch||0;
-    const T=b._turn;
+    const list=[]; for(let t=b._turn; t; t=t.next) list.push(t);
+    const at=list.findIndex(t=>t.name===name), T=list[at];
     if(!(Math.abs(yaw)>1e-4 || Math.abs(pitch)>1e-4)){
       if(!T) return false;
-      b._turn=null;
+      list.splice(at, 1);
+    }else{
+      if(T && Math.abs(T.yaw-yaw)<1e-4 && Math.abs(T.pitch-pitch)<1e-4) return true;
+      const own=b._turnPart? Object.getPrototypeOf(b._turnPart) : b.skin;
+      if(!T && !partHasNode(own && own.skin, b.anim, name)) return false;
+      const t={name, yaw, pitch, rot:make(yaw, pitch)};
+      if(T) list[at]=t; else list.push(t);
+    }
+    list.forEach((t, i)=>{ t.next=list[i+1]||null; });
+    const turn=list[0]||null;
+    if(turn) turn.key=list.map(t=>t.name).join('|');
+    b._turn=turn;
+    if(!turn){
       if(b._turnPart){ b._turnPart._turn=null; b._turnPart._skinAt=undefined; }
       this.dirty=true;
       return true;
     }
-    if(T && T.name===name && Math.abs(T.yaw-yaw)<1e-4 && Math.abs(T.pitch-pitch)<1e-4) return true;
     const base=b._turnPart? Object.getPrototypeOf(b._turnPart) : b.skin;
-    if(!partHasNode(base && base.skin, b.anim, name)) return false;
-    const turn={name, yaw, pitch, rot:turnRot(yaw, pitch)};
-    b._turn=turn;
     if(base && base.skin && !base.morph){
       let tp=b._turnPart;
       if(!tp){
@@ -8346,15 +8359,33 @@ class Renderer{
   /** Moves the eye by d, the head turned as it was. */
   _moveEye(d){ const c=this.cam; c.tx+=d[0]; c.ty+=d[1]; c.tz+=d[2]; }
   /** The highest floor at (x, y) a body with its feet at `feet` can stand on: the land
-   *  (`groundZ`) or an object's top under feet + a step (`pickRay` straight down). */
-  _floorAt(x, y, feet){
+   *  (`groundZ`) or an object's top under feet + a step (`pickRay` straight down). `out`: given, it gets `land` (the
+   *  floor is the land's) and `nz` (an object's up-normal, when the ray knows it). */
+  _floorAt(x, y, feet, out){
     const top=feet+WALK.step;
-    let best=null;
+    let best=null, land=false, nz=null;
     const gz=this.groundZ? this.groundZ(x, y) : null;
-    if(gz!=null && isFinite(gz) && gz<=top+0.5) best=gz;
+    if(gz!=null && isFinite(gz) && gz<=top+0.5){ best=gz; land=true; }
     const h=this._walkRay([x, y, top], [0, 0, -1]);
-    if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best) best=z; }
+    if(h && isFinite(h.t)){ const z=top-h.t; if(best==null || z>best){ best=z; land=false; nz=h.nz!=null? h.nz : null; } }
+    if(out){ out.land=land; out.nz=nz; }
     return best;
+  }
+  /** The floor a walking body with its feet at `feet` stands on at (x, y): `_floorAt` under its middle and its four
+   *  corners, the highest (cs-ghidra/archive/r71_theft_and_stairs.md, H: the floor height from the body's four corners as well as its
+   *  middle; 71_wg_walk.js `bodyFloor`, which leaves out a corner over what is steeper than 46 degrees), so half over a
+   *  step's edge it stands on the step, and at a ledge's edge it stays up until it is wholly off. Without the walk body
+   *  (`bodyFloor`), the middle alone. */
+  _bodyFloorAt(x, y, feet){
+    const B=this.walkBody;
+    if(!(B && B.bodyFloor)) return this._floorAt(x, y, feet);
+    return B.bodyFloor((px, py, mid, sofar)=>{
+      const o={}, z=this._floorAt(px, py, feet, o);
+      if(z==null) return null;
+      let nz=o.nz;
+      if(o.land && !mid && (sofar==null || z>sofar) && B.landNormal){ const n=B.landNormal(px, py); nz=n? n[2] : null; }
+      return {z, nz};
+    }, x, y, WALK.radius);
   }
   /** A ray against what the body collides with: the objects' collision shapes when the
    *  body has them (`walkBody.ray`, 71_wg_walk.js: a RootCollisionNode, else the drawn
@@ -8364,31 +8395,48 @@ class Renderer{
     if(B && B.ray){ const h=B.ray(o, d, max); if(h!==undefined) return h; }
     return this.pickRay(o, d, max);
   }
-  /** Whether something stands in the way of a step from the eye along (dx, dy): a ray at
-   *  knee (above the step) and at chest height, the body's half-width beyond the step. */
-  _blocked(eye, feet, dx, dy){
-    const l=Math.hypot(dx, dy); if(!(l>0)) return false;
-    const d=[dx/l, dy/l, 0];
-    for(const z of [feet+WALK.step+4, feet+WALK.eye*0.6]){
+  /** Whether something stands in the way of a step from the eye along (dx, dy) (`_wall`). */
+  _blocked(eye, feet, dx, dy){ return !!this._wall(eye, feet, dx, dy); }
+  /** What stands in the way of a step from the eye along (dx, dy): null for nothing, else {n} - the level normal of the
+   *  wall met, facing the body, or null when not known (then `_walkStep` slides each axis on its own). Rays at the knee
+   *  (just over the step box) and at chest height, the body's half-width beyond the step. As the game's actors, the
+   *  player among them (cs-ghidra/archive/r71_theft_and_stairs.md, H; 71_wg_walk.js `wallIn`): what slopes less than 46 degrees is walked
+   *  on, and something whose top is under a step (32) over the floor the body's front is over is stepped onto. */
+  _wall(eye, feet, dx, dy){
+    const l=Math.hypot(dx, dy); if(!(l>0)) return null;
+    const d=[dx/l, dy/l, 0], B=this.walkBody, Wk=B && B.stepUp? B : null;
+    // The first surface under z at (x, y): the land or an object's top (`_floorAt` from a step under z).
+    const top=(x, y, z)=>{
+      const f=this._floorAt(x, y, z-WALK.step); if(f==null) return null;
+      const gz=this.groundZ? this.groundZ(x, y) : null;
+      return {z:f, nz:B && B.floorNz && !(gz!=null && isFinite(gz) && f<=gz+0.5)? B.floorNz([x, y, z]) : null};
+    };
+    for(const z of [feet+WALK.step+0.5, feet+WALK.eye*0.6]){
       const h=this._walkRay([eye[0], eye[1], z], d, l+WALK.radius);
-      if(h && h.t < l+WALK.radius) return true;
+      if(!(h && h.t < l+WALK.radius)) continue;
+      if(Wk){
+        if(Wk.slopeAhead? Wk.slopeAhead(h, d) : (h.nz!=null && h.nz>Wk.SLOPE_COS)) continue;   // a slope it walks (not an overhang)
+        if(Wk.stepUp(top, [eye[0], eye[1], feet], d, h.t, z)) continue;   // a step: `_floorAt` lifts it once over it
+        return {n:Wk.facing(h.n, d)};
+      }
+      return {n:null};
     }
-    if(this.walkBody && this.walkBody.actorAt && this.walkBody.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius, eye)) return true;
+    if(B && B.actorAt && B.actorAt(eye[0]+dx, eye[1]+dy, feet, WALK.radius, eye)) return {n:null};
     const gz=this.groundZ? this.groundZ(eye[0]+dx, eye[1]+dy) : null;
-    if(gz!=null && isFinite(gz) && gz>feet+WALK.step) return true;   // a cliff of land
+    const landN=()=>Wk && Wk.landNormal? Wk.facing(Wk.landNormal(eye[0]+dx, eye[1]+dy), d) : null;
+    if(gz!=null && isFinite(gz) && gz>feet+WALK.step) return {n:landN()};   // a cliff of land
     // The game's slope limit (cs-ghidra/archive/r50_ui.md 6): a rise onto a floor steeper than 46 degrees is not stood on.
     const P=this.playRules;
     if(P && P.slopeBlocks){
       const x=eye[0]+dx, y=eye[1]+dy;
       const f=this._floorAt(x, y, feet);
       if(f!=null && f>feet+1){
-        let nz=P.landNormalZ(this.groundZ? (a, b)=>this.groundZ(a, b) : ()=>null, x, y);
-        const B=this.walkBody;
-        if(B && B.floorNz){ const t=B.floorNz([x, y, feet+WALK.step]); if(t!=null && (nz==null || (gz==null || f>gz+0.5))) nz=t; }
-        if(P.slopeBlocks(f-feet, nz)) return true;
+        let nz=P.landNormalZ(this.groundZ? (a, b)=>this.groundZ(a, b) : ()=>null, x, y), coll=false;
+        if(B && B.floorNz){ const t=B.floorNz([x, y, feet+WALK.step]); if(t!=null && (nz==null || (gz==null || f>gz+0.5))){ nz=t; coll=true; } }
+        if(P.slopeBlocks(f-feet, nz)) return {n:coll? (B.floorN? Wk && Wk.facing(B.floorN([x, y, feet+WALK.step]), d) : null) : landN()};
       }
     }
-    return false;
+    return null;
   }
   /** Onto the floor under the eye, on the way into walking; `feet`: under the feet at that height (Play's arrivals). */
   _walkLand(feet){
@@ -8476,15 +8524,25 @@ class Renderer{
       f.vel[2]=0;
       dx=f.vel[0]*dt; dy=f.vel[1]*dt;
     }
-    if(!nc && (dx||dy) && this._blocked(e, feet, dx, dy)){
-      // Slide along what is in the way: each axis on its own.
+    const wall=!nc && (dx||dy)? this._wall(e, feet, dx, dy) : null;
+    if(wall && wall.n && B && B.slid){
+      /* Slide along the wall, as the game's actors do (cs-ghidra/archive/r71_theft_and_stairs.md, H): the part of the step into it taken
+         off, and of the body's speed; only a slid step blocked too, or one head-on, stops. */
+      const m=B.slid(wall, dx, dy);
+      if(m && !this._blocked(e, feet, m[0], m[1])){
+        dx=m[0]; dy=m[1];
+        const off=v=>{ if(!v) return; const into=v[0]*wall.n[0]+v[1]*wall.n[1]; if(into<0){ v[0]-=into*wall.n[0]; v[1]-=into*wall.n[1]; } };
+        off(f.vel); off(w.mom);
+      }else{ dx=0; dy=0; f.vel[0]=0; f.vel[1]=0; if(w.mom){ w.mom[0]=0; w.mom[1]=0; } }
+    }else if(wall){
+      // The wall's normal not known (the drawn meshes, an actor): slide along what is in the way, each axis on its own.
       if(!this._blocked(e, feet, dx, 0)) dy=0;
       else if(!this._blocked(e, feet, 0, dy)) dx=0;
       else { dx=0; dy=0; }
       if(!dx){ f.vel[0]=0; if(w.mom) w.mom[0]=0; }
       if(!dy){ f.vel[1]=0; if(w.mom) w.mom[1]=0; }
     }
-    let floor=nc? null : this._floorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
+    let floor=nc? null : this._bodyFloorAt(e[0]+dx, e[1]+dy, feet+Math.min(0, dz));
     if(onWater && (floor==null || floor<water)) floor=water;
     if(mode!=='walk'){
       feet+=dz;
@@ -8508,7 +8566,7 @@ class Renderer{
         // r28 3: the game's terminal fall speed; Slow Fall scales the fall speed itself (71_wg_walk.js `fallSpeed`, cs-ghidra/archive/r52_magic.md).
         w.vz=(B && B.fallSpeed)? B.fallSpeed(w, w.mom, dt, feet) : Math.max(w.vz-sp.gravity*dt, -(sp.terminal||WALK.terminal));
         feet+=w.vz*dt;
-        let under=this._floorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
+        let under=this._bodyFloorAt(e[0]+dx, e[1]+dy, feet-w.vz*dt);
         if(onWater && (under==null || under<water)) under=water;
         if(under!=null && feet<=under){ feet=under; w.vz=0; w.ground=true; }
         else if(under==null && feet<e[2]-WALK.eye-4000){ w.vz=0; w.ground=true; w.z0=null; }   // nothing below at all (no fall counted)
@@ -8524,6 +8582,8 @@ class Renderer{
     if(B && B.exercise) B.exercise(dt, {mode, moving:!!(k.W||k.A||k.S||k.D||(p && (p[0]||p[1]))), run:!walking && !f.boost && (mode==='swim' || !sneak)});
     if(moved>0 && B && B.step) B.step(moved, {mode, ground:w.ground, running:!walking && !sneak && !f.boost, sneak,
       wading:mode==='walk' && water!=null && isFinite(water) && feet<water});
+    // The head under water (the eye below the surface): Play's breath runs down (71_wg_walk.js `breathe`, cs-ghidra/archive/r70_open_rows.md).
+    if(B) B.headUnder=water!=null && isFinite(water) && feet+WALK.eye<water;
     const ez=feet+WALK.eye-e[2];
     if(!dx && !dy && Math.abs(ez)<1e-4) return false;
     this._moveEye([dx, dy, ez]);
@@ -9281,26 +9341,28 @@ class Renderer{
    *  `renderMapTile` takes it (cs-ghidra/archive/r64_maps.md 1): an eye far over the middle, black where nothing stands, a white
    *  ambient of 0.3 and one light of 0.7 from the west at 45 degrees, no sky, fog, lamps, grass or particles. `v`: {x, y, z}
    *  the middle in scene coordinates, `half` its half side, `up` [x, y] what is up on the picture, `size` its pixels, `dry`
-   *  no water, `skip` a Set of batches left out (people). Drawn twice as large and halved on the card; the pixels are read
-   *  without waiting for the card. Answers {w, h, data} top row first, or null. */
+   *  no water, `skip` a Set of batches left out (people), `hide` [{batches, arr, i}] instances left out (doors, items and
+   *  lights, cs-ghidra/archive/r70_open_rows.md: written as nothing for the picture, then back from `arr`). The lamps are off, so a
+   *  light left out takes no light with it. Drawn twice as large and halved on the card; the pixels are read without
+   *  waiting for the card. Answers {w, h, data} top row first, or null. */
   async mapPicture(v){
     const gl=this.gl, n=v.size|0; if(!gl || !(n>0) || !gl.fenceSync || this._mapView) return null;
     const T=this._mapTarget && this._mapTarget.n===n? this._mapTarget : (this._mapTarget=this._mapTargetFor(n)); if(!T) return null;
     const far=400000, opts=this.opts, gpu=this._gpuT, view={fb:T.big, size:n*2, eye:[v.x, v.y, (+v.z||0)+far], up:[v.up[0], v.up[1], 0], range:[far-60000, far+60000],
       fov:2*Math.atan(v.half/far), sun:[-1, 0, 1], sunCol:[0.7/0.85, 0.7/0.85, 0.7/0.85], ambCol:[0.3, 0.3, 0.3], dry:!!v.dry, skip:v.skip||null};
-    const pbo=gl.createBuffer(); let sync=null;
+    const pbo=gl.createBuffer(); let sync=null, back=null;
     try{
-      this._gpuT=null; this._mapView=view;
+      this._gpuT=null; this._mapView=view; back=this._mapHide(v.hide);
       this.opts=Object.assign({}, opts, {room:null, scatter:false, fog:false, shadows:false, tint:0, viewFar:0, particles:false, arrows:false, paintMode:false,
         paintShow:false, grid:false, showSlope:false, showSlopeStatics:false, inspecting:false, lights:'off', unlit:false, distant:false, slab:false, bright:1, hill:0, contour:0, elev:0});
-      try{ this._drawFrame(); }finally{ this._mapView=null; this.opts=opts; this._gpuT=gpu; }
+      try{ this._drawFrame(); }finally{ this._mapView=null; this.opts=opts; this._gpuT=gpu; if(back){ back(); back=null; } }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.big); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.small);
       gl.blitFramebuffer(0, 0, n*2, n*2, 0, 0, n, n, gl.COLOR_BUFFER_BIT, gl.LINEAR);
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.small);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, n*n*4, gl.STREAM_READ);
       gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, 0);
       sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-    }finally{ gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+    }finally{ if(back) back(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
     let ok=false;
     for(let i=0; sync && i<200 && !ok; i++){
       await new Promise(r=>setTimeout(r, 20));
@@ -9317,6 +9379,13 @@ class Renderer{
     }
     try{ if(sync) gl.deleteSync(sync); gl.deleteBuffer(pbo); }catch(_){}
     return out;
+  }
+  /** Wraithguard: `mapPicture`'s `hide`, each instance written as nothing (`setInstance`); answers what puts them back as
+   *  their `arr` holds them (a reference Play hides itself stays hidden), or null with none. */
+  _mapHide(hide){
+    const Z=new Float32Array(12), done=[];
+    for(const h of hide||[]) if(h && h.arr && h.i>=0) for(const b of h.batches||[]) if(this.setInstance(b, h.i, Z)) done.push([b, h]);
+    return done.length? ()=>{ for(const [b, h] of done) this.setInstance(b, h.i, h.arr.slice(h.i*12, h.i*12+12)); } : null;
   }
   /** The targets `mapPicture` draws into: `big`, twice `n` a side with a depth, and `small`. Null when the card refuses. */
   _mapTargetFor(n){

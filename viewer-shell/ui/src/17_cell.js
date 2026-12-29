@@ -258,6 +258,9 @@ const CellData={
          ambient, a sunlight colour, fog colour and density - and no atmosphere to draw.
          Both null on an exterior. `dodt` on a reference is a door's destination (17y). */
       quasi: interior? !!d.quasi : null,
+      /* Wraithguard: the CELL flag "illegal to sleep here" (0x04): no NPC takes out a torch in such a room
+         (cs-ghidra/archive/r69_open_rows.md; 18_cellpreview.js `npcTorchOut`). Null on an exterior. */
+      noSleep: interior? !!d.noSleep : null,
       ambi: (interior && d.ambi)? d.ambi : null,
       /* `from` is the index of the plugin that supplied the reference, in the same load
          order the plugin list is in. Carried per reference so that right-clicking an
@@ -352,7 +355,9 @@ const CellData={
 
 /** Wraithguard: whether a reference with ZNAM (a save's disabled flag, which the Construction Set cannot set) is left
  *  undrawn, as Morrowind.exe leaves it until a script enables it: Preview > Scene > "Hide ZNAM references", on unless
- *  switched off. */
+ *  switched off. The CS cannot set it (`cs-ghidra/archive/r41_cs.md` 2, corrected; confirmed by
+ *  `cs-ghidra/archive/r68_cs_editor.md`: 0x547bb0's three callers are none of them in a dialog, only the loader's ZNAM
+ *  case 0x5369f0 sets it). */
 function hideStartsDisabled(){
   const e=typeof document==='object' && typeof document.getElementById==='function'? document.getElementById('p_startdis') : null;
   return e? !!e.checked : true;

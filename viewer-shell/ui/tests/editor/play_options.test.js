@@ -69,10 +69,19 @@ module.exports = async (t) => {
   O.set('bestAttack', false);
   t.ok(O.set('subtitles', true) && w.WgTalk.subtitles(), 'Subtitles for the session');
   t.ok(O.set('allTopics', true) && w.WgTalk.allTopics(), 'the all topics switch is the dialogue window\'s');
+  // Shuffled music (cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh): off at first, kept in the browser for 63_wg_sound.js.
+  t.ok(!O.values().musicShuffle && O.set('musicShuffle', true) && O.values().musicShuffle && w.localStorage.getItem('wgPlayMusicShuffle') === '1'
+    && O.set('musicShuffle', false) && !O.values().musicShuffle, 'Shuffled music: off (the game\'s pick) at first, kept in the browser');
   t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
   t.ok(O.values().footsteps === 65 && O.set('footsteps', 55) && O.values().footsteps === 55 && O.set('footsteps', -5) && O.values().footsteps === 0 && !('footVol' in w.WgWalk.st), 'Footsteps: Play\'s own volume, 65 at first, kept to 0..100, the Preview\'s left alone');
   t.ok(O.values().restSave && O.values().crosshair && O.set('restSave', false) && !O.quickSaveRest() && O.set('restSave', true), 'Quick save and the crosshair are on at first');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
+  // View Distance (the game's Video page): the install's own until moved, then 2500 to 7168, kept in the browser.
+  w.WgScripts.viewDistance = () => 4000;
+  t.ok(O.viewDist() === null && O.values().viewDistance === 4000 && O.values().viewInstall, 'never moved: the install\'s distance');
+  t.ok(O.set('viewDistance', 3000) && O.viewDist() === 3000 && !O.values().viewInstall && w.localStorage.getItem('wgPlayViewDist') === '3000', 'moved: its own, kept');
+  t.ok(O.set('viewDistance', 100) && O.viewDist() === 2500 && O.set('viewDistance', 99999) && O.viewDist() === 7168, 'held to the game\'s limits');
+  t.ok(O.set('viewInstall', true) && O.viewDist() === null && O.set('viewInstall', false) && O.viewDist() === 4000 && O.set('viewInstall', true), 'the switch goes back to the install\'s, and off takes what stands');
 
   // ---- Esc: the game's main menu (Static 2026-12-25), Shift+Esc Play's own
   O.begin();
@@ -104,6 +113,11 @@ module.exports = async (t) => {
   btn('options').click();
   d.querySelector('[data-dlg=MenuPrefs] [data-page=audio]').click();
   t.ok([...d.querySelectorAll('[data-dlg=MenuPrefs] input[type=range]')].map(e => e.dataset.opt).join() === 'master,voice,effects,footsteps,music', 'Options: the game\'s five sound sliders, in its order');
+  d.querySelector('[data-dlg=MenuPrefs] [data-page=video]').click();
+  { const r = d.querySelector('[data-dlg=MenuPrefs] [data-opt=viewDistance]');
+    t.ok(r && r.max === '4668' && r.value === '1500' && r.getAttribute('aria-label') === 'View Distance', 'Video: the slider runs 0 to 4668 over 2500: ' + (r && [r.max, r.value]));
+    r.value = '4668'; r.oninput(); t.ok(O.viewDist() === 7168, 'its far end is 7168'); O.set('viewInstall', true);
+    d.querySelector('[data-dlg=MenuPrefs] [data-page=audio]').click(); }
   d.querySelector('[data-dlg=MenuPrefs] [data-el=MenuPrefs_Okbutton]').click();
   t.ok(!O.shown() && O.mainShown(), 'so does its OK');
   btn('options').click();

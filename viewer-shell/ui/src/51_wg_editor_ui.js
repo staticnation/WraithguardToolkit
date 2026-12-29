@@ -1455,7 +1455,7 @@ const WgUI={
     return null;
   },
   /** A dialog's field under the pointer, that a dragged record may fill, or a list of it
-   *  that takes records (a leveled list, an inventory, a birthsign's spells: `data-ldrop`). */
+   *  that takes records (a leveled list, an inventory, a birthsign's, NPC's or creature's spells: `data-ldrop`). */
   fieldAt(x, y){
     const el=document.elementFromPoint? document.elementFromPoint(x, y) : null;
     if(!el || !el.closest) return null;

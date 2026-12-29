@@ -241,10 +241,21 @@ module.exports = async (t) => {
   learn('mr', 'ModRegion "West Gash Region" 0 0 0 0 0 0 0 0 0 100');
   run('mr');
   t.ok(Sky.regions.get('west gash region').idx === 9 && Sky.regions.get('west gash region').chances[9] === 100, 'ModRegion: 100 Blizzard, rolled at once');
-  // GetMasserPhase and GetSecundaPhase: the one clock.
-  Sky.days = 12;   // stage (12 + 16) % 24 = 4: phase 1
+  // GetMasserPhase and GetSecundaPhase (r69): both Secunda's phase, 0 (new) to 4 (full).
+  Sky._moonHeld = null;
+  Sky.days = 12;   // stage (12 + 16) % 24 = 4: texture 1, new
   learn('mp', 'short m\nshort s\nset m to GetMasserPhase\nset s to GetSecundaPhase');
-  const gm = run('mp');
+  let gm = run('mp');
   const loc = (g, n) => g.locals.get(n).v;
-  t.ok(loc(gm, 'm') === 1 && loc(gm, 's') === 1, 'GetMasserPhase and GetSecundaPhase: both phase 1 on day 12');
+  t.ok(loc(gm, 'm') === 0 && loc(gm, 's') === 0, 'GetMasserPhase and GetSecundaPhase: both 0 (new) on day 12');
+  const at = (d) => { Sky.days = d; Sky._moonHeld = null; return loc(run('mp'), 's'); };
+  t.ok([at(8), at(11), at(14), at(17), at(20), at(23), at(2), at(5)].join() === '1,0,1,2,3,4,3,2', 'the 8 textures folded onto 0..4: crescents 1, halves 2, gibbous 3, full 4');
+  t.ok(Math.max(...Array.from({ length: 24 }, (_, d) => at(d))) === 4, 'never above 4 over a 24-day cycle');
+  // Secunda's held phase day, not Masser's: the two may differ while one is still up.
+  Sky.days = 12; Sky._moonHeld = { masser: { day: 12, stage: 15 }, secunda: { day: 11, stage: 0 } };
+  gm = run('mp');
+  t.ok(loc(gm, 'm') === 1 && loc(gm, 's') === 1, 'both read the phase day Secunda still holds (one_wan, 1), not Masser\'s (full, 4)');
+  Sky._moonHeld = { secunda: { day: 3, stage: 15 } };
+  t.ok(loc(run('mp'), 'm') === 0, 'a phase day held from days ago gives way to the clock');
+  Sky._moonHeld = null;
 };

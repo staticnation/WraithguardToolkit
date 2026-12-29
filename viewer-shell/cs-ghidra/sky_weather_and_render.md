@@ -258,9 +258,14 @@ Sources: [r20](archive/r20.md), [r43_sky](archive/r43_sky.md)
 - Textures by phase day, three days each, from day 0: `one_wan`, `new`, `one_wax`, `half_wax`, `three_wax`, `full`,
   `three_wan`, `half_wan` (jump table 0x4456e0, names 0x786d60..0x786ec4); 8 phases, a 24-day cycle. [corrected; r52_sky §1
   over r43_sky §3 (new, onequarter, half, threequarter, full)]
-- `WeatherController::getMoonPhase` 0x442500 (behind GetMasserPhase 0x1146 / GetSecundaPhase 0x1147): r52_sky read it as
-  returning 0 (new) to 4 (full) and reading Secunda's phase for either index (M; callers not read); r43_script had
-  "phase 0..7 of Masser". [open (M); r52_sky §1, r43_script §3]
+- `WeatherController::getMoonPhase` 0x442500 (behind GetMasserPhase 0x1146 / GetSecundaPhase 0x1147) reads Secunda's phase
+  for either moon and returns 0 (new) to 4 (full): phases 1 and 7 give 1, 2 and 6 give 2, 3 and 5 give 3. [corrected;
+  r69_open_rows §3, r52_sky §1 over r43_script §3 ("phase 0..7 of Masser")]
+- That phase number is not the phase day / 3: 0 `new`, 1 `one_wax`, 2 `half_wax`, 3 `three_wax`, 4 `full`, 5 `three_wan`, 6
+  `half_wan`, 7 `one_wan` (0x4456e0 to the number, 0x445718 to the file). So from phase day 0, three days each, the functions give
+  1, 0, 1, 2, 3, 4, 3, 2. [settled; r72_guesses_and_rows §4]
+- App (as of r69): `73_wg_scripts.js` `moonPhaseValue` answers Secunda for either function by the same table,
+  1, 0, 1, 2, 3, 4, 3, 2.
 
 ### 8.3 Arc
 - `calcTransitFraction` 0x446050: rise = fmod(phase day x Daily Increment, 24); span = (Sunset Time - Sunrise Time) /
@@ -288,7 +293,8 @@ Sources: [r20](archive/r20.md), [r43_sky](archive/r43_sky.md)
 - `resetAlteredData` then re-reads every global that came from a plugin, so a new game starts at the plugins' GLOB value.
   [open (M); r52_sky §2]
 
-Sources: [r43_sky](archive/r43_sky.md), [r43_script](archive/r43_script.md), [r52_sky](archive/r52_sky.md)
+Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r43_sky](archive/r43_sky.md), [r43_script](archive/r43_script.md), [r52_sky](archive/r52_sky.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. Clouds
 
@@ -302,8 +308,10 @@ Sources: [r43_sky](archive/r43_sky.md), [r43_script](archive/r43_script.md), [r5
   weather's speed. [settled; r52_sky §7]
 - Outside a change the next layer is hidden. During one its opacity is min(t / its Clouds Maximum Percent, 1) and the
   current layer's is 1 minus that. [settled; r52_sky §7]
+- A change swaps the next layer's texture only (0x441a10); its scroll goes on from where the last change left it, and as a change ends it is copied to
+  the current layer (0x440c80). [settled; r73_reading_list §6]
 
-Sources: [r42_game](archive/r42_game.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r42_game](archive/r42_game.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md)
 
 ## 10. Land fog
 
@@ -361,14 +369,16 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
 - Direction is +Y for clear, rain, thunder, snow and blizzard. Ash and blight blow away from Red Mountain: normalized
   (camera XY - (25000, 70000)). The blended wind is current x (1 - t) + next x t (0x441fe0). [settled; r52_sky §3,
   r43_sky §4]
-- Which other weathers share Clear's update 0x446de0, and whether blight jitters its wind (0x44efb0). [open (unread);
-  r52_sky Still unread]
+- Clear's update 0x446de0 is its own; cloudy is 0x447b80, foggy 0x448990, overcast 0x449850. Blight jitters its wind with
+  k = 1. [settled; r69_open_rows §6]
 - Precipitation tilts about X by atan(speed x 0.02): negative for rain and thunder, positive for snow. [settled; r52_sky §3,
   r43_sky §4]
 
 ### 12.2 Rain (0x44ab50)
 - Target drops = floor((w - Rain Threshold) x Max Raindrops / (1 - Threshold)). [settled; r52_sky §4, r43_sky §4]
-- Spawn rate (target - active) x dt / Entrance Speed. Code defaults: diameter 300, height 150..200, Rain Threshold
+- Each frame, with a chance of (target - active) / target, (target - active) x dt / Entrance Speed drops are added, at
+  least one. [settled; r69_open_rows §6]
+- Code defaults: diameter 300, height 150..200, Rain Threshold
   0.6, Entrance Speed 5, Max Raindrops 200, Land Fog Depth 1.5. Pools are built by 0x43c030 from Raindrop.nif and
   BM_Snow_01.nif. [open (M-H); r43_sky §4]
 - Sounds: the ambient loop's volume is x w and plays from w >= 0.05; the rain loop's volume is (w - Rain Threshold) /
@@ -397,6 +407,18 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
 - A flake moves with the blended wind plus Snow Gravity Scale x the stored gravity in Z (-75 per second at the defaults).
   It wraps around the player: sideways in a square of side diameter, vertically between -Low Kill and +High Kill. Below
   the water level it is hidden (and makes ripples when Snow Ripples is on). [settled; r52_sky §8]
+- A flake starts at a random x and y across the diameter and a random z between the heights, and lives 7.5 to 30 s.
+  While it is under the water it makes Per Flake ripples every frame, each at a random offset within the radius, where
+  the land is under the water. [settled; r69_open_rows §6] Each frame flakes are added with chance (target -
+  active) / target, at least one, as rain does. [settled; r70_open_rows §10]
+- The start is over the player's position, between Snow Height Min and Max, or from Low Kill to High Kill when all come at once. One past Low Kill always wraps;
+  a flake leaves only by age, and only while snow is the current weather and a change is under way. Flakes are drawn with vertex colors ignored and white
+  emissive (0x43c030), so no light touches them, tilted by the wind and not turned to the eye. [settled; r73_reading_list §6] The node's depth property has both bits
+  clear; how it is then sorted: [open (unread); r73_reading_list §6].
+- A ripple is one flat quad 1 unit under the surface: frames `water\<RippleTexture>NN.tga`, life RippleLifetime, size from RippleScale
+  x to y, alpha through the three RippleAlphas at 0, 0.75 and the end of its life. None is made within 10 units of one in its first
+  half; the oldest is reused when all are busy. [settled; r70_open_rows §10]
+- App (as of r69): `44_wg_precip.js` `_snowStep` makes ripples every frame a flake is under the water, up to the 256 a step of `rainHit`.
 
 ### 12.5 Blizzard (`WeatherBlizzard::simulate` 0x451380)
 - No particles are spawned. From w >= Storm Threshold the storm node is shown (not underwater), its particle materials at
@@ -405,11 +427,15 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
 
 ### 12.6 Ash storm and blight (0x44ddb0, 0x44efb0)
 - Wind speed Wind Speed x 8, capped 70, with jitter; the cloud node is rotated to face the wind; the storm is shown when
-  w >= Storm Threshold with alpha (w - T) / (1 - T). [open (M-H); r43_sky §4]
-- Blight also rolls disease each frame against w x frequency x dt and casts a random disease from its list on the player.
-  [open (L-M on the key names); r43_sky §4]
+  w >= Storm Threshold with alpha (w - T) / (1 - T). [settled; r69_open_rows §6]
+- Blight also rolls disease each frame: a roll of 0..1 at or under w x chance x dt adds a random one of its list to the player's own spells, with no
+  resistance and no message. [corrected; r73_reading_list §6 over r69_open_rows §6 ("casts")] The chance is `[Weather Blight] Disease Chance` (0x44ee14, default
+  .050); the threshold is a constant 1, no key. The list is every SPEL of type 2 with no Corprus effect (132), in load order (0x4415e0).
+  [settled; r73_reading_list §6] Nothing starts the spell's effects there: [open (M); r73_reading_list §6].
 
-Sources: [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md),
+[r69_open_rows](archive/r69_open_rows.md),
+[r70_open_rows](archive/r70_open_rows.md)
 
 ## 13. Water plane
 

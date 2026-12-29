@@ -72,8 +72,9 @@ Sources: [r14](archive/r14.md)
 
 ### 4.4 Function conditions, what each reads
 "Speaker" is the NPC, "PC" the player; current values include fortify and drain. [settled; r52_dialogue §1.2]
-- 0 / 1 Reaction Low / High: the lowest / highest reaction of the speaker's faction toward a faction the PC has joined and is not expelled from; 0 with no speaker faction or no such faction. [settled; r52_dialogue §1.2]
-- 2 Rank Requirement, of the speaker's faction, for the PC's next rank (rank 0 when not joined): 0 neither met, 1 skills and attributes only, 2 reputation only, 3 both; also 0 at rank 10, when expelled, or when that rank has no name. Base values: both favored attributes at their minimums, one favored skill at or above the first skill value, and either three favored skills at or above the second value or every listed one. [settled; r52_dialogue §1.2] The reading of the count test is [open (M); r52_dialogue §1.2].
+- 0 / 1 Reaction Low / High: the lowest / highest reaction of the speaker's faction toward a faction the PC has joined and is not expelled from; 0 with no speaker faction or no such faction. The walk is over the speaker's faction's own reaction list (0x4ad5e0, 0x4ad650), so a joined faction with no entry there is skipped, not counted as 0. [settled; r52_dialogue §1.2, r73_reading_list §1]
+- An INFO's PC rank with no PC faction tests the PC's rank in the speaker's faction (-1 when not in it), for NPC speakers; its PC faction tests the joined bit only, not the expelled one (0x4b0190). [corrected; r73_reading_list §1 over r52_dialogue §1]
+- 2 Rank Requirement, of the speaker's faction, for the PC's next rank (rank 0 when not joined): 0 neither met, 1 skills and attributes only, 2 reputation only, 3 both; also 0 at rank 10, when expelled, or when that rank has no name. Base values: both favored attributes at their minimums, one favored skill at or above the first skill value, and either three favored skills at or above the second value or every listed one when fewer than three (none listed is never met). The base counts an ability's Fortify, not a spell's, potion's or worn item's. [settled; r52_dialogue §1.2, r73_reading_list §1]
 - 3 Reputation (speaker), 5 PC Reputation, 6 PC Level, 61 Level (speaker). [settled; r52_dialogue §1.2]
 - 4 / 7 Health Percent (speaker / PC): current over base, times 100. 64 PC Health, 8 PC Magicka, 9 PC Fatigue: current. [settled; r52_dialogue §1.2]
 - 10 and 51 to 57: the PC's attributes, current; 11 to 37: the PC's skills, current. [settled; r52_dialogue §1.2]
@@ -88,18 +89,18 @@ Sources: [r14](archive/r14.md)
 - 65 Creature Target: 1 when the speaker's target is a creature, 2 when it is a werewolf, else 0. 66 Friend Hit: the friendly-fire hit count. 67 to 70: Fight, Hello, Alarm, Flee. 71 Should Attack: the fight weight toward the PC is at least 100. 72 Werewolf. 73 PC Werewolf Kills. [settled; r52_dialogue §1.2]
 - App (as of r53): GameHour, Day, Month and Year conditions read the running values, and Weather takes the sky's weather and fails indoors (fixed in r53); the creature rule was checked. [settled; r53_review §"Fixed", r53_review §"Checked, no fault found"]
 
-Sources: [r8](archive/r8.md), [r9](archive/r9.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r8](archive/r8.md), [r9](archive/r9.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md)
 
 ## 5. Disposition (`NPC::getDisposition` 0x4da330)
 - computed = the record's byte (record +0xa8; or the reference's own, with the actor's running modifier short at +0xcc) + `fDispRaceMod` when the PC is the NPC's race + `fDispPersonalityMult` x (PC Personality - `fDispPersonalityBase`) + `fDispFactionMod` x reaction x (`fDispFactionRankMult` x rank + `fDispFactionRankBase`), only when the NPC has a faction, - `fDispCrimeMod` x bounty (FUN_005688b0) + `fDispDiseaseMod` when the PC has a disease (FUN_0054db80: effect id 0x84 or a source of spell type 2..3) + `fDispWeaponDrawn` when the PC has a weapon out (player flag bit 13); then cut to a whole number and clamped to 0..100. [corrected; r52_dialogue §2 over r16 §1a (which had the faction term only for a faction the player belongs to, its arithmetic M, and the clamp not visible)]
 - GMST indices and defaults: fDispRaceMod 0x467 (5), fDispPersonalityMult 0x468 (0.5), fDispPersonalityBase 0x469 (50), fDispFactionMod 0x46a (5), fDispFactionRankBase 0x46b (0.5), fDispFactionRankMult 0x46c (0.5), fDispCrimeMod 0x46d (0.01), fDispDiseaseMod 0x46e (-10), fDispWeaponDrawn 0x470 (-5). [settled; r16 §1a]
-- Faction reaction and rank: if the PC is in the NPC's faction and not expelled, that faction's reaction to itself and the PC's rank in it; otherwise the lowest reaction toward a joined faction and the PC's rank there. Ranks count from 0. [settled; r52_dialogue §2]
+- Faction reaction and rank: if the PC is in the NPC's faction and not expelled, that faction's reaction to itself and the PC's rank in it; otherwise the lowest reaction toward a joined faction and the PC's rank there. Ranks count from 0. [settled; r52_dialogue §2] The fallback skips factions the PC is expelled from and those with no entry in the list; of equal reactions the first in the list wins; with none, reaction and rank are 0. [settled; r73_reading_list §1]
 - The same value drives the filter, the window's bar and the services (NPC virtual slot 0x10c, `MACH::getNPCDisposition` 0x54dc80), and also the fight test and the witness code. [settled; r52_dialogue §2, r16 §1a]
 - A conversation's temporary change is dropped at Goodbye: the window stores the raw byte on opening; Goodbye writes it back and then adds only the permanent delta (persuasion, r52_services). `ModDisposition` run on the speaker while the window is open updates the stored byte too, so it is kept. [settled; r52_dialogue §2]
 - `ModDisposition` (`modDisposition` 0x4d5d20) changes the byte, holding the computed value within 0..100. [settled; r52_dialogue §2]
 - App (as of r53): the disposition arithmetic was checked; a `ModDisposition` before the record is read was the Preview's own gap, no game rule. [settled; r53_review §"Checked, no fault found", r53_review §"The unconfirmed list, settled"]
 
-Sources: [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r53_review](archive/r53_review.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r53_review](archive/r53_review.md)
 
 ## 6. Greetings and the dialogue window (`ui_showDialogMenu` 0x5be3d0)
 ### 6.1 Opening: the greeting
@@ -114,7 +115,8 @@ Sources: [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r53_re
 - Topics (FUN_004b2f00, called from FUN_005be6c0) are those in the player's known list (player +0x674) for which the speaker has a passing response with disposition NOT tested, so a topic shows even when disposition would refuse it on click. [settled; r14 §2, r52_dialogue §3]
 - The list is kept sorted by name, case ignored, accented letters beside their base letter (`dialogueAddTopic` 0x56a470, comparator 0x4ae5c0). [settled; r52_dialogue §3]
 - This builder sets no color for new or already heard topics; whether another pass recolors topics was not read. [open (M); r52_dialogue §3, r52_dialogue §6]
-- Topics are learned from links in displayed text, `AddTopic`, and a save. [settled; r52_dialogue §3] The player's topic list at a new game was not read. [open (unread); r52_dialogue §6]
+- Topics are learned from links in displayed text, `AddTopic`, and a save. [settled; r52_dialogue §3] A new game starts with none: the list (player +0x674) is written only by `dialogueAddTopic` 0x56a470. [settled; r73_reading_list §1]
+- Companion Share (0x5bf6f0) hides the dialogue while the companion's things are open; it comes back as they close. [settled; r73_reading_list §2]
 
 ### 6.3 Topic click, Info Refusal and Service Refusal (`game_clickDialogueTopic` 0x5c0960)
 - A click is ignored while unanswered choices are on screen. Otherwise pick with disposition tested; with no passing response fall back to persuasion-table entry 0, "Info Refusal" (FUN_004b2c00(3,0)), same picker with flag 1. If the text is not empty: the topic name as a header, the text, then the result script, then the topic list is rebuilt. Empty text shows nothing. [settled; r14 §2, r52_dialogue §3]
@@ -134,7 +136,7 @@ Sources: [r52_dialogue](archive/r52_dialogue.md), [r16](archive/r16.md), [r53_re
 - Each choice is a clickable line under the response, in the answer colors. A click removes all choices, keeps the number as the current choice, picks again in the same topic, shows and runs it, then clears the number. No passing response: nothing is shown. [settled; r52_dialogue §3]
 - Goodbye: the command is a Choice of the single line `sGoodbye` with number 1 and sets a flag (DAT_007d3568 = 1); clicking it closes the window, no new response is picked. A `Choice` with exactly that text and ", 1" does the same. The window's own Goodbye button does nothing while other choices are unanswered. [settled; r10 §4, r52_dialogue §3]
 
-Sources: [r10](archive/r10.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r10](archive/r10.md), [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r58_open](archive/r58_open.md), [r40_mcp_a](archive/r40_mcp_a.md)
 
 ## 7. Hyperlinked words
 - Marking happens when the text is read (FUN_004b1b80, the text getter, reads NAME): for a response that is not a voice line (type != 1), not the quest-name entry (bit 6 clear), not deleted and not in save-load mode, it calls FUN_004b1fc0(topic name) for every non-deleted topic in the global dialogue list (world +0x3c) whose type is not 1, so Topic, Greeting, Persuasion and Journal ids all count. [settled; r14 §3]

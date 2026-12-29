@@ -16,6 +16,7 @@ const WgCodePatch={
   FIXES:[
     [18,  'mcp_exhaust',    'Exhaust NPCs with Damage Fatigue', 'Damage and Drain Fatigue go on below 0 fatigue and can knock an actor out (unpatched: they stop at 0).'],
     [20,  'mcp_magnitude',  'Spell magnitude', 'A variable magnitude reaches its top value as often as any other (unpatched: the top value needs one draw in 32768).'],
+    [21,  'mcp_dispel',     'Dispel', 'Each Dispel gets one try at its rolled magnitude and nothing carries over to the next, the Code Patch\'s rule, not the game\'s (unpatched: one chance shared by every Dispel in the game, grown each frame a Dispel runs by its magnitude x the frame\'s seconds cut to a whole number and never reset, so a weak one with a duration adds nothing and a second strong one is certain).'],
     [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],
     [25,  'mcp_blind',      'Blind', 'A blinded player hits worse by the magnitude (unpatched: better by it; everyone else hits worse in both).'],
     [33,  'mcp_training',   'Training price and stats', 'Training goes by your skill without what is fortified or drained on it, and a trainer no better than you refuses (unpatched: by the skill as it stands, and an equal trainer still teaches).'],

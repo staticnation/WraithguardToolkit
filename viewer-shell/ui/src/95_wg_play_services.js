@@ -123,7 +123,8 @@ const WgPlaySvc={
    *  change shown (held so that `disp` stays within 0..100), `perm` what stays; fight and flee are changes. Pure. */
   outcome(kind, target, roll, disp){
     const die=this.gm('fPerDieRollMult'), tm=this.gm('fPerTempMult')||1, least=this.gm('iPerMinChange');
-    const success=roll<=target, T=Math.trunc;
+    // Taunt needs the roll under its target; the others succeed on a tie (cs-ghidra/archive/r72_guesses_and_rows.md 12, H). A tied Taunt changes nothing.
+    const success=kind==='taunt'? roll<target : roll<=target, T=Math.trunc;
     const held=t=>Math.max(0, Math.min(100, disp+t))-disp;
     let temp=0, perm=0, fight=0, flee=0;
     if(kind==='intimidate'){

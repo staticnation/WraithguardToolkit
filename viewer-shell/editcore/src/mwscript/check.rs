@@ -623,14 +623,31 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             break;
         }
     }
-    // Random under 256 in a condition: its reader copies the maximum's two bytes as text, and the high one, 0, ends the
-    // expression, so what follows is lost (cs-ghidra/archive/r58_open.md 30). Only where something but parentheses follows.
+    // Random with a maximum of 65, 66, 68, 70, 71, 76, 77, 79 or 82-84: the unpatched game rolls 0 to N + 1023 (Random 70
+    // gives 0 to 1093), not 0 to N - 1 (cs-ghidra/archive/r69_open_rows.md §Random, H). These are the tag letters A B D F G L M O R S T
+    // the expression reader scans (cs-ghidra/code_patch.md 3.1). Only these exact maxima: see TODO.md "Random's maxima".
+    const WIDE: [u64; 11] = [65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84];
+    for c in re(&RANDOM, r"(?i)\brandom\s*,?\s*(\d+)").captures_iter(&u) {
+        if let Ok(v) = c[1].parse::<u64>()
+            && WIDE.contains(&v)
+        {
+            out.push(("warning", format!("Random {v}: the game without the Morrowind Code Patch rolls 0 to {} for this maximum, not 0 to {}; use another maximum", v + 1023, v - 1)));
+            break;
+        }
+    }
+    // Random under 256 in a condition or a set: its reader copies the maximum's two bytes as text, and the high one, 0,
+    // ends the expression, so what follows is lost (cs-ghidra/archive/r58_open.md 30 for if and while; r69 §Random for
+    // set). Only where something but parentheses follows.
     static SMALL: OnceLock<Regex> = OnceLock::new();
-    if matches!(first, "if" | "elseif" | "while")
+    if matches!(first, "if" | "elseif" | "while" | "set")
         && let Some(c) = re(&SMALL, r"(?i)\brandom\s*,?\s*(\d+)\b[\s)]*[^\s)]").captures(&u)
         && c[1].parse::<u64>().is_ok_and(|v| v > 0 && v < 256)
     {
-        out.push(("warning", format!("Random {}: under 256 in an if or while, the game drops everything after it, the comparison included, so the test is true whenever the roll is not 0; set a local to the Random first and test that", &c[1])));
+        out.push(if first == "set" {
+            ("warning", format!("Random {}: under 256 in a set, the game drops everything after it, so the variable gets the roll alone; set a local to the Random first and work on it on the next line", &c[1]))
+        } else {
+            ("warning", format!("Random {}: under 256 in an if or while, the game drops everything after it, the comparison included, so the test is true whenever the roll is not 0; set a local to the Random first and test that", &c[1]))
+        });
     }
     // A set of the 65th to 84th local of its type to an expression naming a global, an object or an actor (patch 141).
     if first == "set"
@@ -2028,7 +2045,7 @@ mod tests {
             let kinds = |id: &str| (id.eq_ignore_ascii_case("gold_001")).then_some(*b"MISC");
             check_script_full(&format!("begin t\n{body}\nend\n"), "t", &["gvar".to_string()], &OtherLocals::new(), &kinds)
                 .into_iter()
-                .filter(|f| f.2.contains("Code Patch") || f.2.contains("under 256 in an if or while"))
+                .filter(|f| f.2.contains("Code Patch") || f.2.contains("under 256 in"))
                 .map(|f| (f.1.to_string(), f.2))
                 .collect()
         };
@@ -2039,6 +2056,22 @@ mod tests {
             assert!(said(src).iter().any(|f| f.0 == "warning" && f.1.contains("under 256")), "{src}");
         }
         assert!(said("if ( 50 > Random 100 )\nendif").is_empty(), "nothing follows it");
+        // r69 §Random: in a set, what follows a Random under 256 is lost too; with nothing after it, nothing to say.
+        let set = said("set a to Random 10 + 5");
+        assert!(set.len() == 1 && set[0].0 == "warning" && set[0].1.contains("under 256 in a set"), "{set:?}");
+        assert!(said("set a to ( Random 10 )").is_empty() && said("set a to 5 + Random 10").is_empty(), "nothing follows it");
+        assert!(said("set a to Random 300 + 5").is_empty(), "300 is two bytes");
+        // r69 §Random: these maxima roll 0 to N + 1023 unpatched; their neighbors do not.
+        for v in [65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84] {
+            let f = said(&format!("set a to Random {v}"));
+            assert!(f.len() == 1 && f[0].0 == "warning" && f[0].1.contains(&format!("0 to {}", v + 1023)), "{v}: {f:?}");
+        }
+        assert!(said("set a to Random 70")[0].1.contains("rolls 0 to 1093") && said("set a to Random 70")[0].1.contains("not 0 to 69"));
+        for v in [64, 67, 69, 72, 75, 78, 80, 81, 85, 321] {
+            assert!(said(&format!("set a to Random {v}")).is_empty(), "{v}");
+        }
+        let both = said("if ( Random 70 > 3 )\nendif");
+        assert!(both.len() == 2 && both.iter().any(|f| f.1.contains("1093")) && both.iter().any(|f| f.1.contains("in an if or while")), "{both:?}");
         // The 65th float, set to an expression with a global or an object id: info; the 64th, or a plain number: nothing.
         let decls: String = (1..=66).map(|i| format!("float f{i}\n")).collect();
         let hit = said(&format!("{decls}set f65 to gvar + 1"));

@@ -902,11 +902,17 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   },
   tipFor(o){
     const k=this.kindAt(o); if(k==='actor') return null;
-    if(k==='item') return this.itemTip(String(o.id).toLowerCase(), 1, this.player()).slice(0, 1);
+    // An item lying in the world: its whole tooltip, as in the inventory (cs-ghidra/archive/r70_open_rows.md, H), read off its own
+    // copy (a dropped one keeps its wear, charge and soul, `drop`), never the player's copy of the same record.
+    if(k==='item'){
+      const id=String(o.id).toLowerCase(), S=typeof WgScripts==='object'? WgScripts : null, key=o.refKey||o.key;
+      const lay=S && key? (S.placed||[]).find(p=>p.key===key) : null;
+      return this.itemTip(id, 1, WgCopies.view(this.player(), id, (lay && lay.data)||null));
+    }
     const name=o && o.id? this.nameOf(o.id, o.name) : '';
     if(!k) return name && this.D && this.D.names && this.D.names[String(o.id).toLowerCase()]? [name] : null;   // an activator: its name, none without one
     const P=typeof WgPlay==='object' && WgPlay.lockOf? WgPlay : null, st=k==='container' && P? P.lockOf(o) : null, out=name? [name] : [];
-    if(st && st.locked) out.push(P.word('sLockLevel')+': '+st.level);
+    const lk=st && P.lockLine? P.lockLine(st) : null; if(lk) out.push(lk);
     if(st && P.isTrapped(o)) out.push(P.word('sTrapped'));
     return out.length? out : null;
   },

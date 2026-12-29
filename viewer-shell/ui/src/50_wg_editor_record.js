@@ -642,7 +642,7 @@ Object.assign(WgEditor, {
       wgEl('input', {class:'fld', id:'edCopyId', placeholder:'New id', spellcheck:'false', maxlength:this.idMax(v.tag)}),
       wgEl('button', {class:'btn sm', id:'edCopy', title:'A copy of this record under a new id, made by the patch - the Construction Set\'s way of making a record'}, 'Make a copy as'),
       v.new? null : wgEl('button', {class:'btn sm', id:'edRename', title:'A copy under the new id, and every live use of this record - fields and placed references - repointed to it (the Use Report reads the load order). The original stays for anything still naming it'}, 'Rename to'))));
-    this._lists={};
+    this._lists={}; this._fields=v.fields;
     const groups=this.fieldGroups(v.fields);
     const all=[WgUI.sectionBar(), WgUI.sectionsEl(v.tag, groups.map(g=>({key:g.key, title:g.title, n:g.fields.length,
       edited:g.fields.some(f=>'queued' in f), kids:this.fieldRowsEl(g.fields)})))];
@@ -761,7 +761,11 @@ Object.assign(WgEditor, {
    *  creature lists (itself too: the CS has no self test there); a leveled item list the
    *  items and other leveled item lists, never itself (`noSelf`); a container's or an
    *  actor's inventory items and leveled item lists; a birthsign spells. A leveled list's
-   *  new entry gets the level of its last entry, 1 when it is empty. */
+   *  new entry gets the level of its last entry, 1 when it is empty. An NPC's and a
+   *  creature's spell list takes spells, a new entry like the birthsign's, but an NPC's
+   *  only while it is not auto-calculated (`autoCalc`; the Container, NPC and Creature
+   *  dialogs share one 0x407 drop filter, `cs-ghidra/archive/r68_cs_editor.md`); a
+   *  container's inventory refuses them. */
   dropList(tag, path){
     const T=String(tag||'').toUpperCase(), P=String(path||'');
     const items=this.ITEM_TAGS;
@@ -771,6 +775,7 @@ Object.assign(WgEditor, {
     }
     if((T==='CONT' || T==='NPC_' || T==='CREA') && P==='inventory') return {tags:items.concat(['LEVI']), entry:id=>[1, id]};
     if(T==='BSGN' && P==='spells') return {tags:['SPEL'], entry:id=>id};
+    if((T==='NPC_' || T==='CREA') && P==='spells') return {tags:['SPEL'], entry:id=>id, autoCalc:T==='NPC_'};
     return null;
   },
   /** A leveled list's entries (`[id, level]`): a leveled creature list's creatures, a leveled item list's items. */
@@ -796,12 +801,25 @@ Object.assign(WgEditor, {
   isLevelCell(path, c){ return c!=null && String(c)==='1' && this.isLeveledList(this.record && this.record.tag, path); },
   /** The levels a leveled list's entry takes in the Construction Set's dialog: 1 or more, four digits at most. */
   LEVEL_RANGE:[1,9999],
-  /** Whether a dialog's list (its table, `data-ldrop`) takes this record: by its type, and a leveled item
-   *  list not itself. */
+  /** Whether a dialog's list (its table, `data-ldrop`) takes this record: by its type, a leveled item
+   *  list not itself, and an NPC's spell list nothing while the NPC is auto-calculated. */
   listTakes(el, rec){
     const d=el && el.dataset && el.dataset.ldrop && this.dropList(this.record && this.record.tag, el.dataset.ldrop);
     if(!(d && rec && d.tags.includes(String(rec.tag||'').toUpperCase()))) return false;
+    if(d.autoCalc && this.npcAutoCalc(el)) return false;
     return !(d.noSelf && this.isSelf(rec));
+  },
+  /** Whether the NPC the dialog is open on is auto-calculated (`npc_flags` AUTO_CALCULATE) as the dialog has it
+   *  now: its form's "Auto calc all" box when the list is in a dialog that shows it (a click waiting for its
+   *  answer included), else the field as last drawn, an edit waiting in the patch before the plugins' value. */
+  npcAutoCalc(el){
+    const root=el && el.closest && el.closest('#edDlgBody,#edDlg,.edDlg,.edPanel');
+    const box=root && root.querySelector('input[data-fflag="npc_flags"][data-name="AUTO_CALCULATE"]');
+    if(box) return box.checked;
+    const f=(this._fields||[]).find(x=>x.path==='npc_flags');
+    const raw=f? (('queued' in f)? f.queued : f.value) : '';
+    const has=n=>Array.isArray(raw)? raw.map(x=>String(x).trim().toUpperCase()).includes(n) : String(raw||'').split('|').map(x=>x.trim().toUpperCase()).includes(n);
+    return has('AUTO_CALCULATE');
   },
   /** Whether a record is the one the dialog is open on. */
   isSelf(rec){
@@ -810,18 +828,26 @@ Object.assign(WgEditor, {
   },
   /** A record dropped on one of those lists: a new entry for it at the end (a count of 1, or
    *  a leveled list's last level), the whole list sent as the Add button sends it, a leveled
-   *  list sorted by level. The wrong kind, and a leveled item list itself, are refused, as
-   *  the Construction Set refuses them. */
+   *  list sorted by level. On a container's, NPC's or creature's inventory an item already
+   *  there (its id, case ignored) gets one more in its count instead of a second row, as the
+   *  Construction Set's inventory drop does (`cs-ghidra/archive/r68_cs_editor.md`); a leveled
+   *  list may hold an id twice, so it gets a new entry. The wrong kind, a leveled item
+   *  list itself, and a spell on an auto-calculated NPC are refused, as the Construction Set
+   *  refuses them (`cs-ghidra/archive/r68_cs_editor.md`). */
   dropOnList(el, rec){
     const path=el.dataset.ldrop, d=this.dropList(this.record && this.record.tag, path);
     if(!d) return false;
     if(!this.listTakes(el, rec)){
       if(d.noSelf && this.isSelf(rec)) toast('A leveled item list cannot hold itself','warn',3500);
+      else if(d.autoCalc && d.tags.includes(String(rec.tag||'').toUpperCase())) toast('The Construction Set adds no spells to an auto-calculated NPC: clear "Auto calc all" to add '+rec.id,'warn',3500);
       else toast(WgUI.words(path)+' takes '+d.tags.map(t=>this.NAMES[t]||t).join(', ')+', not '+(this.NAMES[rec.tag]||rec.tag),'warn',3500);
       return true;
     }
     const list=this.readList(el, path);
-    list.push(d.entry(rec.id, list));
+    const id=String(rec.id).toLowerCase();
+    const had=path==='inventory'? list.find(e=>Array.isArray(e) && String(e[1]).toLowerCase()===id) : null;
+    if(had) had[0]=(Number(had[0])||0)+1;
+    else list.push(d.entry(rec.id, list));
     this.change('editSet', {path, value:this.levelSorted(path, list)});
     return true;
   },

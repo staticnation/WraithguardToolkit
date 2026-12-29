@@ -110,6 +110,7 @@ const WgActorInfo={
     const near=[];
     for(const A of S.actors.values()){
       if(!A || A.key==='player' || !A.t) continue;
+      if(S.cellHere && !S.cellHere(A)) continue;   // one of a cell left behind is not drawn here (cs-ghidra/archive/r71_theft_and_stairs.md)
       const w=S.posOf(A.t), p=[w[0]-o[0], w[1]-o[1], w[2]+150];
       const d2=(p[0]-eye[0])**2+(p[1]-eye[1])**2+(p[2]-eye[2])**2;
       if(d2<=this.NEAR*this.NEAR) near.push({A, p, d2});

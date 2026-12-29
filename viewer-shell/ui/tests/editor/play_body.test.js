@@ -33,6 +33,25 @@ module.exports = async (t) => {
   A.down = 1; A._bodyAct = { group: 'KnockDown', hold: true, at: 9, until: 9.5 }; t.ok(act().group === 'KnockDown' && act().all, 'a knockdown does, as long as it lies');
   A.down = 0; t.ok(act().group === 'WeaponOneHand', 'up again');
 
+  // Which slots an act plays on (cs-ghidra/archive/r69_open_rows.md): standing still, a swing, cast or draw the legs too; moving, the torso and arms.
+  t.ok(B.parts({}, true).join() === '0,1,2,3' && B.parts({}, false).join() === '1,2,3' && B.parts({ all: true }, false).join() === '0,1,2,3' && B.parts({ all: true, left: true }, true).join() === '2', 'the slots of an act');
+  {
+    // The third person's pose: legs from `legs`, the act over them.
+    const sets = [], lib = { idle: [1], walkforward: [1], weapononehand: [5, {}, []], spellcast: [2, {}, []] };
+    const P = { _cb: { swing: { T: Object.assign({}, T, { fol: null, stop: 3 }), t: 0, phase: 'wind', rate: 1 } } };
+    w.App = { R: { _uvSecs: 10 } }; w.WgPlay = { walking: () => true }; w.WgAnimPool = { set: (L, sl) => { sets.push(sl); return true; }, keys: () => null };
+    const was = B.player; B.player = () => P;
+    const pose = (v, cb) => { P._cb = cb; const b = { L: { pool: {} }, lib, v, name: 'm' }; B.pose(b); return sets[sets.length - 1].map(x => x.group); };
+    const swing = { swing: P._cb.swing };
+    t.ok(pose([0, 0], swing).join() === 'WeaponOneHand,WeaponOneHand,WeaponOneHand,WeaponOneHand', 'standing, a swing on the legs too: ' + sets[sets.length - 1].map(x => x.group));
+    t.ok(pose([100, 0], swing).join() === 'WalkForward,WeaponOneHand,WeaponOneHand,WeaponOneHand', 'moving, the legs walk under it: ' + sets[sets.length - 1].map(x => x.group));
+    const cast = { cast: { T: { keyed: true, start: 0, stop: 1 }, t: 0 } }, draw = { draw: { keyed: true, g: 'WeaponOneHand', start: 0, stop: 1, t: 0 } };
+    t.ok(pose([0, 0], cast).join() === 'SpellCast,SpellCast,SpellCast,SpellCast' && pose([100, 0], cast)[0] === 'WalkForward', 'a cast likewise');
+    t.ok(pose([0, 0], draw)[0] === 'WeaponOneHand' && pose([100, 0], draw).join() === 'WalkForward,WeaponOneHand,WeaponOneHand,WeaponOneHand', 'a draw likewise');
+    t.ok(pose([0, 0], {}).join() === 'Idle,Idle,Idle,Idle', 'nothing playing: the idle');
+    B.player = was; delete w.App; delete w.WgPlay; delete w.WgAnimPool;
+  }
+
   // The pitch the arms follow: all of it in a swing, back to three quarters over two seconds.
   B._swung = null; t.ok(B.follow({}) === 0.75 && B.follow({ _cb: { swing: sw } }) === 1 && B.follow({}) > 0.99, 'the share of the pitch');
 };

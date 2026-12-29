@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Play: the game's View Distance slider** (`95_wg_play_options.js` `viewDist`; `25_sky.js` `farView`; `73_wg_scripts.js`
+  `viewDistance`; `cs-ghidra/ui_menus_and_video.md` 13.2). Options has the game's Video page, with View Distance, 2500 to
+  7168, kept between sessions. It ends the fog and how far anyone can see, as in the game; distant fog keeps its own
+  distances. Until you move it, OpenMW's viewing distance stands, and Options > Wraithguard's "OpenMW's view distance"
+  goes back to it. Tests: `play_options`, `sky_timing`, `sight_los_r71`.
+- **Play: breath under water** (`71_wg_walk.js` `breathe`, `breathBar`; `95_wg_play.js` `drawBreath`). With your head
+  under water the breath now runs down from fHoldBreathTime with a breath bar on the HUD, and once it is gone you take
+  fSuffocationDamage each second (Drowning Damage, Drown when it kills), as the game does (`cs-ghidra/archive/r70_open_rows.md`). A
+  knockdown, a knockout or fatigue under 0 empties it at once; Water Breathing (a spell, the Argonians' ability, a worn
+  ring) stops it, and surfacing fills it. The bar's place and color, and how fast the breath comes back, are guesses
+  (TODO.md). Test: `play_breath`.
 - **Play: Export as Morrowind save** (`95_wg_play_save.js` `essSnapshot`, `exportEss`; toolscore `save_ess_write`;
   the program's `play_write_ess`). The load list has an "Export as Morrowind save…" button: the picked save is written as
   a Morrowind `.ess` with the player and the globals, so the game can load you where you stand. It holds the masters
@@ -77,6 +88,30 @@
 
 ### Changed
 
+- **Play: a dozen rules read in Morrowind.exe** (`cs-ghidra/archive/r72_guesses_and_rows.md`), as the unpatched game has them:
+  - Skill books take a path of their own (`95_wg_play_books.js` `point`): the skill up by 1 to at most 100, the class
+    settings swapped as in training, your practice kept, the book's own message and sound.
+  - An NPC's or creature's GetStartingPos is where it is now (`73_wg_scripts.js`).
+  - Standing legs join a swing, cast or draw by the game's rules (`92_wg_combat.js` `legsCopy`): not while sneaking, not in
+    water, a readied spell's only for a cast; legs that stop in mid-swing trail the arms for a moment.
+  - A spell's area is measured to half of each actor's own height (`bodyHeight`), and from the middle of the one a bolt hit.
+  - Sight ends at the view distance everywhere (`viewDistance`: 7168, or an OpenMW install's held to 2500..7168).
+  - A Taunt that ties its target fails; Disintegrate Armor takes bracers before gauntlets.
+  - PlaceAtMe is blocked by statics only, on a ray at eye height as long as the distance and the object's width, needs
+    ground, and looks for a surface no farther up or down than its distance (`placeSpot`). The engine sends which objects
+    are statics (`scene_scripts`), so the viewer has to be built again.
+  - A Lock or Open spell on a door or container is seen and heard to hit, a refused Lock too.
+  - NPCs keep their torches all night, and everyone out of doors has one from about 20:15 (`18_cellpreview.js`).
+  - The torso tilts along a shot (`92_wg_combat.js` `torsoFrame`; `06_gl.js` `setBoneTilt`): an NPC's from its release, the
+    player's third-person body with the look.
+  Tests: `play_books`, `scripts_stats`, `combat`, `codepatch`, `sight_los_r71`, `play_services`, `disintegrate`,
+  `scripts_placeatme`, `magic`, `npc_dark`, `head_turn`.
+- **Music, region sounds and snow ripples as the game's** (Play and the Preview) (`63_wg_sound.js` `musicPick`, `worldSound`;
+  `44_wg_precip.js` `_snowStep`; `cs-ghidra/archive/r69_open_rows.md`). Each explore or battle track is now a fresh random pick, so
+  the same one can play twice in a row as in the game; Options > Wraithguard has "Shuffled music" (off, not the game's
+  rule) to play every track once before any repeats. The wait to the next region sound now starts when the last one ends,
+  not when it started. With Snow Ripples on, a flake rings the water every frame it is under, not once as it goes in.
+  Tests: `music_battle`, `sky_snow`, `play_options`.
 - **Play is always a tab beside Editor.** Setup's "Play mode" switch is gone, and what it had saved no longer matters. The
   MCP's `gui_navigate` lists `play` among its pages. Test: `play`.
 - **Play: the console's commands as the game has them** (`95_wg_play_options.js`). `coc` puts you at the room's door marker,
@@ -99,9 +134,162 @@
   PLAY_LUA.md says Lua mods run in Play from the start with one box for all, that MWSE mods get Play's report-only
   events, and what 77 and 78 changed for mods (strict JSON, locks). PLAY_PLAN.md no longer says MWSE mods wait for the
   Preview or that controllers are left out. The MCP readme's `gui_state` names what it reports on the Play page.
+- **ZNAM notes cite the CS check** (`verify.rs` `save_flag`, `places.rs`, `17_cell.js`; `cs-ghidra/OPEN.md`, `PLAN.md`
+  13). The Construction Set cannot set ZNAM from its UI (`cs-ghidra/archive/r68_cs_editor.md`), as Wraithguard already
+  assumed; comments and notes only, nothing behaves differently.
+- **Editor: a new NPC or creature starts as the Construction Set's does** (`editcore/src/edit.rs` `insert`). New on an
+  NPC now gives Auto Calculate on (the short NPDT), level 1, disposition 50, Hello, Fight and Flee 30, Alarm 0, not
+  persistent, no faction, the first race and class, and one Wander package (distance 512, duration 5, idles 60, 20 and
+  10); a new creature gets the same Wander package. Read in the CS's NPC dialog init
+  (`cs-ghidra/archive/r68_cs_editor.md`). Which race and class come first, and the head and hair (left empty), are
+  guesses until read (TODO.md). Test: editcore `new_actor_defaults`.
+- **Editor: an inventory item dropped again adds to its count** (`50_wg_editor_record.js` `dropOnList`). Dropping an
+  item or leveled item list from the Object Window on a container's, NPC's or creature's inventory that already holds it
+  (its id, case ignored) now gives that row one more instead of a second row, as the Construction Set does
+  (`cs-ghidra/archive/r68_cs_editor.md`). Leveled lists still get a new entry. Test: `record_drop`.
+- **Editor: spells dropped on an NPC's or creature's spell list** (`50_wg_editor_record.js` `dropList`, `listTakes`,
+  `npcAutoCalc`). A spell dragged from the Object Window onto an NPC's or creature's Spells list is added to it, as on a
+  birthsign's; an NPC with "Auto calc all" on refuses it and says why, and a container's inventory still refuses spells,
+  as the Construction Set's shared drop filter does (`cs-ghidra/archive/r68_cs_editor.md`). Test: `record_drop`.
 
 ### Fixed
 
+- **Play: the race menu's faces and hairs as the game offers them** (`95_wg_play_chargen.js` `parts`; viewcore `playdata.rs` `tables`; `cs-ghidra/archive/r70_open_rows.md`, Morrowind.exe 0x60aeb0). Every playable skin head or hair of the race and sex is offered, vampire heads and parts named "1st" too (no vampire or first-person test), in load order and not sorted by id: each body part is numbered when a plugin first has it, a new part goes at the end (0x4c0cee, 0x4f1a40) and a part a later plugin replaces keeps its place (0x4c0d34). A part a plugin deletes is still left out (a guess, TODO.md "Race menu heads and hairs"). Needs the program rebuilt for the load order; without it the parts keep the data's order. Tests: `play_chargen`, viewcore `body_parts_are_numbered_in_load_order`.
+
+- **Play: the create-class window as the game has it** (`95_wg_play_chargen.js` `ui_create`; `cs-ghidra/archive/r70_open_rows.md`). It now opens filled in (the name sCustomClassName, Combat, Strength and Intelligence, the first ten skills), a skill or favored attribute already in another slot swaps the two slots in place of an error, and it keeps your choices after OK, so going back to it shows them. The default name and the major/minor split are guesses (TODO.md "Create class"). Test: `play_chargen`.
+
+- **Play and the Preview: Dispel and Remove Curse as the unpatched game rolls them** (`93_wg_magic.js` `chanceStep`, `land`, `frame`; `19_wg_codepatch.js` fix 21; `cs-ghidra/archive/r70_open_rows.md`). Each now has one chance shared by everyone, 0 as Play starts and never reset (not per cast, at a load or a new game) or saved, grown each frame it runs by its magnitude x the frame's seconds cut to a whole number (so a weak one with a duration adds nothing, and a second Dispel 50 is certain); a Dispel or Remove Curse with a duration is kept and rolls every frame. Code Patch fix 21 gives each Dispel one try at its magnitude, as before. Guesses: TODO.md "Dispel and Remove Curse". Tests: `magic`, `codepatch`.
+
+- **Play and the Preview: an NPC's weapon choice in a fight** (`92_wg_combat.js` `weaponPick`, `takePick`, `decide`;
+  `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/combat.md` 14.2). At each decision an NPC now takes the best weapon it carries
+  by the game's score (skill x most damage x fAIMeleeWeaponMult, a bow or crossbow with ammunition of its class
+  x fAIRangeMeleeWeaponMult, plus the armor term), not only the one it started with, and as the game does it never
+  takes a weapon at condition 0 (a broken one stays in its inventory) and no bow, crossbow or thrown weapon while it is
+  swimming: an archer in deep water fights with its dagger, or its fists. Its arrows and thrown weapons now leave its
+  inventory as it shoots. Creatures and the player choose nothing. Guesses: TODO.md "Weapon choice". Test:
+  `weapon_pick`.
+- **Play: doors, items and lights off the local map picture** (`95_wg_play_map.js` `leftOut`, `hidden`; `06_gl.js`
+  `mapPicture`, `_mapHide`; `cs-ghidra/archive/r70_open_rows.md`). The game's map picture of a cell leaves out doors, items and
+  lights as well as people; Play's drew them. Now a door, a sword on the floor or a lantern is not on the map, and the
+  statics and the land still are. Every LIGH is left out, carriable or not (a guess, TODO.md "Play's map picture"). Test:
+  `play_map`, `map_picture_hide`.
+- **Play and the Preview: PlayGroup and LoopGroup by the group's kind** (`73_wg_scripts.js` `playgroup` / `loopgroup`,
+  `groupLoops`, `loopCut`; `cs-ghidra/archive/r70_open_rows.md`). PlayGroup on a looping group (the idles, the walks, Torch...)
+  now keeps it looping until something else is asked for, as the game does; it played once and went back to the idle.
+  LoopGroup with flag 2 keeps its count (it looped for ever), and flag 2 on a play-once group (KnockDown, the hits and
+  deaths) does what flag 0 does. A group queued behind a loop starts at the end of the loop's pass. Guesses: TODO.md
+  "PlayGroup and LoopGroup". Tests: `scripts_anim`, `scripts_r22`.
+- **Play: the full tooltip on items in the world, and "Lock Level: Unlocked"** (`95_wg_play_menus.js` `tipFor`;
+  `95_wg_play.js` `lockLine`, `tipFor`; `cs-ghidra/archive/r70_open_rows.md`). An item you aim at now shows the same tooltip as in
+  the inventory (attacks, armor rating, condition, weight, value, charge, effects), not just its name, read off that
+  copy's own wear and charge. A locked door or container shows "Lock Level: N" and an unlocked one "Lock Level: Unlocked"
+  (sLockLevel with sUnlocked; doors showed "Unlocked" alone and containers nothing), as the game does. Guesses: TODO.md
+  "Tooltips". Test: `play_tooltips`.
+- **Play and the Preview: only NPCs in the player's cell see a theft** (`73_wg_scripts.js` `commitCrime`, `crimeHere`;
+  `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.1-5.3). Everyone Play had met stayed on its list of actors,
+  at their own cell's coordinates, and interiors sit near the same origin, so in the Census Office an NPC of the prison ship
+  (Jiub, a guard) could count as seeing a theft through the wall. A crime's observers and witnesses are now only actors in a loaded cell,
+  and in the player's own cell when the player is indoors, as the game has it; and no creature notices a theft. Guesses:
+  TODO.md "Who is looked at for a crime". Tests: `crime_cell_r71.test.js`.
+- **Play and the Preview: people of a cell left behind are no longer unseen bodies in the room** (`73_wg_scripts.js`
+  `cellHere`; `cs-ghidra/archive/r71_theft_and_stairs.md`). The same cell test now holds wherever actors near something are looked for:
+  the AI's frame, its look for a fight and its avoid, the head turn, the spacing between actors, what blocks the player,
+  the player's blows, arrows, GetDetected, the sneak eye, "enemies nearby" for rest, Idle lines, Detect on the map, the door's
+  way and the actor info overlay. Their state is kept, so they go on when their cell is loaded again. Guesses: TODO.md "The
+  same cell test beyond crimes". Tests: `play_cell_r71.test.js`.
+- **Play and the Preview: NPCs slide past each other instead of walking in place** (`77_wg_ai.js` `room`;
+  `73_wg_scripts.js` `stepTo`, `go`; `cs-ghidra/archive/r71_theft_and_stairs.md`). Two actors that met were pushed straight back out of
+  each other's room, which cancelled a head-on step while Play still counted the NPC as walking, so it could walk in
+  place forever (likely NPCs stuck on stairs). Now an actor slides along the other's circle, losing only the part of its
+  step that heads into it, and one that makes no progress counts as blocked: it stands, and after 0.75 s gives that leg
+  up, as the game's do. Two walking head-on pass each other. For testing, the Scripts log says once what holds up such
+  an NPC. Guesses: TODO.md "Actors sliding past each other". Test: `room_slide_r71`.
+- **Play and the Preview: NPCs climb stairs and slide along walls** (`71_wg_walk.js` `wallIn`, `stepUp`, `aiMove`;
+  `73_wg_scripts.js` `stepTo`; `06_gl.js` `_wall`, `_walkStep`; `cs-ghidra/archive/r71_theft_and_stairs.md`). An NPC that met a wall
+  stopped, and real stairs (20-unit risers, 16-unit treads) stopped it at a tread's front edge, its knee ray meeting the
+  riser two steps up as a wall. Now, as the game's actors do, an NPC slides along a wall it meets and stops only when the
+  slid step is blocked too or it walks in head-on; something whose top is under a step (32) above the floor its front
+  is over is stepped onto; a slope under 46 degrees is walked and one steeper is a wall, land included. The player's own
+  walk slides along a slanted wall too, instead of each axis on its own, and its lowest ray is just over the step box (32)
+  rather than at 36, so a 33-unit ledge no longer lets the body walk into it. Guesses: TODO.md "Walls, slopes and steps".
+  Tests: `walls_slopes_steps_r71`, `walk_body`.
+- **Play and the Preview: no walking into the underside of stairs, nor through a wall while sliding round someone**
+  (`71_wg_walk.js` `slopeAhead`, `wallIn`; `06_gl.js` `_wall`; `73_wg_scripts.js` `stepTo`; `cs-ghidra/archive/r71_theft_and_stairs.md`).
+  The new slope rule took a surface's tilt either way up, so an overhang (the underside of a stair run, a sloping
+  ceiling) counted as a ramp and NPCs and the player walked into it; a surface facing down is a wall again. And an NPC
+  sliding round another actor was moved without asking the walls, so it could pass through a wall beside them; that
+  slide is now asked of the walls too, and held there the NPC stands (and counts as blocked). Guesses: TODO.md "Walls,
+  slopes and steps", "Actors sliding past each other". Test: `walls_review_r71`.
+- **Play and the Preview: the floor under the body's corners, not only its middle** (`71_wg_walk.js` `bodyFloor`,
+  `aiFloor`; `73_wg_scripts.js` `floorAt`; `06_gl.js` `_bodyFloorAt`, `_walkStep`; `cs-ghidra/archive/r71_theft_and_stairs.md`). An actor
+  or the player found its floor under its middle alone, so one half over a step's edge sank to the lower floor and one at
+  a ledge's edge dropped as soon as its middle was past it. Now, as the game's, the floor height is taken from the
+  body's four corners (29 out on each axis, square to the world) as well as its middle, the highest within a step (32)
+  of the feet, a corner over something steeper than 46 degrees left out: half over a step it stands on the step, and at
+  a ledge it stays up until it is wholly off. On a slope the body rests on its uphill corners. Guesses: TODO.md "The
+  floor from the body's corners". Tests: `walls_slopes_steps_r71`, `walk_body`.
+- **Play and the Preview: walls block sight from both sides** (`73_wg_scripts.js` `los`, `headOf`; `71_wg_walk.js`
+  `lineIn`; `cs-ghidra/archive/r71_theft_and_stairs.md`). The sight ray went through the drawn meshes with their back faces culled, so an
+  NPC behind a wall could see through it from the wall's back side (a theft seen with no one in view), and it ignored
+  anything within 80 of the target. Now, as the game's, it runs from head to head through the collision shapes, both
+  faces, where no actor's own body stands, so a wall blocks either way and a low table does not. Every sight test uses
+  it: theft and the other crimes, GetLOS, GetDetected, the AI's fights, flee and avoid, combat, sneaking and rest. Head
+  heights are Play's eye (116, times scale). Guesses: TODO.md "Line of sight". Test: `sight_los_r71`.
+- **Preview and Play: people cover up in a storm** (`77_wg_ai.js` `chooseIdle`, `idleState`, `stormNow`, `faceWind`;
+  `cs-ghidra/archive/r69_open_rows.md`). Out of doors in an ash storm, a blight storm or a blizzard (past its Storm Threshold) an
+  NPC standing or waiting now plays its storm idle (IdleStorm) instead of its own idle, and turns to face into the wind,
+  as the game uses it in strong wind; indoors, in calm weather, in water, with a spell readied or in a fight it keeps
+  the idle it had. Which weathers count as strong wind, the turn, a room that behaves as outdoors and where the test
+  stands in the game's idle order are guesses until read (TODO.md "Storm idle"). This is the game's own behavior, so
+  there is no switch. Test: page `ai_rules`.
+- **Play and fights: a spell's area measures to the mid-body, strictly inside** (`73_wg_scripts.js` `areaActors`;
+  `cs-ghidra/archive/r69_open_rows.md`). The area of a Touch or Target effect (a script's Cast and a fight's spell, bolt or arrow)
+  now reaches an actor only when its mid-body (its feet plus half of Play's one actor height, 128) is less than area x
+  22.1 units from the impact, as the unpatched game measures; one exactly on the edge is missed, and one whose feet are in
+  but body is out no longer counts. The player is reached even when knocked down; NPCs and creatures knocked down are
+  still left out unless Code Patch switch 192 is on. The one height for every actor is a guess (TODO.md). Test: `codepatch`.
+- **Play: the Lock spell leaves organic containers alone** (`93_wg_magic.js` `lockOpen`, `73_wg_scripts.js` `readScene`;
+  the program's `scene_scripts` table `actor_organic`, viewcore `organic`; `cs-ghidra/archive/r69_open_rows.md`). A Lock cast at a
+  container with the Organic flag (a plant, a barrel of the kind the game marks organic) now does nothing and the log says
+  so, as the game's Lock does; doors and other containers lock as before, and Open is unchanged. What the game shows the
+  player on such a Lock is a guess until read (TODO.md). This is the game's own behavior, so there is no switch. Needs the
+  program rebuilt. Test: page `magic`.
+- **Play: no one sees you beyond the view distance** (`95_wg_play_rest.js` `seen`, `viewDistance`;
+  `cs-ghidra/archive/r69_open_rows.md`). Whether an NPC sees the player (sleeping in another's bed) now stops at the view distance,
+  as the game's sight test does: an NPC farther off with a clear line no longer sees you. Play has no registry Render
+  Distance, so it uses an OpenMW install's viewing distance, else 7168; which distance the game compares is a guess until
+  read (TODO.md). This is the game's own behavior, so there is no switch. Test: page `play_rest`.
+- **Preview and Play: NPC torches as the game has them** (`18_cellpreview.js` `npcTorchOut`, `npcNightTenths`, `npcRoll`,
+  `roomNoSleep`; `17_cell.js`, the program's cell command `noSleep`; viewcore `npc.rs` `held_torch`;
+  `cs-ghidra/archive/r69_open_rows.md`). No NPC takes out a torch in a room where sleeping is illegal; out of doors after 20:00 each
+  NPC now rolls for it as the game does, 1 in 10 at 20:00 rising to 9 in 10 after 20:15 and through the night (the same
+  NPC keeps its roll for the hour), where every NPC had one at 20:00; and Argonians and Khajiit carry torches too. Whether
+  a failed roll puts a torch away, and whether an exterior's own flag counts, are guesses until read (TODO.md). No Code
+  Patch fix for it is noted, so there is no switch. The room flag needs the program rebuilt. Tests: page `npc_dark`,
+  viewcore `a_beast_holds_its_torch_out_at_night_too`.
+- **Scripts and Play: GetMasserPhase and GetSecundaPhase answer 0 to 4, both Secunda's** (`73_wg_scripts.js`
+  `moonPhaseValue`; `cs-ghidra/archive/r69_open_rows.md`). Both now give Secunda's phase from 0 (new) to 4 (full), as the unpatched
+  game does, instead of the moon texture's place 0 to 7; the crescents are 1, the halves 2 and the gibbous moons 3, waxing
+  or waning (a guess until read, TODO.md). No Code Patch fix for it is noted, so there is no switch. Test:
+  `sky_weather_r43`.
+- **Scripts and Play: PlaceAtMe and PlaceAtPC put the copy on the surface and around what is in the way**
+  (`73_wg_scripts.js` `placeSpot`; `cs-ghidra/archive/r69_open_rows.md`). The copy now lands on the floor, table or land under its
+  spot instead of floating at the anchor's height, goes in the next direction (front, right, behind, left) when something
+  stands in the way, or onto the anchor's own spot when all four are blocked, and takes the anchor's whole rotation (with
+  PlaceAtPC, the player's heading; the direction follows the heading alone). Test: `scripts_placeatme`.
+- **Fights and Play: Disintegrate Armor's order after the shield** (`92_wg_combat.js` `disintegrateStep`,
+  `DISINTEGRATE_ORDER`; `cs-ghidra/archive/r69_open_rows.md`). After the shield it now wears down the cuirass, then the pauldrons,
+  bracers and gauntlets, then the helmet, greaves and boots, as the game does, instead of whichever piece was put on
+  first. Test: `disintegrate`.
+- **Fights and Play: a standing attack, cast or draw moves the legs too** (`92_wg_combat.js` `anim`,
+  `95_wg_play_body.js` `parts`; `cs-ghidra/archive/r69_open_rows.md`). Standing still, an NPC's or the player's legs now play the
+  swing, the cast or the weapon draw with the torso and arms, instead of staying in the idle pose; moving, the legs still
+  walk or run under it. Tests: `combat`, `play_body`.
+- **Script Edit: more of Random's unpatched bugs** (`editcore` `mwscript/check.rs` `game_bugs`; `cs-ghidra/archive/r69_open_rows.md`
+  §Random). A warning on a Random with a maximum of 65, 66, 68, 70, 71, 76, 77, 79 or 82-84: without the Morrowind Code
+  Patch the game rolls 0 to N + 1023 (Random 70 gives 0 to 1093). And a warning when something follows a Random under
+  256 in a `set`, as in an `if`: the game drops it, so the variable gets the roll alone. Test: `check.rs`
+  `unpatched_game_bugs`.
 - **Fights and Play: Damage and Drain Fatigue stop at 0** (`92_wg_combat.js` `fatigueFloor`; Code Patch switch 18). As
   the unpatched game does (`cs-ghidra/code_patch.md`, fix 18, 0x460300), they no longer take fatigue below 0, so they
   never knock anyone out; a timed Drain gives back exactly what it took. With fix 18 switched on they go on below 0.

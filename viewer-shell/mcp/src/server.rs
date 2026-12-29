@@ -610,7 +610,8 @@ pub struct NewRecordArgs {
     /// Its four-letter tag: needed for a blank record; with copy_of, the original's when its id
     /// is used by more than one type.
     pub tag: Option<String>,
-    /// The record to copy (its id); without it the record is blank, every field at its default.
+    /// The record to copy (its id); without it the record is blank, every field at its default (a new NPC or
+    /// creature gets the Construction Set's starting values, `Editor::insert`).
     pub copy_of: Option<String>,
 }
 

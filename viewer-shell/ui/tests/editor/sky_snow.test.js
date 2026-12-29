@@ -110,7 +110,8 @@ module.exports = async (t) => {
   rr._snowStep(S, Object.assign({}, one, { wanted: 0 }), eye, 1, false);
   t.ok(S.alive === 0 && S.p[3] === 0, 'with fewer wanted: it falls out and is not sent back');
 
-  // 8b. Snow Ripples: a flake falling through the water within the radius rings it (43_wg_rain.js `rainHit`), Per Flake times.
+  // 8b. Snow Ripples: a flake under the water within the radius rings it (43_wg_rain.js `rainHit`), Per Flake times, every
+  // frame it is under, not once as it goes in (cs-ghidra/archive/r69_open_rows.md).
   {
     const hits = []; rr.rainHit = (x, y, n, sc) => hits.push([Math.round(x), Math.round(y), n, sc]);
     const rip = Object.assign({}, one, { ripples: true, rippleRadius: 1000, ripplesPerFlake: 3, rippleScale: 1.5 });
@@ -118,10 +119,12 @@ module.exports = async (t) => {
     rr._snowStep(S, rip, eye, 1, false, eye[2]);
     t.ok(JSON.stringify(hits) === JSON.stringify([[eye[0] + 10, eye[1] - 20, 3, 1.5]]), 'through the water: one hit, three ripples, its scale: ' + JSON.stringify(hits));
     rr._snowStep(S, rip, eye, 1, false, eye[2]);
+    t.ok(hits.length === 2 && JSON.stringify(hits[1]) === JSON.stringify([eye[0] + 20, eye[1] - 40, 3, 1.5]), 'still under the next frame: it rings again where it is now: ' + JSON.stringify(hits));
+    S.p.set([eye[0], eye[1], eye[2] + 100, 1]); rr._snowStep(S, rip, eye, 1, false, eye[2]);
     S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, Object.assign({}, rip, { ripples: false }), eye, 1, false, eye[2]);
     S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, Object.assign({}, rip, { rippleRadius: 5 }), eye, 1, false, eye[2]);
     S.p.set([eye[0], eye[1], eye[2] + 20, 1]); rr._snowStep(S, rip, eye, 1, false, null);
-    t.ok(hits.length === 1, 'none already under, with Snow Ripples off, past the radius, or with no water: ' + hits.length);
+    t.ok(hits.length === 2, 'none still over the water, with Snow Ripples off, past the radius, or with no water: ' + hits.length);
     delete rr.rainHit;
     // The ripple field keeps them for its next step, and only with the dynamic ripples on.
     const R = ctx.Renderer.prototype, keepW = R.wavesOn;

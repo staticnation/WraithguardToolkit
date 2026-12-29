@@ -317,6 +317,14 @@ const WgPlay={
     const F=typeof WgPlayFight==='object'? WgPlayFight : null;   // 95_wg_play_fight.js takes traps off
     return !!(obj && obj.lock && obj.lock.trap && !(F && F._noTrap && F._noTrap.has(obj.refKey||obj.key)));
   },
+  /** A door's or container's lock row (cs-ghidra/archive/r70_open_rows.md, H): locked, "Lock Level: N"; unlocked, "Lock Level:
+   *  Unlocked" (sLockLevel with sUnlocked, not sUnlocked alone). Which unlocked ones show it is M (TODO.md "Tooltips"):
+   *  those where a level remains, as cs-ghidra/archive/r52_misc.md 9 has it. Null for none. */
+  lockLine(st){
+    if(!st) return null;
+    if(st.locked) return this.word('sLockLevel')+': '+st.level;
+    return st.level>0? this.word('sLockLevel')+': '+this.word('sUnlocked') : null;
+  },
   /** The tooltip's lines for what is aimed at, or null: a door's name, where a load door leads, its lock and trap
    *  (cs-ghidra/archive/r52_misc.md 9, the rows' order M); an actor's name. */
   tipFor(hit){
@@ -325,9 +333,7 @@ const WgPlay={
     if(!to && !(o && o.doorDef)) return o && ((typeof WgMenus==='object' && WgMenus.tipFor(o)) || (typeof WgTalk==='object'? WgTalk.tipFor(o) : null));
     const name=(o.doorDef && o.doorDef.name) || '', lines=name? [name] : [];
     if(to){ if(name) lines.push(this.word('sTo')); lines.push(to.label||to.name); }
-    const st=this.lockOf(o);
-    if(st.locked) lines.push(this.word('sLockLevel')+': '+st.level);
-    else if(st.level>0) lines.push(this.word('sUnlocked'));
+    const lk=this.lockLine(this.lockOf(o)); if(lk) lines.push(lk);
     if(this.isTrapped(o)) lines.push(this.word('sTrapped'));
     return lines.length? lines : null;
   },
@@ -407,7 +413,7 @@ const WgPlay={
     const S=WgScripts, box=this.doorBox(d); if(!box) return [];
     const hit=t=>{ const p=S.posOf(t), g=this.doorGap(d, p, a, box); return g<this.DOOR_BODY && g<this.doorGap(d, p, d.a, box)-1e-6; };
     const out=[]; if(hit({player:true})) out.push({key:'player'});
-    for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.t && !S.disabled.has(A.key) && S.here(A) && hit(A.t)) out.push(A);
+    for(const A of S.actors.values()) if(A.key!=='player' && !A.dead && A.t && !S.disabled.has(A.key) && (S.cellHere? S.cellHere(A) : S.here(A)) && hit(A.t)) out.push(A);   // `cellHere`: cs-ghidra/archive/r71_theft_and_stairs.md
     return out;
   },
   /** Whether the actor opens swinging doors it walks into (`WalkingVsActivator` 0x550df0): an NPC, or a creature with the Biped
@@ -898,7 +904,7 @@ const WgPlay={
       if(S && S.actors && W && W.sneakNoticed){
         const mine=S.allies? S.allies(P) : [];
         const near=[...S.actors.values()].filter(B=>B.key!=='player' && B.t && !B.dead && !(B.t.key && S.disabled && S.disabled.has(B.t.key))
-          && !mine.includes(B) && S.dist(B.t, P)<=this.SNEAK.dist);
+          && !mine.includes(B) && (!S.cellHere || S.cellHere(B)) && S.dist(B.t, P)<=this.SNEAK.dist);   // the loaded cells' (cs-ghidra/archive/r71_theft_and_stairs.md)
         this._sneakNear=near.length>0;
         this._sneakSeen=near.some(B=>(!S.los || S.los(B.t, P)) && W.sneakNoticed(S, B, P));
       }
@@ -1703,6 +1709,9 @@ const WgPlay={
 #wgPlayHud .fx img{width:16px;height:16px}
 #wgPlayHud .npc{position:absolute;left:8px;bottom:52px;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .npc i{position:absolute;left:0;top:0;bottom:0}
+#wgPlayHud .breath{position:absolute;left:50%;top:12%;transform:translateX(-50%);width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
+#wgPlayHud .breath[hidden]{display:none}
+#wgPlayHud .breath i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud.foe .slotname{bottom:68px}
 #wgPlayHud .sb i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud .wslot-bar{left:77px}
@@ -1799,7 +1808,7 @@ const WgPlay={
     'Services: the windows have the game\'s parts and sizes (cs-ghidra/archive/r58_menus.md) in your install\'s art and font. Barter prices your worn weapons, armor and tools by their wear (Play keeps no light time left; a filled soul gem at its value x the soul), restocks when the window opens, and fills leveled lists once per session. Training has no fade, and its two hours give back only fatigue (spells in force do not run on). Travel has no fade, map line or guild guide sound, runs no spells or AI for its hours, and its followers all stand on the arrival spot. A repair mends the copy picked; each copy keeps its own condition. A taunt or intimidate starts no fight of its own on the spot.',
     'Voice lines: Hello, Idle, Hit, Attack and Flee are picked as the game picks them; the mouth does not move yet (the head\'s talk keys are not read).',
     'Videos: the logos play when Play opens, then the first main menu comes up with the Morrowind logo behind it and the intro on Start, after the cell loads, when Morrowind.ini\'s [PreLoad] names a first cell; the start form\'s switch for them is Wraithguard\'s own. The video\'s sound follows the Preview\'s master volume (whether the game\'s does is unread).',
-    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read.',
+    'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read. Under water the breath bar shows at the top\'s middle in color_misc (its place and color are guesses), and the breath comes back whole as you surface.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves; the load list can write one as an .ess, with the player and the globals (not the world\'s changes, and not tried in the game yet). The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
     'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). A game controller is the game\'s joystick: its buttons by the game\'s joystick bindings (the registry\'s on Windows), the left stick moves and the right stick looks. The view\'s sway and the idle orbit camera are not there.',
@@ -1852,6 +1861,20 @@ const WgPlay={
     this.drawSlots(A);
     this.drawEffects(A);
     this.drawFoe();
+    this.drawBreath(A);
+  },
+  /** The breath bar (`MenuSwimFillBar`, 65 x 12, cs-ghidra/ui_menus_and_video.md 5) while the player's head is under
+   *  water and its breath runs (71_wg_walk.js `breathBar`, cs-ghidra/archive/r70_open_rows.md). Its place (the top's middle, as
+   *  OpenMW has it) and its color (`color_misc`) are guesses: the game's layout for it is not read (TODO.md "Breath
+   *  under water"). */
+  drawBreath(A){
+    const h=this._hud; if(!h) return;
+    let bar=h.querySelector('.breath');
+    if(!bar){ bar=document.createElement('div'); bar.className='breath'; bar.dataset.el='MenuSwimFillBar'; bar.title='Breath'; bar.appendChild(document.createElement('i')); h.appendChild(bar); }
+    const b=typeof WgWalk==='object' && WgWalk.breathBar? WgWalk.breathBar(A) : null;
+    bar.hidden=!b;
+    if(!b) return;
+    bar.firstChild.style.width=(b.frac*100)+'%'; bar.firstChild.style.background=this.css(this.colors().misc);
   },
 
   /* ---- the HUD's active-effects row and the target's health bar (cs-ghidra/ui_menus_and_video.md 5) --------------- */

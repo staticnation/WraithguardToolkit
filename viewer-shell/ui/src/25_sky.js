@@ -982,6 +982,13 @@ const Sky={
     if(hour>T.sunset && hour<=T.sunset+sp) return day+(night-day)*(hour-T.sunset)/sp;
     return night;
   },
+  /** The distance the fog ends at without distant fog: an install's `viewing distance`, or in Play the Options' View
+   *  Distance once it was moved (95_wg_play_options.js `viewDist`), as the game's slider sets its camera's far plane
+   *  (0x638140). */
+  farView(f){
+    const own=typeof WgPlay==='object' && WgPlay && WgPlay.on && typeof WgPlayOptions==='object' && WgPlayOptions.viewDist? WgPlayOptions.viewDist() : null;
+    return own!=null? own : (f && f.viewingDistance!=null && +f.viewingDistance) || 7168;
+  },
   openmwFog(hour){
     const r=this.data && this.data.renderer;
     const f=r && r.fog;
@@ -998,7 +1005,7 @@ const Sky={
       return {start:(ff*(dls-fo*dle))/CELL, end:(ff*(1-fo)*dle)/CELL,
               exp:!!f.exponential, why:'distant', depth:null};   // `why` is a tag, not prose
     }
-    const vd=+f.viewingDistance || 7168;
+    const vd=this.farView(f);
     /* r43 1/2: the land fog depth is blended by the weather weights across a transition. */
     const depthOf=w=>{
       const dayD=w.fogDepthDay!=null? +w.fogDepthDay : 0.7;
@@ -1169,7 +1176,7 @@ const Sky={
               start:+o.start.toFixed(3), end:+o.end.toFixed(3),
               ratio:o.why==='distant'? ff : 1, offset:o.why==='distant'? fo : 0,
               exp:o.exp, cells:[r.linearStart/8192, r.linearEnd/8192],
-              from:o.why, view:(+f.viewingDistance)||7168, depth:o.depth,
+              from:o.why, view:this.farView(f), depth:o.depth,
               source:'settings.cfg',
               path:(this.data.renderer && this.data.renderer.file) || '',
               how:(this.data.renderer && this.data.renderer.how) || '',
@@ -1348,7 +1355,7 @@ const Sky={
       if(!(end>start)) end=start+1;
       source=M.name||'mgeXE.toml';
     } else {
-      const vd=(eng==='openmw' && fog.viewingDistance!=null && isFinite(fog.viewingDistance))? +fog.viewingDistance : 7168;
+      const vd=this.farView(eng==='openmw' && isFinite(fog.viewingDistance)? fog : null);
       const view=Math.max(1,Math.min(vd,7168));
       start=view*(1-amount); end=view;
       source=(d.ini && d.ini.openmw)? 'openmw.cfg' : 'Morrowind.ini';

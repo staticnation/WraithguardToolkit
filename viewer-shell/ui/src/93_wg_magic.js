@@ -24,9 +24,13 @@
      runs, an actor in combat is made to stop (every frame);
    - Dispel (57), Cure Common Disease (69), Cure Blight Disease (70) and Remove Curse (100) take spells off by type
      (`removeType`, the game's 0x4556c0): every running spell of type 0, 3, 2 or 4, each on its own roll rand%100 <= the
-     chance (Dispel's and Remove Curse's the rolled magnitude, so magnitude + 1 in 100; the cures' 100), all its effects
-     ended and taken back; the cures and Remove Curse also take the disease, blight or curse out of the actor's own spell
-     list; a blight with Corprus is spared. Remove Curse rolls again on every frame it runs (cs-ghidra/archive/r52_magic.md). Cure Poison
+     chance (the cures' 100), all its effects ended and taken back; the cures and Remove Curse also take the disease,
+     blight or curse out of the actor's own spell list; a blight with Corprus is spared. Dispel's and Remove Curse's
+     chance is one number each shared by every actor and cast (`dispelChance` 0x7c830c, `removeCurseChance` 0x7c8310,
+     cs-ghidra/archive/r70_open_rows.md): 0 as the page starts, never reset (not by a cast, an effect's end, a load or a new game)
+     and not saved; each frame the effect runs adds its magnitude x the frame's seconds cut to a whole number, and rolls
+     (`chanceStep`; cs-ghidra/archive/r52_magic.md: Remove Curse runs every frame). The Code Patch's fix 21 (Dispel only):
+     one try at the rolled magnitude and the number cleared. Cure Poison
      (72) and Cure Paralyzation (73) end every Poison (27) or Paralyze (45) at once;
    - Invisibility ends (`cancelInvis`, cs-ghidra/archive/r52_followups.md 4) while its actor swings down, hits or casts, and as
      it activates something, drinks a potion, tries a lockpick or probe, casts from an enchanted item or tries a repair
@@ -45,12 +49,12 @@
 'use strict';
 
 const WgMagic={
-  /** The counters (cs-ghidra/archive/r45_magic.md 2: the actor record's +0x32c, +0x328, +0x330, +0x334, slow fall's entry, +0x34c, +0x31c,
+  /** The counters (cs-ghidra/archive/r45_magic.md 2: the actor record's +0x324, +0x32c, +0x328, +0x330, +0x334, slow fall's entry, +0x34c, +0x31c,
    *  +0x2f4, +0x348, +0x340), by effect id. */
-  COUNTER:{1:'swiftSwim', 2:'waterWalking', 9:'jump', 10:'levitate', 11:'slowFall', 39:'invisibility', 40:'chameleon',
+  COUNTER:{0:'waterBreathing', 1:'swiftSwim', 2:'waterWalking', 9:'jump', 10:'levitate', 11:'slowFall', 39:'invisibility', 40:'chameleon',
     42:'sanctuary', 45:'paralyze', 46:'silence', 47:'blind'},
-  NOMAG:new Set([2, 39, 45, 46]),   // the effect table's NoMagnitude bit (0x8): the counter takes 1
-  /** The spell type each list removal takes (0x4556c0) and its chance: null = the rolled magnitude. */
+  NOMAG:new Set([0, 2, 39, 45, 46]),   // the effect table's NoMagnitude bit (0x8): the counter takes 1
+  /** The spell type each list removal takes (0x4556c0) and its chance: null = the effect's shared number (`chanceStep`). */
   BY_TYPE:{57:[0, null], 69:[3, 100], 70:[2, 100], 100:[4, null]},
   BY_EFFECT:{72:27, 73:45},          // Cure Poison, Cure Paralyzation (0x455880, 100%)
   /** Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/archive/r52_magic.md): [the rating (1 Fight, 2 Flee), its sign, the kind
@@ -59,6 +63,10 @@ const WgMagic={
     56:[2, -1, 'c'], 101:[2, 1, 'u']},
   TELEPORT:{60:'mark', 61:'recall', 62:'divine', 63:'almsivi'},   // the player's alone, done once as they land (cs-ghidra/archive/r45_magic.md)
   ids:new Map(),                     // effect id -> [record ids] (`magic_ids`: the GMSTs 1457-1490)
+  /** Dispel's and Remove Curse's chances (cs-ghidra/archive/r70_open_rows.md: the game's 0x7c830c and 0x7c8310): one number each,
+   *  shared by every actor, caster and cast, 0 as the program (the page) starts and never reset or saved. */
+  dispelChance:0,
+  removeCurseChance:0,
 
   summon(e){ return (e>=102 && e<=116) || e===134 || (e>=137 && e<=142); },
   bound(e){ return (e>=120 && e<=125) || (e>=127 && e<=131); },
@@ -90,7 +98,7 @@ const WgMagic={
 
   /* ---- the queries ---- */
   /** A counter's sum now (0 for none): 'chameleon', 'invisibility', 'sanctuary', 'paralyze', 'silence', 'levitate',
-   *  'waterWalking', 'jump', 'slowFall', 'swiftSwim'. The effects alone; `chameleon` and `invisible` add the player's
+   *  'waterWalking', 'waterBreathing', 'jump', 'slowFall', 'swiftSwim'. The effects alone; `chameleon` and `invisible` add the player's
    *  test switches. */
   mag(A, name){ return (A && A._mgc && +A._mgc[name])||0; },
   /** Chameleon in percent (the game's +0x31c, not capped): the effects on it, and for the player the Scripts panel's
@@ -164,12 +172,16 @@ const WgMagic={
     if(this.BY_TYPE[e]!=null){
       const m=C.roll(lo, hi); if(!(m>0)) return;
       const [type, chance]=this.BY_TYPE[e];
-      this.removeType(S, D, type, chance==null? m : chance, e);
-      // Remove Curse rolls again on every frame it runs (0x461d40, cs-ghidra/archive/r52_magic.md): kept for its duration (`frame`).
-      if(e!==100 || !(dur>=1)) return;
+      if(chance!=null){ this.removeType(S, D, type, chance, e); return; }   // the cures: 100, once
+      // The Code Patch's fix 21 (0x461cc0): a Dispel tries once at its rolled magnitude, and the shared number is cleared.
+      if(e===57 && typeof WgCodePatch==='object' && WgCodePatch.on(21)){ this.removeType(S, D, type, m, e); this.dispelChance=0; return; }
+      // Guess (TODO.md "Dispel and Remove Curse"): with no duration the effect runs as one second, its magnitude whole.
+      if(!(dur>=1)){ this.chanceStep(S, D, e, m, 1); return; }
+      // With a duration, Dispel and Remove Curse run every frame (0x461cc0, 0x461d40; cs-ghidra/archive/r52_magic.md,
+      // r70): kept for it, `frame` adds and rolls.
       const was=(D._mg||[]).find(x=>x.e===e && x.k===k && k!=null && x.by===A);
       if(was) this.end(S, D, was, 'recast');
-      (D._mg=D._mg||[]).push({e, k, by:A, left:dur, dur, m, skip:true});
+      (D._mg=D._mg||[]).push({e, k, by:A, left:dur, dur, m});
       return;
     }
     // An effect that lasts: no duration, nothing (it starts and ends at once).
@@ -316,7 +328,8 @@ const WgMagic={
   /** Each frame (73_wg_scripts.js): every actor's effects counted down (the last frame cut to what is left) and ended at
    *  0; a summon ends with its caster's death, and follows its caster once the scene has its creature. Invisibility ends
    *  while its actor swings down, hits or casts (0x460d30, cs-ghidra/archive/r52_followups.md 4: the swing past its release, the
-   *  whole cast); a Calm stops its actor's fight; a Remove Curse rolls again (cs-ghidra/archive/r52_magic.md). */
+   *  whole cast); a Calm stops its actor's fight; a Dispel or Remove Curse adds to its shared number and rolls again
+   *  (`chanceStep`; cs-ghidra/archive/r52_magic.md, r70). */
   frame(S, dt){
     for(const D of S.actors.values()){
       const cb=D._cb;
@@ -327,7 +340,7 @@ const WgMagic={
         if((x.e===49 || x.e===50) && !D.dead && S.inCombat && S.inCombat(D)){
           S.combatEnd(D); S.say(D.id, 'do', this.label(x.e)+': '+this.name(D)+' stops fighting');
         }
-        if(x.e===100){ if(x.skip) x.skip=false; else this.removeType(S, D, 4, x.m, x.e); }
+        if(x.e===57 || x.e===100){ this.chanceStep(S, D, x.e, x.m, dt, x.e===57? x : null); if(D._mg.indexOf(x)<0) continue; }
         if(x.ref && !x.joined && S.actorDefs.has(x.ref.id)){
           const B=S.actorOf({key:x.ref.key, id:x.ref.id, ref:x.ref}, true);
           if(B){ x.joined=true; B.ai={kind:'follow', who:D.t, left:Infinity, goal:null, repeat:false, done:false, args:[], own:true}; B.summonedBy=D.key; }
@@ -380,9 +393,9 @@ const WgMagic={
   },
   /** Lock (12) and Open (13) land on reference `t` with magnitude `m` (cs-ghidra/archive/r52_followups.md 3), on the Preview's
    *  lock levels (73_wg_scripts.js `lockState`: the plugins', then a script's Lock and Unlock). Only a door or a container
-   *  (`lockable`); anything else is told so and left. The container that Lock refuses by a test not identified (vfunc
-   *  +0x174) is not told apart. Lock locks at the magnitude when the object is unlocked or its level is lower, never
-   *  lowering one. Open needs lock data already (a plugin's lock or trap, or a level a script set) and unlocks when the
+   *  (`lockable`); anything else is told so and left. Lock leaves an organic container alone (its base's vfunc +0x174,
+   *  the CONT Organic flag 0x1, `actorDefs`' `organic`; cs-ghidra/archive/r69_open_rows.md); Open does not ask. Lock locks at the
+   *  magnitude when the object is unlocked or its level is lower, never lowering one. Open needs lock data already (a plugin's lock or trap, or a level a script set) and unlocks when the
    *  level is at most the magnitude ("Open Lock", sMagicOpenSuccess); it leaves the trap alone. The player's Open on
    *  another's thing is a Trespass (95_wg_play_fight.js `openAt`). Answers the log text. */
   lockOpen(S, t, e, m){
@@ -390,6 +403,9 @@ const WgMagic={
     const st=S.lockState(t), lv=st.locked? st.level : 0, who=t.id||'it';
     if(!this.lockable(S, t)) return (e===12? 'Lock ' : 'Open ')+m+': '+who+' is no door or container';
     if(e===12){
+      // Refused without a word to the player; the hit is still seen and heard (`castAtObject`; cs-ghidra/archive/r72_guesses_and_rows.md 6, H).
+      const def=S.actorDefs && S.actorDefs.get(String(t.id||'').toLowerCase());
+      if(def && def.tag==='CONT' && def.organic) return 'Lock '+m+': '+who+' is an organic container (Lock leaves it)';
       if(lv>0 && lv>=m) return 'Lock '+m+': '+who+' stays locked at '+lv;
       S.locks.set(t.key, m); return 'Lock '+m+': '+who+' locked at '+m;
     }
@@ -400,7 +416,9 @@ const WgMagic={
   /** A script's Cast at a reference that is no actor, or the player's spell at what stands under the view
    *  (95_wg_play_fight.js `openAt`): the spell's Touch and Target Lock and Open land on it (`lockOpen`),
    *  each magnitude rolled once. The magnitudes come with the spells the scene's actors cast (`spellDefs`); a spell only
-   *  `spellFx` knows is told so. Answers the log text, '' when the spell has neither effect. */
+   *  `spellFx` knows is told so. The effect's hit shows and sounds whatever came of it, a refused Lock's too, but an
+   *  organic container does not glow (cs-ghidra/archive/r72_guesses_and_rows.md 6, H): the Preview's glow and Alteration's hit sound, the
+   *  school of both. Answers the log text, '' when the spell has neither effect. */
   castAtObject(S, t, k){
     const fx=S.spellFx && S.spellFx.get(k);
     if(!fx || !fx.list.some(([e, rg])=>(e===12 || e===13) && rg>0)) return '';
@@ -408,17 +426,33 @@ const WgMagic={
     if(!sp || !C) return 'its Lock and Open magnitudes are not sent to the page';
     const out=[];
     for(const [e, , range, , , lo, hi] of sp.effects) if((e===12 || e===13) && range>0){ const txt=this.lockOpen(S, t, e, C.roll(lo, hi)); if(txt) out.push(txt); }
+    if(out.length){
+      const def=S.actorDefs && S.actorDefs.get(String(t.id||'').toLowerCase());
+      if(S.flash && !(def && def.organic)) S.flash(t);
+      if(S.sound) S.sound('alteration hit', 1, t, 1);
+    }
     return out.join('; ');
+  },
+  /** One frame of a Dispel (57) or Remove Curse (100) of magnitude `m` on `D` (cs-ghidra/archive/r70_open_rows.md): `m` x `secs`
+   *  cut to a whole number is added to the effect's shared number (`dispelChance`, `removeCurseChance`), and the spells
+   *  of its type are rolled against that number (`removeType`: rand%100 <= it). `self`: the running Dispel kept here,
+   *  whose own spell it leaves alone. Guesses (TODO.md "Dispel and Remove Curse"): the add comes before the roll, and
+   *  at 0 nothing is rolled (r45 read the chance as a magnitude over 0). */
+  chanceStep(S, D, e, m, secs, self){
+    const key=e===57? 'dispelChance' : 'removeCurseChance';
+    this[key]+=Math.trunc((+m||0)*(+secs||0));
+    if(this[key]>0) this.removeType(S, D, this.BY_TYPE[e][0], this[key], e, self);
   },
   /** Dispel, the disease cures and Remove Curse (0x4556c0): each running spell of `type` on `D` (by spell and caster,
    *  one instance as the game keeps it; a spell the page has no record of counts as type 0) goes when rand%100 <=
    *  `chance`, every effect of it ended and taken back; for a disease, blight or curse its own spell list too (a blight
-   *  with Corprus spared). */
-  removeType(S, D, type, chance, e){
+   *  with Corprus spared). `self`: a running Dispel's own spell is left out (guess, TODO.md "Dispel and Remove Curse"). */
+  removeType(S, D, type, chance, e, self){
     const C=this.C(), kind=k=>{ const d=k!=null && S.spellDefs? S.spellDefs.get(k) : null; return d? d.kind : 0; };
     const groups=new Map(), key=(k, by)=>k+'|'+(by && by.key);
-    for(const x of D.dots||[]) if(x.k!=null && kind(x.k)===type){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).dots.push(x); }
-    for(const x of D._mg||[]) if(x.k!=null && kind(x.k)===type){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).mg.push(x); }
+    const mine=x=>self && x.k===self.k && x.by===self.by;
+    for(const x of D.dots||[]) if(x.k!=null && kind(x.k)===type && !mine(x)){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).dots.push(x); }
+    for(const x of D._mg||[]) if(x.k!=null && kind(x.k)===type && !mine(x)){ const g=key(x.k, x.by); (groups.get(g)||groups.set(g, {dots:[], mg:[]}).get(g)).mg.push(x); }
     let n=0;
     for(const g of groups.values()){
       if(!(C.r100()<=chance)) continue;

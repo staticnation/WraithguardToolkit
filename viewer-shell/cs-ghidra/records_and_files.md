@@ -57,8 +57,8 @@ round and its section number or a short name, e.g. `r4 §Phase 2b`, `q1_save §a
 - MWSE's form flag names (confirmed in r47_review): 0x2 modified, 0x20 deleted, 0x400 persistent, 0x800 disabled,
   0x2000 blocked. [settled; r47_review]
 - The persistent flag 0x400 is set or cleared by FUN_00547910, called from the OK handler of about twenty record dialogs
-  from a "Persistent" checkbox, and copied (bit 10) by the copy constructors. Nothing forces NPC_ or CREA persistent; the
-  default for a new NPC_ was not found. [open (M); r25 §R25-9]
+  from a "Persistent" checkbox, and copied (bit 10) by the copy constructors. Nothing forces NPC_ or CREA persistent, and a
+  new NPC_ starts without it. [settled; r68_cs_editor §2, r25 §R25-9]
 - The game's shared slot-4 "SaveWithHeader" (0x4eeab0) writes the tag/size/flags header with `flags & 0x420` when bit 5
   (deleted) is clear (game save path). [open (M); r46_classes §1.1]
 - App (as of r40_cs): the editor masks flags to the CS set (`CS_FLAGS`) and writes CS-style deleted stubs.
@@ -589,10 +589,11 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
   game. [settled; r65_leveled_spawns §7, r44_cells §2]
 - Before a later record's subrecords are applied to a reused reference, both programs clear 0x800 first; ZNAM then sets it
   again (section 7.4). [settled; r13 §1, r41_cs §2]
-- What sets 0x800 in the CS is not known: nothing shows a CS control for it; MWSE names 0x800 `RecordFlags_Disabled`
-  and 0x547bb0 `setFlag_bit11`; the reference dialog (`ReferenceData::DialogProc` 0x41ef80) has no such box that anyone
-  has found; UESP says it "may only be possible via scripting"; the tes3 maintainer calls ZNAM a save's disabled flag.
-  Calling ZNAM the CS's "initially disabled" went beyond the note. [corrected; r41_cs §2 (2026-12-20 correction) over r41_cs §2's first wording]
+- Only loading sets 0x800 in the CS: 0x547bb0 has three callers, the reference loader's ZNAM case (sets it), the cell loader
+  0x535fc0 and an unused reload 0x537820 (both clear it). No dialog calls it, the reference dialog 0x41ef80 included, so the
+  CS keeps and writes back a ZNAM it loads but cannot add or remove one. MWSE names 0x800 `RecordFlags_Disabled`; the tes3
+  maintainer calls ZNAM a save's disabled flag. [corrected; r68_cs_editor §1 over r41_cs §2 (which called ZNAM the CS's
+  "initially disabled", then left open what sets it)]
 - OpenMW's `CellRef` loader has no ZNAM case: it ends the reference before DATA and `Cell::getNextRef` then stops
   reading the cell's references. [settled; r41_cs §2]
 - App (as of r41_cs correction): Wraithguard reads and keeps ZNAM, never sets it, and Verify warns of it.
@@ -835,12 +836,15 @@ Sources: [r4](archive/r4.md), [r5](archive/r5.md), [r13](archive/r13.md), [r25](
   FUN_005108c0 after the build; vanilla LAND DATA values like 9 and 13 show it). [open (M); r23 §5]
 - First brush stroke: the height, texture-style and slope brushes (FUN_005158a0, FUN_00516000, FUN_00517650) call
   FUN_005110d0, which builds absent arrays from the templates and ORs land flag 1; the vertex-colour brush (FUN_00518840)
-  ORs 2; none sets 4. So a first height stroke gives DATA = 9, no VCLR, no VTEX. [open (M); r23 §5] (r13 §4 had left the
-  first stroke unanswered.)
+  ORs 2; none sets 4. A new LAND's flags start at 0 (0x50dcd0). So a first height stroke gives DATA = 9, no VCLR, no VTEX.
+  [settled; r23 §5, r69_open_rows §9]
+- VHGT: heights are cut to eighths and steps held to +-127; after the first cut step the running height follows what was
+  written, and "Error saving land height data" shows. [settled; r69_open_rows §9]
 - With normals recomputed on load for the active plugin, the stored VNML of an edited plugin is not trusted; VNML is
   written back from the recomputed normals. [open (M); r42_cs §5]
 
-Sources: [r13](archive/r13.md), [r23](archive/r23.md), [r42_cs](archive/r42_cs.md), [r44_cells](archive/r44_cells.md), [r45_ltex](archive/r45_ltex.md), [r41_cs](archive/r41_cs.md)
+Sources: [r13](archive/r13.md), [r23](archive/r23.md), [r42_cs](archive/r42_cs.md), [r44_cells](archive/r44_cells.md), [r45_ltex](archive/r45_ltex.md), [r41_cs](archive/r41_cs.md),
+[r69_open_rows](archive/r69_open_rows.md)
 
 ## 9. Path grid records (PGRD)
 - CS writer `FUN_005514b0`: DATA (12 bytes; the point count is a 16-bit field), NAME, PGRP (16 bytes per point: x, y, z
@@ -995,7 +999,8 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   record becomes the first of the load order (0x4d7060). A class made in the game is a CLAS with the id
   `NEWCLASSID_CHARGEN`, always in the save.
 - NPCC `PlayerSaveGame`: NPDT (8) is disposition (a short), the reputation (a byte; the player's own), and the clone's number.
-  NPCO as in a plugin, each stack's own data after it. WIDX is a place in the inventory sorted by name, then by id, no case
+  NPCO as in a plugin, each stack's own data after it (0x4998e0: XIDX its place, the owner, SCRI and locals, XCHG the charge or XSOL the soul, then always
+  XHLT, the condition as an int or a light's time as a float) [settled; r73_reading_list §5]. WIDX is a place in the inventory sorted by name, then by id, no case
   (`game_inventorySort` 0x5dfc40, done before the save and again at the load), and the place of the item's data or -1 (the
   game then gives the worn thing new data, 0x495110). A thing the load order has not is dropped with a message.
 - ACDT, 264 bytes (`MACT::save` 0x51ffc0, read by 0x5213c0; shorter is filled with 0, longer refused): velocity +0; flags
@@ -1040,11 +1045,15 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
 - An actor or container that has been live is a clone. Its own record (NPCC, CREC, CNTC: NAME the base id, NPDT or INDX the
   clone's number, then its things) comes before the CELL, and the reference's NAME is the clone's id: the base id cut to 23
   characters and the number as eight hex digits (0x494db0).
-- The dead: the reference's ACDT with health 0 and the hour of death, and ACSC (112 bytes) with the actor's state. ACSC is not
-  read field by field, so the dead wait for that; disabled, deleted, moved and locked references and containers do not.
+- The dead: the reference's ACDT with health 0 and the hour of death, and ACSC (exactly 112 bytes, `MACT::save` 0x51ffc0, load 0x4de6a5) with the actor's
+  state: +16 AI behaviour -1 (14 in water, 15 flying), +17 action state 19 (dead), +19 and +23 0xff, +22 the death's animation group (Death1 to 5: 0x13 to
+  0x17), +40 the hour of death (unsigned short), the rest 0. Every field is in r73_reading_list §5. [settled; r73_reading_list §5] A body with
+  health 0 and no ACSC: [open (unread); r73_reading_list §5].
+- SPLM (0x4544e0, 0x4545b0): each spell in force: NAME a number, SPDT 160 (source kind 1 spell, 2 enchantment, 3 alchemy; id +4; caster +52; item +84), TNAM; for each
+  effect and target NPDT 56 (target, effect index +32, magnitude +40, time +44, state +52), INAM, CNAM or VNAM, NAM0; XNAM last. [settled; r73_reading_list §5]
 - KLST: KNAM and CNAM (a count) for each base id killed, then a 4-byte INTV.
 
-Sources: [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)
+Sources: [r73_reading_list](archive/r73_reading_list.md), [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)
 
 ## 12. Game settings (GMST) as data
 - The game keeps a table of 1283 settings, 20 bytes each, ending at 0x79ac28 (the last is fFleeDistance, index 0x502):

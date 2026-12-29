@@ -167,6 +167,16 @@ code taken. Each note gives the Ghidra addresses. `METHOD.md` says how to ask Gh
   the cells laid on it, the HUD's box.
 - `r67_teleports.md` (R67): Mark, Recall and the Interventions, how the nearest marker is found, swinging doors in someone's
   way, who opens doors, and which cells' scripts run.
+- `r68_cs_editor.md` (R68): the CS's ZNAM, a new NPC's defaults, dialog limits and what its lists take.
+- `r69_open_rows.md` (R69): the open rows the app depends on most: Random, PlaceAtMe, NPC torches, Disintegrate, weather, music and
+  region sounds, animation slots, the CS's LAND.
+- `r70_open_rows.md` (R70): more open rows: Dispel's counters, PlayGroup's flag, tooltips, breath, the map picture, combat
+  choices, skill practice, character creation.
+- `r71_theft_and_stairs.md` (R71): who sees a theft, the line of sight, how actors walk over steps and along walls, and Play's two faults.
+- `r72_guesses_and_rows.md` (R72): guesses left in the app and r70's unsettled rows: sight distance, moon phases, torches, PlaceAtMe, Lock,
+  the legs in a swing, the ranged aim, skill books, Move, Taunt, the vanilla chargen boxes.
+- `r73_reading_list.md` (R73): Static's reading list: faction reactions and guild commands, companion Share, drops, enchanting worn things, Drain's floor,
+  joystick buttons, the Preferences sliders, FixMe, tcl and tm, ACSC, SPLM and item data in a save, blight disease, armor hit volume, snow, clouds.
 - `names.tsv`: every name the project carries in Ghidra, beside the old `FUN_` name; the `_names.tsv` files are each
   pass's proposals.
 - `mcp_changed_functions.txt`: the functions the Code Patch changes (read behavior in `/Morrowind.Original.exe`).

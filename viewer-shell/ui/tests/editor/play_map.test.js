@@ -57,6 +57,26 @@ module.exports = async (t) => {
   me.on = [];
   t.ok(P.detect().length === 0, 'none without the effect');
 
+  // ---- the picture leaves out doors, items and lights as well as people (cs-ghidra/archive/r70_open_rows.md)
+  { w.WgMenus.D.items.sword = { id: 'sword', t: 'WEAP' }; w.WgMenus.D.items.lantern = { id: 'lantern', t: 'LIGH' };
+    const slots = {};
+    w.WgPlaySpawn = { slot: key => slots[key] || (slots[key] = { batches: [{ id: key }], arr: new Float32Array(24).fill(1), i: 1 }) };
+    const was = w.App._scene, at = { kind: 'ext', gx: 0, gy: 0 };
+    w.App._scene = { centre: at, origin: [0, 0], cells: [{ gx: 0, gy: 0, refs: [
+      { id: 'ex_door', key: 'dd', pos: [10, 10, 0], doorDef: { name: 'Door' } }, { id: 'Sword', key: 'sw', pos: [20, 10, 0] },
+      { id: 'lantern', key: 'la', pos: [30, 10, 0] }, { id: 'rock', key: 'ro', pos: [40, 10, 0] }, { id: 'lamp2', key: 'l2', pos: [50, 10, 0] }] }] };
+    const keys = () => w.eval('ASKED[ASKED.length-1]').hide.map(h => h.batches[0].id).sort().join();
+    await P.draw({ key: '0,0', x: 0, y: 0, u: 0, v: 0 });
+    t.ok(keys() === 'dd,la,sw', 'the door, the sword on the floor and the lantern are not drawn; the rock (a static) is: ' + keys());
+    t.ok(w.eval('ASKED[ASKED.length-1]').hide.every(h => h.i === 1 && h.arr), 'each by its slot in the scene\'s batches');
+    w.CellData.lights = new Map([['lamp2', {}]]);
+    await P.draw({ key: '0,0', x: 0, y: 0, u: 0, v: 0 });
+    t.ok(keys() === 'dd,l2,la,sw', 'a light the item table lacks is known by its LIGH record: ' + keys());
+    delete w.CellData.lights; delete w.WgPlaySpawn;
+    await P.draw({ key: '0,0', x: 0, y: 0, u: 0, v: 0 });
+    t.ok(w.eval('ASKED[ASKED.length-1]').hide.length === 0, 'outside Play (no scene slots) nothing to leave out');
+    w.App._scene = was; }
+
   // ---- indoors, the north marker a quarter turn
   w.App.R.statics = [{ groups: [{ b: [-500, -300, 0, 500, 300, 100] }] }];
   w.App._scene = { centre: { kind: 'int', name: 'A Shack' }, origin: [0, 0], cells: [{ refs: [{ id: 'NorthMarker', pos: [0, 0, 0], rot: [0, 0, Math.PI / 2] }, { id: 'door', key: 'd2', pos: [0, 0, 0], door: { cell: '', pos: [9000, 100, 0] } }] }] };

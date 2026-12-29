@@ -78,6 +78,9 @@ module.exports = async (t) => {
   t.ok(!o.success && o.temp === -30 && o.perm === -15 && !o.fight && !o.flee, 'intimidate failure: ' + J(o));
   o = V.outcome('taunt', 80, 10, 50);
   t.ok(o.success && o.fight === 42 && o.flee === -42 && o.temp === -42 && o.perm === -21, 'taunt success: ' + J(o));
+  o = V.outcome('taunt', 40, 40, 50);
+  t.ok(!o.success && !o.fight && !o.flee && !o.temp && !o.perm, 'a taunt that ties its target fails and changes nothing: ' + J(o));
+  t.ok(V.outcome('admire', 40, 40, 50).success && V.outcome('intimidate', 40, 40, 50).success, 'the others succeed on a tie');
   o = V.outcome('taunt', 20, 60, 50);
   t.ok(!o.success && !o.fight && o.temp === -24 && o.perm === -12, 'a failed taunt also lowers disposition: ' + J(o));
 

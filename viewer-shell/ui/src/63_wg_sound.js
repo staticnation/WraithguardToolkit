@@ -339,10 +339,10 @@ const WgSound={
      Outdoors only, as OpenMW plays them, by the load order's own settings
      (`sound_fallbacks`: openmw.cfg's fallback= lines or Morrowind.ini's sections; the
      values below are Morrowind.ini's, used only where the setup has none).
-     - A region's ambient sounds: every Weather_Minimum to _Maximum_Time_Between_
-       Environmental_Sounds seconds the region's list is walked in order and the first whose
-       chance comes up (a roll of 0-99 under it) plays once, flat, at its record's volume
-       (OpenMW's RegionSoundSelector).
+     - A region's ambient sounds: Weather_Minimum to _Maximum_Time_Between_
+       Environmental_Sounds seconds after the last one ended (the game's, cs-ghidra/archive/r69_open_rows.md),
+       the region's list is walked in order and the first whose chance comes up (a roll of 0-99
+       under it) plays once, flat, at its record's volume (OpenMW's RegionSoundSelector).
      - Each weather's loops in the sky's blend: its Weather_<name>_Ambient_Loop_Sound_ID,
        and when it uses precipitation (Weather_<name>_Using_Precip) its _Rain_Loop_Sound_ID
        ("rain" when empty); "None" is none (OpenMW's Weather). Each plays at its record's
@@ -424,17 +424,25 @@ const WgSound={
     const tmin=this.fbNum('Weather_Minimum_Time_Between_Environmental_Sounds', 1);
     const tmax=Math.max(tmin, this.fbNum('Weather_Maximum_Time_Between_Environmental_Sounds', 5));
     if(reg!==P.region){
-      P.region=reg; P.regionList=null; P.regionNext=now+tmin;
+      P.region=reg; P.regionList=null; P.regionNext=now+tmin; P.regionTok=(P.regionTok|0)+1;
       if(reg){
         P.regionAsk=reg;
         Engine.call('region_sounds',{region:reg}).then(l=>{ if(P.regionAsk===reg) P.regionList=Array.isArray(l)? l : []; })
           .catch(()=>{ if(P.regionAsk===reg) P.regionList=[]; });
       }
     }
+    // The wait to the next one is counted from when the last one ends, not from when it started (cs-ghidra/archive/r69_open_rows.md,
+    // H): while one plays the timer holds, and the wait starts at its end. GUESS: a roll that picks nothing waits again
+    // from now, and the wait is even over Min to Max Time Between (TODO.md "Music, region sounds and snow ripples").
     if(reg && P.regionList && P.regionList.length && now>=P.regionNext){
-      P.regionNext=now+tmin+Math.random()*(tmax-tmin);
+      const wait=()=>tmin+Math.random()*(tmax-tmin);
       const hit=P.regionList.find(x=>Math.floor(Math.random()*100)<x.chance);
-      if(hit && !P.failed.has(hit.file.toLowerCase())) this.oneShot(hit);
+      if(hit && !P.failed.has(hit.file.toLowerCase())){
+        P.regionNext=Infinity;
+        const tok=P.regionTok=(P.regionTok|0)+1;
+        const again=()=>{ if(P.regionTok===tok && P.region===reg) P.regionNext=performance.now()/1000+wait(); };
+        Promise.resolve(this.oneShot(hit)).then(src=>{ if(src) src.onended=again; else again(); }, again);
+      }else P.regionNext=now+wait();
     }
     // The weather's loops: one voice per weather and loop, at its share of the blend; none indoors.
     this.weatherStep(cell? this.weatherGains() : []);
@@ -482,6 +490,7 @@ const WgSound={
     src.buffer=buf; g.gain.value=Math.min(1, d.gain);
     src.connect(g).connect(d.own && P.master || P.fx);   // `own`: a footstep, which has its own volume (71_wg_walk.js)
     src.start();
+    return src;   // for a caller that waits for its end (the region sounds' timer)
   },
 
   /** One step of the weather's loops: `gains` is `loopGains()`'s list. A voice is kept per weather and kind
@@ -569,6 +578,21 @@ const WgSound={
   },
   musicStopTrack(m){ if(m && m.src) try{ m.src.onended=null; m.src.stop(); }catch(_){ } },
 
+  /** The next track of a playlist. The game picks each one afresh at random from the folder's tracks, not as a shuffle,
+   *  so the track just played can come up again at once (cs-ghidra/archive/r69_open_rows.md, H). GUESS: an even pick over the
+   *  tracks, with nothing left out (r69 gives no exclusion; TODO.md "Music, region sounds and snow ripples"). Play's Options >
+   *  Wraithguard "Shuffled music" (not the game's rule) plays the list through in a shuffled order instead, each track
+   *  once before any repeats. */
+  musicPick(L, kind){
+    if(!this.musicShuffle()) return L[Math.floor(Math.random()*L.length)];
+    this._musicAt=this._musicAt||{}; const at=this._musicAt[kind]|0;
+    if(at%L.length===0){ for(let i=L.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [L[i],L[j]]=[L[j],L[i]]; } }
+    this._musicAt[kind]=at+1;
+    return L[at%L.length];
+  },
+  /** Whether "Shuffled music" is on (95_wg_play_options.js, kept in the browser; off, the game's pick). */
+  musicShuffle(){ try{ return localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ return false; } },
+
   async musicNext(){
     const P=this.place, ctx=this.audio();
     const kind=this.musicKind();
@@ -581,8 +605,7 @@ const WgSound={
         if(kind==='battle'){ this._noBattle=true; if(P.music===m) P.music=null; return; }   // Explore plays on
         if(typeof WgLog==='object') WgLog.add('No music: nothing in the data folders\' Music/Explore', 'warn'); P.musicOn=false; return;
       }
-      if(this._musicAt[kind]%L.length===0){ for(let i=L.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [L[i],L[j]]=[L[j],L[i]]; } }
-      m.file=L[this._musicAt[kind]++%L.length];
+      m.file=this.musicPick(L, kind);
       // Not kept in the cache: a track is tens of megabytes as samples.
       const buf=await this.buffer({path:m.file, cache:null, info:null});
       if(P.music!==m || !P.musicOn || !P.mus) return;

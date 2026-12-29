@@ -139,9 +139,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 
 - **Ghidra notes still to act on:** notes r1-r38 are acted on, but for: torch and shield shown only
   with the off hand free (`cs-ghidra/archive/r29.md`, once the Preview's NPCs draw weapons). r52's high-confidence findings are applied but
-  for what the sections below still list, and ZNAM's default (`cs-ghidra/PLAN.md` row 13), which waits on two Ghidra
-  checks: whether anything in the CS calls 0x547bb0 from a dialog, and whether Morrowind.exe's 0x4de380 reads a
-  plugin's ZNAM as well as a save's.
+  for what the sections below still list. ZNAM's default (`cs-ghidra/PLAN.md` row 13) is settled as it is: nothing
+  in a CS dialog reaches 0x547bb0 (`cs-ghidra/archive/r68_cs_editor.md`), and Morrowind.exe's 0x4de380 reads a
+  plugin's ZNAM as well as a save's (`cs-ghidra/archive/r65_leveled_spawns.md` 7).
 - **Guesses to confirm or correct in Ghidra (Play's items and pickpocketing).** Each is in the code until its read:
   - Which NPCs refuse with sActorInCombat (`fighting`): Play goes by who it fights; the game asks `getActionWeightFight`
     0x530a20 too, which also refuses for one that would attack on sight.
@@ -163,6 +163,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - What is worn is left out of the enchanting window's items (`enchantable`). Read `ui_showInventorySelectMenu` and what
     `Inventory::removeItemWithData` 0x499550 does with a worn one.
   - A soul gem's script variable OnPCSoulGemUse is set by its use in enchanting; Play does not run carried items' scripts.
+- **Code Patch fix 30** (`viewer-shell/ui/src/92_wg_combat.js` `AIM_SPINE`; `cs-ghidra/animation_and_nif.md` 10.2): it makes the four
+  shares of the ranged aim over the spine 0.347 each; a switch could offer it.
 - **Code Patch switches** (`19_wg_codepatch.js`; which fix changes what: `cs-ghidra/code_patch.md` 10), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (`cs-ghidra/code_patch.md` 5.2).
@@ -170,14 +172,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   the player a blight disease (0x44efb0: Disease Chance x transition x frame time, while the transition is at or under the
   disease's threshold; 5.2); an armor hit at full volume when the armor took twice what was left (0x54d906; 8.3); a
   merchant dressing again after a sale (0x5a720e; 7).
-- **Guesses to confirm or correct in Ghidra (Disintegrate)** (`92_wg_combat.js` `disintegrate`, `disintegrateStep`;
-  `cs-ghidra/magic.md` 8.11). Each is in the code until its read:
-  - One with no duration takes its magnitude whole, cut to a whole number, once: read what the updater 0x518460 hands
-    0x460780 / 0x4608c0 for an effect with no duration.
-  - After the shield, the armor piece taken is the first of the worn list: read the order 0x4608c0 walks the worn slots in
-    (0x460926-0x460a6f).
-  - Its magnitude is rolled again each frame, as a damage over time is: read whether effects 37 and 38 carry the
-    AppliedOnce flag (0x747d88).
 - **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
   (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as
@@ -190,6 +184,294 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     manager's or OpenMW's data folder included): say if those should still make a record.
 - **The CS's text tables** (`cs-ghidra/archive/r59_text_tables.md`; `editcore/src/texttables.rs`): the Hint Guide (0x44b870,
   its format is not read).
+- **Guesses to confirm or correct in Ghidra (New NPCs)** (`editcore/src/edit.rs` `new_npc_defaults`, `first_id`,
+  `cs_new_wander`; `cs-ghidra/archive/r68_cs_editor.md`). Each is in the code until its read:
+  - "First race and class in their lists" is taken as first by id, case ignored (a sorted combo): read how the NPC
+    dialog's init fills its race and class combos (sorted or in load order) and which index it selects.
+  - Head and hair are left empty; the CS picks them at random: read the NPC dialog init's head and hair seeding (which
+    BODY parts it draws from, for the race and sex, and how).
+  - The Wander package's reset byte is written 0; the CS's constructor leaves it unset: read what the AI_W writer puts
+    there for a package made by that constructor.
+  - The Wander package's time of day (`game_hour`) is written 0, which r68 as relayed does not state: read the byte the
+    constructor sets between duration and the idles.
+  - Not done yet: r68 reads the NPC writer clamping rank to 0 when there is no faction and writing disposition 50 for an
+    auto-calculated NPC. Wraithguard's writer does neither (a new NPC already has rank 0, no faction, disposition 50).
+    Read the NPDT write in the NPC save path to see whether an edited NPC should be clamped too.
+- **Guesses to confirm or correct in Ghidra (inventory drops)** (`viewer-shell/ui/src/50_wg_editor_record.js`
+  `dropOnList`; `cs-ghidra/archive/r68_cs_editor.md`): an item dropped again on an inventory adds 1 to the stored count,
+  so a negative (restocking) count of -3 becomes -2, and no cap is held to. Read in the Container, NPC and Creature
+  dialogs' 0x407 case what is added to a negative count (1, or one more in its size) and whether the count is capped.
+- **Guesses to confirm or correct in Ghidra (Random's maxima)** (`viewer-shell/editcore/src/mwscript/check.rs`
+  `game_bugs`; `cs-ghidra/archive/r69_open_rows.md` §Random): Script Edit warns that the unpatched game rolls 0 to N + 1023 only
+  for the exact maxima r69 lists (65, 66, 68, 70, 71, 76, 77, 79, 82-84). Read in the condition reader 0x4ffcc0 and
+  `set`'s reader (0x479903, 0x47912b-0x479164) whether a maximum of 256 or more with one of those as its low byte
+  (321 = 0x141, for instance) rolls wide too, and why 67 (C, a tag letter) is not on the list; and whether the
+  Code Patch's fix 141 is what fixes it (the message says the Code Patch does).
+- **PlaceAtMe's spot, left** (`viewer-shell/ui/src/73_wg_scripts.js` `placeSpot`; `cs-ghidra/archive/r72_guesses_and_rows.md` 5):
+  - All copies of one call share one spot, worked out once: read whether the game's loop calls 0x45d960 for each copy, with
+    the earlier ones in the way.
+  - The anchor itself is passed through by the ray for something in the way, and a floor is looked for from a unit over the
+    anchor's height (M).
+- **NPC torches, a chosen difference** (`viewer-shell/ui/src/18_cellpreview.js` `npcRoll`, `npcNightTenths`): the game rolls about
+  once a second until an NPC's torch is out (`cs-ghidra/archive/r72_guesses_and_rows.md` 3); Play gives each NPC one lasting roll
+  against the steps after 20:00 and everyone a torch after 20.24, since a torch means building the NPC again.
+- **Body heights** (`viewer-shell/ui/src/73_wg_scripts.js` `bodyHeight`; `cs-ghidra/archive/r72_guesses_and_rows.md` 2): the game keeps
+  a height per actor. Play takes 133 x scale for people and the drawn model's box for creatures (M): read what sets the game's
+  (+0x2c) for each race and creature. A bolt or an arrow that hits an actor is taken to have hit its middle.
+- **Guesses to confirm or correct in Ghidra (Music, region sounds and snow ripples)** (`viewer-shell/ui/src/63_wg_sound.js`
+  `musicPick`, `worldSound`; `viewer-shell/ui/src/44_wg_precip.js` `_snowStep`; `cs-ghidra/archive/r69_open_rows.md`): r69 says the
+  music is a fresh random pick each time (not a shuffle), the region sound timer counts from the end of the last sound,
+  and snow ripples form every frame a flake is under the water. Each of these is in the code until read (M):
+  - The music pick is even over the folder's tracks and leaves none out, the one just played included (r69 gives no
+    exclusion). Read the music change 0x410fa0 and `MusicEvent` 0x403650 for the roll: whether it is `rand() % count`
+    (slightly uneven) and whether it rerolls the track just played.
+  - The region sound: a roll that picks no sound waits again from that moment, the wait is even over Weather Minimum to
+    Maximum Time Between Environmental Sounds, and the first after entering a region comes after Minimum Time. Read
+    the region sound update (where REGN SNAM's chances are rolled) for each, and whether one sound stopped early (a
+    cell change) still counts as ended.
+  - Snow ripples: `rainHit` keeps at most 256 rings a step, so with many flakes under the water near the eye some of a
+    frame's are dropped; the game's ring sprites have a cap of their own. Read 0x4525d0's water test and the ripple pool
+    in 0x4502a0 for that cap and what happens past it.
+  - Whether the Code Patch changes any of the three (no fix is noted in `cs-ghidra/code_patch.md`); if it does, give it a
+    switch (Play's Options > Wraithguard "Shuffled music" is the non-game shuffle for now).
+- **Lock and Open on an object, left** (`viewer-shell/ui/src/93_wg_magic.js` `lockOpen`; `cs-ghidra/archive/r72_guesses_and_rows.md` 6): one that
+  works should also play "Open Lock" and tell the player sMagicLockSuccess or sMagicOpenSuccess; Play only logs it.
+- **Guesses to confirm or correct in Ghidra (Storm idle)** (`viewer-shell/ui/src/77_wg_ai.js` `chooseIdle`,
+  `idleState`, `stormNow`, `faceWind`; `cs-ghidra/archive/r69_open_rows.md`, `cs-ghidra/animation_and_nif.md` 8.2): r69 says
+  IdleStorm (group 17) is used outdoors in strong wind (H), and reads it as facing into the wind (M). ChooseIdleGroup
+  0x53ded0 as read (r44_anim 1b) never gives 17, so find the code that does (its caller, or the actor's update) for:
+  - The wind test: the code takes "strong wind" to be an ash storm, a blight storm or a blizzard in the blend past its
+    Storm Threshold (25_sky.js `STORM_KINDS`, `stormAlpha`). Is it a weather kind, a wind speed (Wind Speed x 8, a
+    threshold), or the weather's storm flag, and does a blizzard count?
+  - The facing: the code turns an NPC playing IdleStorm to face into the wind (its own guess). Does the game turn the
+    actor, or play IdleStorm only on one already facing into the wind (an angle test), or neither?
+  - Where the test stands in ChooseIdleGroup's order (the code: after the crossbow, sneak, swim and spell tests, before
+    the plain idle, a wander idle and a drawn weapon's stance), and whether IdleStorm plays on the whole body or only
+    the upper body over the idle.
+  - Outdoors: the code counts exteriors only. Does a room that behaves as outdoors count?
+  - Creatures: the code gives it to NPCs only. Does a creature with an IdleStorm group play it?
+  - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (Who is looked at for a crime)** (`viewer-shell/ui/src/73_wg_scripts.js`
+  `crimeHere`, `commitCrime`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.1-5.3, 11.2): r71 (H) says
+  only NPCs in the player's cell witness a theft and no creature notices one; the notes say "active (flag bit 2)" and
+  "the same cell when the interior flag +0xac is set". Guesses (M):
+  - "Active" is taken to be an actor in a loaded cell (Play's room indoors, its 3x3 outdoors: `here`), so outdoors any
+    loaded exterior cell's actor within fAlarmRadius counts and no interior's does. Read which list 0x570c60, 0x5704b0 and
+    0x570a60 walk (the process manager's active actors?) and what sets and clears bit 2 as cells load and leave.
+  - The Preview (not Play) has no loaded-cell test: the scene's centre interior is the player's cell, and outdoors any
+    exterior actor of the scene counts.
+  - An actor a script moved (Position, PositionCell) is in the cell `cellNow` gives; read whether 0x5704b0 compares the
+    actor's own cell or its reference's list.
+  - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (The same cell test beyond crimes)** (`viewer-shell/ui/src/73_wg_scripts.js`
+  `cellHere`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H) says the same cell test belongs in eight other places, actor spacing
+  first. The code puts it in every search of `WgScripts.actors` for nearby actors it found (13 places, listed at `cellHere`).
+  Guesses (M):
+  - Which eight r71 means: the list here is wider (the head turn, Idle lines, Detect on the map, rest's "enemies nearby",
+    the sneak eye and GetDetected are taken to walk the same active list). Read the r71 note's list and each caller's list
+    walk (the process manager's active actors?) and narrow the code to the game's.
+  - GetDetected: its observers are taken to be the loaded cells' only, whatever cell the subject is in. Read the
+    GetDetected handler's loop.
+  - Detect Animal on the map: only the loaded cells' actors (as its items are). Read 0x5ecd50's list.
+  - The Preview (not Play) loads several cells: an actor of an interior other than the scene's centre now neither walks nor
+    blocks there. That is the game's one interior, not an editor need; if it gets in the way, it wants a switch.
+- **Guesses to confirm or correct in Ghidra (Actors sliding past each other)** (`viewer-shell/ui/src/77_wg_ai.js` `room`,
+  `HEAD_ON`; `viewer-shell/ui/src/73_wg_scripts.js` `stepTo`, `NO_PROGRESS`, `go`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H)
+  says actors slide past each other instead of pushing, and an NPC making no progress counts as blocked (M that this
+  fixes the NPCs stuck on stairs: Static to test in Play). Guesses (M):
+  - "No progress" is taken to be the movement: less than a tenth (`NO_PROGRESS` 0.1) of the step it asked, after the
+    room is kept. Read whether the game measures the distance to its target instead, and its threshold (the movement
+    code at 0x53e270 and the walk's blocked handling in the travel/wander packages, 0x534740, 0x5333b0).
+  - The slide: of the step, only the part along the inward normal (from the other's centre to where the mover stood) is
+    taken off. Read how the game's actor-to-actor collision resolves (0x53e270; bounding boxes, r16 1d), and whether it
+    is a slide along a circle, a box, or something else.
+  - Head-on: when less than a tenth (`HEAD_ON`) of the step is left to slide by and the other is walking too (has a
+    route), each slides to its own right by half its step so they pass. The game's tie-break, if it has one, is not read
+    (its float noise or its turning may do it). One standing straight in the way is not passed: that walk is blocked.
+  - The player's body counts as standing (no head-on pass with the player).
+  - The room's size (56) and its height window (128) are the Preview's own, unchanged (r16 1d: no game constant found).
+  - A travel package whose leg is given up is ended (`go` returns true, travel marks itself done), as it already was for
+    a wall; read whether the game's travel tries again.
+  - The "is held up" line in the Scripts log is temporary, for Static's stairs test: take it out once confirmed.
+  - The room's slide (or push out) is asked of the walls too (`aiBlocked` on the whole move, `stepTo`; 88g): held by a
+    wall there, the actor stands where it was (no progress, so blocked) rather than sliding on round the other. Read
+    whether 0x53e270 resolves walls and actors in one sweep (and slides along both) or one after the other.
+  - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (Walls, slopes and steps)** (`viewer-shell/ui/src/71_wg_walk.js` `wallIn`,
+  `stepUp`, `slid`, `aiRays`, `aiMove`, `STEP_PROBE`, `RISE_MIN`, `SLIDE_MIN`; `viewer-shell/ui/src/06_gl.js` `_wall`,
+  `_walkStep`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/player_and_progress.md` 6.1): r71 (H) says actors slide along
+  walls, walk slopes under 46 degrees and are lifted over steps under 32. Settled: 46 degrees and the step 32 (the body
+  box starts 32 above the feet). Guesses (M):
+  - The body: level rays from the middle of the feet at 32.5 (just over the step box; it was a step + 4) and at 69.6
+    (0.6 of the eye), reaching 14.5 (an NPC's lower ray) or 29 (the rest) past the step. The game's body is a box
+    (`MACT_setupCollision` 0x52b9d0): read its size, and the sweep the movement code does with it (0x53e270), to replace the
+    rays.
+  - The slide: the step less its part along the wall's normal (the hit triangle's), tested again; head-on (less than
+    `SLIDE_MIN` 0.01 of the step left) it stops. Read how 0x53e270 resolves a hit (one slide, several, a push out).
+  - The step: the floor is looked for `STEP_PROBE` (2) past and short of where a ray met something; the rise is measured
+    from the floor the body's front stands over (a tread within a step of the feet), not the feet, since the body's front
+    meets the next riser before its middle is over the first. Read how the game's step box lifts the actor (the ground
+    clamp `FUN_00552290`, `FindDropPoint`), and whether the 64 (2 x step) clamp limit counts here.
+  - The slope: a floor ahead that rises more than `RISE_MIN` (0.05) of the step's length and is steeper than 46 degrees is
+    a wall for an NPC (the land's normal from its heights 16 round). The game instead lets the actor stand unsupported and
+    slide down (player_and_progress 6.1): read whether an NPC on such a slope slides back or is held.
+  - The player keeps its own slope test (Play only, a rise over 1) and falls back to each axis on its own where the
+    normal is not known (the drawn meshes, an actor in the way).
+  - An overhang (a surface met by a body ray whose normal, turned to the body, points down: the underside of a stair
+    run) is a wall whatever its tilt (`slopeAhead`, 88g); only a surface facing up counts for the 46 degrees. Read
+    whether 0x53e270's sweep tells the two apart the same way.
+  - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (Breath under water)** (`viewer-shell/ui/src/71_wg_walk.js` `breathe`,
+  `breathBar`, `holdMax`, `headUnder`; `viewer-shell/ui/src/06_gl.js` `_walkStep`; `viewer-shell/ui/src/95_wg_play.js`
+  `drawBreath`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md` 6.2): r70 (H) says the per-frame actor
+  update runs the breath down from fHoldBreathTime, shows the bar, does fSuffocationDamage a second at 0, and a knockdown,
+  a knockout or running out of fatigue empties it at once. Guesses (M):
+  - Surfacing fills the breath whole at once. Read how the update brings the ACDT breath (+16) back with the flag 0x1
+    clear (records_and_files.md 11), and whether Water Breathing fills it too or only stops the count.
+  - The damage: one hit of fSuffocationDamage for each whole second out of breath, the first a second after it ran
+    out. Read whether 0x524884 / 0x5299cb pass fSuffocationDamage x the frame's time each frame instead.
+  - fHoldBreathEndMult (0.5) is not used: read what it scales (an Endurance term on the time held, the bar's end?).
+  - Under water: the eye (116 over the feet) below the water's surface. Read the game's test (the head node, the
+    camera, or fSwimHeightScale of the height) and whether a sneak's lower eye counts.
+  - "Fatigue out" is taken as fatigue under 0 (Play's knockout test); confirm it is not at or under 0.
+  - The bar (`MenuSwimFillBar`, 65 x 12): put at the top's middle, as OpenMW has it, in `color_misc`. Read its layout
+    and color id in `ui_buildMultiMenu2` 0x5f3180.
+  - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
+- **Guesses to confirm or correct in Ghidra (The floor from the body's corners)** (`viewer-shell/ui/src/71_wg_walk.js`
+  `bodyFloor`, `FOOT`, `aiFloor` with `body`; `viewer-shell/ui/src/06_gl.js` `_bodyFloorAt`; `viewer-shell/ui/src/73_wg_scripts.js`
+  `floorAt`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H) says the floor height is taken from the body's four corners as well as
+  its middle. Guesses (M):
+  - Which value the five give: here the highest of them that lies within a step (32) over the feet (each is looked for
+    from feet + 32 down, as before). Read `FindDropPoint` and the floor probe under the actor's move (the ground clamp
+    `FUN_00552290`) for whether the game takes the highest, the middle's unless a corner is higher, or another mix, and
+    how a corner whose floor is out of step reach counts.
+  - A corner over a surface steeper than 46 degrees counts for nothing (else a corner on a steep slope lifts the body up
+    it, and the slope rule never stops it); the middle counts whatever its slope. Read whether the game's probe tests
+    each corner's normal.
+  - The corners: the body rays' half-width (`WALK.radius`, 29) out on both axes, the square level with the world's axes,
+    for the player and every actor alike, whatever its size or scale. Read the body box's size (`MACT_setupCollision`
+    0x52b9d0) and whether its corners turn with the actor's heading.
+  - On a slope the body rests on its uphill corners (16.7 over the middle on a 30 degree ramp). Confirm in the game that
+    actors stand that high on slopes.
+  - Only a walking body's floor (an NPC's step, the player's walk and landing) uses the corners; a spot looked for
+    something else (a summon's place, arrivals, the probe ahead in `stepUp`) is still one point. Read whether the game's
+    drop point (`FindDropPoint`) uses the corners too.
+- **Guesses to confirm or correct in Ghidra (Line of sight)** (`viewer-shell/ui/src/73_wg_scripts.js` `los`, `headOf`;
+  `viewer-shell/ui/src/71_wg_walk.js` `lineIn`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/crime_and_stealth.md` 5.3,
+  `cs-ghidra/script_runtime.md` GetLineOfSight, `cs-ghidra/combat.md` line of sight): r71 (H) says the sight ray
+  (`HasLineOfSight` 0x53b200) runs from head to head against the collision shapes. Guesses (M):
+  - Walls block from both sides: the ray meets a collision triangle whichever way it faces. Read 0x53b200's ray (and
+    the cell geometry test under it) for a face test.
+  - The head height: Play's eye, 116 over the feet for the player and 116 times its scale for every other actor, a
+    creature's too (it was 100 for an NPC). The game passes each actor's float at +0x2c (r43_script 2.5; also read as
+    "5 units above each origin" by r46_todo 3 and r39_down 3): read what sets +0x2c per actor (the bound box's height,
+    the race's or creature's own) and whether 0x53b200 adds it whole.
+  - Combat's ranged and target-spell modes (2, 5) aim from the shooter's 0.7 of its height to the target's 0.05
+    (combat.md, r39_ranged 1): Play's combat still asks the head-to-head ray for every mode. Confirm and give `los`
+    those heights for them.
+  - The land: the collision world holds no land (Play's land is its heights), so a hill does not block sight (nor did
+    the drawn meshes). Read whether 0x53b200's exterior test meets the land.
+  - With the Collision shapes off, or before the world is built, the drawn meshes are asked as before (back faces
+    culled, 40 past the observer, ignoring 80 short of the target): Play's own, not the game's.
+- **Guesses to confirm or correct in Ghidra (Play's map picture)** (`viewer-shell/ui/src/95_wg_play_map.js` `leftOut`,
+  `hidden`; `viewer-shell/ui/src/06_gl.js` `mapPicture`, `_mapHide`; `cs-ghidra/archive/r70_open_rows.md`,
+  `cs-ghidra/ui_menus_and_video.md` 9.1): r70 (H) says the local map picture leaves out doors, items and lights as well as
+  people. Guesses (M):
+  - "Lights" is taken as every LIGH reference, a fire or a glow that cannot be carried as well as a lantern. Read
+    `MapController::renderMapTile` 0x41fea0's test on the reference (the object type, or the light's carry flag).
+  - "Items" is taken as the twelve carriable kinds (ALCH, APPA, ARMO, BOOK, CLOT, INGR, LOCK, MISC, PROB, REPA, WEAP and
+    LIGH); containers and activators stay. Read the same test for which object types it skips.
+  - The picture's lamps stay off (as r64_maps 1 has the light: the ambient and one directional, Play draws no lamp
+    there), so a light left out takes nothing else away. Read whether the scene's lights are detached for the picture.
+- **Guesses to confirm or correct in Ghidra (Dispel and Remove Curse)** (`viewer-shell/ui/src/93_wg_magic.js` `chanceStep`,
+  `land`, `frame`, `removeType`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/magic.md` 8.8, `cs-ghidra/code_patch.md` fix 21):
+  r70 (H) says Dispel's chance is one number shared by everyone (0x7c830c), Remove Curse's another (0x7c8310), 0 at
+  program start, never reset or saved, each frame adding magnitude x frame time cut to a whole number. Guesses (M):
+  - The number is the chance 0x4556c0 rolls against (rand%100 <= it), added to before that frame's roll, and with it at
+    0 nothing is rolled (r45 read the chance as a magnitude over 0). Read in 0x461cc0 / 0x461d40 the order of the add
+    and the call, what is passed as 0x4556c0's chance, and whether a 0 skips the call.
+  - A Dispel or Remove Curse with no duration runs as one second: its magnitude added whole, one roll (the same reading
+    as Disintegrate's). Read what the updater 0x518460 hands 0x461cc0 / 0x461d40 as the frame time and how long an
+    effect of duration 0 stays in the list (code_patch.md fix 21: a Dispel that succeeded stays in it).
+  - The frame time is the whole frame's, not the last frame cut to what is left. Read which time 0x518460 passes.
+  - The magnitude is rolled once as the spell lands and kept (not rolled again each frame, magic.md 5.2). Read whether
+    effects 57 and 100 carry the AppliedOnce flag (0x1000) or are rolled every frame.
+  - A running Dispel leaves its own spell alone. Read whether 0x4556c0 walks the Dispel's own active spell.
+  - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
+    0x461cc0's patched path passes as the chance.
+- **Guesses to confirm or correct in Ghidra (Weapon choice)** (`viewer-shell/ui/src/92_wg_combat.js` `weaponPick`,
+  `takePick`, `condNow`, `decide`, `wear`, `shoot`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/combat.md` 14.2, 11.4, 15.8):
+  r70 (H) says an NPC picks no ranged weapon while it is swimming or deep enough under water itself, and never a weapon
+  at condition 0. Guesses (M):
+  - "Deep enough under water" is Play's swim depth (WgAI `swimming`: fSwimHeightScale x 128 of water over the feet), no
+    test of its own; r39_ranged §1 read "the surface above 0.7 of its height" (M). Read the depth test in the weapon
+    score 0x5375a0 (0x5293b0's argument, or the height factor) for the number and what it is measured from.
+  - Condition 0 counts only for a weapon with condition data (health above 0); a thrown weapon or one with no health
+    is never "broken". Read 0x5375a0's condition test (the 0.001 compare) for which items carry the data it reads.
+  - A broken NPC weapon's 0 is kept by its id (`A._cond`), so every copy of the same weapon reads as broken. Read how
+    the inventory keeps each copy's item data (0x496710, `items_services_and_lists.md` 1) to keep it per copy.
+  - A thrown weapon scores with fAIRangeMeleeWeaponMult and no ammunition added, as the bow branch; r39_ranged §1 names
+    no multiplier for it. Read the thrown branch of 0x5375a0 (and its ThrowWeapon group test, 0x470a50).
+  - Equipping a new pick (0x52c770) does not put on the best shield, or take it off for a bow or a two-hander, and the
+    NPC's mesh still shows the weapon the auto-equip pass gave it (the engine builds it). Read 0x52c770's shield branch;
+    the shown weapon needs the engine to rebuild the hand model.
+- **Guesses to confirm or correct in Ghidra (Tooltips)** (`viewer-shell/ui/src/95_wg_play_menus.js` `tipFor`, `itemTip`;
+  `viewer-shell/ui/src/95_wg_play.js` `lockLine`, `tipFor`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/ui_menus_and_video.md`
+  6.2): r70 (H) says an item aimed at in the world shows its full tooltip, and a door or container reads "Lock Level: N"
+  locked and "Lock Level: Unlocked" unlocked. Guesses (M):
+  - Which unlocked doors and containers show "Lock Level: Unlocked": here those where a lock level remains (a plugin's
+    unlocked lock with a level, or one a script or spell unlocked), none with no lock data or a level of 0, as
+    r52_misc 9 has it. Read the tooltip builder's lock branch (the lock attachment's level and locked flag) for whether
+    any lock attachment shows the row, and whether a level-0 lock does.
+  - The world item's stack: always count 1 (no "(N)"), and a gold pile shows its record. Read whether a reference's
+    count (NAM9) or a gold pile's size goes into the name.
+  - The world item's condition, charge and soul come from its own copy (a dropped one's) else the record's full values;
+    a plugin reference's own health or charge (XHLT, XCHG) is not read yet. Read whether the tooltip takes them.
+  - itemTip's rows against `cs-ghidra/ui_menus_and_video.md` 6.2 (OpenMW's rows, open M; r70's row fixes are not in
+    this tree), unchanged until read: weapons have no sType row (the notes put it first); armor shows the weight class
+    before sCondition (the notes: after it; OpenMW puts it in the sWeight row, "Weight: 30 (Heavy)"); lights have no
+    sDuration; lockpicks, probes and hammers show sUses before sQuality (the notes list sQuality first); apparatus has no
+    sQuality; potions and ingredients show their effects after sWeight and sValue. Read the tooltip builder for each
+    item type's rows in order, and their GMSTs.
+- **Guesses to confirm or correct in Ghidra (Race menu heads and hairs)** (`viewer-shell/ui/src/95_wg_play_chargen.js`
+  `parts`; `viewer-shell/viewcore/src/playdata.rs` `tables`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md`
+  12.2): r70 (H) says 0x60aeb0 offers playable skin heads and hairs of the race and sex with no vampire or first-person
+  test, in load order (new parts at the end, 0x4c0cee / 0x4f1a40; a replaced part in its place, 0x4c0d34); all in.
+  Guesses (M):
+  - A part a plugin deletes (DELE) is left out of the list. Read whether 0x60aeb0's list, or the load at 0x4c0cee /
+    0x4c0d34, skips or removes deleted BODY records.
+  - A part that a plugin deletes and a still later plugin brings back keeps the place it first had. Read whether the
+    deletion takes it out of the list at 0x4c0d34 so that the return goes to the end.
+- **Guesses to confirm or correct in Ghidra (Create class)** (`viewer-shell/ui/src/95_wg_play_chargen.js` `ui_create`;
+  `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md` 12.5): r70 (H) says the create-class window opens
+  filled in (a default name, Combat, Strength and Intelligence, the first ten skills), a pick already in another slot
+  swaps the two slots, and the window keeps its choices after OK; all three are in. Guesses (M):
+  - The default name: here the GMST sCustomClassName, "Custom Class" when the load order has none. Read
+    `ui_buildCreateClassMenu` 0x5b8d40 for the text or GMST it puts in MenuCreateClass_Classname.
+  - The first ten skills: here skill indices 0-4 (Block, Armorer, Medium Armor, Heavy Armor, Blunt Weapon) major and
+    5-9 (Long Blade, Axe, Spear, Athletics, Enchant) minor. Read 0x5b8d40 for the order it fills the ten slots in and
+    which five are major.
+  - The swap: here it covers any slot among the ten (major with minor and within one column) and the two favored
+    attributes. Read the skill and attribute pick handlers for whether a pick within one column swaps too.
+  - After OK the window keeps its choices until a new game (reset). Read whether loading a save or the Back button
+    clears them.
+- **Guesses to confirm or correct in Ghidra (PlayGroup and LoopGroup)** (`viewer-shell/ui/src/73_wg_scripts.js`
+  `playgroup` / `loopgroup`, `groupLoops`, `loopCut`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/animation_and_nif.md` 6.3,
+  7.4): r70 (H) says PlayGroup keeps a looping group going until something else is asked for, LoopGroup keeps its
+  count with flag 2, and flag 2 does nothing for a play-once group. Guesses (M):
+  - "Something else asked for" is taken as another script request on those bones (PlayGroup, LoopGroup, openmw.animation):
+    Play's AI walk and wander idles already stand aside while a script's group plays (77_wg_ai.js `scripted`), so its
+    AI never takes the loop back. Read whether the game's AI requests (the wander idle, the walk under 0x540a90's
+    reconcile) replace a script's stored PlayGroup request, and when.
+  - A queued request (flag 0) for another group ends the loop at the end of the pass it is in (the pending group at Loop
+    Stop, animation_and_nif 7.4); Play loops the whole group, Start to Stop, not Loop Start to Loop Stop, and a queued
+    request for the same group cuts nothing. Read whether a pending request of the same group is dropped or waits.
+  - LoopGroup on a play-once group (KnockDown, Hit1) plays once, its count ignored (kind 0 has no loop counter, 7.4);
+    kinds 2 to 7 (attacks, SpellCast, the weapon groups) are taken as play-once too. Read what the counter does for them.
+  - Flag 2 on a looping group starts at once, as flag 1 does (r44_anim's "start now and keep the clock", read in the Code
+    Patch's routine). Read what flag 2 changes from flag 1 in the unpatched 0x470ae0 (r43_script 2.2).
+  - A group name outside the game's 150 (the compiler refuses it; Play still runs it) counts as play-once for PlayGroup
+    and flag 2, and keeps LoopGroup's count.
 
 ## Security
 
@@ -295,8 +577,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - From `cs-ghidra/archive/r52_anim.md`: `WgAI.arrived` (the game's arrival test) ends a walk to a fixed point in
   73_wg_scripts.js `go` (travel, wander, flee, the post, an escort's goal; not a follower or a fighter). The draw
   (Equip Start to Stop) still plays at 1: which rate the game has then is not read. A creature's arrival (distance less half its bound height) is not modeled.
-- Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run); IdleStorm is picked
-  by nothing read.
+- Idles: IdleSneak is never chosen because nothing sets an actor's sneak (ForceSneak is not run). IdleStorm: r69 has it
+  outdoors in strong wind, played now ("Storm idle" above for what is guessed).
 - Head tracking: the Code Patch's fix 30 constants are the ranged aim pitch over the spine (crossbow, bow, thrown),
   which the Preview does not pose: r52_anim 5 has the split. The order of the head's two turns is M (the Preview's
   kept).
@@ -359,8 +641,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A flake falling past Low Kill while more fall than wanted leaves instead of wrapping (the rain's rule). Read 0x4525d0.
   - The flake (`BM_Snow_01.nif`) is drawn as its texture on a quad facing the eye, lit with its own material. Read its
     properties in 0x43c030 and 0x452300.
-  - Snow Ripples (`44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit`): a flake that falls through the water
-    within Snow Ripple Radius rings it in MGE's ripple field (so only with the dynamic ripples on), Snow Ripple Scale
+  - Snow Ripples (`44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit`): a flake under the water (each frame it is
+    under, r69) within Snow Ripple Radius rings it in MGE's ripple field (so only with the dynamic ripples on), Snow Ripple Scale
     sizing the stamp and Per Flake deepening it (by its square root, a guess); Snow Ripple Speed is not used. The game
     draws its own ring sprites for these: read where 0x4502a0's ripple fields are used (the flake's water test in
     0x4525d0) for the ring's texture, size, life and how Per Flake and Speed act, and draw those instead.
