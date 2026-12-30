@@ -261,6 +261,8 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r
   incapacitated); the Code Patch's fix 192 drops that test [settled; r35 §"intro", r31 §"The magnitude roll, and the"].
 - The test is a 3D squared distance to the body centre (z + half of that actor's own height) and strictly under the radius; the
   player is added without the tests on the others' state [settled; r69_open_rows §5, r72_guesses_and_rows §2].
+- An actor's own height (mobile +0x2c, `setupCollision` 0x52b9d0): 133 for people, a creature's record box's z size ("Bounding Box" node, else all geometry), its bounding radius when that is 0; no race height, no
+  scale. [settled; r105_blight_heights_placeatme §2]
 - App (as of r72): `73_wg_scripts.js` `areaActors` measures to half of each actor's height (`bodyHeight`: 133 x scale for people, a creature's
   drawn box, M), strictly inside, the player even when knocked down (TODO.md "Body heights").
 - The impact point: Touch with +0x14 set = the target reference's position (+0x38..+0x40); Target = where the bolt hit

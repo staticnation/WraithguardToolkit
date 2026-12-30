@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -16,7 +16,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r2_load_prefs 1 | Which reference counts as first for an NPC placed twice (expected: the first instantiated, by cell load order) | M | places.rs | L |
-| r73_reading_list §5 | A dead actor's reference in a save with health 0 and no ACSC: does it lie dead or die again; the numbers of the death groups past Death5 | unread / M | save_ess_write.rs | M |
+| r73_reading_list §5 | The numbers of the death groups past Death5, for ACSC (a body without ACSC dies again: r104 §2) | M | save_ess_write.rs | L |
+| r104 §1 | Mobile flag bit 9, which spares an actor the zeroing of its walk at each frame's end (0x564f70) | unread | 77_wg_ai.js | L |
 | r73_reading_list §5.3; r97_saved_effects | SPLM, left: what TNAM names, the item id at SPDT +84 beside +124, and an export with a Fortify loaded in the game (state 8 is wrong there, 5 is right: r97 §1) | M | save_ess_write.rs `splm`, 95_wg_play_save.js `essActive` | M |
 | r23 5; r13 7 | Persistence is positional (before NAM0); the tail of the cell loader was not read fully | M-L | places.rs |  |
 | r42_cs 5; r23 5 | How the CS recomputes the normals it writes back as VNML on re-save (VHGT's steps and clamp are read: r69_open_rows §9) | M | Editor | L |
@@ -105,14 +106,11 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r22 §6 | Does the CS let a literal, a global or a `ref.var` through as GetSquareRoot's operand inside an expression (where the game's evaluator then fails the script)? | M | check.rs (GetSquareRoot info not done) | |
 | r22 §6 | Random's 0..32767 range is the CRT rand's, taken from the runtime, not read in the exe. | M | 73_wg_scripts.js `rand15` | L |
 | r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
-| r91_dialogue_rank_and_playgroup §3 | Does an actor's own movement (`selectMovementAnimAndUpdate` 0x540a90) take over from a script's PlayGroup, and when? (Asked again: settled by r91) | M | TODO.md "PlayGroup and LoopGroup" | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
-| r86_r74_leftovers §1 | An actor held by a script's PlayGroup (mobile flag bit 28): does its last velocity go on (r88 §2: nothing found that zeroes it), and what does it do when killed (its death group is never asked for)? | M | 77_wg_ai.js `scripted` | L |
 | r10 §5 | Does `ref.var` work on a ref in an unloaded cell that still has a script block in the data handler's cell list? | L | | |
 | r43_script §3 | Fall: what the actor's vfunc +0x50 called with 1 does (fall / knock-down handling assumed). | M | | |
 | r22 §2 | What a negative stack count means past the readers (AddItem with a negative count flips the stack sign). | M | | |
 | r46_todo §2; r43_script §2.5 | The placed ref's script instance (0x4e7050) is created at placement; does its script first run on the next script pass? | M | 73_wg_scripts.js `placeatme` | |
-| r72_guesses_and_rows §5; r74_todo_guesses §2.1 | Which kinds of object hang under the world object root (they block PlaceAtMe) and which under the pick root. r74: a spot per copy, the earlier copies in the world (done in `placeSpot`, a static's copies block). Left: what the level ray 0x6f3050 meets on a fresh copy (bounds or triangles), and the ray down landing on earlier copies (M): TODO.md "PlaceAtMe's spot" | M | 73_wg_scripts.js `placeatme`, `placeCopyHit` | L |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
 
 ## Dialogue, the journal and books ([dialogue_and_journal.md](dialogue_and_journal.md))
@@ -154,7 +152,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
-| r74_todo_guesses §3; r89_play_guesses §4 | Line of sight (settled: both faces block, land every 128 units; the app's step is 64). Left: combat's ranged heights (0.7 / 0.05 of height, not given to `los` yet) and other writers of +0x2c | M | `73_wg_scripts.js` `los`, `headOf`, `landIn` | |
+| r74_todo_guesses §3; r89_play_guesses §4 | Line of sight (settled: both faces block, land every 128 units; the app's step is 64). Left: combat's ranged heights (0.7 / 0.05 of height, not given to `los` yet) | M | `73_wg_scripts.js` `los`, `headOf`, `landIn` | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
 
@@ -171,7 +169,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r45_magic §4; r39_backlog §S1 | Movement bits 0x1000 / 0x4000: "jumping" and "falling" are Astra's names; the code only shows both as airborne bits the jump refuses | M | 71_wg_walk.js | L |
-| r74_todo_guesses §6.5; r87_storm_breath_witnesses §5 | The breath window (settled, the red, the sine and the frame art included): is the label's default color `color_normal`, and does the HUD build a fourth 65 x 12 bar as well (r50_ui §2)? | M | 95_wg_play.js `drawBreath` | L |
 | r50_play_research §4 | Nothing beyond the `player` record's shirt, pants and shoes is added at the start; the release fee is a dialogue result | M | | |
 
 ## Items, services and leveled lists ([items_services_and_lists.md](items_services_and_lists.md))
@@ -227,7 +224,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r43_sky §3 | Star dome rotation multiplier chain (hour/24 x pi/2 + fmod(daysPassed, 4) x 0.25 x 2pi), read from disassembly only | M-H | 25_sky.js | L |
 | r43_sky §4 | Rain's code defaults (diameter 300, height 150..200, entrance 5, max 200, land fog depth 1.5) and the pools from 0x43c030 were not re-read (the spawn rule is: r69_open_rows §6) | M-H | 43_wg_rain.js, 44_wg_precip.js | L |
 | r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? | M | 44_wg_precip.js | L |
-| r75_play_plan_and_open_rows §6.1, §6.4 | A blight storm's blight sits in the player's list with nothing started (0x52c9b0 never runs for it): does anything ever start its effects (the save's own spell and active-magic records were not checked)? Also the add's refusal of a spell already carried, and AddSpell starting one already in the list (TODO.md "Blight storm disease") | M | 95_wg_play_fight.js `blightStep`, `startIll` | L |
 | r23 §1 | Fog depth to distance: sign of the near term; what "far" is for the main camera | M | 25_sky.js `openmwFog`, `underwaterFog` | L |
 | r23 §4 | Water plane: no per-frame material change found (not every caller checked) | M | 26_water.js, 06_gl.js | L |
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
@@ -246,7 +242,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r58_menus §7 | Which pictures the frame and scroll NIFs name (taken from the texture names) | M | | |
 | r58_menus §1.4, §7 | The code page table 0x775a3c for bytes above 127 (Windows-1252 to page 437): listed as not read in full | M | | |
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
-| r73_reading_list §2.4 | A drop onto the world (settled: the ray through the cursor, iMaxActivateDist long, the 0.5 normal test, the player's position, turned, bound items refused, OnPCDrop, not while bartering; done in `drop`, `landing`). Left: the player flag bit 21 that skips the fall-back; which shapes "skinned" leaves out and which normal the pick reads (0x590560); the height passed for "half height" (0x58f810); which box's depth raises it and whether x and y turn are copied (0x49b090); how a bound item is told; whether a stack is one reference (TODO.md "A drop onto the world") | M | 95_wg_play_menus.js `landing`, `settle`, `lift`, `boundItem` | M |
 
 ## Sound ([sound.md](sound.md))
 

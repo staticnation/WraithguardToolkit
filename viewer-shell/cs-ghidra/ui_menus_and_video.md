@@ -168,8 +168,8 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
 ## 5. The HUD (MenuMulti, `ui_buildMultiMenu2` 0x5f3180)
 
 - A full-screen fixed frame: width and height are the screen's (`DAT_007c67dc + 0x78 / 0x7c`). [settled; r50_ui §2]
-- Bars (`ui_createFillBar`, `PartFillbar_*` names): health, magicka and fatigue are each 65 x 12 (0x41 x 0xc); a fourth
-  65 x 12 bar (the swim / breath bar, `MenuSwimFillBar`) and `MenuMulti_npc_health_bar` for the target. Colors are the
+- Bars (`ui_createFillBar`, `PartFillbar_*` names): health, magicka and fatigue are each 65 x 12 (0x41 x 0xc);
+  `MenuMulti_npc_health_bar` for the target, and one each in the weapon's and the magic's box. None is for breath. [corrected; r104_held_actors_dead_saves_placed_items §4 over r50_ui §2] Colors are the
   `[FontColor]` entries by id (3.1). [settled; r50_ui §2, with ids corrected by r58_menus §1.3]
 - The three bars sit in one block (`MenuMulti_fillbars_layout`), stacked top to bottom as health, magicka, fatigue in the
   build order (nesting M). Their place comes from their rows' layout; players know them as the bottom-left cluster.
@@ -177,7 +177,7 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
 - The breath bar is a window of its own (0x62fdb0, 0x630190 `MenuSwimFillBar`): centered at half the screen's width and 0.05 down, sBreath over a
   200 x 10 bar, border 5, no numbers, color 0, 0.8, 0.8 at alpha 0.8; empty it is full and red, its alpha 0.6666 + 0.3333 x a sine
   (red 1, 0, 0; radians, 8 a second; the frame is the game's fixed frame art: r87_storm_breath_witnesses §5). [corrected;
-  r74_todo_guesses §6 over r50_ui §2 (a fourth HUD bar, 65 x 12)]
+  r74_todo_guesses §6 over r50_ui §2 (a fourth HUD bar, 65 x 12)] The label has the color of every plain label. [settled; r104_held_actors_dead_saves_placed_items §4]
 - 0x5f57b0 is not a corner anchor: it is the fill bars' click handler, which opens the stats menu (it sat beside a layout
   property in `ui_buildMultiMenu2`). [corrected; r58_open §21 over r50_ui §2 (a corner anchor, value not decoded)]
 - Weapon and magic quick slots (`MenuMulti_weapon_layout`, `MenuMulti_magic_layout`): each a 36 x 36 thin-border NIF
@@ -767,13 +767,16 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
   one. [settled; Play 2026-12-28]
 - What is picked up from a container is put in the player's inventory (and counted as stolen) as it goes on the cursor
   (0x5b4d70); a click on the world then drops it (0x58f810). So it is a take, then a drop. [settled; Play 2026-12-28]
-- Where it lands (0x590560, 0x49b090): where a ray from the camera through the cursor, iMaxActivateDist long, meets an object or the land with a normal's
-  z of 0.5 or more; else at the player's own position, straight down from half height. It is raised by its box's depth when under 128 and turned as the
-  player is. Bound items are refused (sBarterDialog12); nothing is dropped while bartering. [settled; r73_reading_list §2]
-- The dropped reference's OnPCDrop is set; skinned meshes are left out of the ray. A player flag, bit 21, skips the fall-back
-  to the player's position. [settled; r73_reading_list §2.4] What bit 21 is, which normal the pick reads, the height of
-  "half height", and which box's depth raises it are not read. [open; r73_reading_list §2.4] (Play: `95_wg_play_menus.js`
-  `drop`, `landing`, 2026-12-30.)
+- Where it lands (0x590560): a ray from the camera through the cursor, iMaxActivateDist long, asks items and actors, statics, and outdoors the land; the nearest takes it when its normal's
+  z is 0.5 or more, else it goes to the player's own position. Front faces only, the flat triangle's normal, not turned to the ray. [settled; r73_reading_list §2, r103_drops_and_view §1]
+- A skinned shape is met by its bounding sphere (0x7dea4c is 1), and as the nearest of its root it throws that root's answer away: a person in front hides the items behind, not the statics or
+  the land. [settled; r103_drops_and_view §1]
+- At the player's position: standing (mobile flag bit 21, set by walking, falling and swimming on a floor) that is all; else a ray straight down from half the height, of any length and with no slope
+  test, gives the floor. [corrected; r103_drops_and_view §2 over r73_reading_list §2.4 (bit 21 taken to skip the fall-back)]
+- The reference (0x49b090): a stack is one reference with its count; gold becomes gold_001, 005, 010, 025 or 100 by the count (from 5, 10, 25, 100). Raised by the absolute lowest z of the record's box ("Bounding Box" node, else all
+  geometry) when under 128; turned by all three of the player's angles; OnPCDrop set. Bound items are told by the sMagicBound...ID settings and refused (sBarterDialog12); nothing is dropped while bartering. [settled; r73_reading_list §2,
+  r103_drops_and_view §3] (Play: `95_wg_play_menus.js` `drop`, `landing`.)
+- The cursor over the world while a thing is held: 3 where it would land, 4 when it would go to the player's feet (0x58f810). [settled; r103_drops_and_view §1]
 - Esc (`ui_handleEscapeKey` 0x597f20) shuts no menu of the game's. In Menu Mode it asks the top menu's unfocus handler
   (property 0x8043). With none (inventory, stats, map, magic) or a yes, the main menu opens over it, and all the others are
   hidden until it shuts (0x596610); a no makes Esc do nothing. The menu button asks the same before it leaves Menu Mode

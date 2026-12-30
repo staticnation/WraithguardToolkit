@@ -552,8 +552,8 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
 | BNAM | global variable (0x4ba820) at extra+8, only if the extra data already exists |
 | INDX | faction rank (up to 0x20 bytes) into extra+8, sharing the slot with the global |
 | XSOL | soul creature id (0x4b8b60); not found: "Unable to locate soul trapped creature"; an invalid one is cleared with "Invalid trapped soul cleared" (two text variants); valid: extra+0x10 |
-| XCHG | enchantment charge float at extra+0x10 (same offset as the soul; an item has one or the other) (M) |
-| INTV | health / condition left, extra+0xc |
+| XCHG | enchantment charge float at extra+0x10 (same offset as the soul; an item has one or the other) [settled; r104_held_actors_dead_saves_placed_items §3] |
+| INTV | health / condition left, uses or light time, extra+0xc. XHLT is an inventory's tag only, never a reference's [settled; r104_held_actors_dead_saves_placed_items §3] |
 | NAM9 | stack count, first field of the extra data |
 | FLTV | lock level (signed): creates the lock extra (0x4e7df0). > 0 sets the locked bit (bit 0 of its flags) and the level; 0 or less clears the bit and stores the absolute value; 0x7fffffff becomes 0 |
 | KNAM | key id, only after an FLTV, at lock+4; outside a save (handler+0xb375 = 0) a found key also forces the locked bit on |
@@ -1051,7 +1051,7 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
 - The dead: the reference's ACDT with health 0 and the hour of death, and ACSC (exactly 112 bytes, `MACT::save` 0x51ffc0, load 0x4de6a5) with the actor's
   state: +16 AI behaviour -1 (14 in water, 15 flying), +17 action state 19 (dead), +19 and +23 0xff, +22 the death's animation group (Death1 to 5: 0x13 to
   0x17), +40 the hour of death (unsigned short), the rest 0. Every field is in r73_reading_list §5. [settled; r73_reading_list §5] A body with
-  health 0 and no ACSC: [open (unread); r73_reading_list §5].
+  health 0 and no ACSC is made idle and dies again when near: a new death group, the kill counted twice, OnDeath set. [settled; r104_held_actors_dead_saves_placed_items §2]
 - SPLM (0x4544e0, 0x4545b0): each spell in force: NAME a number, SPDT 160 (source kind 1 spell, 2 enchantment, 3 alchemy; id +4; caster +52; item +84), TNAM; for each
   effect and target NPDT 56 (target, effect index +32, magnitude +40, time +44, state +52), INAM, CNAM or VNAM, NAM0; XNAM last. [settled; r73_reading_list §5]
   The rest of SPDT: cast chance +36, Corprus hours +40, cast time +44, state +48, the item's charge +116, the place of the item's data +120 (-1 none),

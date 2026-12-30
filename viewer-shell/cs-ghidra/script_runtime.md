@@ -641,7 +641,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - The flag (0x7cebe0) is passed on unchanged as the request mode; 0x7a91c0 is the group. PlayGroup's loop count is -1, so a looping
   group goes on until something else is asked; LoopGroup's count holds in every mode; mode 2 does nothing for a once-only
   group (animation_and_nif.md 7.4). [corrected; r70_open_rows §2 over r43_script §2.2]
-- 0x50f840 sets mobile flag bit 28 for any group but `Idle`: the AI's animation and movement stay off until a script asks for `Idle` or a LoopGroup's count runs out. [settled; r86_r74_leftovers §1]
+- 0x50f840 sets mobile flag bit 28 for any group but `Idle`: the AI's animation and movement stay off until a script asks for `Idle` or a LoopGroup's count runs out. [settled; r86_r74_leftovers §1] A held actor that is killed counts as dead only once let go. [settled; r104_held_actors_dead_saves_placed_items §1]
 - **SkipAnim** (op 0x1016, case 0x507237): needs a ref with an animation controller; sets the hold mask to 0xffff (all held) on it (0x507252,
   `FUN_0046c850(ctl, 0xffff)`). The animation's +0x54 is a 3-bit hold mask, one bit per body slot (lower 1, upper 2,
   left arm 4), and `update` 0x46c860 does not advance a held slot's time; `proceduralAnimation` runs its aim and head
@@ -707,8 +707,9 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   moves into its place), as-new copies last. [settled; r73_reading_list §2] NPC and creature: equipment refresh (0x4e8b50, animation
   update). Player: UI refresh and, with the Dialogue window open, a message (settings 0x23b / 0x23c). [settled; r22 §2,
   r43_script §2.4]
-- **Drop** (op 0x110D, case 0x50b353): actor only. Calls 0x52c460(actor, item, 0, count, 1): the actor drops that many of the item into the world
-  (the item must be carried; equipment is updated). Containers do nothing. [settled; r43_script §2.4]
+- **Drop** (op 0x110D, case 0x50b353): actor only. Calls 0x52c460(actor, item, 0, count, 1). Unpatched it lands where a ray through the middle of the screen meets the world, turned as the actor (fix 46: where
+  the actor stands). One is taken from the pack and one reference with the whole count is placed; nothing tests that the item is carried. A copy with data of its own is placed alone. Containers do nothing.
+  [corrected; r103_drops_and_view §4 over r43_script §2.4 (the item must be carried)]
 - **Equip** (op 0x110E, case 0x50b378): actor only. Looks the item up in the actor's inventory (0x521610, then 0x50f620 / 0x4997a0) and equips it
   through 0x52c770, the helper the AI uses (`EquipNpcLight`). [settled; r43_script §2.4]
 - **HasItemEquipped** (op 0x1199, case 0x507c24): actor: 1 when the named item is in the inventory AND equipped (0x496dd0). [settled; r43_script
@@ -726,7 +727,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 
 - The actor's active effects are a std::list at actor+0x1c4; each entry is a handle into the active-spell manager
   (world+0x70, lookup `FUN_004553b0`); `FUN_0050fc20` gives an entry's source id. [settled; r10 §2]
-- **AddSpell** (op 0x111D, case 0x50ba10): actor only; the operand must be a SPEL record. Nothing when the actor's list already has it, or when its
+- **AddSpell** (op 0x111D, case 0x50ba10): actor only; the operand must be a SPEL record. Nothing when the actor's own list already has it (so a storm's blight is not started by it; r105 §1), or when its
   race (or, for the player, birthsign) spell list already contains it; else adds it (0x4ac880). Spell types 1..4
   (ability, blight, disease, curse) apply their effects at once (`CreateActiveSpell` 0x454a60; the player's Dialogue
   window gets a UI refresh); type 5 (power) and type 0 only refresh the UI. [settled; r43_script §2.4]
@@ -847,6 +848,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   (`scene_scripts` `statics`). As of r74 a spot is worked out for each copy: a static's earlier copies (their model box, turned
   as placed, front faces only) block the later ones' level ray; a non-static's copies share the first spot (`placeCopyHit`).
   Left: TODO.md "PlaceAtMe's spot".
+- The level ray meets triangles, front faces only, of statics, earlier copies included; the anchor is not left out. The ground ray starts at the anchor's z + the camera's height and is fFallDamageDistanceMin long, statics only. The last ray is
+  the drop's (0x590560): items, statics and land, so later copies can land on earlier ones. [settled; r105_blight_heights_placeatme §3]
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the
   direction. [settled; r69_open_rows §2]
 - `FUN_004e7050` creates the new ref's script instance right after placement, so its script is active from the next

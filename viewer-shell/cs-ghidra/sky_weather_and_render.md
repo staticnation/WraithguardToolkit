@@ -437,9 +437,10 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   starter (0x52c9b0) runs for the player only at the program's starting cell, the birthsign window and a quick start, not at a load. [corrected; r75_play_plan_and_open_rows §6
   over r73_reading_list §6 ("the next load")] The chance is `[Weather Blight] Disease Chance` (0x44ee14, default
   .050); the threshold is a constant 1, no key. The list is every SPEL of type 2 with no Corprus effect (132), in load order (0x4415e0).
-  [settled; r73_reading_list §6] So the blight stands in the list with no effect on the numbers. [open (M); r75_play_plan_and_open_rows §6]
+  [settled; r73_reading_list §6] So the blight stands in the list with no effect on the numbers, and nothing starts it later: the add
+  (0x4ac880) refuses a spell already there, and AddSpell does nothing for one carried; only a RemoveSpell and then an AddSpell does. [settled; r105_blight_heights_placeatme §1]
 - App (2026-12-29): Play's `95_wg_play_fight.js` `blightStep` rolls it outdoors and adds the blight unstarted (`_blightIdle`, kept in
-  Play's saves): GetSpell, GetBlightDisease and the cures see it, the numbers do not; AddSpell of the same spell starts it.
+  Play's saves): GetSpell, GetBlightDisease and the cures see it, the numbers do not; AddSpell of the same spell starts it (the game: does not, r105 §1).
   `[Weather Blight] Disease Chance` reaches the page as `diseaseChance` (viewcore `weather.rs`). Code Patch fix 72 turns it
   off. [settled; r73_reading_list §6.1, r75_play_plan_and_open_rows §6.1]
 

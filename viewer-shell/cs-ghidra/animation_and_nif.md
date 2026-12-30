@@ -606,6 +606,8 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
 - None of this runs for an actor a script holds: PlayGroup / LoopGroup of any group but `Idle` set mobile flag bit 28 (0x50f840), and `ActorAnimController::update` 0x53e070 then does nothing (no idle or
   walk, no stored requests, no movement step). `animIdleUpdate` 0x4e6e20 advances the script's group. The bit goes when a script asks for `Idle` or a LoopGroup's count runs out at a Loop Stop (0x46e4cb),
   not when a once-only group ends; it is saved (ACDT 0x4000). [settled; r86_r74_leftovers §1]
+  Its walk stops in the next frame (every active actor's instant velocity is set to zero at each frame's end, 0x56f9e0); a jump or fall goes on. Killed while held it stays dying: no death group, kill count,
+  OnDeath or OnMurder until the script lets go. [settled; r104_held_actors_dead_saves_placed_items §1]
 - A stored request's loop count is -1 unless set: 0 for a wander idle, a random 1 to 4 for the stance idles (0x5404f0). [settled; r77_open_rows §4]
 - Other writers of a slot's group byte: 0x471a40 (sets +0x38+slot and enables that slot's sequence), called by 0x4e6220
   and the inventory picture (0x5cd560 / 0x5cda80). The dead-actor placement 0x4c6690 and `ResolveMovedReferences`

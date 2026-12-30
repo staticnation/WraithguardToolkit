@@ -358,6 +358,7 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r39_backlog](archive/
 - The switch waits while any of three animation state bytes is above 0x7f; dead or dying forces third person. [settled; r62_first_person §6]
 - Those bytes are the three body slots' animation groups. 128 and up are the casts, attacks, weapon groups, Shield, PickProbe and the inventory
   poses, so the view does not change during a swing, cast, block, pick or probe. [settled; r81_open_rows §4]
+- Drawing and putting away hold it too (the weapon's group plays), and so do the start and the end of the idle camera, which only ask for a change (0x542530). [settled; r103_drops_and_view §5]
 
 ### 7.2 The pivot
 - The pivot is the player's position plus race height (by sex) x 124 (`setupCameras` 0x566500, the global 0x7d1558),
