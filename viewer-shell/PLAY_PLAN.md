@@ -239,6 +239,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   region sound counted from the end of the last one, its timer running only outdoors (or in a room like outdoors) in a
   region, a new region resetting nothing and going indoors stopping it (r74 §8.1; `worldSound`), and a snow flake under the water rippling every frame
   (`44_wg_precip.js` `_snowStep`); the music and ripple rest is guessed, TODO.md "Music, region sounds and snow ripples".
+  Snow's flakes as the game's (r73 6.3; 5.0.11): the spawn chance with at least one, the start over the player (Low Kill to
+  High Kill at a snap), the wrap past Low Kill always, leaving only by age while snow gives way, and unlit clones of the
+  flake's shape tilted with the wind, not turned to the eye (`_snowStep`, `_drawSnow`; guesses TODO.md "Snow").
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).

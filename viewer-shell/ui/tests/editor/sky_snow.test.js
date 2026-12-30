@@ -2,7 +2,9 @@
    pool): the flakes wanted by the weight over Snow Threshold, the node's alpha, the code defaults beside the record's keys,
    the fall at Snow Gravity Scale x Precip Gravity with the blended wind, the wrap round the eye in the Snow Diameter square
    and between the kill heights, the gradual entrance and the fill at once after an immediate switch, the flakes under the
-   water left out, and snow.nif's systems kept off while the pool runs. The blizzard's node (r52_sky 9) is
+   water left out, and snow.nif's systems kept off while the pool runs. r73_reading_list 6.3: the entrance's chance and its
+   at-least-one, the start over the player (Low Kill to High Kill at a snap), the wrap past Low Kill always and the
+   flake's life, the flake's shape and the wind's tilt. The blizzard's node (r52_sky 9) is
    sky_weather_r43.test.js's. */
 'use strict';
 const vm = require('vm');
@@ -75,31 +77,56 @@ module.exports = async (t) => {
   rr.underNow = { col: [0, 0, 0] }; t.ok(rr.snowNow() === null, 'not from under the water'); rr.underNow = null;
   rr.opts.particles = false; t.ok(rr.snowNow() === null, 'not with the Particles switch off'); rr.opts.particles = true;
 
-  // 6. The fill at once, and inside the square and the kill heights.
+  // 6. The fill at once (0x452300, r73_reading_list 6.3): all wanted, in the square, from Low Kill below to High Kill above the player.
   const eye = [1000, 2000, 50];
   let want = rr.snowNow(), S = {};
   rr._snowStep(S, want, eye, 0, true);
-  let inside = true;
+  let inside = true, lowest = Infinity, highest = -Infinity;
   for (let i = 0; i < S.n; i++) {
     const k = i * 4; if (!S.p[k + 3]) continue;
-    if (Math.abs(S.p[k] - eye[0]) > 500 || Math.abs(S.p[k + 1] - eye[1]) > 500 || S.p[k + 2] - eye[2] < 400 || S.p[k + 2] - eye[2] > 500) inside = false;
+    const dz = S.p[k + 2] - eye[2]; lowest = Math.min(lowest, dz); highest = Math.max(highest, dz);
+    if (Math.abs(S.p[k] - eye[0]) > 500 || Math.abs(S.p[k + 1] - eye[1]) > 500 || dz < -150 || dz > 700) inside = false;
+    if (!(S.t[i] >= 7.5 && S.t[i] <= 30)) inside = false;
   }
-  t.ok(S.alive === 600 && inside, 'a snap: all 600 at once, in the square, Snow Height Min to Max above the eye');
+  t.ok(S.alive === 600 && inside, 'a snap: all 600 at once, in the square, Low Kill below to High Kill above, each living 7.5 to 30 s');
+  t.ok(lowest < 0 && highest > 500, 'the snap fills below the eye and past Snow Height Max too: ' + lowest + '..' + highest);
+  const feet = [1300, 1700, -70];
+  S = {}; rr._snowStep(S, want, eye, 0, true, null, feet);
+  inside = true;
+  for (let i = 0; i < S.n; i++) {
+    const k = i * 4; if (!S.p[k + 3]) continue;
+    const dz = S.p[k + 2] - feet[2];
+    if (Math.abs(S.p[k] - feet[0]) > 500 || Math.abs(S.p[k + 1] - feet[1]) > 500 || dz < -150 || dz > 700) inside = false;
+  }
+  t.ok(S.alive === 600 && inside, 'round the player\'s position, not the eye');
 
-  // 7. The entrance: up to (wanted - active) x dt / Snow Entrance Speed, by chance (a half here).
+  // 7. The entrance (0x4502a0): with a chance of (wanted - falling) / wanted, at least one, up to (wanted - falling) x dt / Snow Entrance Speed.
   S = {};
   rr._snowStep(S, want, eye, 1, false);
-  t.ok(S.alive === 60, 'one second: 600 x 1 / 5 = 120, by a chance of a half 60: ' + S.alive);
+  t.ok(S.alive === 120, 'one second from none: chance 1, 600 x 1 / 5 = 120 at once: ' + S.alive);
+  t.ok(rr._snowSpawnCount(300, 600, 1, 5) === 0, 'half there: a chance of a half, and a roll of a half does not pass');
+  t.ok(rr._snowSpawnCount(301, 600, 1, 5) === 60, 'just over half short: it passes, floor(301 / 5) = 60');
+  t.ok(rr._snowSpawnCount(600, 600, 0.001, 5) === 1, 'a short frame: at least one');
+  t.ok(rr._snowSpawnCount(3, 600, 0.001, 5) === 0 && rr._snowSpawnCount(0, 600, 1, 5) === 0 && rr._snowSpawnCount(5, 0, 1, 5) === 0,
+       'none with a small chance under the roll, none with no room, none with none wanted');
+  t.ok(rr._snowSpawnCount(4, 4, 10, 1) === 4, 'never more than the room');
+  let started = true;
+  for (let i = 0; i < S.n; i++) { const k = i * 4; if (S.p[k + 3] && (S.p[k + 2] - eye[2] < 400 - 75 || S.p[k + 2] - eye[2] > 500)) started = false; }
+  t.ok(started, 'the new ones start Snow Height Min to Max over the player (then fall a second)');
+  S = {}; rr._snowStep(S, want, eye, 1, false, null, feet);
+  started = true;
+  for (let i = 0; i < S.n; i++) { const k = i * 4; if (S.p[k + 3] && (S.p[k + 2] - feet[2] < 400 - 75 || S.p[k + 2] - feet[2] > 500 || Math.abs(S.p[k] - feet[0]) > 500)) started = false; }
+  t.ok(S.alive === 120 && started, 'over the player\'s position when it is not the eye');
   let g = 0; Sky.rand = () => (g = (g + 0.6180339887) % 1);   // spread over 0..1
   for (let i = 0; i < 400; i++) rr._snowStep(S, want, eye, 0.5, false);
   t.ok(S.alive <= 600 && S.alive > 580, 'then close to 600, never past it: ' + S.alive);
   Sky.rand = () => 0.5;
 
-  // 8. The motion: the blended wind and the fall; the wraps sideways and from Low Kill to High Kill.
+  // 8. The motion: the blended wind and the fall; the wraps sideways and from Low Kill to High Kill, always (0x4525d0).
   const one = { wanted: 1, max: 1, diameter: 1000, hMin: 400, hMax: 500, lowKill: 150, highKill: 700, entrance: 5, wind: [10, -20], fall: 75 };
-  S = { p: new Float32Array([eye[0], eye[1], eye[2] + 100, 1]), n: 1 };
+  S = { p: new Float32Array([eye[0], eye[1], eye[2] + 100, 1]), t: new Float32Array([20]), n: 1 };
   rr._snowStep(S, one, eye, 1, false);
-  t.ok(near(S.p[0], eye[0] + 10) && near(S.p[1], eye[1] - 20) && near(S.p[2], eye[2] + 25), 'one second: the wind and 75 down');
+  t.ok(near(S.p[0], eye[0] + 10) && near(S.p[1], eye[1] - 20) && near(S.p[2], eye[2] + 25) && near(S.t[0], 19), 'one second: the wind and 75 down, a second off its time');
   S.p.set([eye[0] + 495, eye[1] - 495, eye[2] + 100, 1]);
   rr._snowStep(S, one, eye, 1, false);
   t.ok(near(S.p[0], eye[0] + 505 - 1000) && near(S.p[1], eye[1] - 515 + 1000), 'out of the square: back in on the far side');
@@ -108,7 +135,28 @@ module.exports = async (t) => {
   t.ok(near(S.p[2], eye[2] - 215 + 850) && S.alive === 1, 'past Low Kill: from the top again, Low + High Kill higher');
   S.p.set([eye[0], eye[1], eye[2] - 140, 1]);
   rr._snowStep(S, Object.assign({}, one, { wanted: 0 }), eye, 1, false);
-  t.ok(S.alive === 0 && S.p[3] === 0, 'with fewer wanted: it falls out and is not sent back');
+  t.ok(S.alive === 1 && S.p[3] === 1 && near(S.p[2], eye[2] - 215 + 850), 'with fewer wanted it still wraps: none leaves at Low Kill');
+  S.p.set([feet[0], feet[1], feet[2] - 140, 1]);
+  rr._snowStep(S, one, eye, 1, false, null, feet);
+  t.ok(near(S.p[2], feet[2] - 215 + 850), 'the wrap goes round the player\'s position');
+  // Its life: at the end it leaves only while the snow is the current weather and a change is under way; else topped up.
+  S = { p: new Float32Array([eye[0], eye[1], eye[2] + 100, 1]), t: new Float32Array([0.5]), n: 1 };
+  rr._snowStep(S, Object.assign({}, one, { wanted: 0 }), eye, 1, false);
+  t.ok(S.alive === 1 && S.t[0] >= 7.5 && S.t[0] <= 30, 'its time out with no change under way: topped up, 7.5 to 30 s: ' + S.t[0]);
+  S.t[0] = 0.5;
+  rr._snowStep(S, Object.assign({}, one, { wanted: 0, ending: true }), eye, 1, false);
+  t.ok(S.alive === 0 && S.p[3] === 0, 'its time out while the snow gives way: it leaves');
+  S = { p: new Float32Array([eye[0], eye[1], eye[2] + 100, 1]), t: new Float32Array([5]), n: 1 };
+  rr._snowStep(S, Object.assign({}, one, { wanted: 0, ending: true }), eye, 1, false);
+  t.ok(S.alive === 1 && near(S.t[0], 4), 'with time left it stays, even while the snow gives way');
+  // `ending` (25_sky.js snowNow): snow current and a change under way; not when snow is the one coming in.
+  Sky.weather = 'Snow'; Sky.next = null; Sky.blend = 0;
+  t.ok(Sky.snowNow().ending === false, 'snow alone: not ending');
+  Sky.next = 'Clear'; Sky.blend = 0.1;
+  t.ok(Sky.snowNow().ending === true, 'snow giving way to clear: ending');
+  Sky.weather = 'Clear'; Sky.next = 'Snow'; Sky.blend = 0.9;
+  t.ok(Sky.snowNow().ending === false, 'snow coming in: not ending');
+  Sky.weather = 'Snow'; Sky.next = null; Sky.blend = 0;
 
   // 8b. Snow Ripples: a flake under the water within the radius rings it (43_wg_rain.js `rainHit`), Per Flake times, every
   // frame it is under, not once as it goes in (cs-ghidra/archive/r69_open_rows.md).
@@ -138,9 +186,25 @@ module.exports = async (t) => {
 
   // 9. The pack: under the water line hidden, the node's alpha on each flake.
   S = { p: new Float32Array([0, 0, 10, 1, 0, 0, -10, 1, 0, 0, 5, 0]), n: 3 };
-  const F = { half: 3, matAlpha: 0.8 };
+  const F = { half: 3 };
   const n = rr._snowPack(S, F, 0.5, 0);
-  t.ok(n === 1 && near(S.buf[2], 10) && near(S.buf[3], 3) && near(S.buf[7], 0.4), 'one over the water: half-size 3, alpha 0.5 x 0.8');
+  t.ok(n === 1 && near(S.buf[2], 10) && near(S.buf[3], 3) && near(S.buf[7], 0.5), 'one over the water: half-size 3, the node\'s alpha 0.5');
+
+  // 9b. The flake's shape (0x43c030): its own vertices about the flake, a billboard node's put back at its origin and scale but not
+  // turned; a square of its size where the shape has no triangles. The wind's tilt about X by atan(speed x 0.02).
+  {
+    const quad = { pos: new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), uv: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), idx: new Uint16Array([0, 1, 2, 0, 2, 3]) };
+    const g1 = rr._snowFlakeGeo(quad);
+    t.ok(g1.idx === quad.idx && g1.uv === quad.uv && near(g1.half, 1) && near(g1.pos[3], 1) && near(g1.pos[2], 0), 'the shape as it is: half-size 1');
+    const g2 = rr._snowFlakeGeo(Object.assign({}, quad, { billboard: { mode: 1, origin: [0, 0, 5], scale: 2 } }));
+    t.ok(near(g2.pos[0], -2) && near(g2.pos[2], 5) && near(g2.half, 2), 'under a billboard node: at its origin and scale, not turned');
+    const g3 = rr._snowFlakeGeo({ pos: new Float32Array([0, 0, 0, 6, 0, 0, 0, 0, 2]) });
+    t.ok(g3.idx.length === 6 && g3.pos.length === 12 && near(g3.half, 3) && near(g3.pos[2], -3), 'no triangles: an upright square of its size');
+    const T0 = rr._snowTilt({ wind: [0, 0] });
+    t.ok(near(T0[0], 1) && near(T0[4], 1) && near(T0[8], 1) && near(T0[5], 0), 'no wind: no tilt');
+    const T1 = rr._snowTilt({ wind: [0, 50] }), a = Math.atan(1);
+    t.ok(near(T1[4], Math.cos(a)) && near(T1[5], Math.sin(a)) && near(T1[7], -Math.sin(a)) && near(T1[0], 1), 'wind 50: tilted 45 degrees about X');
+  }
   t.ok(rr._snowPack(S, F, 1, null) === 2, 'with no water both are drawn');
 
   // 10. The frame's step: the first, an immediate switch and a cell crossed fill the pool at once; with no GL nothing is drawn.
@@ -149,11 +213,51 @@ module.exports = async (t) => {
   rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.alive === 600 && !rr.snowFlakesDrawn, 'the first frame: all at once');
   rr._snow.p.fill(0); rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
-  t.ok(rr._snow.alive === 0, 'no snap at dt 0: none come in');
+  t.ok(rr._snow.alive === 1, 'no snap, a frame of no time: the chance passes and the one at least comes in: ' + rr._snow.alive);
   Sky.setImmediate(8); rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.alive === 600, 'an immediate switch: all at once again');
   rr._snow.p.fill(0); rr._drawSnow(null, [eye[0] + 8192, eye[1], eye[2]], () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.alive === 600, 'a cell crossed: all at once');
+  // In Play the snow goes round the player (73_wg_scripts.js posOf, world units; the scene's origin taken off).
+  scene.origin = [100, 200];
+  ctx.WgPlay = { on: true }; ctx.WgScripts = { posOf: tt => tt && tt.player ? [5100, 6200, -40] : [0, 0, 0] };
+  t.ok(JSON.stringify(rr._snowAt(eye)) === '[5000,6000,-40]', 'Play: the player\'s position in the scene: ' + JSON.stringify(rr._snowAt(eye)));
+  rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
+  inside = rr._snow.alive === 600;
+  for (let i = 0; i < rr._snow.n; i++) { const k = i * 4; if (rr._snow.p[k + 3] && (Math.abs(rr._snow.p[k] - 5000) > 500 || rr._snow.p[k + 2] + 40 < -150)) inside = false; }
+  t.ok(inside, 'Play: a new cell under the player fills the pool round the player');
+  ctx.WgPlay.on = false;
+  t.ok(rr._snowAt(eye) === eye, 'the Preview has no player: the eye stands in');
+  delete ctx.WgPlay; delete ctx.WgScripts; scene.origin = [0, 0];
   Sky.weather = 'Clear'; rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.p === null, 'no snow: the pool is let go');
+
+  // 11. The draw (0x43c030): the flake's own shape, instanced, through FS_PART's unlit route (uLit 2) with a white emissive and
+  // the node's alpha, the wind's tilt as uTilt, no billboard axes. A recording stand-in for GL.
+  {
+    const calls = [], uni = {};
+    const gl = new Proxy({}, { get: (o, k) => {
+      if (typeof k !== 'string') return undefined;
+      if (/^[A-Z_0-9]+$/.test(k)) return k;
+      return (...a) => { calls.push([k, a]); if (k.startsWith('uniform')) uni[a[0]] = a.slice(1); return {}; };
+    } });
+    const u = new Proxy({}, { get: (o, k) => k });
+    ctx.FS_PART = 'fs';
+    const rg = new ctx.Renderer(); rg.opts = { particles: true }; rg.gl = gl; rg.white = 'white';
+    rg._prog = (vs, fs) => { rg._progArgs = [vs, fs]; return { p: 'prog', u }; };
+    rg._buf = () => ({}); rg.backdrop = () => [0, 0, 0];
+    rg._snowFlake = { asked: true, ready: true, failed: false, tex: 'flaketex', half: 2, gl: null,
+                      geo: rr._snowFlakeGeo({ pos: new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1]), uv: new Float32Array(6), idx: new Uint16Array([0, 1, 2]) }),
+                      blend: ['SRC_ALPHA', 'ONE'] };
+    Sky.weather = 'Clear'; Sky.next = 'Snow'; Sky.blend = 0.8;   // alpha 0.5
+    rg._drawSnow(new Float32Array(16), eye, () => {}, [0, 0, 1], null, 0);
+    const drew = calls.find(c => c[0] === 'drawElementsInstanced');
+    t.ok(rg._progArgs && rg._progArgs[1] === 'fs' && /uTilt/.test(rg._progArgs[0]) && !/uRight|uUp/.test(rg._progArgs[0]), 'its own vertex stage with the tilt and no eye-facing axes');
+    t.ok(drew && drew[1][1] === 3 && drew[1][2] === 'UNSIGNED_SHORT' && drew[1][4] === rg.snowFlakesDrawn && rg.snowFlakesDrawn === 300, 'the shape\'s triangles, once a flake: ' + JSON.stringify(drew && drew[1]));
+    t.ok(uni.uLit && uni.uLit[0] === 2 && JSON.stringify(uni.uEmissive[0]) === '[1,1,1]' && near(uni.uMatAlpha[0], 0.5), 'unlit: uLit 2, white emissive, the node\'s alpha');
+    t.ok(uni.uTilt && uni.uTilt[0] === false && uni.uTilt[1].length === 9 && uni.uPartLight === undefined && uni.uRight === undefined, 'the tilt given, no light kind or billboard axes');
+    t.ok(calls.some(c => c[0] === 'blendFunc' && c[1][0] === 'SRC_ALPHA' && c[1][1] === 'ONE'), 'the flake\'s own blend');
+    Sky.weather = 'Snow'; Sky.next = null; Sky.blend = 0;
+    delete ctx.FS_PART;
+  }
 };

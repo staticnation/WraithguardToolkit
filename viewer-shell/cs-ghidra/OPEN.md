@@ -56,7 +56,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r23 §5 | No joining of land across cell edges (mesh builder 0x4cc490 sees only its own cell's arrays) | M-H |  | L |
-| r106 §1 | How many references of a real load order the wrong low-number rule hides (`refs_low_index`), and how many plugins with the master flag lose a temporary reference to a number taken | not counted | gardenfell-world world.rs `in_cell` | H |
+| r106 §1 | How many references of a real load order the old low-number rule hid, and how many plugins with the master flag lose a temporary reference to a number taken (5.0.11 counts them: `refs_low_index`, `refs_low_kept`) | not counted | gardenfell-world world.rs `in_cell` | H |
 | r106 §2 | A master's temporary reference moved by a plugin that lists that master at another place than its load place stands twice: seen in the game? | M | editcore build.rs `master_slot_warnings` | L |
 | r58_open §29 | Ring-mask bit 0x80 = north-east (by the pattern only) | M | none | L |
 | r44_cells Differences 1 | Do real mods omit LTEX for the land they edit (so the Preview's load-order fallback shows)? | H (code) | gardenfell-world world.rs `ltex_for` | L |
@@ -197,6 +197,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r43_sky §3 | Star dome rotation multiplier chain (hour/24 x pi/2 + fmod(daysPassed, 4) x 0.25 x 2pi), read from disassembly only | M-H | 25_sky.js | L |
 | r43_sky §4 | Rain's code defaults (diameter 300, height 150..200, entrance 5, max 200, land fog depth 1.5) and the pools from 0x43c030 were not re-read (the spawn rule is: r69_open_rows §6) | M-H | 43_wg_rain.js, 44_wg_precip.js | L |
 | r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? | M | 44_wg_precip.js | L |
+| r73_reading_list §6.3 | Snow (settled: the spawn chance and at-least-one, the start over the player, the snap's Low Kill to High Kill, the wrap past Low Kill always, leaving only by age while a change is under way, unlit clones with the wind's tilt; done in `_snowStep`, `_drawSnow`). Left: the spawn count's rounding (0x4502a0), the life's spread and the top-up (0x452300, 0x4525d0), the wrap's centre (0x4525d0), the tilt's sign, which object 0x43c030 clones (a billboard node?) and whether the shape's material alpha multiplies in, and whether hidden flakes are kept below the threshold (TODO.md "Snow") | M | 44_wg_precip.js, 25_sky.js `snowNow` | L |
 | r23 §1 | Fog depth to distance: sign of the near term; what "far" is for the main camera | M | 25_sky.js `openmwFog`, `underwaterFog` | L |
 | r23 §4 | Water plane: no per-frame material change found (not every caller checked) | M | 26_water.js, 06_gl.js | L |
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |

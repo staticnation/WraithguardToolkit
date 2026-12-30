@@ -691,9 +691,10 @@ const Sky={
 
   /* ---- Snow (`WeatherSnow::simulate` 0x4502a0, flakes 0x452300 / 0x4525d0; cs-ghidra/archive/r52_sky.md 8) ----
      The game spawns its own flakes: as many as floor((w - Snow Threshold) x Max Snowflakes /
-     (1 - Threshold)) for the snow's weight w, coming in by chance at up to (wanted - active) x
-     dt / Snow Entrance Speed a frame, all at once after an immediate weather switch or a cell
-     change (`precipSnap` counts the switches; 44_wg_precip.js `_snowStep`). The snow node's
+     (1 - Threshold)) for the snow's weight w, a frame adding, with a chance of (wanted -
+     active) / wanted, at least one and up to (wanted - active) x dt / Snow Entrance Speed, all
+     at once after an immediate weather switch or a cell change (`precipSnap` counts the
+     switches; 44_wg_precip.js `_snowStep`, cs-ghidra/archive/r73_reading_list.md 6.3). The snow node's
      alpha is (w - T) / (1 - T), and it is hidden below the threshold and under the water. A
      flake moves with the blended wind (`windNow`) plus Snow Gravity Scale x Precip Gravity
      downward (0.25 x 300 = 75 a second at the code defaults), wrapping round the player in a
@@ -724,7 +725,8 @@ const Sky={
             rippleScale:g('snowRippleScale'), rippleSpeed:g('snowRippleSpeed')};
   },
   /** The snow now: null while the Snow weight is at or under its threshold, else the flakes
-   *  wanted, the node's alpha, the blended wind ([x, y] a second) and the fall a second. */
+   *  wanted, the node's alpha, the blended wind ([x, y] a second), the fall a second and
+   *  `ending`, whether the snow is the current weather with a change under way. */
   snowNow(){
     const w=(this.mix().find(x=>x[0]==='Snow')||[0,0])[1];
     const p=this.snowParams(), T=p.threshold;
@@ -732,6 +734,9 @@ const Sky={
     const out=Object.assign({weight:w, wanted:Math.floor((w-T)*p.max/(1-T)), alpha:(w-T)/(1-T)}, p);
     out.wind=this.windNow(this._windEye);
     out.fall=p.gravityScale*p.gravity;
+    // A flake whose time runs out leaves only while snow is the current weather and a change is
+    // under way (0x4525d0, r73_reading_list 6.3); otherwise its time is topped up.
+    out.ending=this.weather==='Snow' && !!this.next && this.next!=='Snow' && this.blend>0;
     return out;
   },
 

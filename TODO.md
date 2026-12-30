@@ -842,15 +842,29 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - An ini without a pre/post window line or a [Water] underwater line gets the retail ini's value from Gardenfell's reader
   (`gardenfell-install` weather.rs `ini_json_with`, `water_json`), not the exe's code default (`sky_weather_and_render.md`
   2.1). Only an ini with lines taken out shows it.
-- Snow (r52_sky 8; `25_sky.js` `SNOW_DEFAULTS`, `snowNow`, `44_wg_precip.js` `_snowStep`, `_drawSnow`): the flake pool
-  follows the game, and these are the Preview's guesses until read in Ghidra:
-  - How the chance enters the flakes added a frame (up to (wanted - active) x dt / Entrance Speed): taken as that times a
-    roll, rounded with the chance of the rest (`_snowSpawnCount`). Read in 0x4502a0.
-  - Where a new flake starts: anywhere in the square, Snow Height Min to Max above the eye, as the rain does. Read
-    `WeatherParticleSnowflake::create` 0x452300.
-  - A flake falling past Low Kill while more fall than wanted leaves instead of wrapping (the rain's rule). Read 0x4525d0.
-  - The flake (`BM_Snow_01.nif`) is drawn as its texture on a quad facing the eye, lit with its own material. Read its
-    properties in 0x43c030 and 0x452300.
+- Snow (r52_sky 8, r73_reading_list 6.3; `25_sky.js` `SNOW_DEFAULTS`, `snowNow`, `44_wg_precip.js` `_snowStep`, `_drawSnow`):
+  the flake pool follows the game's spawn chance, start over the player, wrap and life, and unlit clones of the flake's shape;
+  these details are the Preview's guesses until read in Ghidra:
+  - How many come in a frame (`_snowSpawnCount`): with a chance of (wanted - falling) / wanted, max(1, floor((wanted - falling)
+    x dt / Entrance Speed)), at most the room; the count taken as rounded down and the roll as passing strictly below the
+    chance. Read the cast and the compare in 0x4502a0.
+  - A flake's life (`_snowLife`, `_snowStep`): an even spread over 7.5 to 30 s, and "topped up" taken as a new life from that
+    range when the time runs out with no change under way. Read the life's roll in 0x452300 and the top-up in 0x4525d0.
+  - "A change is under way" (`25_sky.js` `snowNow` `ending`): taken as snow the current weather with a transition to
+    another one in progress (`Sky.next`, `Sky.blend` > 0). Read the two tests in 0x4525d0 (which manager fields).
+  - The wrap's centre: taken as the player's position, as the start is (r52_sky 8 says round the player); the Preview's
+    eye stands in where there is no player (`_snowAt`). Read the centre 0x4525d0 compares against.
+  - The pool is let go when the snow's weight falls to its threshold (`snowNow` null); whether the game keeps the flakes
+    hidden and stepping until the change ends is not read. Read 0x4502a0 below the threshold.
+  - The wind's tilt on the flakes (`_snowTilt`): about X by atan(wind speed x 0.02), positive, taken as the usual right-hand
+    turn (the top upwind of the +Y wind); the sign under Gamebryo's matrix convention is not read. Read where 0x4502a0 sets
+    the snow node's rotation.
+  - The flake's shape (`_snowFlakeGeo`): `BM_Snow_01.nif`'s first shape, drawn in its own frame; a shape under a
+    NiBillboardNode is put back at the node's origin and scale but not turned to the eye. An older note here called the
+    mesh's root a billboard: if the clones keep such a node the game's renderer would turn them. Read which object
+    0x43c030 clones.
+  - The flake's alpha: the snow node's (w - T) / (1 - T) alone; the shape's own NiMaterialProperty alpha taken as not
+    multiplying in. Read where 0x43c030 / 0x4502a0 write the material.
   - Snow Ripples (`44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit`): a flake under the water (each frame it is
     under, r69) within Snow Ripple Radius rings it in MGE's ripple field (so only with the dynamic ripples on), Snow Ripple Scale
     sizing the stamp and Per Flake deepening it (by its square root, a guess); Snow Ripple Speed is not used. The game

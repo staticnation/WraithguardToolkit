@@ -130,6 +130,16 @@
 
 ### Changed
 
+- **Play and the Preview: snow as the game's** (`44_wg_precip.js` `_snowStep`, `_drawSnow`; `25_sky.js` `snowNow`;
+  `cs-ghidra/archive/r73_reading_list.md` 6.3). A frame adds flakes with a chance of (wanted - falling) / wanted, then at
+  least one and up to (wanted - falling) x frame time / Snow Entrance Speed, instead of scaling the count by a roll. New
+  flakes start between Snow Height Min and Max over the player's position, not the eye (the Preview's eye stands in for a
+  player); after an immediate weather switch or a cell change the pool fills from Snow Low Kill below to Snow High Kill
+  above. A flake past Low Kill always wraps back up; it leaves only when its life (7.5 to 30 s) runs out while snow is
+  giving way to another weather, and otherwise its time is topped up. Flakes are drawn as the flake mesh's own shape,
+  unlit (vertex colors ignored, white emissive, no sun or ambient), at the snow's alpha, tilted with the wind and no longer
+  turned to face the eye. Guesses: TODO.md "Snow". Tests: `sky_snow`.
+
 - **Play and the Preview: the incoming clouds start where the last change left them** (`25_sky.js` `cloudStep`;
   `cs-ghidra/archive/r73_reading_list.md` 6.4). A weather change no longer starts the incoming cloud layer at the current
   layer's scroll: as in the game (0x441a10 swaps only its texture), it goes on from where the last change left it, at 0

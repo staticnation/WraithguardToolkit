@@ -423,6 +423,10 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   x to y, alpha through the three RippleAlphas at 0, 0.75 and the end of its life. None is made within 10 units of one in its first
   half; the oldest is reused when all are busy. [settled; r70_open_rows §10]
 - App (as of r69): `44_wg_precip.js` `_snowStep` makes ripples every frame a flake is under the water, up to the 256 a step of `rainHit`.
+- App (as of r73 change 16, 5.0.11): `44_wg_precip.js` `_snowStep` adds flakes by the chance with at least one, starts them over the player
+  (`_snowAt`; the Preview's eye stands in), fills Low Kill to High Kill at a snap, always wraps past Low Kill and lets a flake go only by age
+  while snow gives way (`25_sky.js` `snowNow` `ending`); `_drawSnow` draws the flake shape unlit (uLit 2, white emissive) with the wind's tilt.
+  The details left to read are in TODO.md "Snow". [settled for the change; r73_reading_list §6.3]
 
 ### 12.5 Blizzard (`WeatherBlizzard::simulate` 0x451380)
 - No particles are spawned. From w >= Storm Threshold the storm node is shown (not underwater), its particle materials at

@@ -13,17 +13,22 @@
      which blows toward +Y (cs-ghidra/archive/r52_sky.md 3). The game tilts the rain about X; the drops
      here fall downwind. Each a thin vertical streak with the game's raindrop texture
      (`tx_raindrop_01.dds`).
-   - Snow: the game's own flakes (`WeatherSnow::simulate` 0x4502a0, cs-ghidra/archive/r52_sky.md 8;
-     25_sky.js `snowNow`): a pool of Max Snowflakes, as many falling as floor((w - Snow
-     Threshold) x Max Snowflakes / (1 - Threshold)), coming in by chance at up to (wanted -
-     active) x dt / Snow Entrance Speed a frame, and all at once after an immediate weather
-     switch or a cell change. Each moves with the blended wind and falls at Snow Gravity Scale
-     x Precip Gravity, wrapping round the eye in a square Snow Diameter across and between Snow
-     Low Kill below and Snow High Kill above; under the water line it is not drawn. The node's
-     alpha (w - T) / (1 - T) is on every flake. A flake is the game's `BM_Snow_01.nif` (the
-     pool's mesh, 0x43c030, r43_sky 4), a billboard root: drawn here as its texture on a quad
-     facing the eye, the mesh's size, with its material. `snow.nif`'s own systems stay off
-     while the pool runs; they come back only where the install has no readable flake mesh.
+   - Snow: the game's own flakes (`WeatherSnow::simulate` 0x4502a0, cs-ghidra/archive/r52_sky.md 8,
+     r73_reading_list.md 6.3; 25_sky.js `snowNow`): a pool of Max Snowflakes, as many wanted as
+     floor((w - Snow Threshold) x Max Snowflakes / (1 - Threshold)). A frame adds, with a chance
+     of (wanted - falling) / wanted, at least one and up to (wanted - falling) x dt / Snow
+     Entrance Speed, each anywhere across the Snow Diameter and Snow Height Min to Max over the
+     player's position (not the eye); after an immediate weather switch or a cell change all
+     that are wanted come at once, from Snow Low Kill below the player to Snow High Kill above.
+     Each moves with the blended wind and falls at Snow Gravity Scale x Precip Gravity,
+     wrapping round the player in the square and from Low Kill back up (always: none leaves
+     there). A flake lives 7.5 to 30 s; when that runs out it leaves only while snow is the
+     current weather and a change is under way, else its time is topped up. Under the water
+     line it is not drawn. A flake is a clone of `BM_Snow_01.nif`'s shape (0x43c030): unlit
+     (vertex colours ignored, emissive white, so neither sun nor ambient touches it), at the
+     node's alpha (w - T) / (1 - T), tilted with the wind and not turned to the eye.
+     `snow.nif`'s own systems stay off while the pool runs; they come back only where the
+     install has no readable flake mesh.
    - Blizzard, Ashstorm and Blight: the game's own particle meshes for them (`blizzard.nif`,
      `ashcloud.nif`, `blightcloud.nif`), run by the particle systems (28_particles.js) and
      carried along with the eye. An ash or blight storm's is turned to blow away from Red
@@ -64,6 +69,25 @@ void main(){
   vUV = aQ * 0.5 + 0.5;
   vCol = iCol;
   vW = w;
+  gl_Position = uVP * vec4(w, 1.0);
+}`;
+
+/* A snowflake: the flake mesh's own shape (0x43c030 clones BM_Snow_01's), placed at the
+   flake and turned by the wind's tilt alone, not toward the eye. The instance layout is the
+   particles' (position and a spare, colour and alpha, a spare float); the fragment is
+   FS_PART's unlit route (uLit 2: the texture times the emissive, the material alpha). */
+const VS_SNOW_FLAKE=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP;
+layout(location=4) in vec2 aUV;
+layout(location=1) in vec4 iPS;
+layout(location=2) in vec4 iCol;
+uniform mat4 uVP;
+uniform mat3 uTilt;
+out vec2 vUV; out vec4 vCol; out vec3 vW;
+void main(){
+  vec3 w = iPS.xyz + uTilt * aP;
+  vUV = aUV; vCol = iCol; vW = w;
   gl_Position = uVP * vec4(w, 1.0);
 }`;
 
@@ -225,28 +249,19 @@ Object.assign(Renderer.prototype,{
     this.dirty=true;
   },
 
-  /* ---- snow: the game's flakes (0x4502a0, 0x452300, 0x4525d0; r52_sky 8) ---- */
-  /** The flake: `BM_Snow_01.nif`'s first textured shape, read once. `{tex, half, ...}` when
+  /* ---- snow: the game's flakes (0x4502a0, 0x452300, 0x4525d0, 0x43c030; r52_sky 8, r73_reading_list 6.3) ---- */
+  /** The flake: `BM_Snow_01.nif`'s first shape, read once. `{ready, geo, tex, blend}` when
    *  read, `{failed:true}` when the install has none (snow.nif's systems then stand in). */
   _snowFlakeAsk(){
-    const F=this._snowFlake||(this._snowFlake={asked:false, ready:false, failed:false, tex:null, half:4,
-                                                 matAlpha:1, emissive:[0,0,0], diffuse:[1,1,1], vcolMode:2, unlit:false,
+    const F=this._snowFlake||(this._snowFlake={asked:false, ready:false, failed:false, tex:null, half:4, geo:null, gl:null,
                                                  blend:['SRC_ALPHA','ONE_MINUS_SRC_ALPHA']});
     if(F.asked || typeof loadMeshes!=='function') return F;
     F.asked=true;
     loadMeshes(['Meshes\\BM_Snow_01.nif']).then(([info])=>{
       const part=info && !info.err && (info.parts||[]).find(p=>p && p.pos && p.pos.length>=3);
       if(!part){ F.failed=true; this.dirty=true; return; }
-      // Its size: the largest extent of the shape, as the half-size of the quad.
-      const P=part.pos, lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
-      for(let i=0;i+2<P.length;i+=3) for(let j=0;j<3;j++){ const v=P[i+j]; if(v<lo[j]) lo[j]=v; if(v>hi[j]) hi[j]=v; }
-      const ext=Math.max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]);
-      if(isFinite(ext) && ext>0) F.half=ext/2;
-      if(part.matAlpha!=null && isFinite(part.matAlpha)) F.matAlpha=+part.matAlpha;
-      if(part.emissive) F.emissive=part.emissive.slice(0,3);
-      if(part.diffuse) F.diffuse=part.diffuse.slice(0,3);
-      if(part.vcolMode!=null) F.vcolMode=part.vcolMode|0;
-      F.unlit=!!part.unlit;
+      F.geo=this._snowFlakeGeo(part);
+      F.half=F.geo.half;
       // The NiAlphaProperty's blend (bit 0 on, then the four-bit source and destination codes).
       const af=part.alphaFlags|0;
       if((af&1) && typeof PART_BLEND!=='undefined') F.blend=[PART_BLEND[(af>>1)&15]||'SRC_ALPHA', PART_BLEND[(af>>5)&15]||'ONE_MINUS_SRC_ALPHA'];
@@ -258,23 +273,58 @@ Object.assign(Renderer.prototype,{
     }).catch(()=>{ F.failed=true; this.dirty=true; });
     return F;
   },
-  /** The new flakes this frame: `room` short of the wanted count, `x` = room x dt / Snow
-   *  Entrance Speed. GUESS (r52_sky 8 says only "by chance, up to"): x x rand, rounded down,
-   *  plus one more with the chance of what was rounded off. TODO.md: read in 0x4502a0 how the
-   *  chance enters. */
-  _snowSpawnCount(room, x){
-    if(!(room>0) || !(x>0)) return 0;
-    const r=(typeof Sky==='object' && Sky.rand)? ()=>Sky.rand() : Math.random;
-    const k=Math.min(room, x)*r(), n=Math.floor(k);
-    return Math.min(room, n+(r()<k-n? 1 : 0));
+  /** The flake's shape as drawn at a flake: its vertices about the flake (a shape under a
+   *  NiBillboardNode in its node's frame, put back at the node's origin and scale, but not
+   *  turned to the eye), its UVs and triangles, and its half-size (the largest extent's half).
+   *  A shape with no triangles or UVs is drawn as an upright square of its size. */
+  _snowFlakeGeo(part){
+    const P=part.pos, nv=(P.length/3)|0, pos=new Float32Array(nv*3);
+    const bb=part.billboard||null, o=(bb && bb.origin)||[0,0,0], sc=(bb && bb.scale)||1;
+    const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<nv;i++) for(let j=0;j<3;j++){
+      const v=bb? o[j]+sc*P[i*3+j] : P[i*3+j]; pos[i*3+j]=v;
+      if(v<lo[j]) lo[j]=v; if(v>hi[j]) hi[j]=v;
+    }
+    const ext=Math.max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]);
+    const half=(isFinite(ext) && ext>0)? ext/2 : 4;
+    if(part.idx && part.idx.length>=3 && part.uv && part.uv.length>=nv*2)
+      return {pos, uv:part.uv, idx:part.idx, half};
+    const h=half;
+    return {pos:new Float32Array([-h,0,-h, h,0,-h, h,0,h, -h,0,h]), uv:new Float32Array([0,1, 1,1, 1,0, 0,0]),
+            idx:new Uint16Array([0,1,2, 0,2,3]), half};
   },
-  /** Moves the flakes on by `dt`: a pool of Max Snowflakes (`S.p`: x, y, z, alive), of which
-   *  `S.alive` are falling. New ones come in by `_snowSpawnCount`, or all that are wanted at
-   *  once with `snap`. Each moves with the blended wind and falls at `want.fall` a second,
-   *  wrapping round the eye: sideways in the square Snow Diameter across, and from Low Kill
-   *  below back to High Kill above. One that falls past Low Kill with more falling than wanted
-   *  is not sent back. */
-  _snowStep(S, want, eye, dt, snap, waterZ){
+  /** The wind's tilt on every flake: about X by atan(wind speed x 0.02), positive for snow
+   *  (r52_sky 3), as a column-major 3 x 3 for the shader. GUESS: which way positive leans
+   *  under Gamebryo's matrix convention is not read; taken as the usual right-hand turn, the
+   *  top toward -Y, upwind of the +Y wind (TODO.md "Snow ... the wind's tilt"). */
+  _snowTilt(want){
+    const v=(want && want.wind)||[0,0], a=Math.atan(Math.hypot(v[0]||0, v[1]||0)*0.02), c=Math.cos(a), s=Math.sin(a);
+    return new Float32Array([1,0,0, 0,c,s, 0,-s,c]);
+  },
+  /** The flakes added this frame (0x4502a0, r73_reading_list 6.3): with a chance of `room` /
+   *  `wanted` (the falling flakes short of the wanted count, over it), at least one and up to
+   *  `room` x dt / Snow Entrance Speed. GUESS: the count rounded down, the roll taken as
+   *  passing below the chance (TODO.md "Snow ... how many come in a frame"). */
+  _snowSpawnCount(room, wanted, dt, entrance){
+    if(!(room>0) || !(wanted>0)) return 0;
+    const r=(typeof Sky==='object' && Sky.rand)? Sky.rand() : Math.random();
+    if(!(r<room/wanted)) return 0;
+    return Math.min(room, Math.max(1, Math.floor(room*(dt>0? dt : 0)/Math.max(1e-3, entrance||5))));
+  },
+  /** A new flake's life: 7.5 to 30 s (0x452300, r69_open_rows 6). GUESS: an even spread over
+   *  that range (TODO.md "Snow ... a flake's life"). */
+  _snowLife(){ return 7.5+Math.random()*22.5; },
+  /** Moves the flakes on by `dt`: a pool of Max Snowflakes (`S.p`: x, y, z, alive; `S.t`: the
+   *  time each has left), of which `S.alive` are falling, round `at`, the player's position
+   *  (`_snowAt`; the eye where there is no player). New ones come in by `_snowSpawnCount`,
+   *  Snow Height Min to Max over the player, or all that are wanted at once with `snap`, from
+   *  Low Kill below to High Kill above. Each moves with the blended wind and falls at
+   *  `want.fall` a second, wrapping sideways in the square Snow Diameter across and from Low
+   *  Kill below back to High Kill above, always (0x4525d0). Its time runs down; at the end it
+   *  leaves while `want.ending` (snow is the current weather and a change is under way), and
+   *  otherwise its time is topped up. */
+  _snowStep(S, want, eye, dt, snap, waterZ, at){
+    at=at||eye;
     // Snow Ripples (Morrowind.ini, off in the retail one): a flake under the water within Snow Ripple Radius of the eye
     // rings it, Snow Ripples Per Flake times, in the ripple field the rain uses (43_wg_rain.js `rainHit`), and does so every
     // frame it is still under, not once as it goes in (cs-ghidra/archive/r69_open_rows.md, H): a flake keeps falling to Low Kill, so
@@ -284,51 +334,56 @@ Object.assign(Renderer.prototype,{
     const rip=want.ripples && waterZ!=null && isFinite(waterZ) && !snap && this.rainHit? want : null;
     const n=Math.max(want.wanted|0, Math.ceil(want.max)|0, 1);
     if(!S.p || S.n<n){
-      const old=S.p, on=old? S.n|0 : 0;
-      S.p=new Float32Array(n*4);
+      const old=S.p, oldT=S.t, on=old? S.n|0 : 0;
+      S.p=new Float32Array(n*4); S.t=new Float32Array(n);
       if(old) S.p.set(old.subarray(0, on*4));
+      if(oldT) S.t.set(oldT.subarray(0, Math.min(on, oldT.length)));
       S.n=n;
     }
+    if(!S.t || S.t.length<S.n) S.t=Object.assign(new Float32Array(S.n), S.t||[]);
     const box=want.diameter, half=box/2, low=want.lowKill, high=want.highKill, span=Math.max(1, low+high);
-    // GUESS: where a new flake starts (`WeatherParticleSnowflake::create` 0x452300 is not read):
-    // anywhere in the square, Snow Height Min to Max above the eye (the rain's scheme), within
-    // the kill heights. TODO.md: read 0x452300.
-    const hMin=Math.min(want.hMin, high), hMax=Math.min(Math.max(want.hMin, want.hMax), high);
-    const put=k=>{
-      S.p[k]=eye[0]+(Math.random()*2-1)*half;
-      S.p[k+1]=eye[1]+(Math.random()*2-1)*half;
-      S.p[k+2]=eye[2]+hMin+Math.random()*(hMax-hMin);
+    const hMin=want.hMin, hMax=Math.max(want.hMin, want.hMax);
+    const put=(i, fill)=>{
+      const k=i*4;
+      S.p[k]=at[0]+(Math.random()*2-1)*half;
+      S.p[k+1]=at[1]+(Math.random()*2-1)*half;
+      S.p[k+2]=fill? at[2]-low+Math.random()*(low+high) : at[2]+hMin+Math.random()*(hMax-hMin);
       S.p[k+3]=1;
+      S.t[i]=this._snowLife();
     };
     let live=0; for(let i=0;i<S.n;i++) if(S.p[i*4+3]) live++;
     const room=Math.max(0, want.wanted-live);
-    let add=snap? room : this._snowSpawnCount(room, room*dt/want.entrance);
-    for(let i=0;i<S.n && add>0;i++){ const k=i*4; if(!S.p[k+3]){ put(k); add--; live++; } }
+    let add=snap? room : this._snowSpawnCount(room, want.wanted, dt, want.entrance);
+    for(let i=0;i<S.n && add>0;i++) if(!S.p[i*4+3]){ put(i, snap); add--; live++; }
     const w=want.wind||[0,0], mx=w[0]*dt, my=w[1]*dt, mz=-(want.fall||0)*dt;
     for(let i=0;i<S.n;i++){
       const k=i*4; if(!S.p[k+3]) continue;
+      // Its time: at the end it leaves only while the snow is giving way to another weather.
+      S.t[i]-=dt;
+      if(S.t[i]<=0){
+        if(want.ending){ S.p[k+3]=0; live--; continue; }
+        // GUESS: "topped up" taken as a new life of 7.5 to 30 s (TODO.md "Snow ... a flake's life").
+        S.t[i]=this._snowLife();
+      }
       S.p[k]+=mx; S.p[k+1]+=my; S.p[k+2]+=mz;
       if(rip && S.p[k+2]<waterZ && Math.hypot(S.p[k]-eye[0], S.p[k+1]-eye[1])<=rip.rippleRadius)
         this.rainHit(S.p[k], S.p[k+1], Math.max(1, Math.round(+rip.ripplesPerFlake||1)), rip.rippleScale);
-      const dx=S.p[k]-eye[0], dy=S.p[k+1]-eye[1];
+      const dx=S.p[k]-at[0], dy=S.p[k+1]-at[1];
       if(dx>half) S.p[k]-=box*Math.ceil((dx-half)/box); else if(dx<-half) S.p[k]+=box*Math.ceil((-half-dx)/box);
       if(dy>half) S.p[k+1]-=box*Math.ceil((dy-half)/box); else if(dy<-half) S.p[k+1]+=box*Math.ceil((-half-dy)/box);
-      const dz=S.p[k+2]-eye[2];
-      if(dz<-low){
-        // GUESS: a flake over the wanted count leaves as it falls out (the rain's rule; r52_sky 8
-        // gives only the wrap). TODO.md: read 0x4525d0.
-        if(live>want.wanted){ S.p[k+3]=0; live--; }
-        else S.p[k+2]+=span*Math.ceil((-low-dz)/span);
-      } else if(dz>high) S.p[k+2]-=span*Math.ceil((dz-high)/span);
+      const dz=S.p[k+2]-at[2];
+      if(dz<-low) S.p[k+2]+=span*Math.ceil((-low-dz)/span);
+      else if(dz>high) S.p[k+2]-=span*Math.ceil((dz-high)/span);
     }
     S.alive=live;
   },
   /** The falling flakes over the water line, packed as the particles' instances (position
-   *  and half-size, colour and alpha, turn) into `S.buf`; their count. */
+   *  and half-size, colour and alpha, turn) into `S.buf`; their count. The alpha is the
+   *  snow node's, (w - T) / (1 - T). */
   _snowPack(S, F, alpha, waterZ){
     if(!S.p) return 0;
     if(!S.buf || S.buf.length<S.n*9) S.buf=new Float32Array(S.n*9);
-    const B=S.buf, a=Math.max(0, Math.min(1, alpha))*F.matAlpha;
+    const B=S.buf, a=Math.max(0, Math.min(1, alpha));
     let n=0;
     for(let i=0;i<S.n;i++){
       const k=i*4; if(!S.p[k+3]) continue;
@@ -340,42 +395,69 @@ Object.assign(Renderer.prototype,{
     }
     return n;
   },
-  /** Which cell the eye is in, for the pool's fill at a cell change: the scene and the
-   *  exterior cell under the eye. */
-  _snowCell(eye){
+  /** Where the snow is centred: the player's position in Play (73_wg_scripts.js `posOf`, the
+   *  feet, in the scene's frame), else the eye: the Preview has no player, so its eye stands
+   *  in for one. */
+  _snowAt(eye){
+    const play=typeof WgPlay==='object' && WgPlay && WgPlay.on;
+    if(!play || typeof WgScripts!=='object' || !WgScripts || typeof WgScripts.posOf!=='function') return eye;
+    const p=WgScripts.posOf({player:true}), sc=typeof App==='object' && App._scene, o=(sc && sc.origin)||[0,0];
+    if(!p || !isFinite(p[0]) || !isFinite(p[1]) || !isFinite(p[2])) return eye;
+    return [p[0]-o[0], p[1]-o[1], p[2]];
+  },
+  /** Which cell the player is in, for the pool's fill at a cell change: the scene and the
+   *  exterior cell under `at`. */
+  _snowCell(at){
     const sc=typeof App==='object' && App._scene;
     if(!sc) return '';
     if(sc.centre && sc.centre.kind==='int') return 'int';
     const o=sc.origin||[0,0];
-    return Math.floor((eye[0]+o[0])/8192)+','+Math.floor((eye[1]+o[1])/8192);
+    return Math.floor((at[0]+o[0])/8192)+','+Math.floor((at[1]+o[1])/8192);
+  },
+  /** The flake's GL side: its shape's buffers and the instance stream, made once. */
+  _snowFlakeGL(F){
+    if(F.gl) return F.gl;
+    const gl=this.gl, g=F.geo;
+    const G={prog:this._prog(VS_SNOW_FLAKE,FS_PART), count:g.idx.length,
+             type:(g.idx instanceof Uint32Array)? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT};
+    G.vao=gl.createVertexArray(); gl.bindVertexArray(G.vao);
+    this._buf(g.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+    this._buf(g.uv);  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4,2,gl.FLOAT,false,0,0);
+    const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);
+    G.inst=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,G.inst);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,4,gl.FLOAT,false,36,0);  gl.vertexAttribDivisor(1,1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,4,gl.FLOAT,false,36,16); gl.vertexAttribDivisor(2,1);
+    gl.bindVertexArray(null);
+    return (F.gl=G);
   },
   _drawSnow(VP, eye, airOn, sun, fogK, side){
     const want=this.snowNow();
     if(!want){ if(this._snow) this._snow.p=null; this.snowFlakesDrawn=0; return; }
     const F=this._snowFlakeAsk();
-    const S=this._snow||(this._snow={p:null, n:0, alive:0, last:null, snapSeen:null, scene:null, cell:null});
+    const S=this._snow||(this._snow={p:null, t:null, n:0, alive:0, last:null, snapSeen:null, scene:null, cell:null});
     const now=performance.now()/1000;
     if(side<=0){
       const dt=S.last==null? 0 : Math.min(0.1, Math.max(0, now-S.last));
       S.last=now;
-      const sc=(typeof App==='object' && App._scene)||null, cell=this._snowCell(eye);
+      const at=this._snowAt(eye);
+      const sc=(typeof App==='object' && App._scene)||null, cell=this._snowCell(at);
       // All at once: a new pool, an immediate weather switch, a new scene or a cell crossed.
       const snap=!S.p || S.snapSeen!==Sky.precipSnap || S.scene!==sc || S.cell!==cell;
       S.snapSeen=Sky.precipSnap; S.scene=sc; S.cell=cell;
-      this._snowStep(S, want, eye, dt, snap, this.water? this.water.z : null);
+      this._snowStep(S, want, eye, dt, snap, this.water? this.water.z : null, at);
     }
     this.dirty=true;
-    if(!F.ready || !this.gl) return;
+    if(!F.ready || !F.geo || !this.gl) return;
     const n=this._snowPack(S, F, want.alpha, this.water? this.water.z : null);
     this.snowFlakesDrawn=n;   // for the tests
     if(!n) return;
-    this._partInit();
-    const gl=this.gl, o=this.opts, P=this._parts, pr=this.progPart;
+    const gl=this.gl, o=this.opts, G=this._snowFlakeGL(F), pr=G.prog;
     gl.useProgram(pr.p);
-    const c=this.cam, ce=Math.cos(c.el), se=Math.sin(c.el), ca=Math.cos(c.az), sa=Math.sin(c.az);
     gl.uniformMatrix4fv(pr.u.uVP,false,VP);
-    gl.uniform3fv(pr.u.uRight,[-sa, ca, 0]); gl.uniform3fv(pr.u.uUp,[-se*ca, -se*sa, ce]);
-    gl.uniform3fv(pr.u.uSun,sun);
+    gl.uniformMatrix3fv(pr.u.uTilt,false,this._snowTilt(want));
+    if(pr.u.uEye) gl.uniform3fv(pr.u.uEye,eye);
+    if(pr.u.uSun) gl.uniform3fv(pr.u.uSun,sun);
     gl.uniform1f(pr.u.uBright, o.bright==null?1.0:o.bright);
     gl.uniform1i(pr.u.uTex,0); gl.uniform1i(pr.u.uGlow,1);
     gl.uniform3fv(pr.u.uFogCol,this.backdrop());
@@ -384,16 +466,14 @@ Object.assign(Renderer.prototype,{
     gl.uniform1i(pr.u.uSide, side|0);
     gl.uniform1f(pr.u.uWaterZ, this.water? this.water.z : 0);
     if(pr.u.uFogBlack) gl.uniform1i(pr.u.uFogBlack, F.blend[1]==='ONE'? 1 : 0);
-    /* GUESS: the flake is lit as a sheet facing the eye (a NiAutoNormalParticles' way) with
-       its shape's material and vertex-colour routing; how the game lights BM_Snow_01's clones
-       is not in the notes. TODO.md: read the flake's properties in 0x43c030 / 0x452300. */
-    gl.uniform3fv(pr.u.uEmissive, F.emissive);
-    gl.uniform3fv(pr.u.uMatDiffuse, F.diffuse);
-    gl.uniform3fv(pr.u.uMatAmbient, F.diffuse);
-    gl.uniform1i(pr.u.uVColMode, F.vcolMode);
-    gl.uniform1i(pr.u.uPartLight, 1);
-    gl.uniform1f(pr.u.uMatAlpha, F.matAlpha*Math.max(0, Math.min(1, want.alpha)));
-    gl.uniform1i(pr.u.uLit, typeof partLitRoute==='function'? partLitRoute(F.unlit, F.vcolMode) : 1);
+    /* Unlit (0x43c030, r73_reading_list 6.3): the flake's vertex colours ignored and its
+       emissive white, so neither the sun nor the ambient touches it: the texture times white,
+       at the snow node's alpha (w - T) / (1 - T). FS_PART's uLit 2 is that route. GUESS: the
+       shape's own material alpha is taken as not multiplying in (TODO.md "Snow ... the flake's
+       material alpha"). */
+    gl.uniform3fv(pr.u.uEmissive,[1,1,1]);
+    gl.uniform1f(pr.u.uMatAlpha, Math.max(0, Math.min(1, want.alpha)));
+    gl.uniform1i(pr.u.uLit, 2);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl[F.blend[0]]||gl.SRC_ALPHA, gl[F.blend[1]]||gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.CULL_FACE);
@@ -401,10 +481,10 @@ Object.assign(Renderer.prototype,{
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, F.tex||this.white);
     gl.uniform1i(pr.u.uHasTex, F.tex?1:0);
-    gl.bindVertexArray(P.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER,P.inst);
+    gl.bindVertexArray(G.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,G.inst);
     gl.bufferData(gl.ARRAY_BUFFER,S.buf.subarray(0,n*9),gl.DYNAMIC_DRAW);
-    gl.drawElementsInstanced(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0,n);
+    gl.drawElementsInstanced(gl.TRIANGLES,G.count,G.type,0,n);
     gl.bindVertexArray(null);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);

@@ -72,7 +72,8 @@ Sources: [r106](archive/r106_replaced_refs_cell_cache_loot_bag.md), [r44_cells](
   unloads the first cell still in the 5x5 table that the ring mask does not want: the newest such cell, not the oldest.
   [corrected; r106 §4 over r44_cells §1.1 ("oldest first")]
   - App (Play, 2026-12-24): `WgCellCache` (`95_wg_play_spawn.js`) keeps the two lists with the INI sizes and lets the page's
-    record of a cell go as the game unloads it.
+    record of a cell go as the game unloads it. As of 5.0.11 (r106 §4) newest first: the 3x3 and rooms at the front, a ring
+    cell at place 9, and the ring's eviction from place 9 up in the 5x5 (TODO.md "r106's changes").
 - Slot states: 0 empty, 1 loaded, 2 queued, 3 being loaded by the thread, 4 finishing (attaching). The thread picks a
   state-2 slot, 3x3 first, then the 5x5 ring. [settled; r106 §4, r44_cells §1.1]
 
@@ -181,6 +182,10 @@ Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r5
 ### 3.3 Finding a reference a later plugin replaces
 - The game finds a replaced reference only among the three lists of the cell being loaded. A plugin's own number (top byte
   zero) does not take a master's reference over; see records_and_files.md 6.6. [corrected; r106 §1 over r44_cells Differences 3]
+  - App (5.0.11, Gardenfell patch 0047): `gardenfell-world` world.rs `in_cell` follows r106 §1's two readers (before NAM0: an own
+    reference new, a master's edited by full id or the low 24 bits; after NAM0: a low-24 hit kept as it stands, only a DELE
+    counting, an own reference looked up so only under the master flag). A move to a grid no plugin's CELL states leaves the
+    reference in its home cell (`unmove_to_missing_cells`, r106 §2). Counts `refs_low_kept`, `refs_move_no_cell`.
   - App (as of r44): the Preview (ordercore refs) resolves by plugin id across the whole world and treats those as
     different references; rare, shows only with number collisions.
 - A moved reference whose destination cell is missing: the game drops the move and logs it, and the reference stays in
