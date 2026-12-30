@@ -326,6 +326,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (INTV on a light) is not kept.
   - What holds an actor: any slot a script's PlayGroup or LoopGroup plays that is not Idle, the upper body's alone too
     (`73_wg_scripts.js` `scriptHeld`). Mobile flag bit 9, which 0x564f70 passes over, was not read.
+- **Guesses to confirm or correct in Ghidra (r107's changes)** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`): globals are
+  stored as 32-bit floats and cut toward zero where a script reads them, and Fall on the player is in. Left (M):
+  - The dialogue's Global filter and a text's %global get a short or long global cut toward zero, as a script's read does
+    (`95_wg_play_talk.js`). Read how the INFO condition test for a Global filter and the text macro read the global's float.
+  - Fall on an NPC or creature does nothing in Play, which has no fall for them (`73_wg_scripts.js` `fall`). The game drops
+    it through its air physics (0x5295d0).
 - **Guesses to confirm or correct in Ghidra (r105's changes)** (`cs-ghidra/archive/r105_blight_heights_placeatme.md`): AddSpell,
   body heights (133, a creature's box, no scale), PlaceAtMe's ground ray and landing on earlier copies are in. Left (M):
   - A creature's box is its drawn model's; the game takes the mesh's "Bounding Box" node when it has one (0x4eefc0).

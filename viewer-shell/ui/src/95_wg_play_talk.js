@@ -141,7 +141,8 @@ const WgTalk={
     const base=A && W && W.dispOf? W.dispOf(A) : null;
     if(base!=null) game.baseDisposition=base;
     const st=S? S.state : null;
-    const globals=st? Object.fromEntries([...st.globals].map(([k, g])=>[k, g.v])) : {};
+    // A short or long global is a float in the record, sent cut toward zero as a script reads it (r107 §2; a guess for the filter, TODO.md).
+    const globals=st? Object.fromEntries([...st.globals].map(([k, g])=>[k, g.kind==='f'? g.v : Math.trunc(+g.v||0)])) : {};
     // The clock's globals are the running clock, not their records' start values.
     if(st) for(const k of ['gamehour','day','month','year']){ const g=S.global(k); if(g) globals[k]=g.v; }
     // The Weather condition: the current weather's index; indoors it is not sent, and the condition fails (r52 1.2).
@@ -177,7 +178,7 @@ const WgTalk={
     const S=typeof WgScripts==='object'? WgScripts : null; if(!values || !S || !S.state) return;
     for(const [name, v] of Object.entries(values)){
       const k=name.toLowerCase(), g=S.state.globals.get(k);
-      if(g) g.v=g.kind==='f'? Math.fround(+v) : Math.trunc(+v);
+      if(g) g.v=Math.fround(+v); // a 32-bit float whatever its kind, cut only where a script reads it (r107 §2)
       else S.state.globals.set(k, {name, kind:'f', v:+v});
     }
   },
@@ -342,7 +343,7 @@ const WgTalk={
       const rest=s.slice(i+1), k=this.MACROS.find(m=>rest.slice(0, m.length).toLowerCase()===m);
       if(k){ out+=this.macro(k, who)||'%'; i+=1+k.length; continue; }
       const word=(/^[a-z0-9_-]+/i.exec(rest)||[''])[0], g=word && S && S.state && S.state.globals? S.state.globals.get(word.toLowerCase()) : null;
-      if(g){ out+=(+g.v||0).toFixed(g.kind==='f'? 1 : 0); i+=1+word.length; }
+      if(g){ out+=g.kind==='f'? (+g.v||0).toFixed(1) : String(Math.trunc(+g.v||0)); i+=1+word.length; }
       else{ out+='%'; i++; }
     }
     return out;

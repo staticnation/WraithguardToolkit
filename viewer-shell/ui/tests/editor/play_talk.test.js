@@ -113,7 +113,7 @@ module.exports = async (t) => {
   const gq = asked.filter(q => q[1].speaker === 'guard1')[0][1];
   t.ok(T.open && gq.state.game.bounty === 250, 'the guard greets; the bounty goes with the question');
   t.ok(gq.state.globals.gamehour === 12, 'GameHour is the clock, not the record\'s start value: ' + gq.state.globals.gamehour);
-  t.ok(S.state.globals.get('crimegolddiscount').v === 125 && S.state.globals.get('pchascrimegold').v === 0, 'the fine\'s globals are set for the result scripts');
+  t.ok(S.state.globals.get('crimegolddiscount').v === 125.5 && S.read(null, 'crimegolddiscount', { run: { locals: new Map() } }) === 125 && S.state.globals.get('pchascrimegold').v === 0, 'the fine\'s globals are set for the result scripts: a float in the record, a short read cut (r107 2)');
   answers.push(ans({ topic: 'Greeting 1', id: 'gj', text: '', segments: [], script: 'GoToJail' }, { speaker: { id: 'guard1', name: 'Guard' } }));
   await T.choose(2);
   await tick();

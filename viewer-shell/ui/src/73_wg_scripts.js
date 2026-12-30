@@ -132,7 +132,7 @@ const WgScripts={
     modpcfacrep:2, setpcfacrep:2, pcjoinfaction:1, pcraiserank:1, pclowerrank:1, pcexpell:1, pcclearexpelled:1, setpccrimelevel:1, modpccrimelevel:1, cast:2, explodespell:1, addspell:1, removespell:1, addtopic:1,
     payfine:0, gotojail:0, resurrect:0, sethealth:1, modhealth:1, setmagicka:1, setfatigue:1, modcurrenthealth:1,
     skipanim:0, drop:2, equip:1, startcombat:1, stopcombat:0, modmagicka:1, modfatigue:1, modcurrentmagicka:1, modcurrentfatigue:1, choice:-1,
-    goodbye:0, payfinethief:0, moddisposition:1, setdisposition:1},
+    goodbye:0, payfinethief:0, moddisposition:1, setdisposition:1, fall:0},
 
   // The functions whose argument is a name (an id, an axis), not a value.
   WORDS:{getdistance:1, getpccell:1, getjournalindex:1, getitemcount:1, scriptrunning:1, getsoundplaying:1, getdeadcount:1,
@@ -514,7 +514,8 @@ const WgScripts={
   read(ref, name, ctx){
     if(ref) return this.readRemote(ref, name, ctx);
     const l=ctx.run.locals.get(name); if(l) return l.v;
-    const g=this.global(name); if(g) return g.v;
+    // A global is a 32-bit float whatever its kind; a short or long one is cut toward zero as it is read (0x479743, r107 §2).
+    const g=this.global(name); if(g) return this.isF(g.kind)? g.v : Math.trunc(g.v);
     // A bare word that is neither: a function with no arguments, or an id.
     if(name in this.EXPR) return this.fn({name, args:[]}, ctx);
     return name;
@@ -566,8 +567,9 @@ const WgScripts={
     if(k==='month'){ this.state.month=Math.trunc(v); this.drawState(); return; }
     if(k==='year'){ this.state.year=Math.trunc(v); this.drawState(); return; }
     const g=this.state.globals.get(k);
-    // A global is a float in the record: a short or long one is cut on the read, not wrapped (r12 row 7).
-    if(g){ g.v=g.kind==='f'? Math.fround(v) : Math.trunc(v); this.drawState(); return; }
+    // Every global is stored as a 32-bit float, whatever its kind and uncut (0x502db5, r107 §2): a long over 16777216 loses
+    // its last digits, and a short or long one is cut toward zero only where an expression reads it (`read`).
+    if(g){ g.v=Math.fround(v); this.drawState(); return; }
     this.say(ctx.run.script, 'warn', 'sets '+t.name+', which is neither a local nor a global');
   },
   /** The scene object a script's `ref->` names: its own reference, the player, or the
@@ -1277,6 +1279,19 @@ const WgScripts={
         this.flash(on);
         const what=this.castSpell(t, on, sk, undefined, castN);
         did(label+' ('+what+')'); return;
+      }
+      case 'fall': {
+        // Fall (0x507148, cs-ghidra/archive/r107_script_runtime_leftovers.md 3): the actor falls from where it stands, its present
+        // height the one fallen from, with no knock-down and no damage of its own; the landing hurts by the distance since, and on
+        // the ground it lands at once with none. The player: the walk's own fall takes over (06_gl.js `_walkStep`, the landing's
+        // cost in 71_wg_walk.js `fall`). TODO(r107 guess): Play has no fall for an NPC or creature, so there it does nothing.
+        if(t && t.player){
+          const R=typeof App==='object' && App.R, w=R && R.walkSt, eye=(typeof WALK==='object' && WALK.eye)||116;
+          if(w && !R.noclip && typeof R._eye==='function'){ const e=R._eye(); w.ground=false; w.z0=e[2]-eye; did('Fall'); }
+          return;
+        }
+        this.say(ctx.run.script, 'skip', 'Fall on '+((t && t.id)||'it')+': Play has no fall for an NPC or creature');
+        return;
       }
       case 'playgroup': case 'loopgroup': {
         // Played on the object's mesh (`playAnim`). The unpatched game asks PlayGroup's group with the loop count -1

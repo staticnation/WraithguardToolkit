@@ -74,6 +74,21 @@ module.exports = async (t) => {
   t.ok(L(g, 's') === -25536, 'short 40000 is -25536: ' + L(g, 's'));
   t.ok(L(g, 'l') === -1294967296, 'long 3000000000 wraps: ' + L(g, 'l'));
   t.ok(S.state.globals.get('gs').v === 40000, 'a short global is a float in the record: cut on the read, not wrapped');
+  // r107 2: every global is a 32-bit float whatever its kind, uncut; an expression reads a short or long one cut toward zero.
+  S.state.globals.set('gl', { v: 0, kind: 'l' });
+  learn('gw', 'long a\nshort b\nfloat c\nset gl to 16777217\nset a to gl\nset gs to -2.75\nset b to gs\nset c to gs');
+  g = run('gw');
+  t.ok(S.state.globals.get('gl').v === 16777216 && L(g, 'a') === 16777216, 'a long global over 2^24 loses its last digit: ' + L(g, 'a'));
+  t.ok(S.state.globals.get('gs').v === -2.75 && L(g, 'b') === -2 && L(g, 'c') === -2, 'a short global keeps -2.75, read as -2: ' + [L(g, 'b'), L(g, 'c')]);
+  // r107 3: Fall on the player: its present height (the eye less the camera height) is where it falls from; the walk takes over.
+  {
+    const w = { ground: true, vz: 0, z0: null };
+    ctx.App.R = { walkSt: w, noclip: false, _eye: () => [0, 0, 616] };
+    learn('fa', 'player->Fall');
+    run('fa');
+    t.ok(w.ground === false && w.z0 === 500 && w.vz === 0, 'Fall: off the ground, falling from 500: ' + JSON.stringify(w));
+    ctx.App.R = null;
+  }
   // ref.var writes are 32-bit floats too, and wrapped.
   learn('tgt', 'float x\nshort y');
   const tg = run('tgt'); S.runOne(tg, null);

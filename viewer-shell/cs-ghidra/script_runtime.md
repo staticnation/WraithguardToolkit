@@ -175,6 +175,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
 - Global variables are stored as a float in the global record (+0x34); a short or long global is truncated on READ
   (ftol, evaluator kinds 'F', 'L', 'S'), not on write: `set g to 2.7` on a short global keeps 2.7 and reads back 2;
   a long global over 16777216 loses its last digits, and a short one is not cut to 16 bits. [settled; r107_script_runtime_leftovers §2, r12 row 7]
+- App (5.0.11): `73_wg_scripts.js` `assign` stores every global as `Math.fround`, and `read` cuts a short or long one toward zero; the
+  dialogue's filters and a text's %global get the cut value too (`95_wg_play_talk.js`; a guess for the filters, TODO.md "r107's changes").
 
 ### 3.3 Conditions
 
@@ -629,6 +631,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   when the ref is disabled. [settled; r43_script §3]
 - **Fall** (op 0x1166, case 0x507148): an actor with a ref is marked as falling from its present height (0x5295d0): the falling flag (movement bit 0x4000) and air physics, no knock-down, no damage by itself; the landing works out the damage from
   that height. [settled; r107_script_runtime_leftovers §3]
+  App (5.0.11): on the player the walk's own fall takes over from the present height (`73_wg_scripts.js` `fall`, 06_gl.js `_walkStep`);
+  Play has no fall for an NPC or creature, so there it does nothing and says so.
 
 ### 10.5 Animation
 

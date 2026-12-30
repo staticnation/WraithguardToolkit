@@ -361,6 +361,12 @@
 
 ### Fixed
 
+- **Play follows r107: every global is a 32-bit float, cut where it is read, and Fall** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`).
+  `set` on a global stores `Math.fround` of the value whatever its kind, so a long over 16777216 loses its last digits, and a
+  short or long global is cut toward zero only where an expression reads it (`73_wg_scripts.js` `assign`, `read`); a greeting's
+  fine globals are stored the same way, and the dialogue's filters and a text's %global see the cut value
+  (`95_wg_play_talk.js`). Fall makes the player fall from where it stands, the landing's cost by the distance since; on the
+  ground it lands at once with none. Tests: `scripts_quirks` (new cases).
 - **Play: AddSpell finds an NPC's race spells, and PlaceAtMe meets earlier copies by their triangles** (the review of
   r105, `cs-ghidra/archive/r105_blight_heights_placeatme.md` §1 and §3). The engine sends each race's own spells
   (`scene_scripts` `race_spells`), so AddSpell of a spell an NPC has by its race does nothing, also after a RemoveSpell
