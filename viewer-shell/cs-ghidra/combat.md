@@ -399,6 +399,9 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
 - Reduction: x = d / (d + AR); reduced = x x d; if x < fCombatArmorMinMult (1114, 0x45a, 0.25) then reduced = 0.25 x d;
   absorbed = d - reduced (taken before the last clamp); then reduced is raised to at least 1.0. The whole rating is used
   (the slots' shares), not the slot hit. [settled; r10 §"Damage", r38 §3, r39_wear §1.3]
+- The struck piece's sound, at pitch 1: volume 250 (past the sliders) when what the armor took is at least twice what was
+  left, else the sliders' product x (200 + floor(50 x the swing)) / 250 (0x54d8e0-0x54d970; sound.md 9). [settled;
+  r73_reading_list §6.2, r111]
 - The hit slot (rand%100): 0-29 cuirass, 30-39 shield, 40-49 left pauldron, 50-59 right pauldron, 60-69 greaves, 70-79
   helmet, 80-89 boots, 90-94 left gauntlet (else left bracer), 95-99 right gauntlet (else right bracer). It takes the
   wear (11.2), gives the Armor skill experience and the hit sound class; an empty slot takes no wear (the player gets

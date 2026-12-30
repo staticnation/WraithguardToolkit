@@ -3499,13 +3499,14 @@ const WgScripts={
     try{ const rows=await Engine.call('sound_records',{ids:[id]}); return Array.isArray(rows) && rows[0]? rows[0] : null; }catch(_){ return null; }
   },
   /** PlaySound(3D): the record's file, at the object when it has one (heard from where the
-   *  camera is), and remembered as playing until it ends (GetSoundPlaying). */
-  async sound(id, vol, at, pitch){
+   *  camera is), and remembered as playing until it ends (GetSoundPlaying). `flat`: past the master and effects sliders,
+   *  as the game plays a sound it gives the full byte 250 (an armor hit, 92_wg_combat.js `armorHitVolume`). */
+  async sound(id, vol, at, pitch, flat){
     const k=(at && at.key || 'player')+'|'+id.toLowerCase();
     this.playing.set(k, performance.now()+1000);   // until its length is known
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     const d=await this.rec(id); if(!d){ this.playing.delete(k); return; }
-    this.playAt(d, d.gain*Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k, pitch);
+    this.playAt(d, d.gain*Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k, pitch, flat);
   },
   /** Say: the voice file at the speaker; SayDone is false until it ends. */
   async voice(path, at){
@@ -3524,7 +3525,7 @@ const WgScripts={
     const src=this._oneShots;
     if(src) for(const [k, list] of src) if(hit(k)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
   },
-  async playAt(d, gain, at, k, pitch){
+  async playAt(d, gain, at, k, pitch, flat){
     const S=WgSound, rate=pitch>0? pitch : 1;
     try{
       const ac=S.audio(); S.placeGraph(ac);
@@ -3542,7 +3543,8 @@ const WgScripts={
         g.connect(pan); out=pan;
       }
       // A voice and a footstep have their own volumes in Options, beside Effects and not under it (`own`; 0x528f80, 0x46f4e0).
-      src.connect(g); out.connect(d.own && S.place.master || S.place.fx); src.start();
+      // `flat`: straight out, under neither slider (`sound`).
+      src.connect(g); out.connect(flat && ac.destination || d.own && S.place.master || S.place.fx); src.start();
       // Kept until it ends, for StopSound (`oneShotsStop`).
       const all=(this._oneShots=this._oneShots||new Map());
       if(!all.has(k)) all.set(k, []);

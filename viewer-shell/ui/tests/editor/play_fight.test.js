@@ -391,6 +391,33 @@ module.exports = async (t) => {
   B.fight = { sheet: { creature: true }, armor: [{ slot: 1, cond: 9, health: 9, skill: 3 }] }; rolls = [0.1]; C.armorWear(S, B, 0);
   t.ok(J(heard) === J(['Heavy Armor Hit', 'Medium Armor Hit', 'Light Armor Hit']), 'the struck pieces: ' + J(heard));
   B.fight = bf; S.sound = sound;
+  // ---- the armor hit's volume (applyAR 0x54d8e0-0x54d970, r73_reading_list 6.2): taken at least twice what is left, the full
+  // 250 past the sliders; else (200 + floor(50 x swing)) / 250 of them; fix 38 has the sliders count in the first case too.
+  {
+    const got = [], snd = S.sound; S.sound = (id, vol, at, pitch, flat) => got.push([id, vol, pitch, !!flat]);
+    const bf2 = B.fight; B.fight = { armor: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(slot => ({ slot, cond: 99, health: 99, skill: 3 })) };
+    const hitWith = (h) => { rolls = [0.1]; C.armorWear(S, B, 0, h); };
+    hitWith({ taken: 10, left: 5, s: 0.2 }); hitWith({ taken: 9.9, left: 5, s: 0 }); hitWith({ taken: 1, left: 5, s: 1 }); hitWith({ taken: 1, left: 5, s: 0.33 });
+    const cp2 = ctx.WgCodePatch; ctx.WgCodePatch = { on: n => n === 38 }; hitWith({ taken: 10, left: 5, s: 0.2 }); ctx.WgCodePatch = cp2;
+    t.ok(J(got) === J([['Heavy Armor Hit', 1, 1, true], ['Heavy Armor Hit', 0.8, 1, false], ['Heavy Armor Hit', 1, 1, false], ['Heavy Armor Hit', 0.864, 1, false], ['Heavy Armor Hit', 1, 1, false]]), 'armor hit volumes: ' + J(got));
+    // The blow's own split reaches it: a blade's hit (taken 4.5, left 5) at swing 0.5 is 0.9 of the sliders; a shot taken
+    // twice what is left is full.
+    got.length = 0;
+    const wd = C.damage, wp = C.weapon, bh = S.hurt; C.damage = () => ({ health: 5, fatigue: 0, raw: 9.5, absorbed: 4.5 }); C.weapon = () => ({ kind: 1, health: 0 }); S.hurt = () => {};
+    rolls = []; C.resolve(S, P, B, { type: 'chop', s: 0.5, lands: true, inReach: false, lo: 1, hi: 1 });
+    C.damage = wd; C.weapon = wp; S.hurt = bh;
+    const armor = got.filter(g => /Armor Hit/.test(g[0]));
+    t.ok(J(armor) === J([['Heavy Armor Hit', 0.9, 1, false]]), 'a blade\'s hit at swing 0.5: ' + J(got));
+    B.fight = bf2; S.sound = snd;
+    // A flat sound goes straight out, past the master and effects gains (73_wg_scripts.js `playAt`).
+    const ws = ctx.WgSound, outs = [];
+    const node = (n) => ({ n, gain: { value: 1 }, connect(x) { outs.push([n, x && x.n]); return x; } });
+    const ac = { destination: { n: 'out' }, createBufferSource: () => Object.assign(node('src'), { start() {}, stop() {} }), createGain: () => node('g') };
+    ctx.WgSound = { audio: () => ac, placeGraph() {}, async playable() { return { duration: 1 }; }, place: { on: true, fx: { n: 'fx' }, master: { n: 'master' } } };
+    await S.playAt({ gain: 1 }, 1, null, 'player|a', 1, true); await S.playAt({ gain: 1 }, 1, null, 'player|b', 1);
+    ctx.WgSound = ws;
+    t.ok(J(outs.filter(o => o[0] === 'g')) === J([['g', 'out'], ['g', 'fx']]), 'flat past the sliders, else through effects: ' + J(outs));
+  }
   P.fight = hold; F.used = was;
 
   // ---- Athletics by the second: running, swimming, both; none standing, walking or levitating.

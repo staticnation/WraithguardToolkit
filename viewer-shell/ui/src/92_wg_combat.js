@@ -327,7 +327,7 @@ const WgCombat={
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); return L? L.base : null;
   },
   /* ---- the sounds the game's code plays in a fight (cs-ghidra/archive/r55_weapon_sounds.md) ---- */
-  noise(S, A, id, pitch){ if(S.sound) S.sound(id, 1, A.key==='player'? null : A.t, pitch||1); },
+  noise(S, A, id, pitch, vol, flat){ if(S.sound) S.sound(id, vol==null? 1 : vol, A.key==='player'? null : A.t, pitch||1, flat); },
   /** The swing's swish as the blow comes down (`swingAnimationStateMachine` 0x5415f0): fists and thrown weapons too,
    *  none for a bow or a crossbow; the harder the swing, the higher. */
   swish(S, A, sw){
@@ -522,7 +522,7 @@ const WgCombat={
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
     // Only a weapon wears the armor it hits: claws and fists take nothing off it (`applyPhysicalHit` 0x556a5f, the word it
     // hands to `applyAR`; the Code Patch changes it). The slot is still rolled, for its sound and the player's skill.
-    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, this.weapon(A)? Math.trunc(x.absorbed||0) : 0);
+    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, this.weapon(A)? Math.trunc(x.absorbed||0) : 0, {taken:x.absorbed||0, left:x.health, s:sw.s});
     if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     // A fist's blow on the fatigue bar sounds one of two ways (`applyFatigueDamage` 0x5581b0); health lost, its own
     // (`applyHealthDamage` 0x557cf0).
@@ -1167,8 +1167,9 @@ const WgCombat={
   /** A skill used in a fight: Play's player only (95_wg_play_fight.js `used`, its first use value). */
   practice(A, skill){ if(A && A.key==='player' && skill>=0 && typeof WgPlayFight==='object') WgPlayFight.used(skill, 0); },
   /** The slot a blow wears (r39.md 4: rand%100, cuirass 30, shield, the pauldrons, greaves, helmet and boots 10 each, the
-   *  gauntlets 5 each): an empty slot nothing; a piece the armor took off the blow; at 0 it is taken off. */
-  armorWear(S, D, n){
+   *  gauntlets 5 each): an empty slot nothing; a piece the armor took off the blow; at 0 it is taken off. `hit`: the blow's
+   *  split, {taken, left, s}, for the sound's volume (`armorHitVolume`). */
+  armorWear(S, D, n, hit){
     // The slot is rolled on every hit, even with nothing taken off (`applyAR` 0x54d820): the struck piece sounds by its
     // weight class, and Play's player practices its skill.
     if(this.creature(D)) return;
@@ -1177,7 +1178,8 @@ const WgCombat={
     // Play's player hit there: the piece's skill, a bare slot's Unarmored.
     this.practice(D, p? this.armorSkill(D, p) : 17);
     if(!p) return;
-    this.noise(S, D, this.armorSound(D, p));
+    const v=this.armorHitVolume(hit);
+    this.noise(S, D, this.armorSound(D, p), 1, v.vol, v.flat);
     if(!(n>0)) return;
     p.cond-=n;
     if(p.cond<=0) this.breakPiece(S, D, p);
@@ -1189,6 +1191,19 @@ const WgCombat={
     return k===3 || k===2? k : 21;
   },
   armorSound(D, p){ const k=this.armorSkill(D, p); return (k===3? 'Heavy' : k===2? 'Medium' : 'Light')+' Armor Hit'; },
+  /** The armor hit's volume (`applyAR` 0x54d8e0-0x54d970, cs-ghidra/sound.md 9): when the armor took at least twice what
+   *  was left, the full byte 250 whatever the master and effects sliders say (`flat`, past them); else the sliders' product
+   *  x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of them. A volume byte is the two sliders'
+   *  product / 250 (sound.md 2), so 250 is both sliders full, Play's gain 1. The Code Patch's fix 38, when switched on:
+   *  the sliders count in the first case too. With no split given: the swing's full share, through the sliders. */
+  armorHitVolume(hit){
+    if(!hit) return {vol:1, flat:false};
+    const taken=+hit.taken||0, left=+hit.left||0;
+    // TODO.md "Armor hit volume split": the taken here is after the floor of 1 on what is left.
+    if(taken>=2*left) return {vol:1, flat:!(typeof WgCodePatch==='object' && WgCodePatch.on(38))};
+    const s=Math.max(0, Math.min(1, +hit.s||0));
+    return {vol:(200+Math.floor(50*s))/250, flat:false};
+  },
   /** An actor's whole rating at full condition worked out again after a piece goes on or off (`gear.ar`): each slot's share
    *  of its piece or of the bare skin (Unarmored squared x the two fUnarmoredBase). Play's player's is its own `gear`'s. */
   rateGear(S, D){
@@ -1313,7 +1328,7 @@ const WgCombat={
     const lo2=this.g(thrown? 'fThrownWeaponMinSpeed' : 'fProjectileMinSpeed'), hi2=this.g(thrown? 'fThrownWeaponMaxSpeed' : 'fProjectileMaxSpeed');
     const speed=(lo2+(hi2-lo2)*sw.s)*(+am.speed||1);
     A._aimSin=+dir[2]||0;   // what its torso tilts by from now on (`torsoFrame`)
-    this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, ammo:gr.ammo, trail:[from.slice()], flown:0});
+    this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, s:sw.s, ammo:gr.ammo, trail:[from.slice()], flown:0});
     S.say(A.id, 'do', A.id+' shoots ('+Math.round(speed)+' units a second, '+gr.ammoCount+' left)');
   },
   /** Where a shot is aimed (cs-ghidra/archive/r40_combat.md 3, the unpatched 0x572970): a unit vector. From S, the shooter's position
@@ -1404,8 +1419,9 @@ const WgCombat={
     let d=a.dmg;
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (cs-ghidra/archive/r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
-    if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d)); }
-    else if(d>0) this.armorWear(S, D, 0);
+    // The armor sound's swing is the shot's strength (TODO.md "Armor hit volume of a shot").
+    if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d), {taken:raw-d, left:d, s:a.s}); }
+    else if(d>0) this.armorWear(S, D, 0, {taken:0, left:d, s:a.s});
     d=this.scaled(A, D, d);
     if(raw>1) this.practice(A, 23);   // a projectile: Marksman, a thrown one too
     if(D.hp-d<=1) D._deathGroup=this.deathGroup(D);

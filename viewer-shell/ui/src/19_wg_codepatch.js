@@ -20,6 +20,7 @@ const WgCodePatch={
     [24,  'mcp_npc_potions','NPC potion use AI', 'An NPC waits a little between two potions and also drinks Restore or Fortify Magicka under half magicka (unpatched: a potion at every decision, health and fatigue kinds only).'],
     [25,  'mcp_blind',      'Blind', 'A blinded player hits worse by the magnitude (unpatched: better by it; everyone else hits worse in both).'],
     [33,  'mcp_training',   'Training price and stats', 'Training goes by your skill without what is fortified or drained on it, and a trainer no better than you refuses (unpatched: by the skill as it stands, and an equal trainer still teaches).'],
+    [38,  'mcp_load_sounds','Load interface gameplay sounds', 'An armor hit always follows the master and effects sliders (unpatched: at full volume, whatever the sliders, when the armor took at least twice what was left). Play models only this part of the fix.'],
     [40,  'mcp_fist_str',   'Strength-based hand to hand', 'Hand to hand damage is scaled by Strength / 40 (unpatched: the skill alone).'],
     [46,  'mcp_drop',       'PlaceAt Drop fix', 'A script\'s Drop puts the thing where the actor stands (unpatched: where the ray through the middle of the screen meets the world, whoever drops it).'],
     [72,  'mcp_blight_disease','Blight storm disease fix', 'A blight storm never gives you a blight disease (unpatched: each frame of it can add one to your spells).'],

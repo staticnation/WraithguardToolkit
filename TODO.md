@@ -279,8 +279,20 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Code Patch switches** (`19_wg_codepatch.js`; which fix changes what: `cs-ghidra/code_patch.md` 10), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (`cs-ghidra/code_patch.md` 5.2).
-- **Unpatched behaviour read with the single-fix exes and not in Play yet** (`cs-ghidra/code_patch.md`): an armor hit at full volume when the armor took twice what was left (0x54d906; 8.3); a
-  merchant dressing again after a sale (0x5a720e; 7).
+- **Unpatched behaviour read with the single-fix exes and not in Play yet** (`cs-ghidra/code_patch.md`): a
+  merchant dressing again after a sale (0x5a720e; 7). (The armor hit at full volume, 0x54d906, is in: `92_wg_combat.js` `armorHitVolume`.)
+- **Guesses to confirm or correct in Ghidra (armor hit volume)** (`viewer-shell/ui/src/92_wg_combat.js` `armorHitVolume`,
+  `arrowLands`'s `armorWear` call; `73_wg_scripts.js` `playAt` `flat`; `cs-ghidra/archive/r73_reading_list.md` 6.2, `sound.md` 9):
+  - **Armor hit volume split**: Play compares what the armor took after the floor of 1 on what is left (`damage`'s
+    `absorbed`); `combat.md` 7.5 says the absorbed part is taken before that floor. Read which one 0x54d8e0's compare
+    uses (it only differs for a blow under 4).
+  - **Armor hit volume of a shot**: Play passes the shot's strength as the swing; read what the projectile hit (0x573860)
+    hands to `applyAR` 0x54d820 as its second word.
+  - **Full volume past the sliders**: Play plays the 250 case straight out, under neither the master nor the effects
+    gain, and keeps the Sound record's own volume on top; read how 0x54d906's volume byte meets the record's volume and
+    the master in the sound call (0x402730 and its caller).
+  - **Fix 38 patched**: with the switch on, the 250 case plays at the sliders' product (gain 1 through both); read
+    0x54d906 in the fix 38 exe for whether it is the product or the product x the swing's share.
 - **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
   (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as

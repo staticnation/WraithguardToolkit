@@ -137,6 +137,14 @@
 
 ### Changed
 
+- **Play and the Preview: an armor hit's volume as the game's** (`92_wg_combat.js` `armorHitVolume`, `armorWear`;
+  `73_wg_scripts.js` `sound`, `playAt`; `cs-ghidra/archive/r73_reading_list.md` 6.2). The struck piece's Light, Medium or
+  Heavy Armor Hit (pitch 1) no longer always plays at full volume. When the armor took at least twice what was left of the
+  blow, it plays at full volume whatever the Master and Effects sliders say, as the unpatched game does; otherwise at
+  (200 + the whole part of 50 x the swing's strength) / 250 of the sliders, 80 to 100 percent of them. An arrow or thrown
+  weapon's hit uses the shot's strength. New Code Patch switch for fix 38 (Load interface gameplay sounds): the sliders
+  count in the first case too. Tests: `play_fight`.
+
 - **Play and the Preview: snow as the game's** (`44_wg_precip.js` `_snowStep`, `_drawSnow`; `25_sky.js` `snowNow`;
   `cs-ghidra/archive/r73_reading_list.md` 6.3). A frame adds flakes with a chance of (wanted - falling) / wanted, then at
   least one and up to (wanted - falling) x frame time / Snow Entrance Speed, instead of scaling the count by a roll. New

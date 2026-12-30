@@ -225,6 +225,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r44_anim §1f; r16 §5d | Meaning of the foot-sound skip for actor+0x10 bit 10 (werewolf flag) while running with no weapon drawn; r16 had read that bit with the run bit as the sneak change | L | 91_wg_animsound.js | |
 | r44_anim §1f | The key-volume factor world+0xb4ec -> +0x60 applied when the cell's flag bit 1 and a global bit are set ("interior volume mult"): its name and condition | L | | |
 | r44_anim §1f | How the sound manager's distance gates animation sound events when the camera is far | M | | |
+| r73_reading_list §6.2 | Armor hit volume (settled: full 250 past the sliders when the armor took at least twice what was left, else (200 + floor(50 x swing)) / 250 of them; done in `armorHitVolume`). Left: whether the compare takes the absorbed part before or after the floor of 1, what swing a projectile's hit hands to 0x54d820, how the byte meets the Sound record's own volume, and the fix 38 exe's value for the full case (TODO.md "armor hit volume") | M | 92_wg_combat.js `armorHitVolume`, 73_wg_scripts.js `playAt` | L |
 | r52_dialogue §5 | Lip sync levels are read as mono: does a stereo voice file index at half speed | M | | |
 
 ## The Construction Set's editor tools ([cs_editor.md](cs_editor.md))

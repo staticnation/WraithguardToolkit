@@ -178,7 +178,7 @@ Damage`, +0x300 `Drown`, +0x304 `Drowning Damage`, +0x308 `Hand To Hand Hit`, +0
 | The player's Ready Weapon key puts it away | the same + ` Down` | `playerGameInputHandler` 0x568910 |
 | The player's blow does no damage on a target in reach | `Miss` | `combatWeaponStrike` 0x5573c5 |
 | A shield block | `Light` / `Medium` / `Heavy Armor Hit` by the shield's weight class, at the striker's place, 10 + up to 10 less loud | 0x5575e3 |
-| Any hit on an NPC or the player (not a creature), armor or none: the slot rolled holds a piece | the same three by that piece's class, at the one hit | `applyAR` 0x54da50 |
+| Any hit on an NPC or the player (not a creature), armor or none: the slot rolled holds a piece | the same three by that piece's class, at the one hit, pitch 1; full (250, past the sliders) when the armor took at least twice what was left, else (200 + floor(50 x swing)) / 250 of the sliders (section 9) | `applyAR` 0x54da50, 0x54d8e0 |
 | A blow that takes fatigue | `Hand To Hand Hit` or `Hand to Hand Hit 2`, one of two at random | `applyFatigueDamage` 0x5581b0 |
 | Health lost | `Health Damage` (not restarted while it plays on that actor); `Critical Damage` when the victim had not noticed the attacker; `Drowning Damage` out of breath (asked each frame, not restarted while it plays: r87 §5), and `Drown` when that kills | `applyHealthDamage` 0x557cf0 |
 
@@ -301,7 +301,8 @@ Sources: [r43_script](archive/r43_script.md), [r37](archive/r37.md), [r32](archi
 - A skill raise plays `skillraise` with no owner reference (0x56bbe0); the Code Patch's change there is
   fix 113's and 110's. [settled; r52_rest_level, Play 2026-12-28 over r40_mcp_c]
 - An armor hit's volume (`applyAR` 0x54d8e0-0x54d970): 250 (full, whatever the sliders) when what the armor took is at
-  least twice what was left, else the sliders' product x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of it [r73_reading_list §6]. A blocked blow's
+  least twice what was left, else the sliders' product x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of it [settled; r73_reading_list §6.2, r111]
+  (Play: `92_wg_combat.js` `armorHitVolume`, the full case played past both sliders; what is open is in OPEN.md). A blocked blow's
   (0x557502): the sliders' product less a part by the swing, less 10, as a byte that wraps round under 0. The Code
   Patch's fix 38 changes the three. [settled; Play 2026-12-28]
 
