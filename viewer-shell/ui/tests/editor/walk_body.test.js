@@ -252,4 +252,22 @@ module.exports = async (t) => {
     t.ok(swimCalm > 10 && Math.abs(swimStorm - swimCalm) < 1e-6, 'swimming: unchanged by the storm, ' + [swimCalm, swimStorm].map(v => v.toFixed(2)));
     body.water = null;
   }
+
+  /* The console's ToggleCollision (0x118, 0x543a40; cs-ghidra/archive/r73_reading_list.md 5.2): along the look's pitch at the usual pace (the
+     run's here, as on the ground), through the floor, and Jump lifts nothing. */
+  {
+    const sp = W.speeds();
+    Object.assign(body.cam, { tx: 0, ty: 0, tz: 216, az: Math.PI, el: 0.5 });
+    Object.assign(body.walkSt, { vz: 0, ground: true, mom: null }); body.fly.vel = [0, 0, 0];
+    body.noclip = true;
+    run(1, {}); run(150, { W: true });
+    const a0 = body._eye(); run(50, { W: true }); const a1 = body._eye();
+    const d = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]], pace = Math.hypot(...d) / (50 * 0.016);
+    t.ok(Math.abs(pace - sp.run) < 1 && near(Math.atan2(-d[2], Math.hypot(d[0], d[1])), 0.5) && a1[2] - 116 < 100,
+      'tcl: along the look\'s pitch at the run\'s pace, down through the floor: ' + JSON.stringify([pace.toFixed(1), sp.run, a1.map(Math.round)]));
+    body.cam.el = 0; body.fly.vel = [0, 0, 0]; run(1, {});
+    const z0 = body._eye()[2]; run(60, { J: true });
+    t.ok(near(body._eye()[2], z0), 'tcl: Jump does not lift it: ' + [z0, body._eye()[2]].map(Math.round));
+    body.noclip = false;
+  }
 };

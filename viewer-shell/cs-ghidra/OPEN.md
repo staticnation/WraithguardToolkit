@@ -215,6 +215,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r58_menus §7 | Which pictures the frame and scroll NIFs name (taken from the texture names) | M | | |
 | r58_menus §1.4, §7 | The code page table 0x775a3c for bytes above 127 (Windows-1252 to page 437): listed as not read in full | M | | |
 | r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
+| r73_reading_list §5.2 | The console's tcl and tm (settled: everyone, no gravity, no jumps, the look's pitch, all put down when on again; tm hides every window, the HUD, the tooltips and the cursor, shuts a dialogue, the console brings them back; done). Left: how 0x118 puts each actor on the ground and whether fliers and swimmers too (Play: the floor under the feet, else the land above, everyone not disabled); whether the player's pace there takes the sneak pace and the 0.75 back and side factors (0x543a40); whether the notify messages and the console itself hide under tm (0x583e24) (TODO.md "Play's console") | M | 95_wg_play_options.js `collision`, `toggleMenus`; 73_wg_scripts.js `groundAll` | L |
 
 ## Sound ([sound.md](sound.md))
 

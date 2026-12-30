@@ -130,6 +130,15 @@
 
 ### Changed
 
+- **Play: the console's tcl and tm act as the game's** (`95_wg_play_options.js` `collision`, `toggleMenus`; `73_wg_scripts.js`
+  `collideOff`, `groundAll`; `06_gl.js` `_walkStep`; `cs-ghidra/archive/r73_reading_list.md` 5.2). ToggleCollision now turns
+  collision and gravity off for every actor, not just the player: NPCs and creatures walk through walls, doors and each other
+  at the height they have, and one standing still no longer drops. Speeds are zeroed when it is typed; the player can't jump
+  and moves along the look's pitch at the usual walk, run or sneak pace (not the levitation pace). When it is turned back on,
+  the player and every other actor are put on the ground. ToggleMenus now hides every window, the HUD, the tooltips and the
+  cursor (and the console with them) and closes an open dialogue; opening the console brings them all back. How the ground is
+  found and whether fliers and swimmers are put down too are guesses (TODO.md "Play's console"). Tests: `tcl_actors_r73`,
+  `walk_body`, `play_options`.
 - **Play and the Preview: guild commands with no faction named use the script's own NPC** (`73_wg_scripts.js` `factionOf`;
   `cs-ghidra/archive/r73_reading_list.md` 1.7). PCJoinFaction, PCRaiseRank, PCLowerRank, PCExpell, PCClearExpelled,
   SetPCFacRep, ModPCFacRep, GetPCRank, PCExpelled, GetPCFacRep and SameFaction with no faction take that of the reference

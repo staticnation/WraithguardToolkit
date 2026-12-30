@@ -243,8 +243,16 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     - `XSOL` written as the creature's id with its NUL, as a plugin reference's (records_and_files.md 6.2); read its form
       in 0x4998e0.
   - Play's console (`95_wg_play_options.js`): FixMe picks a free side by whether the body can stand there, not by the game's ray
-    at the eye's height (0x45d7a0); tcl's speed and whether it stops falling for the others too is not read (0x118 only
-    turns collision off and stops everyone); tm hides the HUD, not the windows as the game's does.
+    at the eye's height (0x45d7a0).
+    - tcl (`95_wg_play_options.js` `collision`, `ground`; `73_wg_scripts.js` `groundAll`; r73 5.2 settled the rest): how the game
+      puts everyone on the ground when it is on again (a ray down from the feet, or up onto the land when under it, as Play
+      does?), and whether it puts down fliers and swimmers too (Play does: every NPC and creature not disabled). Read 0x118's
+      "on" branch in 0x5028a0 and what it calls per actor. Also whether the player's tcl pace takes the sneak pace and the 0.75
+      back and side factors (Play: walk, run or sneak, the look's pitch, no 0.75), 0x543a40.
+    - tm (`95_wg_play_options.js` `toggleMenus`; 95_wg_play.js's `wg-tm` rules): Play hides everything it puts in the view,
+      the console too, and keeps the Preview's own messages (#toasts); whether the game's notify messages and the console
+      itself hide under tm is not read (0x583e24, 0x5b2d90). Esc's main menu opens hidden under tm, as everything does until the
+      console brings them back: not read either.
 - **Guesses to confirm or correct in Ghidra (Spellmaking and Enchanting).** Left of the round of 2026-12-28
   (`95_wg_play_craft.js`, `cs-ghidra/items_services_and_lists.md` 12):
   - Enchanting a worn item (`makeEnchantment`; `95_wg_play_menus.js` `WgCopies.wornGone`, `leaveWorn`, `unGone`): the list

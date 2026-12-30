@@ -1704,7 +1704,10 @@ const WgPlay={
 #wgPlayCard .vids .vr .hint{margin:0}
 #wgPlayHud{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:40;font-family:inherit}
 #wgPlayHud[hidden]{display:none}
-#wgPlayHud.wg-tm{display:none}
+/* The console's ToggleMenus (95_wg_play_options.js toggleMenus, 0x583e24): every window Play keeps in the view, the HUD, the
+   tooltips and the cursor hidden; the view itself and the Preview's own messages stay. */
+body.wg-tm #vpwrap>:not(#gl):not(#toasts):not(#vpover),body.wg-tm #wgTip{display:none!important}
+body.wg-tm #vpwrap,body.wg-tm #vpwrap *{cursor:none!important}
 #wgPlayHud .bars{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:2px}
 #wgPlayHud .fb{position:relative;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .fb i{position:absolute;left:0;top:0;bottom:0}

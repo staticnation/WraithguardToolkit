@@ -244,7 +244,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).
   - (Pinned windows: in 2026-12-26, a pin on each of the four; at first those Morrowind.ini has undocked, [MenuStates] docked 0.)
   - (The main menu, the save and load lists, QuickSave and QuickLoad: read 2026-12-28, ui_menus_and_video.md 14.) The console's commands were
-    read the same day (14.6); filljournal, the view switches and the stats are not run yet.
+    read the same day (14.6); filljournal, the view switches and the stats are not run yet. tcl and tm as the game's (r73 5.2, 5.0.11):
+    tcl for every actor (no collision, no gravity, all put down again), tm hiding every window, the HUD, tooltips and the cursor.
   - The inventory's sort comparator (unread, r58 7) and the tooltip row order (r52_misc 11, M; r70's row fixes not in
     this tree, TODO.md "Tooltips"). The world item's full tooltip and "Lock Level: Unlocked" are in (r70); a world stack's count and a
     gold pile's amount in its name, and taking the whole stack, are in (r74 §8 item 3).

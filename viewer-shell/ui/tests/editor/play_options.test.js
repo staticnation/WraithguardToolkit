@@ -217,6 +217,41 @@ module.exports = async (t) => {
     eye = [0, 0, 116]; R._blocked = () => true; out = O.run('fixme');
     t.ok(eye[0] === 0 && /no side is free/.test(out[0].text), 'with no side free nothing moves');
     Object.assign(R, keep); w.WALK = wasWalk; }
+  // ToggleCollision (0x118, r73 5.2): off, the speeds zeroed and the player left where it is; on again, the player put on the
+  // ground (the floor under it, else the land above it) and every other actor too (73_wg_scripts.js `groundAll`).
+  { const R = w.App.R, keep = {}; for (const k of ['_eye', '_floorAt', '_moveEye', 'walkSt', 'fly', 'noclip', 'groundZ']) keep[k] = R[k];
+    let eye = [0, 0, 616], downs = 0;
+    Object.assign(R, { _eye: () => eye.slice(), _floorAt: () => 100, _moveEye(d) { eye = eye.map((x, i) => x + d[i]); }, groundZ: () => 50,
+      walkSt: { vz: -300, ground: false, mom: [5, 5], z0: 700 }, fly: { vel: [10, 20, 30] }, noclip: false });
+    const wasWalk = w.WALK, wasDown = w.WgScripts.groundAll; w.WALK = { eye: 116, step: 34 }; w.WgScripts.groundAll = () => { downs++; return 0; };
+    out = O.run('tcl');
+    t.ok(R.noclip && out[0].text === 'Collision -> Off' && J(R.fly.vel) === '[0,0,0]' && R.walkSt.vz === 0 && R.walkSt.mom === null && R.walkSt.z0 === null
+      && eye[2] === 616 && downs === 0, 'tcl: collision off, the speeds zeroed, the player left in the air: ' + J([R.walkSt, eye]));
+    out = O.run('ToggleCollision');
+    t.ok(!R.noclip && out[0].text === 'Collision -> On' && eye[2] === 216 && R.walkSt.ground === true && downs === 1,
+      'on again: the player stands on the floor under it, and everyone else is put down: ' + J([eye, downs]));
+    R.groundZ = () => 900; O.run('tcl'); O.run('tcl');
+    t.ok(eye[2] === 1016 && downs === 2, 'under the land: up onto it: ' + J(eye));
+    Object.assign(R, keep); w.WALK = wasWalk; w.WgScripts.groundAll = wasDown; }
+  // ToggleMenus (0x11e, 0x583e24, r73 5.2): every window, the HUD, the tooltips and the cursor hidden, a dialogue shut and the
+  // console with them; opening the console brings them back.
+  { if (!P._hud) P._hud = d.createElement('div');
+    const tip = M.tipEl(); tip.hidden = false;
+    let shut = 0; const wasTalk = { open: w.WgTalk.open, close: w.WgTalk.close };
+    w.WgTalk.open = true; w.WgTalk.close = () => { shut++; w.WgTalk.open = false; };
+    out = O.run('tm');
+    t.ok(out.some(l => l.text === 'Menus -> Off') && O._tm && d.body.classList.contains('wg-tm') && shut === 1 && tip.hidden && !O._con && !M.holds(),
+      'tm hides the menus (the page\'s wg-tm), shuts the dialogue, the tooltip and the console: ' + J(out));
+    P.styles(); const css = (d.getElementById('wgPlayCss') || {}).textContent || '';
+    t.ok((/body\.wg-tm #vpwrap>:not\(#gl\)/.test(css) && /body\.wg-tm #wgTip/.test(css) && /body\.wg-tm #vpwrap \*\{cursor:none/.test(css)),
+      'its rules hide every window in the view, the tooltip and the cursor');
+    key('Backquote');
+    t.ok(O._con && !O._tm && !d.body.classList.contains('wg-tm') && O._out.some(l => l.text === 'Menus -> Off'), 'the console opened brings them back');
+    O.run('tm'); t.ok(O._tm && !O._con, 'tm again hides them');
+    O.end(); t.ok(!O._tm && !d.body.classList.contains('wg-tm'), 'leaving Play shows them again');
+    O.begin(); key('Backquote'); O.pick({ obj: { id: 'Fargoth', refKey: 'r1' } });
+    Object.assign(w.WgTalk, wasTalk); }
+  t.ok(O._con, 'the console is up again');
   // ---- the console-only commands Play runs
   t.ok(J(O.words('player->coe -2, 3')) === J(['coe', '-2', '3']) && J(O.words('COC "Balmora, Caius Cosades\' House"')) === J(['coc', "Balmora, Caius Cosades' House"]),
     'the words of a line: the ref taken off, a quoted name whole, commas dropped');

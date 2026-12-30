@@ -810,7 +810,9 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
   Nothing is filled up. [settled; Play 2026-12-28]
 - ToggleCollision turns collision off for everyone and zeroes their speeds (0x118): no gravity and no jumps
   for anyone, the player moving along the look's pitch at the usual speed (0x55eeac, 0x543a40), and all put back on the ground when it is on
-  again [settled; r73_reading_list §5]. ToggleAI (0x113), ToggleSky (0x115),
+  again [settled; r73_reading_list §5]. App (5.0.11): every actor, `95_wg_play_options.js` `collision`, `73_wg_scripts.js`
+  `collideOff`, `groundAll`, `06_gl.js` `_walkStep`; how the ground is found and whether fliers and swimmers are put down are
+  guesses (TODO.md "Play's console"). ToggleAI (0x113), ToggleSky (0x115),
   ToggleWorld (TW, 0x116: objects, pick objects and land), ToggleWater (TWA, 0x129) and the rest say `Name -> On` or
   `Off`. TCB is the collision boxes, TCS the combat stats. [settled; Play 2026-12-28]
 - ResetActors (0x13c, `ProcessManager::resetActor` 0x570f40): each actor in the simulation goes to the position its plugin
@@ -822,6 +824,7 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
 - FillMap (0x13e) marks every named exterior on the world map as ShowMap does (0x4c8540); it uncovers no ground.
   FillJournal (0x13d) adds every topic and journal entry. ToggleFogOfWar 0x13a. ToggleMenus (0x11e) also shuts an open
   dialogue (0x5be5b0). [settled; Play 2026-12-28] It hides every window, the HUD, the tooltips and the cursor (0x583e24) until it is turned back or the
-  console opens (0x5b2d90). [settled; r73_reading_list §5]
+  console opens (0x5b2d90). [settled; r73_reading_list §5] App (5.0.11): `95_wg_play_options.js` `toggleMenus`, the page's
+  `wg-tm` (every window in the view, the console with them, the tooltip and the cursor).
 - ShowGroup (0x133) and ShowTargets (0x134) list the ids of the picked actor's friends and of those it fights; OutputRefInfo
   (0x13b) its id, file indexes, file, cell and 3D state. [settled; Play 2026-12-28]

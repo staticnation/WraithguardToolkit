@@ -1799,6 +1799,7 @@ const WgScripts={
    *  world is of the scene as it is drawn now and reaches the actor, so nothing falls through what has not
    *  loaded; only down. Not one that flies, swims or is disabled. */
   settleActor(A, W){
+    if(this.collideOff()) return;   // no gravity under ToggleCollision
     if(typeof WgPlay!=='object' || !WgPlay.on || typeof WgWalk!=='object' || !WgWalk.st.collide || !A.key || !A.t) return;
     if(this.disabled.has(A.key) || (W && ((W.flying && W.flying(A)) || (W.swimming && W.swimming(A))))) return;
     const R=App.R, picks=R && R.pickables, c=R && R.cam, S=WgWalk._ai;
@@ -1812,6 +1813,26 @@ const WgScripts={
     if(p[2]-z>64 && App._scene.rest && Math.abs(z-this.landAt(p))<1) return;
     A._settledIn=S._world;
     if(p[2]-z>1) this.place(A.t, {pos:[p[0], p[1], z]});
+  },
+  /** The console's ToggleCollision is off (95_wg_play_options.js `collision`: App.R `noclip`): no collision and no gravity for
+   *  anyone, the player and every NPC and creature (0x118, 0x55eeac, 0x5638ad; cs-ghidra/archive/r73_reading_list.md 5.2). */
+  collideOff(){ return !!(typeof App==='object' && App && App.R && App.R.noclip); },
+  /** ToggleCollision on again: every actor put on the ground (r73 5.2), each body of a loaded cell that is not disabled, on what
+   *  `floorAt` finds under it (the land, else what it stands over). How many it moved. TODO.md "tcl": whether the game also
+   *  puts down those that fly or swim, and how it finds the ground (from the feet down, or the land when under it), is not read. */
+  groundAll(){
+    let n=0;
+    for(const A of this.actors.values()){
+      if(A.key==='player' || !A.t || !this.isBody(A) || this.disabled.has(A.key) || !this.cellHere(A)) continue;
+      const p=this.posOf(A.t); if(!p) continue;
+      let z=this.floorAt(p, null, 0);
+      const land=this.landAt(p);
+      if(isFinite(land) && (z==null || !isFinite(z) || z<land)) z=land;   // under the land: up onto it
+      if(z==null || !isFinite(z) || Math.abs(p[2]-z)<0.01) continue;
+      this.place(A.t, {pos:[p[0], p[1], z]});
+      A._settledIn=null; n++;
+    }
+    return n;
   },
   /** An actor moved by its Lua script's controls, as OpenMW's character controller takes them:
    *  `yawChange` turned (radians, this frame), then forward (`movement`) and to the right
@@ -1828,8 +1849,10 @@ const WgScripts={
     // Storm wind on the walk, as the AI's (`WgAI.stormWalk`, cs-ghidra/archive/r74_todo_guesses.md 4.4).
     const W=typeof WgAI==='object'? WgAI : null, wf=W && W.stormWalk? W.stormWalk(A, [mx, my], p, W.swimming(A)) : 1;
     p[0]+=mx*sp*wf; p[1]+=my*sp*wf;
-    p[2]=this.floorAt(p, null, 0);
-    if(typeof WgAI==='object' && A.key) WgAI.room(A.key, p);
+    if(!this.collideOff()){   // ToggleCollision: no floor, no room (`collideOff`)
+      p[2]=this.floorAt(p, null, 0);
+      if(typeof WgAI==='object' && A.key) WgAI.room(A.key, p);
+    }
     this.place(A.t, {pos:p, rot:r});
     A._moved=true; A._running=!!c.run;
   },
@@ -2709,7 +2732,10 @@ const WgScripts={
        (the floor, `floorAt`, follows it). Only a slid step blocked too, or one head-on, stops it: it stands, facing the
        way it meant to go, and `go` gives the leg up after a moment. */
     let mv=[fx*s, fy*s];
-    if(typeof WgWalk==='object' && t.key && (WgWalk.aiMove || WgWalk.aiBlocked)){
+    // The console's ToggleCollision (95_wg_play_options.js `collision`, 0x118): no actor collides or falls. It walks through walls,
+    // doors and the others at the height it has (cs-ghidra/archive/r73_reading_list.md 5.2).
+    const free=this.collideOff();
+    if(!free && typeof WgWalk==='object' && t.key && (WgWalk.aiMove || WgWalk.aiBlocked)){
       const at=[p[0]-o[0], p[1]-o[1], p[2]];
       const r2=WgWalk.aiMove? WgWalk.aiMove(at, mv[0], mv[1]) : {m:WgWalk.aiBlocked(at, mv[0], mv[1])? null : mv, wall:null};
       // A swinging door it walks into it opens, as the game's NPCs do (95_wg_play.js `npcDoor`): it stands while it swings.
@@ -2723,6 +2749,7 @@ const WgScripts={
     p[0]+=mv[0]; p[1]+=mv[1];
     // Room: out of the other actors' way, and the walking player's (77_wg_ai.js): sliding past them, as the game's do.
     let held=null;
+    if(free){ this.place(t, {pos:p, rot:r}); return false; }
     if(typeof WgAI==='object' && t.key){
       WgAI.room(t.key, p, from);
       /* The room's slide (or push out) is a move of its own, off the step the walls were asked about: asked of them too

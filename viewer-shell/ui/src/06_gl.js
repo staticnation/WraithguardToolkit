@@ -8504,10 +8504,13 @@ class Renderer{
       const add=(a, m)=>{ v[0]+=a[0]*m; v[1]+=a[1]*m; v[2]+=a[2]*m; };
       if(k.W) add(fwd, 1); if(k.S) add(fwd, -1);
       if(k.D) add(right, 1); if(k.A) add(right, -1);
-      if(k.E || k.J) v[2]+=1; if(k.Q) v[2]-=1;
+      // No jump under ToggleCollision (0x118): Jump does not lift the body; the Preview's own E and Q still do.
+      if(k.E || (k.J && !nc)) v[2]+=1; if(k.Q) v[2]-=1;
       if(p){ add(fwd, p[0]); add(right, p[1]); v[2]+=p[2]||0; }
       const vl=Math.hypot(v[0], v[1], v[2]);
-      const top=mode==='fly'? (nc? Math.max(sp.fly||0, sp.run||WALK.run) : sp.fly) : (walking? sp.swimWalk : sp.swimRun);
+      // ToggleCollision moves the body along the look's pitch at its usual pace (0x543a40, cs-ghidra/archive/r73_reading_list.md 5.2):
+      // the walk's, the run's or the sneak's, as on the ground; levitating, the fly pace.
+      const top=mode==='fly'? (nc? (sneak? sp.sneak : (f.boost || walking)? sp.walk : sp.run) : sp.fly) : (walking? sp.swimWalk : sp.swimRun);
       if(vl>0){ const m=top/Math.max(1, vl); v=v.map(x=>x*m); }
       const a=1-Math.exp(-dt*8);
       for(let i=0;i<3;i++){ f.vel[i]+=(v[i]-f.vel[i])*a; if(Math.abs(f.vel[i])<1 && !v[i]) f.vel[i]=0; }

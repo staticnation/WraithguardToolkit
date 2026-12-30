@@ -468,12 +468,34 @@ const WgPlayOptions={
     this.print(label+' -> '+((inverted? !S[key] : S[key])? 'On' : 'Off'));
     return true;
   },
-  /** ToggleCollision: the body flies through walls and floors (06_gl.js `noclip`); off again, it walks and falls. */
+  /** ToggleCollision (0x118, cs-ghidra/archive/r73_reading_list.md 5.2): collision off for everyone and their speeds zeroed. No
+   *  one collides or falls (73_wg_scripts.js `collideOff`), the player does not jump and goes along the look's pitch at its
+   *  usual pace (06_gl.js `noclip`). On again, everyone is put on the ground: the player here (`ground`), the others by
+   *  73_wg_scripts.js `groundAll`. */
   collision(){
     const R=typeof App==='object' && App.R; if(!R){ this.print('No view to walk in.', 'error'); return true; }
     R.noclip=!R.noclip;
-    if(!R.noclip && R.walkSt){ R.walkSt.ground=false; R.walkSt.vz=0; }
+    if(R.fly && R.fly.vel) R.fly.vel=[0, 0, 0];
+    if(R.walkSt){ R.walkSt.vz=0; R.walkSt.mom=null; R.walkSt.z0=null; }
+    if(!R.noclip){
+      this.ground(R);
+      if(typeof WgScripts==='object' && WgScripts.groundAll) WgScripts.groundAll();
+    }
+    R.dirty=true;
     this.print('Collision -> '+(R.noclip? 'Off' : 'On'));
+    return true;
+  },
+  /** The player put on the ground: on the floor under the feet, else on the land when it is above them. True when it stands.
+   *  TODO.md "tcl": how the game finds the ground here is not read (as `groundAll`). */
+  ground(R){
+    if(!R._eye || !R._floorAt || !R._moveEye || typeof WALK!=='object'){ if(R.walkSt) R.walkSt.ground=false; return false; }
+    const e=R._eye(), feet=e[2]-WALK.eye;
+    let z=R._floorAt(e[0], e[1], feet);
+    const land=R.groundZ? R.groundZ(e[0], e[1]) : null;
+    if(land!=null && isFinite(land) && (z==null || z<land)) z=land;
+    if(z==null || !isFinite(z)){ if(R.walkSt) R.walkSt.ground=false; return false; }
+    R._moveEye([0, 0, z-feet]);
+    if(R.walkSt) R.walkSt.ground=true;
     return true;
   },
   /** CenterOnCell: the cell of that name, an interior or a named exterior (the install's cell list, `resolveName`; an
@@ -586,13 +608,26 @@ const WgPlayOptions={
     this.print('Actors Reset');
     return true;
   },
-  /** ToggleMenus: the HUD hidden or shown (the windows Menu Mode opens still show). */
+  _tm:false,            // ToggleMenus has the menus hidden
+  /** ToggleMenus (0x11e, 0x583e24; cs-ghidra/archive/r73_reading_list.md 5.2): every window, the HUD, the tooltips and the cursor
+   *  hidden (the page's `wg-tm`, 95_wg_play.js's rules), an open dialogue shut (0x5be5b0) and the console with them; opening the
+   *  console brings them all back (`console`, 0x5b2d90). */
   toggleMenus(){
-    const P=typeof WgPlay==='object'? WgPlay : null, h=P && P._hud;
-    if(!h){ this.print('No HUD to hide.', 'error'); return true; }
-    const off=h.classList.toggle('wg-tm');
-    if(off && typeof WgTalk==='object' && WgTalk.open && WgTalk.close) WgTalk.close();   // 0x5be5b0
+    const P=typeof WgPlay==='object'? WgPlay : null;
+    if(!P || !P._hud){ this.print('No HUD to hide.', 'error'); return true; }
+    const off=!this._tm;
     this.print('Menus -> '+(off? 'Off' : 'On'));
+    this.menusHidden(off);
+    return true;
+  },
+  /** The menus hidden (`off`) or shown again. */
+  menusHidden(off){
+    off=!!off; this._tm=off;
+    if(typeof document==='object' && document.body) document.body.classList.toggle('wg-tm', off);
+    if(!off) return false;
+    if(typeof WgTalk==='object' && WgTalk.open && WgTalk.close) WgTalk.close();   // 0x5be5b0
+    if(typeof WgMenus==='object' && WgMenus.hideTip) WgMenus.hideTip();
+    this.closeConsole();
     return true;
   },
   /** A number as the console shows a variable: a short or a long whole, a float to four places (0x5028a0). */
@@ -707,6 +742,7 @@ const WgPlayOptions={
     box.scrollTop=box.scrollHeight;
   },
   console(){
+    if(this._tm) this.menusHidden(false);   // opening the console brings back what ToggleMenus hid (0x5b2d90)
     if(this._con) return true;
     if(!this.free() || this.shown() || (typeof WgMenus==='object' && WgMenus.open)) return false;
     const M=WgMenus; M.prepare();
@@ -772,6 +808,7 @@ const WgPlayOptions={
   end(){
     if(this._kd){ window.removeEventListener('keydown', this._kd); this._kd=null; }
     this.closeConsole(); this.close(); this.closeMain(); this.closeTitle();
+    if(this._tm) this.menusHidden(false);
     this._sel=null;
   },
 };
