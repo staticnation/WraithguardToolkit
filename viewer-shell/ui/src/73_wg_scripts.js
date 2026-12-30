@@ -719,6 +719,13 @@ const WgScripts={
     const kind=k=>{ const d=this.spellDefs.get(k); if(d) return d.kind; const r=M && M.rec('spells', k); return r? r.type : -1; };
     return [...(A.spells||[]), ...(P? P.spellIds(A) : [])].some(k=>kind(String(k).toLowerCase())===type);
   },
+  /** Whether a script's PlayGroup or LoopGroup holds the actor `key` (mobile flag bit 28): a play of theirs on its bones that is
+   *  not Idle (PlayGroup Idle, or a LoopGroup whose count ran out, lets go: r104 1). TODO(r104 guess): a play on the upper
+   *  body alone (the Code Patch's whole-body PlayGroup off, an NPC's lower body only) holds it as well. */
+  scriptHeld(key){
+    const st=key && this.anims && this.anims.get(key);
+    return !!st && st.slots.some(p=>p && (p.by==='PlayGroup' || p.by==='LoopGroup') && String(p.group||'').toLowerCase()!=='idle');
+  },
   /** A script's Drop (`dropItemScriptCommand` 0x52c460, 0x50b353; cs-ghidra/archive/r103_drops_and_view.md 4): no test that the actor
    *  carries it; one is taken from its pack if there is one, and ONE reference with the whole count is placed (`Drop gold_001
    *  100` takes one coin and leaves 100); a count of 0 places one; a copy with data of its own places one, with that data.
@@ -1913,12 +1920,22 @@ const WgScripts={
     if(!A.facRep) A.facRep=new Map();
     return A;
   },
-  /** The faction a command is about: the one named, else that of the speaker or of the actor the script is on ('' unknown). */
+  /** The faction a guild command is about (PCJoinFaction, PCRaiseRank, PCLowerRank, PCExpell, PCClearExpelled, Set/ModPCFacRep,
+   *  GetPCRank, PCExpelled, GetPCFacRep, SameFaction; 0x5086ab to 0x508b4f, 0x50b30b): the one named, else that of the
+   *  executing reference when it is an NPC, else none ('': nothing happens; cs-ghidra/archive/r73_reading_list.md §1.7).
+   *  The executing reference is the script's own or the `ref->` one, so `player->PCRaiseRank` names the player, whose record
+   *  has no faction, and a global script has none; a creature or any other object has none either. A dialogue result runs
+   *  with the speaker as its reference (95_wg_play_talk.js `runResult`, 0x4b1e40), so there it is the speaker's. No other
+   *  fall back on whoever is being spoken to. */
   factionOf(name, t){
     const n=String(name==null? '' : name).trim().toLowerCase(); if(n) return n;
+    // TODO.md "Guild commands with no faction": the player taken as having none, whatever its record says.
+    if(!t || t.player) return '';
+    const A=this.actorOnly(t); if(!A || A.tag!=='NPC_') return '';
+    if(A.faction) return String(A.faction).toLowerCase();
+    // The same reference as the one being spoken to: the engine's speaker record has its (base record's) faction too.
     const w=typeof WgTalk==='object' && WgTalk.open? WgTalk.who : null, sp=w && w.speaker;
-    if(sp && sp.faction && (!t || t.player || String(t.id||'').toLowerCase()===String(w.id||'').toLowerCase())) return String(sp.faction).toLowerCase();
-    const A=t && !t.player && this.actorOf(t); return A && A.faction? String(A.faction).toLowerCase() : '';
+    return sp && sp.faction && String(t.id||'').toLowerCase()===String(w.id||'').toLowerCase()? String(sp.faction).toLowerCase() : '';
   },
   /** One faction command, by the game's own rules (PCJoinFaction 0x50fb20, PCRaiseRank 0x4ad360, PCLowerRank 0x4ad400,
    *  PCExpell 0x4ad2e0); the answer is its Log line. */
@@ -2543,6 +2560,10 @@ const WgScripts={
   },
   go(A, dest, speed, near, dt, moving){
     if(!dest) return true;
+    // An actor a script's PlayGroup or LoopGroup holds stops walking the next frame (mobile flag bit 28: the frame's walk
+    // is added by `movementPhysics` 0x53e270 alone, which a held actor does not reach, and 0x56f9e0 zeroes it each frame;
+    // cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md 1). It walks on once the script lets go.
+    if(this.scriptHeld(A.key)){ A._pace=0; return false; }
     const W=typeof WgAI==='object'? WgAI : null;
     let R=A._route;
     A._routeAge=(A._routeAge||0)+dt;

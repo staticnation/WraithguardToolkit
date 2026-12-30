@@ -1196,11 +1196,24 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     S.disabled.add(key); if(S.deleted) S.deleted.add(key); S._dirtyScene=true;
     const lay=(S.placed||[]).find(p=>p.key===key);
     // The whole stack (its NAM9 count, as the tooltip names it: cs-ghidra/archive/r74_todo_guesses.md 8.3).
-    WgCopies.give(A, id, lay && lay.gold>0? lay.gold|0 : n*this.refCount(o, lay), lay && lay.data? [lay.data] : null);
+    const count=lay && lay.gold>0? lay.gold|0 : n*this.refCount(o, lay);
+    WgCopies.give(A, id, count, lay && lay.data? [lay.data] : lay? null : await this.placedData(o, id, count));
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
     if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
     this.encumber(A);
     return true;
+  },
+  /** A placed item's own data, as its reference carries it (`loadReference` 0x4de380, cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md
+   *  3): INTV its condition (a lockpick's, probe's or repair tool's uses), XCHG its charge, XSOL its soul. One entry for each
+   *  copy of the reference (TODO(r104 guess): a stack of several with data gives each copy the same), or null when it has none. */
+  async placedData(o, id, count){
+    const F=typeof WgPlayFight==='object' && WgPlayFight.refData? WgPlayFight : null; if(!F) return null;
+    let d={}; try{ d=(await F.refData(o))||{}; }catch(_){ d={}; }
+    const r=this.item(id), out={};
+    if(d.uses!=null && isFinite(+d.uses)) out[r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'? 'u' : 'c']=+d.uses;
+    if(d.charge!=null && isFinite(+d.charge)) out.q=+d.charge;
+    if(d.soul) out.s=String(d.soul).toLowerCase();
+    return Object.keys(out).length? new Array(Math.max(1, count|0)).fill(out) : null;
   },
   theft(value){ const S=WgScripts; if(!(value>0) || !S.commitCrime) return; if(typeof WgPlayFight==='object') WgPlayFight.everyone(S); S.commitCrime('Theft', {value}); },
   /** A thing taken from `o` marked as stolen from its owner (95_wg_play_fight.js `markStolen`). */

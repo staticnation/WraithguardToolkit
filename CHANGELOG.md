@@ -122,6 +122,13 @@
 
 ### Changed
 
+- **Play and the Preview: guild commands with no faction named use the script's own NPC** (`73_wg_scripts.js` `factionOf`;
+  `cs-ghidra/archive/r73_reading_list.md` 1.7). PCJoinFaction, PCRaiseRank, PCLowerRank, PCExpell, PCClearExpelled,
+  SetPCFacRep, ModPCFacRep, GetPCRank, PCExpelled, GetPCFacRep and SameFaction with no faction take that of the reference
+  they run on when it is an NPC, as the game does, and otherwise do nothing: a creature, another object or a global script
+  has none, and `player->PCRaiseRank` runs on the player, who has none. They no longer fall back on the NPC you are talking
+  to; a dialogue result runs on the speaker, so there it is still the speaker's faction. Taking the player as having no
+  faction is a guess (TODO.md "Guild commands with no faction"). Tests: `factionof_r73`.
 - **Play: confiscated goods go into the prison's own chest** (`95_wg_play_fight.js` `confiscate`, `goodsChestKey`;
   viewcore `usage::prison_chest`; `cs-ghidra/archive/r73_reading_list.md` 2.6). As the game picks it (0x48ee30): the
   `PrisonMarker` found by the same search the Interventions use, the cell its door leads to, and the first `stolen_goods`
@@ -332,6 +339,12 @@
 
 ### Fixed
 
+- **Play follows r104: a placed item keeps its own data, and an actor a script holds stands still**
+  (`cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md`). Taking an item the cell placed gives it its own
+  condition (INTV; a lockpick's, probe's or repair tool's uses), charge (XCHG) and soul (XSOL), not a copy as new
+  (`95_wg_play_menus.js` `take`, `placedData`). An actor a script's PlayGroup or LoopGroup holds stops walking the next
+  frame and walks on once the script lets go (PlayGroup Idle, or a LoopGroup's count run out; `73_wg_scripts.js`
+  `scriptHeld`, `go`). Tests: `play_copies`, `scripts_placeatme`.
 - **Play follows r103: a dropped stack is one reference, gold a pile, a drop in the air falls, the script Drop as the game's**
   (`cs-ghidra/archive/r103_drops_and_view.md`). A stack dropped onto the world is one reference with its count, so nothing
   is lost over 20 any more, and gold becomes one pile by its amount (gold_001 under 5, gold_005, gold_010, gold_025, gold_100),

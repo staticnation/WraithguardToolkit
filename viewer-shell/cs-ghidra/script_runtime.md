@@ -993,6 +993,11 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - With no faction given these take that of the script's own reference when it is an NPC, else do nothing (so `player->PCRaiseRank` alone does
   nothing). PCRaiseRank makes an outsider a member and no more; else one up while under 9 and the next rank has a name. PCLowerRank stops at 0.
   PCExpell tests no membership and shows sExpelledMessage with the faction's name. [settled; r73_reading_list §1]
+- App (5.0.11, r73 change 12): `73_wg_scripts.js` `factionOf` takes the faction named, else the executing reference's (the
+  script's own or the `ref->` one) when it is an NPC, else none, for every guild command and the faction reads (GetPCRank,
+  PCExpelled, GetPCFacRep, SameFaction); it no longer falls back on the one being spoken to. A dialogue result runs with the
+  speaker as its reference (0x4b1e40), so there it is the speaker's. The player taken as having no faction is a guess
+  (TODO.md "Guild commands with no faction"). [settled; r73_reading_list §1.7]
 - **SameFaction** (op 0x109E, case 0x5086ab): NPC: 1 when the executing NPC and the operand NPC share the faction (0x50fb30). **PCExpelled** (op 0x109F, case 0x50871a): 1
   when the player is expelled from the NPC's faction (0x50fb40). **GetPCFacRep** (op 0x10D7, case 0x508edc; calls 0x50fb50) / **SetPCFacRep** (op 0x10D8, case 0x508f47)
   (0x50fb60) / **ModPCFacRep** (op 0x10D9, case 0x508f99; calls 0x50fb70): the player's reputation in a faction. [settled; r43_script §3]

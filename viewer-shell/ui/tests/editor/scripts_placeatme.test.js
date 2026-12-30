@@ -144,6 +144,16 @@ module.exports = async (t) => {
     t.ok(near3(r2.pos, S.posOf(at)) && near3(r2.rot, S.rotOf(at)), 'with no screen ray here: where the actor stands, turned as it is');
   }
 
+  // r104 1: an actor a script's PlayGroup holds does not walk; PlayGroup Idle lets it go.
+  {
+    S.anims.set('k1', { slots: [{ by: 'PlayGroup', group: 'Idle2' }, null, null, null], queue: [] });
+    const H = { key: 'k1', t: { key: 'k1', id: 'x' }, _pace: 50 };
+    t.ok(S.scriptHeld('k1') && S.go(H, [100, 0, 0], 100, 10, 0.1, false) === false && H._pace === 0, 'held by PlayGroup: it stands');
+    S.anims.get('k1').slots[0] = { by: 'PlayGroup', group: 'Idle' }; t.ok(!S.scriptHeld('k1'), 'PlayGroup Idle lets go');
+    S.anims.get('k1').slots[0] = { by: 'AI', group: 'WalkForward' }; t.ok(!S.scriptHeld('k1'), 'the AI\'s own walk holds nothing');
+    S.anims.delete('k1');
+  }
+
   // PlaceAtPC: from the player's feet by its heading (looking along +x), the copy turned that way.
   p = run('PlaceAtPC "rock" 1 100 0');
   t.ok(near3(p.pos.map(v => Math.round(v * 1000) / 1000), [2100, 2000, 0]), 'PlaceAtPC in front of the player: ' + JSON.stringify(p.pos));

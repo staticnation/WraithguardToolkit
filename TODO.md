@@ -300,6 +300,14 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **NPC torches, a chosen difference** (`viewer-shell/ui/src/18_cellpreview.js` `npcRoll`, `npcNightTenths`): the game rolls about
   once a second until an NPC's torch is out (`cs-ghidra/archive/r72_guesses_and_rows.md` 3); Play gives each NPC one lasting roll
   against the steps after 20:00 and everyone a torch after 20.24, since a torch means building the NPC again.
+- **Guesses to confirm or correct in Ghidra (r104's changes)** (`cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md`): a
+  placed item's own data and a held actor's stop are in. Left: (H, low) an actor killed while held finishes dying, and counts
+  as killed (OnDeath, OnMurder, the hour of death), only once the script lets go; (H, later) an export that writes dead actors
+  writes ACSC with state 19, or each dies again (`save_ess_write.rs`). Guesses (M):
+  - A placed stack of several with data gives each copy the same data (`95_wg_play_menus.js` `placedData`); a light's time
+    (INTV on a light) is not kept.
+  - What holds an actor: any slot a script's PlayGroup or LoopGroup plays that is not Idle, the upper body's alone too
+    (`73_wg_scripts.js` `scriptHeld`). Mobile flag bit 9, which 0x564f70 passes over, was not read.
 - **Guesses to confirm or correct in Ghidra (r105's changes)** (`cs-ghidra/archive/r105_blight_heights_placeatme.md`): AddSpell,
   body heights (133, a creature's box, no scale), PlaceAtMe's ground ray and landing on earlier copies are in. Left (M):
   - A creature's box is its drawn model's; the game takes the mesh's "Bounding Box" node when it has one (0x4eefc0).
@@ -841,6 +849,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   open on an OpenMW setup.
 - MWScript: GetEffect does not see worn constant-effect enchantments, potions or instant effects (`WgMagic.has`
   adds the running magic effects).
+- Guild commands with no faction (r73 change 12 coded: `73_wg_scripts.js` `factionOf`, the executing reference's faction when it
+  is an NPC, else nothing). Guess to read: `player->PCRaiseRank` (and the other guild commands with no faction named) is taken
+  as doing nothing because the player's record has no faction; a mod could give the `player` NPC_ record one. Read in the
+  cases 0x5089f3 / 0x50b30b which faction field of the executing reference is read (the base record's ANAM, or none for the
+  player), and whether a player reference is let through there at all.
 
 ## MWScript compiler
 

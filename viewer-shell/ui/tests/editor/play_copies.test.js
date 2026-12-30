@@ -36,6 +36,18 @@ module.exports = async (t) => {
   await M.take({ key: placed[0].key, id: 'sword' });
   t.ok(rows('sword') === '[["w",1,40,true],[0,1,0,false],["f",1,null,false]]', 'and back as it was: ' + rows('sword'));
 
+  // A placed item of the cell keeps its own condition (INTV), charge (XCHG) and soul (XSOL) when taken (r104 3).
+  { const hadF = w.WgPlayFight; w.WgPlayFight = { refData: async () => ({ uses: 25, charge: 7 }) };
+    const before = A.items.get('sword');
+    await M.take({ key: 'cell:9', id: 'sword' });
+    t.ok(A.items.get('sword') === before + 1 && K.list(A, 'sword').some(x => x.d && x.d.c === 25), 'a placed sword at 25 comes in at 25: ' + rows('sword'));
+    w.WgPlayFight = { refData: async () => ({}) }; const b2 = A.items.get('sword');
+    await M.take({ key: 'cell:10', id: 'sword' });
+    t.ok(A.items.get('sword') === b2 + 1 && K.list(A, 'sword').filter(x => x.d && x.d.c === 25).length === 1, 'one with none comes in as new');
+    // Put the count back where the rest of the test expects it.
+    K.take(A, 'sword', 1, ''); K.take(A, 'sword', 1, K.list(A, 'sword').find(x => x.d && x.d.c === 25).at);
+    if (hadF === undefined) delete w.WgPlayFight; else w.WgPlayFight = hadF; }
+
   // Into a container and out.
   const C = { key: 'c', id: 'chest', items: map({ sword: 1 }) };
   M.applyGear = () => {}; M._cont = { C, name: 'Chest', owner: '', o: {}, worth: 0 };

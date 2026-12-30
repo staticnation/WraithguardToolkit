@@ -204,6 +204,9 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - (Done 2026-12-30: confiscated goods go into the chest the prison marker leads to, r73 change 11: the `PrisonMarker` by the
     Interventions' search, the first undeleted `stolen_goods` in its door's cell, locked at 50; only that chest gives them back;
     no chest, nothing taken. Open (M): TODO.md "Confiscation chest".)
+  - (Done 2026-12-30: guild commands with no faction named use the executing reference's faction when it is an NPC, else do
+    nothing, r73 change 12: `73_wg_scripts.js` `factionOf`; no fall back on the one being spoken to, so `player->PCRaiseRank`
+    does nothing; a dialogue result runs on the speaker, so there it is the speaker's. Guess: TODO.md "Guild commands with no faction".)
   - Werewolf and harmful-spell crimes (r48_crimes 1.3).
 
 ### P4: Menus
