@@ -120,6 +120,19 @@ fn stands_in(case: &Val, tag: &str) -> Vec<(i32, i32)> {
     const HOME: (i32, i32) = (1, 1);
     let d = Dir::new(tag);
     let mut paths = Vec::new();
+    // Every grid a move sends it to is a cell the master states: the game leaves a reference moved to a cell no plugin has
+    // in its home cell (Wraithguard r106 2, `cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`), and these cases
+    // are about where moves put it, not about missing cells.
+    let mut dests: Vec<(i32, i32)> = Vec::new();
+    for p in case.get("plugins").and_then(Val::as_arr).unwrap() {
+        for r in p.get("refs").and_then(Val::as_arr).unwrap() {
+            if let Some(g) = grid(&r.as_arr().unwrap()[3]) {
+                if g != HOME && !dests.contains(&g) {
+                    dests.push(g);
+                }
+            }
+        }
+    }
     for p in case.get("plugins").and_then(Val::as_arr).unwrap() {
         let name = p.str_or("name", "");
         let masters: Vec<String> =
@@ -133,6 +146,7 @@ fn stands_in(case: &Val, tag: &str) -> Vec<(i32, i32)> {
         let mut records = Vec::new();
         if masters.is_empty() {
             records.push(stat("rock", "f\\rock.nif"));
+            records.extend(dests.iter().map(|g| exterior(g.0, g.1, &[])));
         }
         records.push(exterior(HOME.0, HOME.1, &body));
         let mut bytes = header(&masters, records.len() as u32);
@@ -206,7 +220,8 @@ fn a_b_c(tag: &str, dest: (i32, i32)) -> World {
     for (name, m, body) in files {
         let mut records = Vec::new();
         if m.is_empty() {
-            records.push(stat("rock", "f\\rock.nif"));
+            // The master states the cell B moves it to (r106 2: a move to a cell no plugin has stays home).
+            records.extend([stat("rock", "f\\rock.nif"), exterior(dest.0, dest.1, &[])]);
         }
         records.push(exterior(1, 1, &[body]));
         let mut bytes = header(&m, records.len() as u32);
