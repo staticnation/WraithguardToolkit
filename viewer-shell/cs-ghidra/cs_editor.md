@@ -239,6 +239,8 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
   empty-entry refusal [settled; r17 §4].
 - NPC dialog: refuses to open a new NPC when there is no race ("You need to add a race first.") or no class ("You need
   to add a class first."), title "Create NPC Error" [settled; r18 §3].
+- The NPC dialog's race, class, faction, head and hair lists are sorted by id; a new NPC takes entry 0 of race and class, and `rand %` the count of the sorted heads and hairs.
+  The writer 0x52cb20 clamps no rank and sets no disposition. [settled; r99_new_npc_dialog §1, §3]
 - A new NPC (init 0x423060, constructor 0x52c3c0) starts with: Corpses Persist, Blocked, Essential, Respawn and Female off;
   Auto Calc All on (`FLAG` 0x18); blood type 0; level 1; disposition 50; reputation, rank and gold 0; the first race and
   class of their combos; no faction; a random head and hair of that race and sex, never a vampire's (no playable test was seen: r74_todo_guesses §9, over r68) (0x4029b9: srand(time) once a session, then rand; r69_open_rows §9); Hello, Fight and Flee 30, Alarm

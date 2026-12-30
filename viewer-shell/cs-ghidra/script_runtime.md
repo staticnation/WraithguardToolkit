@@ -253,8 +253,7 @@ Sources: [r12](archive/r12.md), [r39_backlog](archive/r39_backlog.md)
 - Write (`set ref.var to ...`): uses the target ref's script block (`FUN_004e7020`); if the ref has NO script block the
   set is silently skipped; if it has one, the value is written with NO bounds check and the ref is marked modified.
   The remote path has none of the local "Trying to set" checks. [settled; r10 §5, r12 row 24]
-- Read: 0 when the ref has no script instance (evaluator case 'R'). [open (M-H); r12 row 24, r10 §5 (read path
-  inferred)]
+- Read: 0 when the ref has no script instance (evaluator case 'R'). [settled; r92_scripts_items_keys §2]
 - At bind time (`FUN_004fc900`) the ref's base object must have a script, else "Script %s Could not find a script for
   ..." / "Could not find variable "%s.%s"". [settled; r10 §5]
 - Whether `ref.var` works on a ref in an unloaded cell that still has a script block in the cell list: not verified.
@@ -308,7 +307,7 @@ Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r22](archive/r22.md), [r
   ref of every loaded cell (three lists each) that has a script. A cell-update re-entrancy guard (`DAT_007c9c9b`)
   skips a nested call. [settled; r12 row 25, r15 §4]
 - The frame function returns early when the game window is not active (GetActiveWindow differs and the 0xb4dd flag is
-  clear): no scripts run while the game is in the background. [open (M); r12 row 31]
+  clear): no scripts run while the game is in the background. [settled; r92_scripts_items_keys §2]
 
 ### 7.2 Which object scripts run
 
@@ -317,7 +316,7 @@ Sources: [r10](archive/r10.md), [r12](archive/r12.md), [r22](archive/r22.md), [r
   when the ref's deleted flag 0x20 is set, before the script and before owned-item scripts; deleted refs that nothing
   references are freed during the pass. [settled; r22 §6 over r12 row 26 (medium-high)]
 - A script on an item inside a container or NPC runs only while that owner ref runs (0x49a4c0), and on an unloaded
-  ref never. [open (M-H); r12 row 26]
+  ref never. [settled; r92_scripts_items_keys §2]
 
 ### 7.3 Menus
 
@@ -425,8 +424,8 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
   (+0x228 == 2) and that member's script declares the local; those members do NOT get the enemy list or AddEnemy (the
   script decides). It is called from the weapon hit 0x556f40, the harmful spell hit 0x516d90 and the scan. A
   non-player attacker never sets it. [settled; r42_fight §3]
-- The engine never clears OnPCHitMe in any function read; the script must. [open (M-H); r42_fight §3 (not every user
-  of the string 0x7b1cf8 searched)]
+- The engine never clears OnPCHitMe in any function read; the script must. [settled; r92_scripts_items_keys §2 (both
+  uses of the string are in 0x556320)]
 - **OnPCAttack** does not exist: the exe's strings hold OnPCEquip, OnPCAdd, OnPCDrop, OnPCRepair, OnPCSoulGemUse,
   OnPCHitMe, OnDeath, OnKnockout and OnMurder only. [settled; r42_fight §3]
 - OnPCAdd, OnPCDrop, OnPCHitMe, OnPCSoulGemUse, OnRepair and OnPCEquip are not opcodes 0x1000-0x11BC; they are
@@ -502,8 +501,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   §2.1, r12 row 36, r10 §Ranked]
 - **Goodbye** (op 0x10CA, case 0x508826): parses an empty choice list (0x5bfee0) and sets the dialogue to end; in practice for dialogue results.
   [settled; r43_script §3]
-- **ClearInfoActor** (op 0x10CB, case 0x508852): clears the actor stored on the current info line so it cannot be used again (0x4b2170);
-  dialogue results. [open (M); r43_script §3]
+- **ClearInfoActor** (op 0x10CB, case 0x508852): clears the actor stored on the current info line so it cannot be used again (0x4b2170: its first
+  speaker is emptied); dialogue results. [settled; r92_scripts_items_keys §2]
 - **ForceGreeting** (op 0x10E8, case 0x509f09): actor only. If 0x50f6a0(player) is true the greeting is picked only when 0x50e7b0(...) succeeds,
   else directly; `PickGreetingResponse(actor)` runs with the dialogue context saved and restored around it (0x7cebb0,
   ref field +0x3c). The actor starts the greeting dialogue with the player. [settled; r43_script §2.5] The pick
@@ -542,8 +541,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - **SetDelete** (op 0x11AB, case 0x50c521): ref required. Nonzero argument: sets ref flag 0x20 (deleted); zero: CLEARS it. Marks the ref modified.
   It neither detaches the 3D nor disables the ref; a deleted ref stops running its script (0x4e7170) and is freed by
   `RunObjectScripts` when nothing references it. [settled; r43_script §2.2, r22 §6] r43's case reading says SetDelete
-  "always" marks the ref modified, while its DontSaveObject line lists SetDelete among the calls that skip the mark:
-  [open (M); r43_script §2.2, §3]
+  "always" marks the ref modified, and it does: DontSaveObject is not asked. [settled; r92_scripts_items_keys §2]
 - **DontSaveObject** (op 0x115F, case 0x50cdaf): sets the run's "no save" byte 0x7cebdd (zeroed at each `ExecuteScriptStatements`
   entry); later Enable, Disable, Lock, LoopGroup and ChangeWeather calls in the same run skip the "modified" mark, so
   their change is not saved. [settled; r22 §3, r43_script §2.2, §3]
@@ -589,11 +587,11 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   compiles. The player teleports to that cell (0x45c970). Otherwise the name is compared (case-insensitive) with the
   current cell's name and, failing that, looked up by `FUN_004ba9b0`, which scans the data handler's cell list
   (+0xb264) for the first cell whose name equals it (`_stricmp`). No match: the statement exits with no message and
-  nothing happens. An exterior destination is the cell at the grid square of the target X/Y (>> 13). So a region name
-  works only when some cell is literally named that; an exterior "named" by its region in the Cell View has an empty
-  name and never matches. [settled; r15 §1c, r43_script §2.2] The current cell is the moved REF's
+  nothing happens. An exterior destination is the cell at the grid square of the target X/Y (>> 13). What is
+  compared is the cell's id (0x4e2590): its name, else for an exterior its region's display name, else the default cell name. So a named
+  exterior and a region's name both match. [corrected; r92_scripts_items_keys §1 over r15 §1c, r43_script §2.2] The current cell is the moved REF's
   own. [corrected; r69_open_rows §3, r43_script §2.2 over r15 §1c (the player's)] The lookup 0x4ba9b0 walks every
-  cell by name with no interior test [settled], so a named exterior can match [open (M)]. [r70_open_rows §10]
+  cell by name with no interior test [settled; r70_open_rows §10].
 - **Move** (op 0x1006, case 0x506526): needs the node. Displacement along the ref's own axis (the node's local basis) of speed x dt (dt =
   world+0x2c). An actor: the vector is added to its instant-velocity accumulators (0x55ea90), which the movement system
   applies with collision at its next update. A door, container, activator or static (a 0x4f7210-style test, non-persistent):
@@ -643,6 +641,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - The flag (0x7cebe0) is passed on unchanged as the request mode; 0x7a91c0 is the group. PlayGroup's loop count is -1, so a looping
   group goes on until something else is asked; LoopGroup's count holds in every mode; mode 2 does nothing for a once-only
   group (animation_and_nif.md 7.4). [corrected; r70_open_rows §2 over r43_script §2.2]
+- 0x50f840 sets mobile flag bit 28 for any group but `Idle`: the AI's animation and movement stay off until a script asks for `Idle` or a LoopGroup's count runs out. [settled; r86_r74_leftovers §1]
 - **SkipAnim** (op 0x1016, case 0x507237): needs a ref with an animation controller; sets the hold mask to 0xffff (all held) on it (0x507252,
   `FUN_0046c850(ctl, 0xffff)`). The animation's +0x54 is a 3-bit hold mask, one bit per body slot (lower 1, upper 2,
   left arm 4), and `update` 0x46c860 does not advance a held slot's time; `proceduralAnimation` runs its aim and head

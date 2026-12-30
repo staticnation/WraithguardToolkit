@@ -180,7 +180,7 @@ Damage`, +0x300 `Drown`, +0x304 `Drowning Damage`, +0x308 `Hand To Hand Hit`, +0
 | A shield block | `Light` / `Medium` / `Heavy Armor Hit` by the shield's weight class, at the striker's place, 10 + up to 10 less loud | 0x5575e3 |
 | Any hit on an NPC or the player (not a creature), armor or none: the slot rolled holds a piece | the same three by that piece's class, at the one hit | `applyAR` 0x54da50 |
 | A blow that takes fatigue | `Hand To Hand Hit` or `Hand to Hand Hit 2`, one of two at random | `applyFatigueDamage` 0x5581b0 |
-| Health lost | `Health Damage` (not restarted while it plays on that actor); `Critical Damage` on a critical blow; `Drowning Damage` out of breath, and `Drown` when that kills | `applyHealthDamage` 0x557cf0 |
+| Health lost | `Health Damage` (not restarted while it plays on that actor); `Critical Damage` when the victim had not noticed the attacker; `Drowning Damage` out of breath (asked each frame, not restarted while it plays: r87 §5), and `Drown` when that kills | `applyHealthDamage` 0x557cf0 |
 
 [settled; r55_weapon_sounds, r39_settle, r39_wear]
 
@@ -345,6 +345,7 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
   Special/morrowind title.mp3`. That is how the main-menu logo gets its music. [settled; r50_play_research §1.4]
 - Pause: `PlayBink`, the new-game intro and the startup logo pause the music at open (`MediaPause`) and unpause it at
   close (`MediaUnpause`); the main-menu logo and the credits do not. [settled; r50_play_research §1.4]
+- The pick (0x410ea0): `rand() %` the number of tracks, in the folder's order; the one just played can come again. [settled; r95_would_attack_music_ripples_drain §2]
 - `PlayBink` alone saves the effects, footsteps and voice bytes and the music volume, sets all four to 0 for the movie and
   restores them after. [settled; r50_play_research §1.2]
 - A movie's own sound is Bink's: it is given DirectSound (0x424cb0) and no Bink volume call is imported, so movies ignore

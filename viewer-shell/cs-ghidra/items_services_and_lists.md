@@ -118,7 +118,7 @@ Read in the game with Astra names; GMSTs are named only and take their values fr
 
 ### 5.5 The barter window
 - What the merchant trades (`ui_MenuBarter_serviceActorCanTradeTile` 0x5a5f00): an item with an enchantment passes on the service bit 0x1000; otherwise (and for an enchanted item without that bit) its type's bit decides: WEAP and AMMO 0x1, ARMO 0x2, CLOT 0x4, BOOK 0x8, INGR 0x10, LOCK 0x20, PROB 0x40, LIGH 0x80, APPA 0x100, REPA 0x200, MISC 0x400 (never a key), ALCH 0x2000. Any other type does not trade. [settled; r52_services §10]
-- What is on sale (`UiInventoryController::addMerchantItems` 0x6337c0): the merchant's inventory; then, in the player's current cell only, every container whose owner is the merchant's record (all of its contents), and every loose thing owned by it that is not the werewolf robe or a light that cannot be carried, weighs something, and passes the trade test. Faction ownership does not count. [settled; r52_services §10] The "weighs something" test reads vtable +0x9c, taken to be the weight. [open (M); r52_services §10]
+- What is on sale (`UiInventoryController::addMerchantItems` 0x6337c0): the merchant's inventory; then, in the player's current cell only, every container whose owner is the merchant's record (all of its contents), and every loose thing owned by it that is not the werewolf robe or a light that cannot be carried, weighs something, and passes the trade test. Faction ownership does not count. [settled; r52_services §10] The "weighs something" test reads vtable +0x9c, `getWeight` by the project's types. [M; r92_scripts_items_keys §3]
 - The merchant's pane lists what passes (`ui_MenuBarter_updateTiles` 0x5a5620). Dropping one of the player's things the merchant does not trade gives `sBarterDialog4` (`ui_MenuBarter_onDropFromCursor` 0x5a4820). [settled; r52_services §10]
 - A tile's price is `determineBarterPrice` of count × the tile's value, added to a running total (0x5a4820). [settled; r52_services §10]
 - Tile value (`ui_getInventoryTileBarterValue` 0x5a46e0): the object's value, then by type when the item has its own data: LIGH `trunc(time left / light time (+0x60) * value)`; LOCK, PROB, REPA `trunc(uses left / max uses * value)`; WEAP, ARMO `trunc(condition / max condition * value)`; a MISC soul gem with a creature soul: value × the creature's soul (+0xb0), in integers. ALCH takes the record's 16-bit value (+0x58). Without item data, the plain value. [settled; r52_services §10]
@@ -227,7 +227,7 @@ the values window 0x61a690-0x61c830. [settled; Play 2026-12-28, over r52_service
   ammunition or a thrown weapon).
 - Choosing an item writes its name in the name box; only scrolls of the books, nothing enchanted already (0x5c6b40).
   Worn things are offered too, with the worn mark (0x5d3e70, 0x5d46b0). [settled; r73_reading_list §2] The one used is removed with its own data
-  (0x499550); that nothing takes it off the worn list first is [open (M); r73_reading_list §2].
+  (0x499550); nothing takes it off the worn list, a fault of the game [settled; r90_magic_and_player §1].
 - Create or Buy (0x5c3d90), in order: at a service, an item or gem stolen from that NPC or its faction is kept, reported as a
   theft (sNotifyMessage49), and the talk ends (0x5c6ca0); no gem sNotifyMessage52; points over the item's (0 with no item)
   sNotifyMessage29; no effect sEnchantmentMenu11; no name sNotifyMessage10; no item sNotifyMessage11; cast cost 0
@@ -252,7 +252,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_services](archive
 
 ### 13.1 A reference's lock
 - The lock node: level +0x0, key +0x4, trap +0x8, flags +0xc (bit 0 = locked). [settled; r52_misc A reference's lock]
-- Loading (`loadReference` 0x4de380, FLTV at 0x4e0509, KNAM at 0x4df673): FLTV above 0 locks at that level; FLTV 0 or less leaves it unlocked with the level kept as its size. A KNAM key that resolves also sets the locked bit, whatever the level. [settled; r52_misc A reference's lock] That step is skipped by one loader flag, taken to be loading a save (which carries the state itself). [open (M); r52_misc A reference's lock]
+- Loading (`loadReference` 0x4de380, FLTV at 0x4e0509, KNAM at 0x4df673): FLTV above 0 locks at that level; FLTV 0 or less leaves it unlocked with the level kept as its size. A KNAM key that resolves also sets the locked bit, whatever the level. [settled; r52_misc A reference's lock] That step is skipped by one loader flag, the loading or saving byte +0xb375. [settled; r92_scripts_items_keys §3]
 - Activating a scripted thing (`Reference::activate` 0x4e9610): the script is told first; when its `Activate` runs the default action, the lock, key and trap are tested then as for any other. A locked container sounds `LockedChest`, a door `LockedDoor`. [settled; r61_stolen_goods §5]
 
 ### 13.2 The Lock and Open effects

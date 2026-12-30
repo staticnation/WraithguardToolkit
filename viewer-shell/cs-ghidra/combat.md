@@ -22,7 +22,7 @@ Set.exe. Open questions are gathered in OPEN.md.
 - Morrowind.esm overrides many of these defaults; no round could read a real Morrowind.esm (only 324-byte stubs were on
   the machine), so the shipped values stay unverified. Memory-only guesses in the notes: fFatigueBase 1.25,
   fFatigueMult 0.5, fUnarmoredBase1 0.1, fUnarmoredBase2 0.065, fFatigueReturnBase about 2.5 and fFatigueReturnMult about
-  0.02, WereWolfClawMult about 25. A stored UESP list (not an ESM read) shows iBlockMinChance 10 and fHandToHandReach 1.0
+  0.02, WereWolfClawMult 25 (Bloodmoon.esm; r87_storm_breath_witnesses §6). A stored UESP list (not an ESM read) shows iBlockMinChance 10 and fHandToHandReach 1.0
   against the exe's 5 and 0.7, and the same -90 / 30 / 60 / 60 for the block and attack angles. The app must read all
   of these from the loaded plugins. [open (unverified); r10 §"intro", r39_down §2, r39_down §3, r39_settle §6, r39_spells §6]
 
@@ -366,7 +366,7 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
   detail in the crime and stealth topic. [corrected; r50_stealth §1.2 over r39_down §3 (product grouping medium-high,
   boots inside the sneaking-only term)]
 - Bit 27 is also set by a projectile hit (0x573b55) and by a harmful spell (0x5174e4) when the victim has not detected
-  the attacker. [settled; r58_open §17]
+  the attacker. [settled; r58_open §17] A spell does not clear it, so the next weapon or projectile hit on that actor counts as unnoticed. [settled; r87_storm_breath_witnesses §3]
 
 ### 7.4 Resist Normal Weapons and silver (`ProcessWeaponHitResult` 0x5568f0)
 - dmg x (1 - R/100), R = the victim's Resist Normal Weapons (+0x320, slot 12; negative R raises it; R >= 100 makes it
@@ -460,7 +460,7 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   [settled; r39_down §1a, r39_settle §5]
 - On a knockout: state 0xf, OnKnockout (0x20) raised (0x4e55a0; also set by the script path 0x508521), +0xdc = 0xe and
   the knock-out group. When the swim flag (+8 bit 11) is set, +0xdc = 0xe and the short +0x36c is set to iGreetDuration
-  (0x4a8, 3), purpose unknown; for the player also flag 0x8000. [settled; r39_down §1a, r39_backlog S4, r39_settle §7]
+  (0x4a8, 3), the seconds its body at least floats up at 25 units / s (r88_ai_and_combat §5); for the player also flag 0x8000. [settled; r39_down §1a, r39_backlog S4, r39_settle §7]
 - The player is exempt when the settings flag (game +0x2e4) +0x24 bit 2 is set: god mode.
   [settled; r69_open_rows §3]
 - Standing up (0x53fba0 case 0xf): each tick it requests group 0x23 on all three slots in mode 1 (SwimKnockOut 0x29 when
@@ -568,7 +568,7 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_backlog](archive/r39
 ### 11.4 Broken items
 - 0x496710 is the unequip / remove-from-worn-list routine (clears the matching slot, resets OnPCEquip, refreshes body
   parts, unlinks the entry from +0x58); equip 0x4958b0 uses it to swap, 0x496680 loops it. So a broken item is only
-  unequipped and stays in the inventory (the inventory itself not read). [open (M-H); r39_wear §1.5]
+  unequipped and stays in the inventory. [settled; r39_wear §1.5, r88_ai_and_combat §6]
 
 Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_wear](archive/r39_wear.md), [r58_open](archive/r58_open.md),
 [r70_open_rows](archive/r70_open_rows.md)
@@ -668,6 +668,8 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   skip ranged ones while Play's own swim test holds (not the 0.7 of its height). The best shield is not put on (TODO.md "Weapon choice").
 - 0x52c770 itself puts nothing on or off: a two-handed or ranged weapon hides the worn shield, a one-handed one shows it, else the torch.
   [settled; r74_todo_guesses §7]
+- Of the chosen weapon's copies the best kept one is taken. Equipping (0x4958b0) a two-hander, bow or crossbow takes off a carried light,
+  not a shield (fix 142 does); a shield or light takes such a weapon off. [settled; r89_play_guesses §6]
 - Equipping the choice: through 0x52c770 and, for NPCs, the best shield too if the shield slot is empty (hidden while a
   bow, crossbow or two-hander is drawn). [settled; r39_ranged §1]
 
@@ -870,8 +872,8 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md),
   0x575410). Fields: +0x80 shooter, +0x84 the shooter's weapon record, +0x88 finished, +0x8c speed x strength, +0x90
   speed, +0x98..+0xa0 velocity, +0xa4 damage. [settled; r39_ranged §3]
 - Start: the world position of the held arrow (ArrowBone) at release; if that is the zero vector, the shooter position
-  + 0.9 x its height (+0x366 / 32) up and 0.7 x its width (+0x364 / 32) forward along the aim. [open (M-H); r39_ranged §3,
-  r40_combat §3]
+  + 0.9 x its height (+0x366 / 32) up and 0.7 x its width (+0x364 / 32) forward along the aim. [settled; r39_ranged §3,
+  r40_combat §3, r88_ai_and_combat §7]
 - Speed (0x5733e0): Min + (Max - Min) x (s x record speed +0x60), Min / Max = fProjectileMin / MaxSpeed (400 / 1000) for an
   AMMO object, fThrownWeaponMin / MaxSpeed (100 / 500) for a WEAPON (thrown); units per second; velocity = aim direction
   x speed (full draw 1000; s = 0.1 gives 460). [settled; r39_ranged §3]
@@ -880,9 +882,9 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md),
   the model pitches down 0.2138 x frame time radians; the velocity is re-applied each frame (0x55e960, with a terminal
   floor from the fall limit). About 11 units of drop in the first second at full draw. [settled; r39_ranged §3,
   r58_open §24]
-- That 22.5 is in units / s^2 (inferred from the frame time being seconds; not run). [open (M-H); r39_ranged §7]
-- Lifetime: none; it flies until contact or its cell unloads; beyond max(view distance, 4912) from the player the model
-  is hidden but still simulated; the manager removes it once finished and faded (0x575410). [open (M-H); r39_ranged §3]
+- That 22.5 is in units / s^2. [settled; r39_ranged §7, r88_ai_and_combat §7]
+- Lifetime: none; it flies until contact or its cell unloads, and is removed beyond max(view distance, 4912) from the
+  player (0x573300 ends its simulation and marks it expired). [corrected; r88_ai_and_combat §7 over r39_ranged §3]
 
 ### 15.5 Aim and lead (launch 0x572970)
 - No random spread anywhere, no gravity compensation. No target (dead, none): along the shooter's facing; the player:

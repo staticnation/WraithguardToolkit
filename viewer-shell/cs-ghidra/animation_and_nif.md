@@ -407,8 +407,8 @@ Sources: [r26](archive/r26.md), [r27](archive/r27.md), [r28](archive/r28.md), [r
 
 - Head tracking and weapon attach use named nodes ("Bip01 Head", "Weapon Bone", "Shield Bone"); "Bip01 Footsteps"
   (0x789d6c) is the footstep / sound position node. [settled; r44_anim §3b]
-- `bindRootAndBones` 0x46b950 stores the root at anim+0 and looks up bones (Bip01 Spine2 and others) into +0x14...
-  [open (M); r46_classes §2.3]
+- `bindRootAndBones` 0x46b950 stores the root at anim+0 and looks up Bip01 Spine1 (+0x14), Spine2 (+0x18) and Head (+0x20).
+  [settled; r92_scripts_items_keys §4]
 - NPCs wear their body parts on the Bip01 skeleton of base_anim; the skeleton per race / sex comes from BODY records,
   not the animation file. Not re-read. [open (M); r44_anim §3b]
 - The NiSkinInstance / NiSkinData loaders and the bone-name lookup (0x410b00 `GUESS_FindAnimationNodeInList`) were not
@@ -469,8 +469,7 @@ Sources: [r10](archive/r10.md), [r19](archive/r19.md), [r26](archive/r26.md), [r
 | 6 | SpellCast 128 | Equip Start / Attach / Stop, Unequip Start / Detach / Stop, then Self Start / Release / Stop, Touch Start / Release / Stop, Target Start / Release / Stop (6-14) | 2, 5, 8, 11, 14 |
 | 7 | HandToHand 137, WeaponOneHand 141, WeaponTwoHand 142, WeaponTwoWide 143 | Equip / Unequip 0-5, then for each of Slash (6-16), Chop (17-27), Thrust (28-38): Start, Min Attack, Max Attack, Min Hit, Hit, Small Follow Start / Stop, Medium Follow Start / Stop, Large Follow Start / Stop | 2, 5, 12, 14, 16, 23, 25, 27, 34, 36, 38 |
 
-- Kinds 0, 1, 3, 6 and 7 [settled; r44_anim §1d]; kind 2's key column [open (M: read from a dump with a row slip;
-  names H); r44_anim §1d]; kinds 4 and 5 [open (M); r44_anim §1d]. Kinds 0-43 were read from the table start, the
+- Kinds 0, 1, 3, 6 and 7 [settled; r44_anim §1d]; kinds 2, 4 and 5 [settled; r92_scripts_items_keys §4]. Kinds 0-43 were read from the table start, the
   tail checked against r29. [settled; r44_anim §1d]
 - HandToHand has Equip Start / Stop and Unequip Start / Stop only (no Attach / Detach). [settled; r39_wear §3.2]
 - Release-type keys (Hit, Min / Max Attack, Release...) do not end the slot; the animation object only advances its key
@@ -586,6 +585,8 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
 - The script's flag is the request mode itself, unpatched too: 0 queued, 1 now, 2 now with playback mode 2. Kind 1 is groups 0-18, 35,
   41, 43-127, 129, 130 and 146-149 (table 0x78b0a8); kind 0 (19-34, 36-40, 42) takes modes 0 and 1 only, with loop count -1. A kind 1
   group asked again before its Loop Stop is not restarted; only the waiting request is dropped. [settled; r70_open_rows §2, r44_anim §1d]
+- One group waits for the whole actor. Past its Loop Stop a kind 1 group is a new request; kind 0 with flag 1 and kinds 2 to 4 with any
+  flag start again at every call. [settled; r91_dialogue_rank_and_playgroup §3]
 - Flag 1 starts a kind 1 group at Start, flag 2 at Loop Start. Kinds 2 to 7 have no loop count: 2 to 4 start at once whatever the flag, 5 takes
   flag 1 only, 6 and 7 ignore flags 0 to 2. [settled; r74_todo_guesses §2]
 - App (as of r74): `73_wg_scripts.js` `playgroup` / `loopgroup`, `groupKind` (the kinds), `sameBeforeLoopStop`, `loopCut`: PlayGroup loops a
@@ -602,6 +603,9 @@ Sources: [r6](archive/r6.md), [r19](archive/r19.md), [r24](archive/r24.md), [r28
   stored group is 0xff or the mode is 8. A second loop writes the optional clock (when >= 0, and for kind 0 / 1 only
   inside Start..Stop) into the slot's clock and marks the slot (0x46c850). So a slot whose once-group ended (byte 0xff)
   is refilled from its stored request next frame; there is no special "revert Special" logic. [settled; r29 §1, r29 §5]
+- None of this runs for an actor a script holds: PlayGroup / LoopGroup of any group but `Idle` set mobile flag bit 28 (0x50f840), and `ActorAnimController::update` 0x53e070 then does nothing (no idle or
+  walk, no stored requests, no movement step). `animIdleUpdate` 0x4e6e20 advances the script's group. The bit goes when a script asks for `Idle` or a LoopGroup's count runs out at a Loop Stop (0x46e4cb),
+  not when a once-only group ends; it is saved (ACDT 0x4000). [settled; r86_r74_leftovers §1]
 - A stored request's loop count is -1 unless set: 0 for a wander idle, a random 1 to 4 for the stance idles (0x5404f0). [settled; r77_open_rows §4]
 - Other writers of a slot's group byte: 0x471a40 (sets +0x38+slot and enables that slot's sequence), called by 0x4e6220
   and the inventory picture (0x5cd560 / 0x5cda80). The dead-actor placement 0x4c6690 and `ResolveMovedReferences`
@@ -649,12 +653,13 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [
   [settled; r44_anim §1b, r28 §"Which groups"]
 - IdleStorm (17) is put on Upper by 0x53fba0, outdoors or in a behave-like-exterior cell, when the wind is over
   fStromWindSpeed and the actor faces against it (dot under -0.5), nothing is drawn or readied, Upper holds the plain
-  stance idle, and the actor is neither submerged nor a werewolf. [corrected; r69_open_rows §8 over r44_anim §1b (nothing)] That the dot
-  means "against the wind": [open (M); r69_open_rows §8] Only the wind's speed is tested, not the kind of weather; it loops until replaced;
+  stance idle, and the actor is neither submerged nor a werewolf. [corrected; r69_open_rows §8 over r44_anim §1b (nothing)] The dot
+  means facing into the wind. [settled; r87_storm_breath_witnesses §4] Only the wind's speed is tested, not the kind of weather; it loops until replaced;
   the game turns nobody (0x5404f6-0x540762, 0x5407c0). [settled; r74_todo_guesses §5]
 - App (as of r74): `77_wg_ai.js` `chooseIdle`, `stormNow`, `facesStorm` play it in wind over fStromWindSpeed (the blend's
   Wind Speed, a guess), outdoors or in a room that behaves so, on any actor with the group already facing against the wind
-  (dot under -0.5); nobody is turned (TODO.md "Storm idle").
+  (dot under -0.5); nobody is turned. The wind value is the right one, but the game puts IdleStorm on the upper body only: the legs keep
+  their idle or walk, so it plays while walking into the wind too. [settled; r87_storm_breath_witnesses §4]
 
 ### 8.3 What each slot plays
 
@@ -864,8 +869,8 @@ Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r8](archive/r
   ends the blink: clock to +0x2f8, countdown = rand % 300 x 0.01 + 2.0 s (2.0 to 4.99 s; constants 0x746608 = 0.01,
   0x747638 = 2.0). At level above 0 the clock is (+0x2fc - +0x2f8) x level, so the talk morph follows the level and no
   blink runs. The head geometry is then updated at the clock. [settled; r48_harmful §3, r44_anim §1g]
-- The four times come from the head mesh's text keys "Talk Start" / "Talk Stop" and "Blink Start" / "Blink Stop",
-  stored by `setHead` 0x4704b0. [open (M-H); r47_mwse_ida §3, r48_harmful §3]
+- The four times come from the head mesh's text keys "Talk: Start" / "Talk: Stop" and "Blink: Start" / "Blink: Stop"
+  (with the colon, found anywhere in the key), stored by `setHead` 0x4704b0. [corrected; r92_scripts_items_keys §4 over r47_mwse_ida §3 (no colon)]
 - r44's first reading (a controller at +0x2e8, an expression mode at +0x2ec, +0x2f8 a blink time) and r46's "blink amount
   +0x2ec applied by 0x470700" were wrong: +0x2ec is the lip-sync level. [corrected; r48_harmful §3, r47_mwse_ida §3 over r44_anim §1g, r46_classes §2.3]
 - App (as of r48): `WgBlink` (18_cellpreview.js) matches the pause and the cycle; it has no talk morph and takes the
@@ -919,7 +924,7 @@ Sources: [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md),
   show. The weapon is attached apart from this (`attachWeapon`). [settled; r62_first_person §4]
 - Weapon group (`updateBipedParts` 0x4e8b50): weapon type to group through one table; hand to hand with nothing in hand,
   PickProbe for a lockpick or probe. With the weapon drawn all three body sections are set to that group at the time of
-  its action 2 [settled; r62_first_person §5], read as "Equip Stop" [open (M); r62_first_person §5].
+  its action 2 [settled; r62_first_person §5], "Equip Stop" [settled; r85_data_rows §2], and only while a game is saved, loaded or started. [settled; r87_storm_breath_witnesses §6]
 
 Sources: [r44_anim](archive/r44_anim.md), [r62_first_person](archive/r62_first_person.md)
 

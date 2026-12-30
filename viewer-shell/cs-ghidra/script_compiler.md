@@ -361,8 +361,8 @@ r1_compiler §Q1, q4_q5_script_runtime §Q4b]
 - Neither PositionCell nor CenterOnCell / COC looks its cell name up at compile time; "Cell %s was not found"
   (0x6c6730) belongs to the slots that do (AIEscortCell, AIFollowCell, PlaceItemCell). [corrected; r1_compiler §Q1
   over q4_q5_script_runtime §Q4b (which said the message applies to COC / CenterOnCell)]
-- A region name given to PositionCell compiles and the game silently does nothing. [open (unstated); r15 Ranked
-  differences]
+- A region name given to PositionCell compiles, and the game takes it when an exterior without a name lies in
+  that region (by its display name). [corrected; r92_scripts_items_keys §1 over r15]
 - The `Count of 0` rule for AddItem is a load warning, not a compile check. [settled; q4_q5_script_runtime §Q4b]
 
 ### 6.4 MessageBox, Say and Choice

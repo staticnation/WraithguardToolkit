@@ -658,8 +658,8 @@ Sources: [r49_cs_compare](archive/r49_cs_compare.md), [r52_cs](archive/r52_cs.md
 - r42_fight's names around the combat loop: 0x558bc0 the per-actor scan, 0x530750 the reaction chooser, 0x531870/0x531980
   the bounty confrontation, 0x53add0/0x53adb0 distance helpers, 0x530040/0x530390 start and clear a path leg (mode 6),
   0x547e30 point travel with stuck recovery (uses the 1 s timer), 0x56f250 and the timer trio, 0x5704b0 witness
-  collection, 0x571190 the registry's active-set rebuild. [settled; r42_fight §5] 0x561a20 stop movement (M) and 0x52fa00
-  a no-line-of-sight combat approach (L) were not settled. [open (M/L); r42_fight §5]
+  collection, 0x571190 the registry's active-set rebuild. [settled; r42_fight §5] 0x561a20 clears the movement request
+  bits; 0x52fa00 `beginPursuingTarget` paths to a target. [settled; r88_ai_and_combat §3]
 
 ### 7.2 Earlier guesses MWSE's address names replaced (r46)
 

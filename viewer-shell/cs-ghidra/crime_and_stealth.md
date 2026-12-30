@@ -149,7 +149,8 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
     whatever `detectAttack` said. A non-empty list files the event in the player's committed list. [settled;
     r48_crimes §1.1, r48_guards §2.4]
 - Bit 27 is set by a weapon hit, a projectile hit and a harmful spell when the victim has not detected the attacker
-  (0x5572fc, 0x573b55, 0x5174e4). [settled; r58_open §17]
+  (0x5572fc, 0x573b55, 0x5174e4). [settled; r58_open §17] It changes nothing in the victim's reaction to the crime. A spell's crime asks
+  who notices the victim, not the caster, and the player is never counted. [settled; r87_storm_breath_witnesses §1, §3]
 - A follower's blow is no Attack crime (this block is the player's alone); a follower's kill is blamed on the player by
   4.2. [settled; r48_crimes §7]
 
@@ -174,6 +175,7 @@ Sources: [r48_crimes](archive/r48_crimes.md), [r48_guards](archive/r48_guards.md
   - Who: a living NPC, when the player sneaks or the NPC is knocked out. sActorInCombat instead for one in a fight and not
     knocked out, or whose `getActionWeightFight` 0x530a20 to the player is not 0 (so 100 or more: an enemy already, an ally's
     fight, a guard rule, or Fight, distance and disposition). It refuses talk as well (0x4eab3b). [settled; r73_reading_list §2]
+    The score has no flee, sight or sneak test; a knocked-out NPC that fights the player still refuses; a creature is not scored, but one in a fight gives the message too (0x4e9ccf). [corrected; r90_magic_and_player §3 over r95_would_attack_music_ripples_drain §1]
   - The window hides what the victim wears (0x633d10; of a stack of clothing one piece), has Take All and no Dispose, and takes
     nothing in: a thing dropped on it is refused with no word (0x5b5d00).
   - A stack taken (0x5b4d70): the roll 0x52afd0 on its value x the whole stack's count, however many are asked for. Passed:
@@ -244,6 +246,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   activators, doors, containers and fixed lights block it, by their collision shape where they have one; actors and carried items do not.
   Back faces count too (M). [settled; r71_theft_and_stairs §2] Land blocks out of doors. The height is 133 for people and the model box's for
   creatures, not scaled by race or reference. [settled; r74_todo_guesses §3]
+- What blocks it: both faces of statics, activators, doors, containers and lights that cannot be carried, never actors or items; the land
+  first, a sample every 128 units (0x48e7a0). [settled; r89_play_guesses §4]
 - App (as of r71): `73_wg_scripts.js` `commitCrime` asks only actors in the player's own cell (`crimeHere`, `cellHere`; outdoors, the
   loaded exteriors), and NPCs alone for a Theft or Trespass; the same cell test is in every search for nearby actors. `los` casts from head
   to head (`headOf`: 116 x scale for everyone, not the body's height + 5) through the collision shapes, both faces (`71_wg_walk.js`
@@ -627,6 +631,8 @@ Read in the disassembly (the decompiler drops the arithmetic). [settled; r50_ste
   r50_stealth §6]
 
 ### 11.4 `GetDetected` (opcode 0x114E, case 0x50ca03)
+- "Loaded" below is flag bit 2: within max(4912, the view distance) of the player and, indoors, in the player's cell (ai_and_actors.md 2.5). The cell compared is each actor's own present
+  one. 5.1 and 5.2 use the same test. [settled; r86_r74_leftovers §2, §4]
 - `GetDetected` takes a refid parameter. The subject is the actor that parameter names (explicit ref / the parameter
   object at 0x7ce6f8; only if both are absent the executing actor); a non-actor gives 0. The question is "is the subject
   noticed by anyone?", never "does the named actor see me": `GetDetected player` asks whether anyone notices the player.

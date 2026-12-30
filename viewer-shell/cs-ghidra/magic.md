@@ -22,8 +22,8 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
 
 ### 1.1 The magic manager (MagicInstanceController)
 - The manager is `*(GameSettings+0x70)` (world+0x70); `CreateActiveSpell` is one of its methods. It holds three
-  red-black maps: +0x8 serial -> active spell, +0x18 keyed by the caster/item value, +0x28 keyed by target reference;
-  element count +0x14 [open (M); r46_classes §2.1, r30 §"Map of the code (what"].
+  red-black maps: +0x8 serial -> active spell, +0x18 item data -> serial, +0x28 reference -> serial (by the project's types, M);
+  +0x14 is the first map's count [settled; r90_magic_and_player §1 over r46_classes §2.1].
 - Methods: `CreateActiveSpell` / `activateMagic` 0x454a60 (manager, caster ref, 0, {source, type}) creates and
   registers an active spell; `registerActiveSpell` 0x4546c0 (each effect pushes a node onto its target's list);
   `UpdateActiveSpellList` 0x455290 (per frame: `UpdateActiveSpell` 0x514380 for every spell, then drops those in state 7
@@ -44,9 +44,8 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
   the first update done; +0xb4 state (0 new, 1 releasing, 5 running, 6 ending, 7 done/failed); +0xc0 item data; +0xe4
   source id string (copied for kinds 1-3); +0x104..+0x124 eight-dword per-effect state [settled for the listed roles;
   r30 §"Map of the code (what", r31 §"The resist roll (FUN_00517e40, called", r39_spells §2.3, r46_classes §2.1].
-- +0xb8: r30 reads it as the caster reference (the stacking test compares it); r46 reads +0xb8 as the target
-  reference and +0xbc/+0xc0 as caster reference and item data. Both readings stand until re-read [open (M);
-  r30 §2, r46_classes §2.1].
+- +0xb8 is the caster reference; +0xbc / +0xc0 the item cast with and its data; +0x104 to +0x120 a sound for each effect,
+  +0x124 a count of effects on targets [corrected; r90_magic_and_player §1 over r46_classes §2.1].
 - `MagicSourceInstance::process` 0x514380 (project name `ApplySpellCastFatigue`; really the active spell's per-frame
   update, about 6.6 KB, 37 KB of code by r39_backlog's count) runs the states 0/1/5/6/7 [settled; r30 §"Map of the code
   (what", r60_enchanted_items §1].
@@ -75,7 +74,8 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
   an attack spell; also the reflect/landing rule of 4.3), 0x20000 needs an actor caster (the five Absorbs); 0x8000 marks
   the summons 102-116; runtime flag 0x800 negates Light (a darkening twin) [settled; r45_magic §2, r58_open §3,
   r46_todo §6, r47_review CONTRADICTED 3].
-- Bits 0x2, 0x40, 0x80, 0x100, 0x2000 differ between groups but were not decoded [open (L); r45_magic §2].
+- 0x1 names a skill, 0x2 an attribute, 0x4 no duration. No reader of the table tests 0x40, 0x80, 0x100 (they fit self, touch, target, M) or
+  0x2000 (Chameleon alone). [settled; r90_magic_and_player §1]
 - The Code Patch build changes only effect 57's (Dispel) entry among those compared (7, 8, 17, 79, 31, 93 unchanged)
   [settled; r33 §"Checked against the original, and"].
 - 0x787950: 143 rows of 5 dwords, one per effect id, listing the effects that counter it (0x8f = none); used by
@@ -385,6 +385,7 @@ Sources: [r30](archive/r30.md), [r39_spells](archive/r39_spells.md), [r40_combat
   r40_combat §1.6, r39_spells §3 (M-H)]
 - So a Drain can leave a value below 0, and its end gives back exactly what it took. Attributes, skills, health and magicka then read as 0 (0x401040);
   fatigue reads as it is (0x40d3b0), so Drain Fatigue can go below 0. [settled; r73_reading_list §3]
+- Damage on a value already below 0 leaves it; a gain only adds; Restore stops at the base. The attribute rows, the bars and the script getters use the value as read. [settled; r95_would_attack_music_ripples_drain §4]
 - Clamp flags: Damage effects floor at 0 with no cap; Drain/Restore (17-21, 74-78) cap and do not floor; Fortify no
   cap [open (M-H); r40_combat §1.6]. Drain's part is answered: a Drain has no floor, it can take an attribute, skill,
   health, magicka or fatigue below 0; a negative value is read as 0 everywhere except fatigue (negative fatigue knocks
@@ -555,7 +556,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 38 | Disintegrate Armor | 0x4608c0 | 0x1d0 | none | a worn armor piece's condition (8.11) | settled; Play 2026-12-28 |
 | 39 | Invisibility | 0x460d30 | 0x11c8 | - | +0x34c; model alpha 0.25 player / 0.05 others; ends on own actions (8.4) | settled; r45_magic §2, r52_followups §4 |
 | 40 | Chameleon | 0x460be0 | 0x31c0 | - | +0x31c; alpha 1 - N/100, N capped 75, player at least 25 (8.4) | corrected; r58_open §7 over r45_magic §2 |
-| 41 | Light | 0x460ed0 | 0x11c0 | - | attaches/adds a coloured point light, attenuation 3/M (8.5) | settled; r46_todo §6, r52_magic §"Light and Night Eye" |
+| 41 | Light | 0x460ed0 | 0x11c0 | - | attaches/adds a coloured point light, attenuation 3/(22 M) (8.5) | settled; r46_todo §6, r52_magic §"Light and Night Eye" |
 | 42 | Sanctuary | 0x460e70 | 0x11c0 | - | +0x2f4 (slot 1); lowers attackers' hit chance | settled; r16 §3, r45_magic §2 |
 | 43 | Night Eye | 0x4610f0 | 0x11c0 | - | player only: vision value +0x5c8 + m/100, clamped 0..1 (8.5) | settled; r46_todo §6 |
 | 44 | Charm | 0x4611f0 | 0x1180 | 2 | NPCs only: disposition modifier via 0x54dc90, total kept <= 100; undone | settled; r45_magic §2 |
@@ -724,8 +725,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
 - Shield (3): +0x338, added to armor rating in the hit path [settled; r45_magic §2].
 - Fire, Lightning, Frost Shield (4, 5, 6; `fireShield` 0x45f310, `lightningShield` 0x45f410, `frostShield` 0x45f390):
   add their magnitude to Fire, Shock and Frost resistance through a private accumulator; the armor Shield is not touched
-  [settled; r60_enchanted_items §5, r45_magic §2]. The add is an integer-style add on the stored word [open (M);
-  r45_magic §2].
+  [settled; r60_enchanted_items §5, r45_magic §2]. The add is an integer add of the whole-number
+  magnitude (read in Fire Shield) [settled; r90_magic_and_player §1].
 - Whenever a hit roll on the bearer succeeds (melee or projectile, before any block; 0x555620-0x55578e), each such effect
   burns the attacker: fElementalShieldMult x magnitude x (1 - r/100), r at most 100 = the attacker's resistance to that
   element + max(0, save - rand x 100/32767), save = the share of its fatigue left x 1.25 x (Destruction + 0.2 Willpower +
@@ -761,16 +762,17 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
 
 ### 8.5 Light and Night Eye
 - Light (41, 0x460ed0): once-effect through 0x518460; then, for a target with a model: the colour from the effect record
-  (0x4ba590 by id) bytes +0xf8/+0xfc/+0x100, each /255; runtime flag 0x800 negates colour and sign (a darkening twin; not
-  set for Light itself as far as the table shows, M) [settled; r46_todo §6].
-- `setLightEffectFalloff` 0x562490(actor, M) stores M in the actor's light wrapper ([actor+0x78], int +4) and writes the
-  light's linear attenuation (+0xd4) = 3.0 / M (0.1 when M = 0); no other radius formula and no GMST [corrected;
+  (0x4ba590 by id) bytes +0xf8/+0xfc/+0x100, each /255; flag 0x800 would negate colour and sign (a darkening twin), but it is
+  looked up by the effect's place in the spell and no word of the table has it: it never happens [corrected; r90_magic_and_player §1 over r46_todo §6].
+- The radius grows by 22 for each point of magnitude M: 0x460ed0 passes the old radius + 22 x M [corrected; r90_magic_and_player §1 over r52_magic (radius M)].
+- `setLightEffectFalloff` 0x562490(actor, radius) stores the radius in the actor's light wrapper ([actor+0x78], int +4) and writes the
+  light's linear attenuation (+0xd4) = 3.0 / radius (0.1 when it is 0); no other radius formula and no GMST [corrected;
   r52_magic §"Light and Night Eye", r47_mwse_ida §5 over r46_todo §6 (use of +0xd4 not traced)].
 - 0x5623c0 (with 0x562350) ADDS the colour to the light's current colour (+0xb8, +0xbc, +0xc0); when the sum is exactly
   zero 0x562510 tears the light down. Two Lights add (over 1 per channel possible). Actor flag +0x10 bit 7 is cleared and
   the scene updated (0x6eb000) [settled; r46_todo §6, r47_mwse_ida §5].
-- Expiry: the reversal subtracts the colour again, so the light goes when the last Light ends [open (M); r46_todo §6
-  (reversal call not traced)].
+- Expiry: the reversal subtracts the colour again, and 22 x M off the radius, so the light goes when the last Light ends [settled;
+  r90_magic_and_player §1].
 - Any actor target, self or other; Resist Magicka is not consulted [settled; r46_todo §6].
 - Night Eye (43, 0x4610f0): on a target that is not the player the entry goes to state 7 at once (NPCs get none). On the
   player: f = delta x 0.01 clamped to [-1, 1]; the vision value (player +0x5c8, `MACP::setVisionModifier` 0x56b830,
@@ -832,6 +834,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
 - Order and re-rolls: the amount is added first, then the remover is called if the number is over 0. Neither effect has AppliedOnce, so with a
   duration the magnitude is rolled again every frame. The spell the Dispel came from is not spared. After each removal the walk starts again
   at the first spell, so survivors are rolled again. [settled; r74_todo_guesses §1]
+- With no duration it is added once but rolled in two frames; with one, the first frame adds nothing; a magnitude of 0 still rolls. Only
+  running magic is walked. [settled; r89_play_guesses §5]
 - The Code Patch (fix 21) clears Dispel's counter after every call, counts the roll once and ends the effect after one try.
   Remove Curse and the Cures are unchanged. [settled; r70_open_rows §1]
 - App (as of r74): `93_wg_magic.js` `chanceStep` keeps Dispel's and Remove Curse's counters (`dispelChance`, `removeCurseChance`) as the

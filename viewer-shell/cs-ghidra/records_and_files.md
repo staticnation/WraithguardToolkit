@@ -1000,7 +1000,10 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   `NEWCLASSID_CHARGEN`, always in the save.
 - NPCC `PlayerSaveGame`: NPDT (8) is disposition (a short), the reputation (a byte; the player's own), and the clone's number.
   NPCO as in a plugin, each stack's own data after it (0x4998e0: XIDX its place, the owner, SCRI and locals, XCHG the charge or XSOL the soul, then always
-  XHLT, the condition as an int or a light's time as a float) [settled; r73_reading_list §5]. WIDX is a place in the inventory sorted by name, then by id, no case
+  XHLT, the condition as an int or a light's time as a float) [settled; r73_reading_list §5.3]. App (5.0.11,
+  `save_ess_write.rs` `copy_data`): the player's copies that are not as new, XIDX from 0, XCHG or XSOL, XHLT; no owner or
+  SCRI (Play keeps none on a copy); the worn copy's place in its WIDX. XIDX's size and count, the order of the copies and
+  when XCHG is written are guesses (TODO.md "Play's .ess export"). WIDX is a place in the inventory sorted by name, then by id, no case
   (`game_inventorySort` 0x5dfc40, done before the save and again at the load), and the place of the item's data or -1 (the
   game then gives the worn thing new data, 0x495110). A thing the load order has not is dropped with a message.
 - ACDT, 264 bytes (`MACT::save` 0x51ffc0, read by 0x5213c0; shorter is filled with 0, longer refused): velocity +0; flags
@@ -1051,6 +1054,17 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   health 0 and no ACSC: [open (unread); r73_reading_list §5].
 - SPLM (0x4544e0, 0x4545b0): each spell in force: NAME a number, SPDT 160 (source kind 1 spell, 2 enchantment, 3 alchemy; id +4; caster +52; item +84), TNAM; for each
   effect and target NPDT 56 (target, effect index +32, magnitude +40, time +44, state +52), INAM, CNAM or VNAM, NAM0; XNAM last. [settled; r73_reading_list §5]
+  The rest of SPDT: cast chance +36, Corprus hours +40, cast time +44, state +48, the item's charge +116, the place of the item's data +120 (-1 none),
+  the item's id again +124, ignore resistances +156 (160 in all, so the ids are 32 bytes: +4, +52, +84, +124); NPDT: resisted percent +36, the sum so
+  far +48; states 4 starting, 5 working, 6 ending, 7 over, 8 Fortify working, 9 Fortify ending; INAM (40) for Disintegrate and Bound, CNAM (36) for
+  summons, VNAM (4) for Vampirism. An ability is kind 1 and a worn enchantment kind 2 with its item, effects in state 5 or 8. An unknown caster,
+  target or item drops the spell. [settled; r73_reading_list §5.3] App (5.0.11, `save_ess_write.rs` `splm`, `95_wg_play_save.js` `essActive`): the
+  player's own spells of type 1 to 4 in force, its worn constant enchantments (the worn copy's XIDX place at +120), and what it cast on itself or
+  drank that still runs, the player caster and only target; another's spell, INAM and CNAM effects and eaten ingredients are left out. The types of
+  the other fields, NAME's numbering, TNAM, the NAM0, XNAM and VNAM payloads and which effects take state 8 are guesses (TODO.md "Play's .ess
+  export"; OPEN.md).
+- State 8 is Corprus's for one call only and never belongs in a save: loaded, it adds the magnitude at each update and does not run out. A working Fortify is 5. A load does not start
+  a working effect again (eleven without a saved slot are applied again). NAME is the serial number; NAM0 and XNAM are one byte. [corrected; r97_saved_effects §1, §2]
 - KLST: KNAM and CNAM (a count) for each base id killed, then a 4-byte INTV.
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)

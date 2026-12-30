@@ -387,6 +387,8 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   r43_sky §4 (rain loop "x w from w >= threshold")]
 - Ripples: Rain Ripples / Snow Ripples flags (default off), Ripple Radius 1000, 3 per drop, scale and speed 1.0. [settled;
   r43_sky §4]
+- Snow Ripple Radius scatters each ring round its flake (0x4525d0), with no test of the eye's distance and only where the land is at or below 0. With the
+  pixel shader water a ring is a stamp in the ripple field, without cap, scale or speed; else a pool of MaxNumberRipples sprites (0x51c1e0). [settled; r95_would_attack_music_ripples_drain §3]
 
 ### 12.3 Thunder (0x44c760)
 - Rain as above with its own fields. A strike needs w >= Thunder Threshold and rand01 <= 0.2 x w x Thunder Frequency x dt
@@ -436,6 +438,10 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   over r73_reading_list §6 ("the next load")] The chance is `[Weather Blight] Disease Chance` (0x44ee14, default
   .050); the threshold is a constant 1, no key. The list is every SPEL of type 2 with no Corprus effect (132), in load order (0x4415e0).
   [settled; r73_reading_list §6] So the blight stands in the list with no effect on the numbers. [open (M); r75_play_plan_and_open_rows §6]
+- App (2026-12-29): Play's `95_wg_play_fight.js` `blightStep` rolls it outdoors and adds the blight unstarted (`_blightIdle`, kept in
+  Play's saves): GetSpell, GetBlightDisease and the cures see it, the numbers do not; AddSpell of the same spell starts it.
+  `[Weather Blight] Disease Chance` reaches the page as `diseaseChance` (viewcore `weather.rs`). Code Patch fix 72 turns it
+  off. [settled; r73_reading_list §6.1, r75_play_plan_and_open_rows §6.1]
 
 Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r73_reading_list](archive/r73_reading_list.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md),
 [r69_open_rows](archive/r69_open_rows.md),

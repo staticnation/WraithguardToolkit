@@ -506,12 +506,11 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r70_open_rows](archiv
   (0x526f30 second range: the call at 0x527004 goes to cave 0x745900, two vtable calls then 0x4a7ec0), the walk is
   divided by the race weight (bytes `DE F9` at 0x527009). [corrected; r33 over r32 "Checked in Ghidra" and r16 §2
   (which read the patched divide as the game's)]
-- The actor's scene scale is race weight x the reference's scale (0x524033: `FUN_004a7ec0` x vfunc +0x120, into
-  `FUN_0051c1e0`), so a heavier race is drawn larger and its animation, with how far each step carries, scales with
-  it; the patch divides to cancel that. The patch's own description: unpatched, heavier races move faster (Bosmer about
-  95%, Orcs up to 135%). How the scaled animation and the walk combine was not traced (the net is the patch's word).
-  App (as of r33): `77_wg_ai.js` `speeds` uses walk x race weight, the unpatched net. [open (M) for the net; settled
-  for the reads; r32 "Checked in Ghidra", r33]
+- The actor's scene matrix is scaled by race weight and height (0x4e8450) and the step code (0x53e270) moves it through
+  that matrix, so every pace is x race weight; the patch divides the walk to cancel that. The patch's own description: unpatched, heavier races move faster (Bosmer about
+  95%, Orcs up to 135%). (0x524033 sizes a water ripple.)
+  App (as of r33): `77_wg_ai.js` `speeds` uses walk x race weight, the unpatched net. [settled;
+  r88_ai_and_combat §1 over r32 "Checked in Ghidra", r33]
 - **Fix 155, sneaking boots penalty** (`getBootsWeight` 0x526f30, used by the sneak roll): unpatched, only worn
   CLOTHING of type 1 (shoes) is looked at, so armored boots do not weigh on sneaking at all; patched, the armor boots
   (slot 5), then the shoes. App (2026-12-28): `95_wg_play_fight.js` `stealthTerms`, with a switch. [settled; Play
@@ -568,7 +567,8 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r70_open_rows](archiv
   unpatched, each frame of a blight storm a roll under (transition x the storm's Disease Chance x frame time), while
   the transition is at or under the disease's threshold, gives the PLAYER one of the weather's blight diseases,
   whatever the cell's shelter or the player's resistance (the spell is added straight to the list). The patch jumps
-  over it. App: not modeled (TODO.md). [settled; Play 2026-12-28]
+  over it. [settled; Play 2026-12-28] The threshold is a constant 1, so it always passes. [corrected; r73_reading_list §6.1]
+  App (2026-12-29): `95_wg_play_fight.js` `blightStep`, switch 72. [settled; r73_reading_list §6.1, r75_play_plan_and_open_rows §6.1]
 - **Fix 134, flee distance** (`UpdateFleeMovement` 0x549da0): unpatched, flee stops when the distance to the foe
   reaches a threshold built from a combat-distance setting (index 0x4b4), scaled by (index 0x501 + 1) for an airborne
   foe, compared to the attack reach, and capped at 1000 -> infinite; patched, the threshold is the single setting index

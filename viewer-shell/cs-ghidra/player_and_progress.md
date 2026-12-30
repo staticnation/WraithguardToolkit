@@ -31,7 +31,7 @@ Set.exe. Open questions are gathered in OPEN.md.
 - Bytes in the player object: +0x5b0 controls disabled (nothing in the movement part of the controller runs; the Rest key
   is refused too), +0x5b1 jumping disabled, +0x5b2 looking disabled, +0x5b5 weapon stance disabled, +0x5b6 magic stance
   disabled, +0x5b7 always-run, +0x5b8 auto-run, +0x5bd weapon drawn, +0x5be spell stance. [settled; r45_magic §4, r52_rest_level §2.1]
-- That +0x5b0 to +0x5b6 are the targets of the DisablePlayer* script commands is by use, not by a name. [open (M); r45_magic §4]
+- The DisablePlayer* script commands write them (0x50fa50 to 0x50fb10): controls, jumping, looking, +0x5b3 view switch, +0x5b4 vanity, fighting, magic. [settled; r90_magic_and_player §2]
 - More MobilePlayer fields (MWSE layout): +0x56c eight ints, skill increases per attribute since the last level;
   +0x58c three ints, skill increases per specialization (combat, magic, stealth); +0x5b9 sleeping; +0x5bb waiting; +0x5d8
   the position where the rest started; +0x5e8 level progress; +0x5ec rest hours remaining; +0x5f4 27 floats, skill
@@ -179,7 +179,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r39_down](archive/r39
 ### 3.4 Ash storms
 - Ash-storm wind (fStromWindSpeed 0.7, fStromWalkMult 0.2) changes the walking speed (0x53e270): when moving outdoors in
   wind over the first and not submerged, speed x (1 + fStromWalkMult x the dot of the way and the wind's). One standing at the surface of water drifts
-  with the wind. [corrected; r74_todo_guesses §4 over r45_magic §5.1 (bends the vector, M)]
+  with the wind (10 units a second x wind / fStromWindSpeed), and one moving there gets the factor in any wind [settled; r87_storm_breath_witnesses §4]. [corrected; r74_todo_guesses §4 over r45_magic §5.1 (bends the vector, M)]
 - App (as of r74): `77_wg_ai.js` `stormWalk` scales the NPCs' (`73_wg_scripts.js` `go`, `byControls`) and the player's
   (`06_gl.js` `_walkStep`) move by it, the ways taken as unit ones and the swim test as submerged; the drift is not coded
   (TODO.md "Storm walk"). [r74_todo_guesses §4]
@@ -235,8 +235,8 @@ Sources: [r16](archive/r16.md), [r26](archive/r26.md), [r39_backlog](archive/r39
 
 ### 5.1 The physics settings object (`MobManager_ctor` 0x563240)
 - The object at [0x7c67dc]+0x5c (GameSettingsObjectGlobal / WorldController +0x5c, MWSE's MobManager*). Its fields:
-  +0x04, +0x08 = 0 and +0x0c = -627.2 (0xC41CCCCD), the gravity vector (MWSE: MobManager +0x4 vec3 gravity); +0x18 =
-  -4005.5 (0xC57A5800), the terminal fall speed; +0x20 = 46.0 (float at 0x7b2024), the walkable slope in degrees; +0x1c
+  +0x04, +0x08 = 0 and +0x0c = -627.2 (0xC41CCCCD), the gravity vector (MWSE: MobManager +0x4 vec3 gravity); +0x10 the terminal velocity vector, its z +0x18 =
+  -4005.5 (0xC57A5800); +0x20 = 46.0 (float at 0x7b2024), the walkable slope in degrees; +0x1c
   = cos(46 deg) = 0.6947; +0x24 the ProcessManager. [settled; r26 §8, r28 §3, r39_backlog §S3, r47_review, r50_ui §6]
 - -627.2 is the float 64.0 at 0x74b160 times -9.8 at 0x74b168, stored once at 0x5632f9; 627.2 = 9.8 x 64, which is also
   OpenMW's value. No GMST, script or other writer changes it (scan by xref and the constructor's own store, not an
@@ -302,6 +302,11 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   [settled; r71_theft_and_stairs §4]
 - The floor is the highest of a ray at the middle and, when that is over 2 from the feet, four at the box's corners (0x553180, 0x525ee0), each
   from 32 above the feet; the feet go 2 above it. [settled; r71_theft_and_stairs §4]
+- The box is 29.28 across and 28.48 along for people, a creature's own (else its bounding radius); the land is asked under the middle only;
+  the slope test is on the winning ray's normal. No floor under the middle is no edge stop; an edge stop needs an object underfoot and a
+  drop from floor + 2 over max(64, the box's larger side). [settled; r89_play_guesses §1, §2]
+- Walls, doors, actors and land are resolved in one pass, each against the speed the ones before left; on a slope or step the move keeps its
+  length; a body still in something afterwards has its move undone (0x561020, 0x522c00). [settled; r93_stuck_actors_and_walls §3]
 - App (as of r71): `71_wg_walk.js` `wallIn` / `aiMove` (NPCs) and `06_gl.js` `_wall` (the player) slide along walls, walk faces under 46
   degrees (an overhang facing down is a wall) and step onto what is under 32; actors slide past each other (`77_wg_ai.js` `room`). The floor
   is the middle's, and when that is over 2 from the feet the highest of it and the box's four corners (29.28 by 28.48), turned with the
@@ -321,12 +326,12 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   the actor's height is under the surface of a cell with water, or knocked out with the feet under it; swimming creatures always can.
   The time is refilled on coming up, runs down by the frame's time (0x5298e0), is emptied by a knockdown, a knockout or no fatigue, and
   below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6] The height is the box's x the race's; the
-  damage is taken each frame by its time; the bar is a window of its own (ui_menus_and_video.md 5). fHoldBreathEndMult: no use found (M).
+  damage is taken each frame by its time; the bar is a window of its own (ui_menus_and_video.md 5). fHoldBreathEndMult (0x3cd) is unused [settled; r90_magic_and_player §2].
   [settled; r74_todo_guesses §6]
 - App (as of r74): `71_wg_walk.js` `breathe` (the player only) and the bar `95_wg_play.js` `drawBreath`. It tests the feet + 133 x the
   race's height (`headHeight`; 06_gl.js `_walkStep`), sneaking or not, and takes fSuffocationDamage x the frame's time each frame.
   The bar is the window of r74 6.5 (`drawBreath`, `BREATH`). Guesses: TODO.md "Breath under water" (the sound's cadence,
-  fHoldBreathEndMult, the window's red and label color).
+  fHoldBreathEndMult, the window's label color). The game starts Drowning Damage again when it has ended, not once a second. [settled; r87_storm_breath_witnesses §5]
 
 ### 6.3 Fatigue spent by moving (read in 0x567cb0, 0x524070, 0x527800, 0x527870, 0x565b80)
 - Run (bit 9), each tick: dt x (fFatigueRunBase + fFatigueRunMult x burden/capacity), clamped at 0; the player
@@ -363,7 +368,7 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r39_backlog](archive/
 ### 7.3 Collision and turning
 - Collision (0x5434f0): rays against objects, and the terrain outdoors; the offset is scaled by the hit fraction (at least
   0.1), then pulled 3 units toward the pivot. [settled; r52_followups §6]
-- The offset turns with the look direction (the flat one combined with the swim or fly tilt; 0x542e60). [open (M); r52_followups §6]
+- The offset turns with the look direction (the flat one times the swim or fly tilt; 0x542e60). [settled; r52_followups §6, r90_magic_and_player §2]
 
 ### 7.4 Orbit and vanity
 - Holding the view key for more than 0.25 s swings the camera round the player (`updateCameraTransforms` 0x542e60; a tap
@@ -406,7 +411,8 @@ Sources: [r45_magic](archive/r45_magic.md), [r50_play_research](archive/r50_play
 ### 8.3 Gaining experience (0x56a5d0)
 - Player only; nothing for a werewolf (flag bit 10). Else experience += amount (may be negative, not below 0), then
   0x56bbe0. The experience float is at +0x5f4 + 4 x skill. [settled; r52_rest_level §4.2, r54_play_skills §1]
-- The amount per action is the SKIL record's `UDAT` use value. [settled for Security, armor and Mercantile, open (M) for the rest; r83_open_rows §5]
+- The amount per action is the SKIL record's `UDAT` use value. [settled at all 22 calls; r83_open_rows §5, r90_magic_and_player §2] Also:
+  putting on an item with a constant enchantment gives Enchant value 1 (0x52cfb9); a bribe that works gives Mercantile Speechcraft's value 1. [settled; r90_magic_and_player §2]
 
 ### 8.4 Which action counts which use value
 | Action | Skill, use value | Where |
@@ -674,7 +680,8 @@ Sources: [r54_play_skills](archive/r54_play_skills.md)
 - Heads and hairs (0x60aeb0): skin parts of the race and sex without the not-playable bit, in load order (a replaced part keeps
   its first place); no test for vampire or first-person parts. The player's own is chosen, else the first. [corrected;
   r70_open_rows §11 over r52_misc §12 (from OpenMW)] App (as of r70): the same (`95_wg_play_chargen.js` `parts`, `playdata.rs`
-  `tables`), a part a plugin deletes left out (a guess: TODO.md "Race menu heads and hairs").
+  `tables`), a part a plugin deletes left out. In the game a part a later plugin deletes keeps its fields and its place and **is still offered**: only its deleted bit is
+  set, nothing takes it out after the load, and the menu does not test the bit. [settled; r86_r74_leftovers §5]
 - The head's picture: fixed scale 9, not fitted; ambient 0.25 and one white directional light; the slider starts at 60 of 100, 50
   facing front, a full sweep one turn. [settled, open (M) that the camera is the menus' own; r70_open_rows §11]
 - Class (`ui_showClassChoiceMenu`): three routes, the quiz (12.4), pick from a list, or create (12.5); each ends in

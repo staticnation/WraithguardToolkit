@@ -175,7 +175,8 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   build order (nesting M). Their place comes from their rows' layout; players know them as the bottom-left cluster.
   [settled; r50_ui §2, r58_open §21]
 - The breath bar is a window of its own (0x62fdb0, 0x630190 `MenuSwimFillBar`): centered at half the screen's width and 0.05 down, sBreath over a
-  200 x 10 bar, border 5, no numbers, color 0, 0.8, 0.8 at alpha 0.8; empty it is full and red, its alpha 0.6666 + 0.3333 x a sine. [corrected;
+  200 x 10 bar, border 5, no numbers, color 0, 0.8, 0.8 at alpha 0.8; empty it is full and red, its alpha 0.6666 + 0.3333 x a sine
+  (red 1, 0, 0; radians, 8 a second; the frame is the game's fixed frame art: r87_storm_breath_witnesses §5). [corrected;
   r74_todo_guesses §6 over r50_ui §2 (a fourth HUD bar, 65 x 12)]
 - 0x5f57b0 is not a corner anchor: it is the fill bars' click handler, which opens the stats menu (it sat beside a layout
   property in `ui_buildMultiMenu2`). [corrected; r58_open §21 over r50_ui §2 (a corner anchor, value not decoded)]
@@ -236,6 +237,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   after the weight. Lockpick, probe, repair tool: uses, quality; apparatus: quality; a light: no duration. Weight one decimal,
   quality two; no weight at 0, no value when it or the weight is 0; a filled soul gem's value is times its soul.
   [corrected; r70_open_rows §5 over r52_misc §11 (from OpenMW)]
+- Gold in the world: a pile shows its record's size (5, 10, 25, 100), with a count of its own the count and not a product; a single coin
+  no number; no weight or value row. A filled soul gem has the soul's name in brackets in its own name. [settled; r89_play_guesses §8]
 - Doors and containers: "sLockLevel: N" when locked, "sLockLevel: sUnlocked" when a level remains, then sTrapped; a load door first
   sTo and the destination. Nothing for a living actor in combat that is not knocked down. [settled; r70_open_rows §5]
 - App (as of r70): `95_wg_play_menus.js` `tipFor` shows an aimed item's whole tooltip and `95_wg_play.js` `lockLine` the lock row as above;
@@ -401,6 +404,7 @@ Sources: [r58_menus](archive/r58_menus.md)
   0x5ef600). [settled; r64_maps §3]
 - Notes: a double click opens the editor; kept on a grid of 16 window pixels, `icons\map_marker_red.tga` (0x5ee340).
   [settled; r64_maps §3]
+- Detect walks all nine cells of the 3 x 3 outdoors, the player's cell indoors (0x5ecac0); no disabled or deleted reference; one still falling dead is marked. [settled; r86_r74_leftovers §3]
 - Detect (`game_applyClassDetection` 0x4652c0, `ui_MenuMap_detectionScanRefrList` 0x5ecd50): within the magnitudes' sum x
   22.1 units, again every fMagicDetectRefreshRate seconds. Detect Animal marks creatures and NPCs, not the dead;
   Enchantment and Key mark the thing itself, its carrier or its container. `textures\detect_animal_icon.tga`,
@@ -766,6 +770,10 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
 - Where it lands (0x590560, 0x49b090): where a ray from the camera through the cursor, iMaxActivateDist long, meets an object or the land with a normal's
   z of 0.5 or more; else at the player's own position, straight down from half height. It is raised by its box's depth when under 128 and turned as the
   player is. Bound items are refused (sBarterDialog12); nothing is dropped while bartering. [settled; r73_reading_list §2]
+- The dropped reference's OnPCDrop is set; skinned meshes are left out of the ray. A player flag, bit 21, skips the fall-back
+  to the player's position. [settled; r73_reading_list §2.4] What bit 21 is, which normal the pick reads, the height of
+  "half height", and which box's depth raises it are not read. [open; r73_reading_list §2.4] (Play: `95_wg_play_menus.js`
+  `drop`, `landing`, 2026-12-30.)
 - Esc (`ui_handleEscapeKey` 0x597f20) shuts no menu of the game's. In Menu Mode it asks the top menu's unfocus handler
   (property 0x8043). With none (inventory, stats, map, magic) or a yes, the main menu opens over it, and all the others are
   hidden until it shuts (0x596610); a no makes Esc do nothing. The menu button asks the same before it leaves Menu Mode
