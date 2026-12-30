@@ -52,7 +52,7 @@ marked as a correction.
   2 "is not a NIF file", 3 "NIF version is too old." (0x74f8a4), 4 "Unknown NIF version." (0x74f8bc), 5 "cannot find
   create function" (unknown block class; logs "NiStream: Unable to find loader for ..."). [settled; r6 §1, r44_anim §3a]
 - The load returns false; callers (e.g. 0x4083d0) log through 0x476e20 ("Failed to load ...") and carry on: no crash,
-  the mesh is skipped, not partly loaded. [open (M: checked on one caller only); r6 §1]
+  the mesh is skipped, not partly loaded. The plain and the animated objects' loaders both answer false then (0x4f1380, 0x4f0400). [settled; r117 §5]
 
 ### 1.3 Blocks
 
@@ -381,8 +381,8 @@ Sources: [r26](archive/r26.md), [r27](archive/r27.md), [r28](archive/r28.md), [r
 ### 5.2 Creatures
 
 - A creature's own NIF (or its X twin) supplies the groups it defines. [settled; r19 §3, r44_anim §3b]
-- Groups missing in the creature file are looked up in the base animation of the creature's base; whether a creature
-  with the Biped flag uses the NPC skeleton was not read. [open (L); r44_anim §3b]
+- A Biped creature keeps its own model and bones; groups its own file lacks come from the male third-person base (0x4e6220).
+  Any other creature has its own file's groups only. App: right (`models.rs` `anim_sources`). [corrected; r113 §7 over r44_anim §3b]
 
 ### 5.3 The skeleton split into three body sections
 
@@ -393,10 +393,11 @@ Sources: [r26](archive/r26.md), [r27](archive/r27.md), [r28](archive/r28.md), [r
     01/02-style joints), Weapon Bone.
   - Slot 2 Special: Bip01 L Clavicle, L UpperArm, L Forearm, L Hand, all L fingers: the left arm and nothing else.
 - "Shield Bone", FootWater* and any bone in no list are driven by no slot. [settled; r28 §"What a slot is"]
-- Matching: the unpatched game takes an exact name match, first match; the Code Patch (fix 132 "Improved animation
+- Matching: the unpatched game takes an exact name match (case ignored, every match; r113 §7); the Code Patch (fix 132 "Improved animation
   support") makes it a substring match, every match. [settled; r40_mcp_a (fix 132)]
-- A skeleton where any of the three lists matches no bone drops all three sequences (all or nothing). This was read in
-  the Code Patch build. [open (M: build); r28 §"What a slot is"]
+- A skeleton where any of the three lists matches no bone drops all three sequences (all or nothing). The unpatched game
+  does the same, with a message, and the file then animates nothing. The split is done only for Biped creatures and people whose model has the
+  expected root bone; any other plays the whole file as one lower part (0x46ba30). [settled; r113 §7, r28 §"What a slot is"]
 - Mapping to OpenMW's four bands: Lower = LowerBody; Upper = Torso + RightArm (+ Weapon Bone); Special = LeftArm. The
   only difference is that OpenMW lets Torso and RightArm take different groups. r27 had said LeftArm has no game
   counterpart. [corrected; r28 §"Wraithguard" over r27 §7]
@@ -448,8 +449,8 @@ Sources: [r10](archive/r10.md), [r19](archive/r19.md), [r26](archive/r26.md), [r
 - Frame = round(time x 15) (float 15.0); the getter 0x492ce0(group, index) returns the key time in seconds (index 0
   Start, 1 Stop, 2 Loop Start, 3 Loop Stop). A later line of the same key name overwrites the earlier (setter 0x492c70).
   Keys with a time below 0 are skipped. [settled; r6 §3, r19 §4, r44_anim §1a, r44_anim §1d]
-- Defaults for a looping (kind 1) group with no loop keys: Loop Start := Start, Loop Stop := Stop. r52 lists "whether a
-  movement group with no Loop keys gets default times" as still unread. [open (M); r19 §4, r52_anim §"Still unread"]
+- Defaults for a looping (kind 1) group with no loop keys: Loop Start := Start, Loop Stop := Stop, set as
+  the Start and Stop keys are read unless already set (0x4c30f0); a later loop key overwrites it. [settled; r113 §7, r19 §4]
 - Checks only warn and parsing goes on: "Bad note string" (unknown name), "Stop frame is before Start frame" (0x7a6f4c),
   "Loop Stop frame is before Loop Start frame" (0x7a6f7c), "Animation group note problem" (0x7a6f1c). Up to 5 "shared"
   groups are tracked while parsing so a Stop / Loop Stop line also closes a group that shares keys ("Too many shared
@@ -939,7 +940,8 @@ Sources: [r44_anim](archive/r44_anim.md), [r62_first_person](archive/r62_first_p
   0x471a40 on closing. [settled; r63_paper_doll §2, r29 §2]
 - The readied weapon is put in the hand whether or not it is drawn. [settled; r63_paper_doll §2] The shield or light goes
   by the weapon: one-handed, thrown and nothing leave the off hand; the others clear a readied shield. A free one gets the shield (else the light)
-  back when magic is readied or the weapon is drawn. [settled; r77_open_rows §3] Lockpicks and probes: [open (unread); r77_open_rows §3]
+  back when magic is readied or the weapon is drawn. [settled; r77_open_rows §3] Lockpicks and probes: the type is read from the 25th character of the name, so up to 24 characters they
+  leave the off hand as a short blade does; a longer name clears the shield [settled; r117 §3]
   App (5.0.11): a busy off hand clears the shield or light (`95_wg_play_menus.js` `dollPath`).
 - The pose is one moment, the group's Start, on all three body sections (set with 0x471a40): [settled; r63_paper_doll §3]
 

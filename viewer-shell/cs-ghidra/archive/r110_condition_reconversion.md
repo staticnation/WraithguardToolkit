@@ -27,7 +27,7 @@ Program: `/CS-Ghidra/Morrowind.Original.exe` (unpatched); `/CS-Ghidra/Morrowind.
   - Bethesda's own TestMoveRock (Tribunal) has `startingpos - currentpos < 30`, the same fault.
 - H. The Code Patch does not cure it: fix 141 changes how wide a function's bytes are in this code, not these three things.
 - Corrects r12 row 3 (precedence and parentheses "work"): true of `set` and of the console and results' text, not of a condition.
-- App: the Runner evaluates a condition like a `set` (`73_wg_scripts.js:422`, `val` :492), so it gives the intended answer. No warning in Script Edit. OpenMW was not read; it keeps no such bytes.
+- App: the Runner evaluates a condition like a `set` (`73_wg_scripts.js:422`, `val` :492), so it gives the intended answer. No warning in Script Edit. What OpenMW does with these lines was not checked.
 
 ## 2. A stopped global script drops out of the second save (0x4c9850 / 0x4b8840, 0x4ff700, 0x40fa80, 0x4ff9d0)
 

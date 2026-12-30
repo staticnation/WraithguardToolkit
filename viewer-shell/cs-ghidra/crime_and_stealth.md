@@ -336,7 +336,9 @@ and r16 §1c (medium)]
     (`setExpelled`); the faction is expelled, not charged;
     for an attack or a killing it is the NPC victim's own faction (instance slot +0x68, `NPC::getFaction` 0x4daf40), none for a creature [settled; r85_data_rows §1];
     App (5.0.11, `73_wg_scripts.js` `commitCrime`, `crimeSeen`): in, through PCExpell's own `faction`, the engine sending
-    each NPC's faction (`actor_faction`); a Pickpocket, Theft or Trespass carries none there (a guess, TODO.md "Expelled for a crime");
+    each NPC's faction (`actor_faction`); a Pickpocket, Theft or Trespass carries none there, which is wrong:
+    in the game a pickpocket's is the victim NPC's own (0x5b7330), a theft's or trespass's the owner's: the owning faction, or the owning
+    NPC's faction (0x52c010, 0x5b7c50, 0x4e9610, 0x45fb40, 0x568910); the witness code tests no type. [settled; r114 §1]
   - then, unless the player is in werewolf form and not a known werewolf, the bounty is raised (section 7);
   - then, if the witness is a guard: already in behavior state 9, nothing more; else it stops its idle animation, its
     attack state := idle, greeting length 0, its target := the player, itself in the player's hostile list,
@@ -562,7 +564,7 @@ Sources: [r48_guards](archive/r48_guards.md), [r52_dialogue](archive/r52_dialogu
 - App (as of r73 change 11, 5.0.11): Play takes the goods into that chest alone (`95_wg_play_fight.js` `goodsChestKey`,
   viewcore `usage::prison_chest`): the marker by the 10.2 search, its door's cell, the first `stolen_goods` not deleted in the
   game's order there; it is locked at 50 then, and any other `stolen_goods` is a plain container. No marker, no destination
-  or no chest: nothing is taken. Whether the search skips a marker with no destination is open (M; OPEN.md). [settled;
+  or no chest: nothing is taken. A marker with no destination ends the search, a disabled chest counts, one a script marked deleted does not (0x48ee30, 0x4dbbc0) [settled; r117 §4]. [settled;
   r73_reading_list §2.6]
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
@@ -586,7 +588,9 @@ Read in the disassembly (the decompiler drops the arithmetic). [settled; r50_ste
 - Noticed (true) when rand % 100 >= P - O; unnoticed when the roll is under P - O. [settled; r50_stealth §1.2, r46_todo
   §3]
 - The observer's flag bit 29 (0x20000000) is set and bit 30 cleared when unnoticed, the reverse when noticed. [settled;
-  r50_stealth §1.2, r46_todo §3] Who reads the two bits is not read. [open (L); r50_stealth §1.2]
+  r50_stealth §1.2, r46_todo §3] The two bits are one number: 0 not looked, 1 not noticed, 2 noticed. Two places read it: the
+  sneak icon's count (0x56f8b0: anyone at 2, outside the player's friends and at any distance, hides the icon and restarts its
+  timer; those at 1 count only within fSneakUseDist) and the save (ACDT +12: 0x200 for 0, 0x1000 for 2). [settled; r117 §1]
 - Consequences: Invisibility and Chameleon enter only through P and only when the subject is the player; they do not
   stop the sight test. A standing player's P is only Chameleon, Invisibility and the boots' term, so with no Chameleon
   the player is noticed almost always; Chameleon 100 or Invisible makes P - O >= 100 - O, unnoticed unless the

@@ -78,7 +78,7 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
   the summons 102-116; runtime flag 0x800 negates Light (a darkening twin) [settled; r45_magic §2, r58_open §3,
   r46_todo §6, r47_review CONTRADICTED 3].
 - 0x1 names a skill, 0x2 an attribute, 0x4 no duration. No reader of the table tests 0x40, 0x80, 0x100 (they fit self, touch, target, M) or
-  0x2000 (Chameleon alone). [settled; r90_magic_and_player §1]
+  0x2000 (Chameleon alone; the CS's cap of 100 at load: r118 §2). [settled; r90_magic_and_player §1]
 - The Code Patch build changes only effect 57's (Dispel) entry among those compared (7, 8, 17, 79, 31, 93 unchanged)
   [settled; r33 §"Checked against the original, and"].
 - 0x787950: 143 rows of 5 dwords, one per effect id, listing the effects that counter it (0x8f = none); used by
@@ -132,6 +132,8 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r
   `aiScriptedCasting` 0x52f830 (turns toward the target, plays the cast animation; at release calls
   `CreateActiveSpell(manager, actor ref, 0, readied spell)`, then writes +0x10 = 100.0 and +0x14 = the target)
   [settled; r30 §1, r43_script §2.4, r47_review CONFIRMED 0x52f830].
+- `aiScriptedCasting` starts the cast animation and the magic in the same step, once the caster faces the target within 15
+  degrees, any drawn weapon is away and magic is readied; when the animation is over it puts magic away [settled; r113 §6].
 - `FUN_0052f790` skips re-aiming when +0xc0, +0xdd in {0x12, 0x13} or +0xdc in {3, 5, 6, 9, 0x10}; the release being the
   animation key is inferred [open (M); r30 §1].
 - Non-actor caster (door, container, static with a script): no animation; the instance is made at once with caster =
@@ -720,7 +722,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   speed, gravity x dt x k / (1 - k), frame-rate dependent (60 fps: magnitude 10 about 199 units/s, 100 about 10). At 200
   the actor creeps down at one frame's gravity; above 200 k < 0 and the actor bobs [corrected; r52_magic §"Slow Fall
   (0x45f840, updateConstantVelocity 0x55e7a0)" over r45_magic §2 (only the vertical increment scaled by 1 - 0.5 x m/100,
-  M)]. How the bobbing looks [open (M); r52_magic §"Slow Fall (0x45f840, updateConstantVelocity 0x55e7a0)"].
+  M)]. Each falling frame turns into a rise [settled; r113 §6]. Mobile flag bit 9 is its mark: set each frame by the effect, cleared by
+  the velocity update, and the frame's end (0x564f70) leaves such an actor's speed alone [settled; r116 §3].
 - Swift Swim (1): ComputeSwimRunSpeed multiplies by (1 + magnitude/100) [settled; r45_magic §2].
 - Water Walking (2) / Water Breathing (0): counters; Water Walking's end calls vfunc +0x74(1); the drowning timer lives in
   the per-frame actor update (not read) [settled; r45_magic §2].

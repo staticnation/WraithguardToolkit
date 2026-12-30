@@ -930,7 +930,7 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md),
   (high - low) x s (high floored at low), x (0.5 + Strength x 0.01) (the shooter's current Strength), x the bow's
   condition / max (the ammo's condition is irrelevant). [settled; r39_ranged §4, r48_combat_stats §1]
 - Thrown weapons: the equipped ammo slot is the weapon itself (0x52cb70), so its own chop min / max is added to itself:
-  the range is doubled (2 x chop min .. 2 x chop max). [open (H-M); r39_ranged §4, r39_ranged §7]
+  the range is doubled (2 x chop min .. 2 x chop max; `getAmmoType` 0x4f2810 answers 11 for 11). [settled; r113 §6, r39_ranged §4]
 - At impact: x fCombatKODamageMult (2) when the victim is unaware of the shooter (bit 27 set just before, 0x573b55, from
   0x570960), knocked down or knocked out (0x573bfa-0x573c30); not for paralysis; no x4 for projectiles. Then 0x5568f0
   with the projectile: Resist Normal Weapons (bow or ammo enchanted or flagged skips it), silver, armor (slot by the hit

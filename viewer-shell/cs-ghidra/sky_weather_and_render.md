@@ -403,7 +403,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   +0x318..+0x32c; flakes made by `WeatherParticleSnowflake::create` 0x452300 and moved by `::update` 0x4525d0. Code
   defaults Snow Gravity Scale 0.25, Snow High Kill and Low Kill 700. [settled; r47_mwse_ida §6, r43_sky §4, r52_sky §8]
 - Target flakes = floor((w - Snow Threshold) x Max Snowflakes / (1 - Threshold)). Per frame, by chance, up to (target -
-  active) x dt / Entrance Speed are added; after an immediate weather switch or a cell change, all at once. [settled;
+  active) x dt / Entrance Speed, rounded up, are added, when the roll is at or under (target - active) / target [r115 §1]; after an immediate weather switch or a cell change, all at once. [settled;
   r52_sky §8]
 - The snow node's material alpha is (w - Threshold) / (1 - Threshold); hidden below the threshold and underwater.
   [settled; r52_sky §8]
@@ -415,7 +415,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   the land is under the water. [settled; r69_open_rows §6] Each frame flakes are added with chance (target -
   active) / target, at least one, as rain does. [settled; r70_open_rows §10]
 - The start is over the player's position, between Snow Height Min and Max, or from Low Kill to High Kill when all come at once. One past Low Kill always wraps;
-  a flake leaves only by age, and only while snow is the current weather and a change is under way. Flakes are drawn with vertex colors ignored and white
+  a flake (7.5 to 30 s at first, then 15 s more each time [r115 §1]) leaves only by age, and only while snow is the current weather and a change is under way. Flakes are drawn with vertex colors ignored and white
   emissive (0x43c030), so no light touches them, tilted by the wind and not turned to the eye. [settled; r73_reading_list §6] The rain's and the snow's
   depth property has both bits clear: always pass, no write (0x6b833b). Both are blended and wait for the far-to-near pass [settled;
   r77_open_rows §7], so they are drawn over nearer walls and roofs too. [open (M: not watched in the game); r77_open_rows §7]

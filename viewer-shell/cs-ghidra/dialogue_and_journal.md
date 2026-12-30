@@ -22,7 +22,7 @@ Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md), [r9](archive/r9.
 - String 0x6bde50, used by FUN_00503e70 at 0x505f69. FUN_00503e70 is the CS's ConstructObject, run for every record loaded from a plugin; it looks up the new record's id, case-insensitive, in the global object table (FUN_0049a390). [settled; q3_q6_dialogue_load §"Matching IDs"]
 - If a record with the same id and a different type tag exists (AMMO and WEAP count as the same type), the existing one is not exempt (FUN_00507990) and the "silent" flag at +0xb0c8 is clear, it shows the message naming both ids and types. Same-type duplicates get no warning (a normal override or merge). [settled; q3_q6_dialogue_load §"Matching IDs"]
 - It then shows a rename dialog (dialog 0xae, 31-character limit, `DAT_00692c58 = 0x1f`) and loops until the new id is unused. It renames the record being loaded, not the existing one. Cancel reports "You didn't rename the object %s". It is a load-time check, not a rename-time one. [settled; q3_q6_dialogue_load §"Matching IDs"]
-- Which record tags the CS's global id table holds was not decompiled. [open (unread); q3_q6_dialogue_load §"Matching IDs"]
+- The CS's id table holds every object that can be placed or carried, and ENCH and SPEL (0x503e70). An enchantment gets the question; a spell loaded onto another kind's id does not: it is copied into that object as if it were a spell, in the game too (0x4bd670). [settled; r112 §8] What that does. [open (M: broken data or a crash); r112 §8]
 - App (as of q3_q6): `new_id` enforces 31 characters and refuses an id used by another type; Verify and the Use Report flag twins as "Matching IDs". Matches. [settled; q3_q6_dialogue_load §"Matching IDs"]
 
 Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md)
@@ -34,7 +34,7 @@ Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md)
 - NNAM is stored but no ordering code reads it; only PNAM places a response. High on the code read; not every reader of the field was listed. [settled; r14 §1, r14 §5]
 - The CS rewrites PNAM/NNAM from list order at every save (q1_save); the game reads only PNAM. [settled; r14 §1, r14 §5]
 - Deletion does not remove the node: DELE (0x454c4544 case at 0x4af540) or the header flag sets bit 5 (0x20), and a DATA type byte >= 5 also sets it (0x4af5b7). The node stays in the list, so a later response whose prev is the deleted id still lands after it. [settled; r14 §1, r14 §2]
-- No code path found clears bit 5 on an INFO (FUN_004aff10 and the loader only set it), so a later plugin redefining a deleted id without DELE leaves it deleted and in place. Of 93 callers of the bit-5 setter FUN_004eec70, one pushes 0 (FUN_00529af0, actor side). [open (M-H); r14 §1]
+- Nothing clears bit 5 on an INFO: a later plugin's version is copied into the old one (0x4aff10), and the copy only ever sets the bit. So a deleted id redefined without DELE stays deleted and in place. [settled; r14 §1, r112 §9]
 - App (as of r14 changes, 2026-12-07): `resolve`/`slot_for` follow all of this (deleted responses kept as anchors, a later re-add stays deleted, first-read unknown prev at the end, a later change to empty/unknown prev at the top); a bare deletion record is not given a new place. [settled; r14 §"Wraithguard column, after the changes"]
 
 Sources: [r14](archive/r14.md)
@@ -45,7 +45,7 @@ Sources: [r14](archive/r14.md)
 - The six condition slots are copied from the INFO into globals at test time (FUN_004aebb0 -> DAT_007ca458, 16 bytes per slot). [settled; r14 §2]
 - The picker takes a flag: 1 tests disposition (topic click FUN_005c0960, greetings FUN_00529260, choice, voice lines), 0 switches it off (the topic list). The Service Refusal caller (FUN_005beffa) passes 0x11. [settled; r14 §2, r52_dialogue §1]
 - Special case: when the speaker ref is the player, a topic whose type byte != 1 returns the first INFO with +0x28 set, unfiltered. [settled; r9 §2]
-- Topic tables fetched by FUN_004b2c00(table, index): table 1 the voice topics (r9: base 0x793328, 8-byte entries, index 0 "Hello"; r8 gives the Voice table as 0x79332c), table 2 Greeting 0..9, table 3 the persuasion topics (0x7932d0). The two voice-table addresses are not reconciled. [open (L); r9 §2, r8, r14 §2]
+- Topic tables fetched by FUN_004b2c00(table, index): table 1 the voice topics (r9: base 0x793328, 8-byte entries, index 0 "Hello"; r8 gives the Voice table as 0x79332c), table 2 Greeting 0..9, table 3 the persuasion topics (0x7932d0). The table is read at 0x793328 + 4 x kind, so kind 1's entry is 0x79332c: both were right. [settled; r9 §2, r8, r14 §2, r112 §9]
 
 ### 4.2 Order of the tests in one response
 - deleted (bit 5) fails; speaker id (the base actor must equal it if set); cell (the player's current cell name starts with the response's cell name, any case; fails with no cell); PC faction and rank, or, with no PC faction and a rank byte not -1, the player's rank in the speaker's faction (r73); the six conditions; a creature speaker stops here; disposition; race (actor vfunc +0x60); class (+0x64); speaker faction (+0x68); speaker rank (+0x1c); sex (+0x1d, -1 any, else equal to vfunc +0x6c). Only the first pass is observable, so the order matters only when reading the code. [settled; r9 §2, r14 §2, r52_dialogue §1]
@@ -54,9 +54,11 @@ Sources: [r14](archive/r14.md)
 - In that branch an NPC with no faction fails and a creature is not tested (Tribunal: four greetings of Fedris Hler). Wraithguard passes both (as of r91). [settled; r91_dialogue_rank_and_playgroup §1]
 - A creature only gets responses that name it: after the conditions a CREA speaker passes only when the response's speaker id is that creature; generic lines never reach creatures. [settled; r52_dialogue §1]
 - Disposition: NPC speakers only, only when the caller asks; the speaker's computed disposition (section 5, vfunc +0x10c) must be >= the response's disposition (INFO +0x18). [settled; r9 §2, r52_dialogue §1]
-- Speaker faction -1 means the speaker must have no faction. Speaker rank: the actor's rank in its own faction >= the byte whenever the byte is not -1; an NPC with no faction fails. [settled; r9 §2, r14 §2, r52_dialogue §1]
+- Speaker faction -1 (FFFF in the file) means the speaker must have no faction. Speaker rank: the actor's rank in its own faction >= the byte whenever the byte is not -1; an NPC with no faction fails. [settled; r9 §2, r14 §2, r52_dialogue §1]
 - Conditions pass (are skipped) when there is no reference to test against. [settled; r52_dialogue §1]
 - A DATA type byte >= 5 means deleted (section 3). [settled; r14 §2]
+- Names are looked up as the response loads (0x4af490). A speaker, race, class, faction, PC faction or cell that is not found is logged and the response kept WITHOUT that condition, so it is open to everybody it otherwise fits (0x4aed30, 0x4b0190). A creature still needs its id. A missing target of one of the six conditions (a Local or Not Local name no script declares included) clears the slot, which passes. [settled; r112 §5]
+- A cell condition must be some cell's whole id, though the test compares beginnings. An unnamed exterior's id is its region's name (0x4e2590). [settled; r112 §5] With no region, the setting `sDefaultCellname` ("Wilderness"). [settled; r116 §7]
 
 ### 4.3 Non-function conditions
 | Type | Value compared | Fails outright when |
@@ -66,11 +68,11 @@ Sources: [r14](archive/r14.md)
 | Journal | the quest's current index | |
 | Item | the count in the player's inventory (absolute value) | |
 | Dead | the kill count of that actor id | |
-| Not ID / Faction / Class / Race | | the speaker is that id / faction / class / race |
-| Not Cell | | the player's cell name starts with it |
-| Not Local | the comparison is inverted | (no script, or no such local: passes) |
+| Not ID / Faction / Class / Race | none: operator and number are ignored | the speaker is that id / faction / class / race |
+| Not Cell | none: operator and number are ignored | the player's cell name starts with it |
+| Not Local | the comparison must be false | (no script, or no such local: passes) |
 
-[settled; r52_dialogue §1.1]
+[settled; r52_dialogue §1.1, r112 §1 and §2] The five Not conditions are mostly written `= 1`; that means "is not", as `= 0` does. A Global short is cut to 16 bits, a long to a whole number. [settled; r112 §1, §9]
 
 ### 4.4 Function conditions, what each reads
 "Speaker" is the NPC, "PC" the player; current values include fortify and drain. [settled; r52_dialogue §1.2]
@@ -81,7 +83,7 @@ Sources: [r14](archive/r14.md)
 - 4 / 7 Health Percent (speaker / PC): current over base, times 100. 64 PC Health, 8 PC Magicka, 9 PC Fatigue: current. [settled; r52_dialogue §1.2]
 - 10 and 51 to 57: the PC's attributes, current; 11 to 37: the PC's skills, current. [settled; r52_dialogue §1.2]
 - 38 PC Sex. 39 PC Expelled: from the speaker's faction. 40 / 41: the PC has an active disease / blight. [settled; r52_dialogue §1.2]
-- 42 PC Clothing Modifier: the summed value of worn armor and clothing. [open (M: the call is read through a mislabeled slot); r52_dialogue §1.2]
+- 42 PC Clothing Modifier: the summed record value of worn armor and clothing (0x4b105a). [settled; r52_dialogue §1.2, r112 §7]
 - 43 PC Crime Level: the bounty. 44 / 45 Same Sex / Race. 46 Same Faction: the PC has joined the speaker's faction. [settled; r52_dialogue §1.2]
 - 47 Faction Rank Difference: the PC's rank in the speaker's faction (-1 when not joined) minus the speaker's rank. [settled; r52_dialogue §1.2]
 - 48 Detected: the speaker's detection check on the PC (r50_stealth 1). 49 Alarmed: the speaker's AI state is 9. [settled; r52_dialogue §1.2]
@@ -128,13 +130,13 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive
 ### 6.3 Topic click, Info Refusal and Service Refusal (`game_clickDialogueTopic` 0x5c0960)
 - A click is ignored while unanswered choices are on screen. Otherwise pick with disposition tested; with no passing response fall back to persuasion-table entry 0, "Info Refusal" (FUN_004b2c00(3,0)), same picker with flag 1. If the text is not empty: the topic name as a header, the text, then the result script, then the topic list is rebuilt. Empty text shows nothing. [settled; r14 §2, r52_dialogue §3]
 - Persuasion table at 0x7932d0: Info Refusal, Admire Success/Fail, Intimidate Success/Fail, Taunt Success/Fail, Service Refusal, Bribe Success/Fail. [settled; r14 §2]
-- Service Refusal (held at 0x793308, entry 7) has the disposition test reversed in FUN_004b0190: a response is skipped when the INFO disposition is <= the NPC's disposition. Every other topic skips when the NPC's disposition < the INFO's. [settled; r14 §2]
+- Service Refusal (held at 0x793308, entry 7) has the disposition test reversed in FUN_004b0190: a response is skipped when the INFO disposition is <= the NPC's disposition, but one with disposition 0 is not tested at all (0x4b1624), and nearly all have 0. Every other topic skips when the NPC's disposition < the INFO's. [corrected; r112 §3 over r14 §2]
 - /Morrowind.exe: Code Patch fix 84 changes the Service Refusal test at one site (0x4b1242), taking the service type choice into it. [settled; Play 2026-12-28, r40_mcp_a]
 
 ### 6.4 Result scripts
 - INFO result text (BNAM) runs through `DialogueInfo::runScript` 0x4b1e40 -> FUN_0050e588/0050e5a0 as "Dialogue CompileAndRun" (compiler mode 2; name table 0x7a91c8: Default / SysWindow / Dialogue CompileAndRun), compiled from source each time (FUN_004f7350) and executed (FUN_005028a0), at once after the text is on screen, with the speaker as the reference and the speaker's script locals. The speaker is also stored on the response (the journal's "who said it"). A compile failure prints "...CompileAndRun problem was found in topic ..." and nothing runs. [settled; r10 §4, r52_dialogue §3]
-- In mode 2 the compile loop seems to go on after a bad statement (a retry loop at 0x4f737d) rather than abort; only the loop shape was seen. [open (L-M); r10 §4]
-- No per-function "not allowed in dialogue" list was found: the function table has no flags and the interpreter has no mode-2 deny list beyond a few mode==1 tests (xrefs to the mode global 0x7cec0c: FUN_004f7350, FUN_004f72e0, FUN_004fd9c0, FUN_005028a0 at 0x5046c8, 0x507dc1). Opcode 0x125 (toggles script debug) acts only in mode 1; 0x126 and similar are console only; SetHealth and similar skip a "mark changed" part in console mode (0x507dc1). [open (M-L on "no restriction"); r10 §4]
+- A line whose first word is no function ends the compile: the lines before it run, it and the rest do not. A bad argument to a known function, or an unknown word inside an `if` or `while`, refuses the whole result: not one line runs. Both show an error. The CS compiles the same way (0x559e70). [corrected; r112 §6 over r10 §4]
+- No per-function "not allowed in dialogue" list was found: the function table has no flags and the interpreter has no mode-2 deny list beyond a few mode==1 tests (xrefs to the mode global 0x7cec0c: FUN_004f7350, FUN_004f72e0, FUN_004fd9c0, FUN_005028a0 at 0x5046c8, 0x507dc1). Opcode 0x125 (toggles script debug) acts only in mode 1; 0x126 and similar are console only; SetHealth and similar skip a "mark changed" part in console mode (0x507dc1). No statement's compile looks at the mode (0x4f73e0, 0x4fcd10). [settled; r10 §4, r112 §6]
 - /Morrowind.exe: Code Patch fix 188 gives a result script that starts voice dialogue its own scratch script object (0x50e588 picks the second of two while flag 0x7cec14 says a result script is running); unpatched, one 0x70-byte object (world+0x54) is shared by all CompileAndRun compiles. [settled; r40_mcp_a]
 
 ### 6.5 Choice and Goodbye
@@ -148,8 +150,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
 ## 7. Hyperlinked words
 - Marking happens when the text is read (FUN_004b1b80, the text getter, reads NAME): for a response that is not a voice line (type != 1), not the quest-name entry (bit 6 clear), not deleted and not in save-load mode, it calls FUN_004b1fc0(topic name) for every non-deleted topic in the global dialogue list (world +0x3c) whose type is not 1, so Topic, Greeting, Persuasion and Journal ids all count. [settled; r14 §3]
 - Rule per topic name: scan left to right; a match must start on a letter A-Z/a-z or a byte >= 0x81 (not 0x92 or 0xb4), and the character before it must be start of text, space, newline, double quote, apostrophe, or byte 0x92/0xb4 (curly quotes); then a case-insensitive prefix compare (strnicmp) with no check after the match, so "Balmora" also matches the start of "Balmoran". Inside an unclosed '@' it is skipped; otherwise the span is wrapped as @...# (FUN_004b20e0) and the scan continues after it. Topics are applied in list order and an earlier mark makes later ones skip, so the first topic in the list wins, not the longest. Existing @...# marks in the text (Morrowind.esm has them) are honored. [settled; r14 §3]
-- The list is in load order. [open (M: the list append was not checked); r14 §3]
-- Display (FUN_0040b500, text layout, only when the string contains '@'): each @word# (newline becomes space) is looked up as a topic by name (FUN_004ba8d0) and is a live link only if the speaker has a passing response (picker flag 0) and, when the viewer is the player, the topic is in the player's known list (+0x674); otherwise it is plain text with the markers stripped. A valid link shown from an NPC's text calls FUN_0056a470(player, topic), which teaches the topic like AddTopic. [open (M-H); r14 §3, r52_dialogue §3]
+- The list is in load order: each new topic goes at its end (0x4bd670), after the fixed Voice, Greeting and Persuasion topics, made first (0x4b2aa0). [settled; r14 §3, r112 §9]
+- Display (FUN_0040b500, text layout, only when the string contains '@'): each @word# (newline becomes space) is looked up as a topic by name (FUN_004ba8d0) and is a live link only if the speaker has a passing response (picker flag 0) and, when the viewer is the player, the topic is in the player's known list (+0x674); otherwise it is plain text with the markers stripped. A valid link shown from an NPC's text calls FUN_0056a470(player, topic), which teaches the topic like AddTopic. [settled; r14 §3, r52_dialogue §3, r112 §9]
 - App (as of r14 changes): `matches` is the byte-wise scan above in load order; Map and Flags edges follow; the display rule is modeled for `play` only, and a topic the game deletes is not dropped from the list. [settled; r14 §"Wraithguard column, after the changes"]
 
 Sources: [r14](archive/r14.md), [r52_dialogue](archive/r52_dialogue.md)
@@ -185,7 +187,7 @@ Sources: [r8](archive/r8.md), [r9](archive/r9.md), [r40_mcp_d](archive/r40_mcp_d
 - When an MP3 voice file loads it is decoded whole (`AudioController::LoadSoundFile` 0x401db0) and one level is kept per MP3 frame (1152 samples, 0x900 bytes of 16-bit mono): the sample of largest magnitude in the frame. [settled; r52_dialogue §5]
 - Each sound update, for a voice sound on an actor with a head (`GetSoundBufferLipSyncLevel` 0x402ec0): level = |that value| / 32768 for frame = play position / 0x900. Not playing: 0. A WAV (no table): a constant 0.5. [settled; r52_dialogue §5]
 - `setLipsyncLevel` clamps to 0..1; when the sound ends the level is set to -1. `animateLipsync` 0x470780 shows the head at time (talk stop - talk start) x level while the level is above 0, otherwise the blink cycle (r48_harmful 3). [settled; r52_dialogue §5]
-- The values are read as mono, so a stereo voice file would index at half speed. [open (M); r52_dialogue §5]
+- Every MP3 voice is played and measured as one channel (0x401db0), so the levels keep step with the sound for a stereo file too. [corrected; r112 §9 over r52_dialogue §5]
 
 Sources: [r52_dialogue](archive/r52_dialogue.md)
 

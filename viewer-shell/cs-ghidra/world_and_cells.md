@@ -437,7 +437,7 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
   [settled; r52_misc §9 (read in the exe, R53)]
 - The AI never sends an NPC through a load door by itself: walking into one is only a wall (0x550df0), and no AI function asks for a
   destination (0x4e5340). An Activate package (0x5364cd) or a script's Activate with an actor does take it through. [settled; r77_open_rows §5]
-  App (5.0.11): the Activate package, `95_wg_play.js` `npcThroughDoor`; a script's Activate with an actor is not in yet (TODO.md "r77's changes").
+  App (5.0.11): the Activate package, `95_wg_play.js` `npcThroughDoor`, without the NPC's own key, the LockedDoor sound or the trap [r114 §5]; a script's Activate with an actor is not in yet (TODO.md "r77's changes").
 - A werewolf player opens doors; other things answer `sWerewolfRefusal`. It comes after a random growl, for
   containers, items, books, creatures and activators (0x4e9610). [settled; r52_misc §9, r75_play_plan_and_open_rows §6]
 

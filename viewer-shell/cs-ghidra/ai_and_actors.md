@@ -66,7 +66,7 @@ Sources: [r8](archive/r8.md), [r9](archive/r9.md), [r16](archive/r16.md), [r39_d
   within max(4912, the view distance) of the player (3D). Asked for every planner's actor when the player has moved over 64 units, on a cell change, on SetPosition and at the start, and for one
   actor when a script moves or enables it. Leaving deletes the animation controller, the AI packages and the actor's magic and ends its fight. [settled; r86_r74_leftovers §2]
 - The view distance there is the registry's Render Distance (game object +0x4c, 2500 to 7168), written again only when the settings are saved. [settled; r87_storm_breath_witnesses §1]
-- The player is not on the planner list; `calculateMovement` 0x56f250 runs its planner apart. Past the AI distance (+0x82c) an actor wandering or without a package, not in combat or an arrest, is run by turns, half of them each frame, with the time it missed kept for it. [settled; r87_storm_breath_witnesses §1, §2] The distance is 1000 + 6000 x the Preferences slider, 2000 at its default 1/6. [settled; r73_reading_list §5] App (5.0.11): `73_wg_scripts.js` `aiTurns`, `byTurns`.
+- The player is not on the planner list; `calculateMovement` 0x56f250 runs its planner apart. Past the AI distance (+0x82c) an actor wandering or without a package, not in combat or an arrest, is run by turns, half of them each frame, with the time it missed kept for it. [settled; r87_storm_breath_witnesses §1, §2] The half (rounded up) is taken in list order from those that did not run last frame (0x571190). [settled; r114 §3] The distance is 1000 + 6000 x the Preferences slider, 2000 at its default 1/6. [settled; r73_reading_list §5] App (5.0.11): `73_wg_scripts.js` `aiTurns`, `byTurns`.
 
 Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r39_settle](archive/r39_settle.md), [r40_combat](archive/r40_combat.md), [r42_fight](archive/r42_fight.md), [r46_classes](archive/r46_classes.md), [r46_todo](archive/r46_todo.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r47_review](archive/r47_review.md), [r48_guards](archive/r48_guards.md), [r52_anim](archive/r52_anim.md), [r58_open](archive/r58_open.md), [r8](archive/r8.md)
 
@@ -312,6 +312,9 @@ All "x 0.01" constants are 0.01 (0x746918, 0x746608). [settled; r9 §"GMST defau
 - There is no GMST or constant for actor-to-actor separation in the AI: flee measures centre distance minus half of each actor's bounding size, and the movement integrator FUN_0053e270 collides against the actors' own bounds. A fixed 56 radius is not the game's. [settled; r16 §1d, r71_theft_and_stairs §4]
 - Actor against actor (0x5511d0) is a slide along the other's box; nobody is pushed. An NPC meeting another nearly head on has the normal turned a
   little sideways, so it goes round. After hitting a wall an NPC turns along it for 0.25 s + 50 / its speed (0x548af0). [settled; r71_theft_and_stairs §4]
+- A follower that meets another actor at once gets a side step (0x5536a0) along the contact's normal, flat, as long as the way from its box's nearest face centre to the plane
+  of contact (within 1 unit of each other: 0.75 x its flat distance to that centre). A counter allows them: up 2 for each companion brought through a door (0x45c9b0), down 1
+  for each. [corrected; r116 §4 over r115 §7 (a number a frame)]
 - App (as of r16): `ROOM:56` in `77_wg_ai.js` is the Preview's own constant. [settled; r16 §1d]
 
 Sources: [r9](archive/r9.md), [r16](archive/r16.md), [r32](archive/r32.md), [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r45_magic](archive/r45_magic.md), [r52_anim](archive/r52_anim.md),

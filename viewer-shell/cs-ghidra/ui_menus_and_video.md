@@ -740,7 +740,7 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
   (0x40dac0): difficulty 0, help delay 0, menu alpha 0.8, AI distance 1/6, quick save on, the crosshair on, the other two
   off. [settled; Play 2026-12-28]
 - The three sliders under Difficulty always show (0x600fd0). Help delay x 0.02 is the wait in seconds, 0 to 2 (0x595f30); menu transparency is the alpha of
-  every `color_background` element, at once (0x602030); AI distance is 1000 + 6000 x its fraction, 2000 at the default (0x602170, 0x571510).
+  every `color_background` element, the help layer's (tooltips) too, at once (0x602030) [r114 §4]; AI distance is 1000 + 6000 x its fraction, 2000 at the default (0x602170, 0x571510).
   [settled; r73_reading_list §5]
   No Morrowind.ini key holds them: the registry's Help Delay, Menu Alpha and AIDistance (13.2). App (5.0.11): `95_wg_play_options.js`
   `helpDelay` (the menus' tooltips, `95_wg_play_menus.js` `tip`), `menuAlpha` (`--gm-background`, `95_wg_play_look.js` `paint`),

@@ -95,7 +95,7 @@ Sources: [r106](archive/r106_replaced_refs_cell_cache_loot_bag.md), [r40_cs](arc
 - 0x495600 is the Region CopyFrom (copies name, display name, the 10 weather bytes, sleep creature, map colour, sound
   list), not its save. [corrected; r42_cs §4 over r41_cs §3 (which took 0x495600 for the save, medium)]
 - 0x50f620, called from the plugin load driver and referring to the LAND/PGRD passes 0x503a40 and 0x503b50, looks like
-  the plugin-wide pass that triggers them. [open (L); r41_cs §3]
+  the plugin-wide pass that triggers them. No: it reads one LAND when it is needed. [corrected; r118 §3 over r41_cs §3]
 
 ### 2.2 The game: record classes (vtables 0x747644-0x74b6fc)
 - Every plugin record object has the record tag at +4 (four letters, little-endian), a flags dword at +8 and a vtable.
@@ -289,7 +289,7 @@ Sources: [r40_cs](archive/r40_cs.md), [r41_cs](archive/r41_cs.md), [r42_cs](arch
   2. "SAVE gamesettings": the fixed GMST table (the pointer array at +0x10..+0x17d4 of the data handler).
   3. "globals and classes": GLOB list, then CLAS list.
   4. "factions": FACT.
-  5. "races and sounds": RACE list, then (after a mode toggle at 0x573890/0x5738a0) the sound list.
+  5. "races and sounds": RACE list, then (inside a lock, 0x573890/0x5738a0: r118 §4) the sound list.
   6. "skills and magiceffects": the 27 SKIL, then the 143 MGEF, both in fixed index order.
   7. "scripts and regions": SCPT, then REGN.
   8. "birthsigns and StartScripts": BSGN, then SSCR.
@@ -304,12 +304,12 @@ Sources: [r40_cs](archive/r40_cs.md), [r41_cs](archive/r41_cs.md), [r42_cs](arch
   14. "SAVE dialogue": journal topics (type 4) first, then all others; each DIAL followed at once by its INFOs.
   15. Close the file and write the header counts.
 - Which of the +8 and +0xc object lists holds which record types was not resolved (Ghidra dropped the `this` pointers).
-  [open (M); q1_save §a]
+  The +0xc list holds SPEL only, the +8 list every other object with an id. [settled; r118 §4]
 - The order matters to the game only for LTEX before LAND within a file (section 7.3). Morrowind otherwise indexes
   records by type while loading. [settled; q1_save §a, r45_ltex §a]
 - Every record goes through `DecideDeletedRecordSave` 0x4fd1d0 (section 4). [settled; r41_cs §1]
 - SavePluginFile also calls 0x4f3f90, the routine that strips dialogue hyperlinks (the dialogue export calls it when
-  [General] ExportDialogueWithHyperlinks is 0). [open (M); r41_cs §3]
+  [General] ExportDialogueWithHyperlinks is 0): at every normal save, not in a merge. [settled; r118 §4]
 - App (as of r40_cs): the editor writes records in CS order (`build.rs` `cs_order`).
 
 ### 3.2 LTEX on save
@@ -325,7 +325,7 @@ Sources: [r40_cs](archive/r40_cs.md), [r41_cs](archive/r41_cs.md), [r42_cs](arch
   VTEX against a master: it writes its own LTEX list and renumbers VTEX against it. [settled; r45_ltex §2]
 - How often a used master LTEX is left unwritten is unknown; painting or loading probably flags used LTEX modified (a
   Nexus thread reports CS landmass plugins carrying "dirty" copies of master LTEX). [open (M); r45_ltex §2]
-- Whether the CS's LAND loader clears INTV between files was not checked. [open (L); r45_ltex §2]
+- The CS clears every INTV after each plugin it loads, as the game does. [settled; r118 §3]
 
 ### 3.3 Cell sort (merge mode only, `SortCellsForMergeSave` 0x500550)
 - Interiors first, sorted by name case-insensitively; then exteriors, x-major then y ascending. A normal save does no
@@ -387,13 +387,13 @@ Sources: [q1_save](archive/q1_save.md), [r40_cs](archive/r40_cs.md), [r41_cs](ar
 - DIAL: NAME (topic id + NUL), DATA of 4 bytes from the object's +0x14 (the type byte plus the 3 padding bytes after
   it), DELE. The full writer writes DATA as 1 byte; real Morrowind-written files carry 1 byte and the game reads either
   length. [corrected; r3 §1a over q1_save §c (which gave the stub's DATA as 1 byte)] The padding bytes' values (zeros or
-  stale memory) were not checked. [open (L); r3 §1a]
+  stale memory): nothing sets them, so whatever was in memory (M). [settled; r118 §4]
 - INFO and SSCR: the full body (virtual +8), then DELE. For INFO that body is INAM, PNAM, NNAM, ..., NAME (the text, or
   the literal "EMPTY" when empty). [settled; q1_save §c, r2_load_prefs §4]
 - SOUN: NAME (id from +0x11), DELE. [settled; r2_load_prefs §4]
 - Internal tag 0x47494e41 writes a 4-byte subrecord with tag 0x59544741 from a byte at +0x10, then DELE. As ASCII the tags
   read 'ANIG' and 'AGTY', and the game's class table has an AnimationGroup class tagged ANIG; the class was not
-  identified in the CS. [open (L); r2_load_prefs §4, r3 §1b, r45_classes §2]
+  identified in the CS. It is AnimationGroup, which only lives in memory. [settled; r118 §4]
 - Classes that override slot +0x10:
   - SCPT (vtable 0x676aa4, ctor 0x561a56): thunk 0x404499 -> 0x5643a0 forwards to the full writer, so a deleted master
     script is written in full: SCHD (0x34 bytes), DELE right after it, then SCVR / SCDT / SCTX (full writer 0x5643c0).
@@ -402,7 +402,7 @@ Sources: [q1_save](archive/q1_save.md), [r40_cs](archive/r40_cs.md), [r41_cs](ar
     DATA. [corrected; r3 §1b over r2_load_prefs §4 (base-stub assumption)]
   - CELL (vtable 0x676084): -> 0x538f00, the cell writer, which writes DELE itself after NAME. [settled; r3 §1b, r41_cs §1]
   - vtable 0x67360c -> 0x49ba60: DELE (value 1 here) then DATA of strlen size from +0x10; vtable 0x676b0c -> 0x56d5b0:
-    NAME, DATA 4 bytes from +0x38. Classes not resolved. [open (L); r3 §1b]
+    NAME, DATA 4 bytes from +0x38. They are StartScript and SoundGen. [settled; r118 §4]
 - Full writers with their own deleted branch write DELE first, then the whole body: Region 0x495bd0, BSGN 0x47f890,
   0x49ba80 (DELE value 1). This branch is reached only when the driver calls +8 on a deleted form, which the normal path
   does not do except through the overrides above. [settled; r2_load_prefs §4, q1_save §c, r42_cs §4]
@@ -477,8 +477,8 @@ Sources: [q1_save](archive/q1_save.md), [r2_load_prefs](archive/r2_load_prefs.md
   FUN_0053a480, script/COC-like paths and door destinations. Game callers (24): the starting-cell loader FUN_0041a070,
   script compile and run (FUN_004fc090, FUN_004f73e0, FUN_004fdb00), save-load FUN_00567040, the moved-ref resolver,
   FUN_00491d90, FUN_0049d030, FUN_004e7d70 and others. [settled; r4 §Phase 2c]
-- Which spelling is kept when two plugins differ only in case (the first loaded is expected) was not verified.
-  [open (M); r4 §Recommendation]
+- Which spelling is kept when two plugins differ only in case (the first loaded is expected) was not verified then:
+  the last loaded is kept, in both programs. [corrected; r118 §5 over r4 §Recommendation]
 - Body subrecords (0x4dcbb0, the cell's vtable +4): NAME (ignored), DATA ("Attempting to reload data for cell"), RGNN,
   NAM5, WHGT, INTV, AMBI, NAM8 (save games), MVRF, CNDT, FRMR, NAM0, DELE. [settled; r44_cells §1.2]
   - RGNN (32 bytes): only for exterior or 0x80 cells; region looked up by id (FindRegionById 0x4ba610, case-insensitive,
@@ -620,6 +620,7 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
 - A match by the low 24 bits edits the reference before NAM0. After NAM0 the reference is kept as it is and the record is
   skipped, except its DELE. So a plugin with the master flag gets no temporary reference whose number is taken in the cell.
   [settled; r106 §1]
+- After NAM0 a match by this plugin's own place is kept and skipped in the same way; only a match by a master's own full id is read over. [settled; r116 §5]
   - App (as of r106): `by_low_index` / `in_cell` (gardenfell-world world.rs) let every plugin's own reference take over.
 - Only the cell being loaded is searched in the game; there is no neighbour or global search.
   [corrected; r44_cells §2.2 over r4 §Morrowind.exe and r5 (which said the game also searched a global list, FUN_00736830)]
@@ -670,7 +671,7 @@ Sources: [q1_save](archive/q1_save.md), [r41_cs](archive/r41_cs.md), [r44_cells]
   [settled; r5 §Save]
 - The destination cell does not write it again: moved references carry flag 0x40 (set by the reference method at
   vtable +0x18, body FUN_00547980, called with 1 in the move) and FUN_005384b0 rejects a 0x40 reference in the normal
-  per-cell loops; only the MVRF loop passes it. [open (M); r5 §Save] (the 0x40 = moved reading is inferred)
+  per-cell loops; only the MVRF loop passes it. A merge writes it in place. [settled; r118 §4]
 - A reference moved again (A -> B -> C) gets no new record in B: the record stays in A and CNDT is re-read from its
   current cell (C). Moving it back to the cell holding the record deletes the record (FUN_00535380 else-branch).
   [settled; r5 §Save]
@@ -719,8 +720,7 @@ Sources: [q1_save](archive/q1_save.md), [r41_cs](archive/r41_cs.md), [r44_cells]
 - The loader detaches the found object and clears its whole extra-data set before reading the later record: CS FUN_0053ced0
   runs 12 clear helpers (extra kinds 0-11) and clears 0x800 via FUN_00547bb0(0); the game clears the persistent-instance
   back-pointer, the blocked and disabled flags, and ClearReferenceExtraData 0x4e4a10 wipes owner, lock, key, trap, soul,
-  charge, health, count, teleport. [settled; r13 §1, r44_cells §2.2] Which kind each CS helper clears was not named.
-  [open (M); r13 §Answer]
+  charge, health, count, teleport. [settled; r13 §1, r44_cells §2.2] The kinds are in r118 §4 [settled].
 - Not reset: position, rotation (DATA), scale, the base (unless NAME is present). A field the later record leaves out
   keeps the earlier value for scale, position and rotation and is wiped for owner, lock, key, trap, soul, charge, health,
   count, teleport door and the disabled flag (the game also wipes blocked). [settled; r13 §Answer, r44_cells §2.2]
@@ -807,7 +807,7 @@ Sources: [r4](archive/r4.md), [r5](archive/r5.md), [r13](archive/r13.md), [r25](
   unchanged, 0x4bd670 copies it before merging) and FUN_004c96c0 copies the new name, texture path and INTV into it, so an
   LTEX override retextures master land too (land slots point at the record). [settled; r45_ltex §d, r44_cells §4]
 - Two plugins with the same INTV for different ids: two records, each plugin sees only its own. [settled; r45_ltex §d]
-- Two LTEX in one plugin with the same INTV: the first in global list order wins. [open (L-M); r45_ltex §d]
+- Two LTEX in one plugin with the same INTV: the first in global list order wins, in both programs. [settled; r118 §3]
 - The mesh builder indexes the same list by the stored slot (0x47e740), so the land array holds a global list slot, not
   the file's index. [settled; r44_cells §4]
 - Outside sources agree: OpenMW keeps LTEX per plugin, treats raw 0 as the base texture, applies index-1, and draws
@@ -836,9 +836,9 @@ Sources: [r4](archive/r4.md), [r5](archive/r5.md), [r13](archive/r13.md), [r25](
   passes 0x503a40 (LAND: reads only INTV, finds the cell by grid, stores offset and file pair via 0x539e40) and 0x503b50
   (PGRD: reads DATA and NAME, finds the cell by interior name or grid, stores them at path grid +0x34/+0x38/+0x3c). What
   triggers the later read from those offsets was not found (master LAND and PGRD presumably read when a cell is
-  activated). [open (M); r42_cs §4, r41_cs §3]
+  activated). It is read when a cell is shown, by the land editor, by an export and by Fix invalid points (0x50f560). [settled; r118 §3]
 - The CS also has editing flags (data handler +0xb0c8, form flag 0x4d8 bit 3) gating whether layers are read.
-  [settled; r13 §CS, r42_cs §4] (0x4d8 bit 3 not identified)
+  [settled; r13 §CS, r42_cs §4] (0x4d8 bit 3 is "active file": r118 §3)
 
 ### 8.5 The CS's LAND writer and the first brush stroke
 - `SaveLandRecord` 0x510070 writes by the flags: 1 = VNML, VHGT, WNAM (normals renormalised, heights 8 per step, clamp
@@ -863,7 +863,8 @@ Sources: [r13](archive/r13.md), [r23](archive/r23.md), [r42_cs](archive/r42_cs.m
   record is skipped. [settled; r2_load_prefs §4, r25 §R25-8]
 - The per-point count and the sum keep only the low 8 bits (`& 0xff`) while the PGRC loop writes every real edge, so a
   point with more than 255 links gives a PGRC longer than the sum says. [settled; r25 §R25-8] What a reader then does
-  (a corrupt file) is medium. [open (M); r25 §R25-8]
+  (a corrupt file): both programs read only what the counts add up to; and a link to a missing point does not use up its
+  number, so every link after the first bad one is lost. [settled; r118 §1]
 - Link add (FUN_00550070) rejects a duplicate link and has no cap; add point (FUN_00552110) rejects an exact x, y, z
   duplicate when asked. [settled; r25 §R25-8]
 - CS loader 0x5517b0: DATA of 44 bytes (x, y, granularity?, point count at +0x1e; the 0x2c layout ends in a 0x20 name
@@ -890,17 +891,17 @@ Sources: [r2_load_prefs](archive/r2_load_prefs.md), [r25](archive/r25.md), [r41_
   if the cast type (byte +0x2c) is 3 (Constant Effect) the range is set to Self (0), and an effect without 0x40 logs
   `Enchanting '%s' effect %i has invalid forced Self range.` (0x6a5700) and is removed (id -1); for every cast type, bit
   0x8 forces magnitude 1/1 and bit 0x4 duration 1, silently; for type 3 afterwards the autocalc bit (flags bit 0) is
-  cleared and two 16-bit fields next to the type byte (cost and charge, probably) are zeroed. [settled; q3_q6_dialogue_load, r2_load_prefs §3] (the zeroed fields: M)
+  cleared and two 16-bit fields next to the type byte (cost and charge, probably) are zeroed. [settled; q3_q6_dialogue_load, r2_load_prefs §3] (the zeroed fields are cost and charge: r118 §2)
 - ALCH post-load `FUN_004e2440`: the same two forced-to-1 rules on its 8 effects, silently, then the value is recomputed
   if autocalc is set. [settled; r2_load_prefs §3]
 - SPEL post-load (vtable 0x6752fc slot +0xe0, thunk 0x402c5c -> 0x4dc800, no Ghidra function): per effect (stride 0x18
   from +0x34) the same 0x8 / 0x4 forcing; if the spell type byte (+0x30) is 1-4 (ability, blight, disease, curse) range =
   Self and area 0, otherwise the range is checked against the allowed-range flags (0x40, 0x80, 0x100) and replaced by a
   default from helper 0x403a85 when not allowed; flag 0x2000 caps magnitudes at 100; then with the autocalc bit (+0xf4
-  bit 0) the cost is recomputed into the word at +0x32. No message. [corrected; r3 §2 over r2_load_prefs §3 (which had not found a spell equivalent)] (range and cap details: M)
+  bit 0) the cost is recomputed into the word at +0x32. No message. [corrected; r3 §2 over r2_load_prefs §3 (which had not found a spell equivalent)] A harmful effect defaults to Target, Touch, Self, another to Self, Touch, Target; the cap is on minimum and maximum alike. [settled; r118 §2]
 - INGR post-load (vtable 0x67494c slot +0xe0, thunk 0x402658 -> 0x4cd770) only resolves the script link (+0x88; "Unable
   to find script '%s' on object '%s'.") and calls the shared base post-load: nothing is forced. [settled; r3 §2]
-- The game has no "forced Self range" string; no game-side equivalent was located. [open (M); r2_load_prefs §3]
+- The game has no "forced Self range" string; the game repairs no spell, enchantment or potion at load (0x4aa680, 0x4ab2e0, 0x4ac2e0). [settled; r118 §2]
 
 ### 10.2 Enchantment cast type against the item
 - "Enchanting '%s' has invalid cast type for object '%s'" (0x6a4720), rule FUN_004df830 (called from FUN_0054c680 and the
@@ -1018,7 +1019,7 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   (`game_inventorySort` 0x5dfc40, done before the save and again at the load), and the place of the item's data or -1 (the
   game then gives the worn thing new data, 0x495110). A thing the load order has not is dropped with a message.
 - ACDT, 264 bytes (`MACT::save` 0x51ffc0, read by 0x5213c0; shorter is filled with 0, longer refused): velocity +0; flags
-  +12 (0x1 holding breath, 0x8 weapon drawn, 0x10 magic readied, 0x8000 werewolf, 0x200 as an actor at rest has it); breath
+  +12 (0x1 holding breath, 0x8 weapon drawn, 0x10 magic readied, 0x8000 werewolf, 0x200 nobody has looked for the player yet, 0x1000 has noticed; the rest in r117 §1 [corrected; r117 §1]); breath
   +16 (with 0x1 clear the value goes into the game's one step-down height, 64, so a 0 there makes every actor fall off
   every slope); the target's first place +20; ammunition +32; why it fights +36 (-1 none); health +40, **fatigue +48,
   magicka +56**, the magicka multiplier +64, weight +72, each now then most; the eight attributes +80; 28 ints +144: the 24
@@ -1060,24 +1061,31 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   clone's number, then its things) comes before the CELL, and the reference's NAME is the clone's id: the base id cut to 23
   characters and the number as eight hex digits (0x494db0).
 - The dead: the reference's ACDT with health 0 and the hour of death, and ACSC (exactly 112 bytes, `MACT::save` 0x51ffc0, load 0x4de6a5) with the actor's
-  state: +16 AI behaviour -1 (14 in water, 15 flying), +17 action state 19 (dead), +19 and +23 0xff, +22 the death's animation group (Death1 to 5: 0x13 to
-  0x17), +40 the hour of death (unsigned short), the rest 0. Every field is in r73_reading_list §5. [settled; r73_reading_list §5] A body with
+  state: +16 AI behaviour -1 (14 in water, 15 flying), +17 action state 19 (dead), +19 and +23 0xff, +22 the death's animation group (Death1 to 5: 0x1b to 0x1f,
+  DeathKnockDown 0x20, DeathKnockOut 0x21, SwimDeath 0x24 to 0x26, swimming knocked down 0x27 and out 0x28) [corrected; r117 §2 over r73_reading_list §5], +40 the hour of death (unsigned short), the rest 0. Every field is in r73_reading_list §5. [settled; r73_reading_list §5] A body with
   health 0 and no ACSC is made idle and dies again when near: a new death group, the kill counted twice, OnDeath set. [settled; r104_held_actors_dead_saves_placed_items §2]
 - SPLM (0x4544e0, 0x4545b0): each spell in force: NAME a number, SPDT 160 (source kind 1 spell, 2 enchantment, 3 alchemy; id +4; caster +52; item +84), TNAM; for each
   effect and target NPDT 56 (target, effect index +32, magnitude +40, time +44, state +52), INAM, CNAM or VNAM, NAM0; XNAM last. [settled; r73_reading_list §5]
   The rest of SPDT: cast chance +36, Corprus hours +40, cast time +44, state +48, the item's charge +116, the place of the item's data +120 (-1 none),
-  the item's id again +124, ignore resistances the byte at +159, +156 to +158 padding [corrected; r97_saved_effects §2] (160 in all, so the ids are 32 bytes: +4, +52, +84, +124); NPDT: resisted percent +36, the sum so
+  another text +124 (the source's own item name, normally empty; not the item's id again) [corrected; r116 §1], ignore resistances the byte at +159, +156 to +158 padding [corrected; r97_saved_effects §2] (160 in all, so the ids are 32 bytes: +4, +52, +84, +124); NPDT: resisted percent +36, the sum so
   far +48; states 4 starting, 5 working, 6 ending, 7 over, 8 Fortify working, 9 Fortify ending; INAM (40) for Disintegrate and Bound, CNAM (36) for
   summons, VNAM (4) for Vampirism. An ability is kind 1 and a worn enchantment kind 2 with its item, effects in state 5 (8 is Corprus's for one call and never in a save:
   below) [corrected; r97_saved_effects §1 over r73_reading_list §5.3]. An unknown caster,
   target or item drops the spell. [settled; r73_reading_list §5.3] App (5.0.11, `save_ess_write.rs` `splm`, `95_wg_play_save.js` `essActive`): the
   player's own spells of type 1 to 4 in force, its worn constant enchantments (the worn copy's XIDX place at +120), and what it cast on itself or
   drank that still runs, the player caster and only target; another's spell, INAM and CNAM effects and eaten ingredients are left out. The types of
-  the other fields, TNAM and the VNAM payload are guesses (TODO.md "Play's .ess export"; OPEN.md); every working effect is written in state 5,
+  the other fields are read (r116, below); every working effect is written in state 5,
   NAM0 and XNAM as one byte, NAME from 0 (r97, below).
 - State 8 is Corprus's for one call only and never belongs in a save: loaded, it adds the magnitude at each update and does not run out. A working Fortify is 5. A load does not start
   a working effect again; eleven are applied again at the load unless they are ending (Slow Fall, Lock, Open, Light, Blind, Spell
   Absorption, Reflect, Command Creature, Command Humanoid, Corprus, Vampirism). NAME is the serial number; NAM0 and XNAM are one byte. [corrected; r97_saved_effects §1, §2]
+- The casting item is found by +84. No item data: place -1 and charge -1; a cast-once enchantment or a potion with data: place -1 and its charge; else its place and
+  charge. On a load place -1 with any other charge makes data no stack has, and a worn enchantment, which ends by its item's data (0x454df0), then never ends.
+  The cast time is (year x 365 + the days before the month + the day) x 24 + the hour (0x411000); the cast chance is 0 but for an override; TNAM is the
+  reference aimed at, only when there is one; VNAM the number of the head before Vampirism. Kind 1 is anything from a SPEL record; an eaten
+  ingredient is kind 3, a made ALCH. [settled; r116 §1]
+- Item data (0x4998e0): a place whose data is gone is skipped but counted; XHLT is always written, 0 for a thing with no condition; XSOL is the creature's id
+  with its NUL, for the game's own soul gems. [settled; r116 §2]
 - KLST: KNAM and CNAM (a count) for each base id killed, then a 4-byte INTV.
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)

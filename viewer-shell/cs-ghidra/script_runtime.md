@@ -123,6 +123,7 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   A load in the running game reads the compiled bytes again (0x4ff9d0) but not the size. The save's own SCPT record does write it: SCHD (counts and code size) is copied over the script in memory. [corrected; r107_script_runtime_leftovers §1 over
   r75_play_plan_and_open_rows §4]
 - So a global script that died is saved with size 0 and stays dead in that save for good; a save made while it lived gives the size back. A script that runs only on references is not saved: dead until a restart. [settled; r107_script_runtime_leftovers §1]
+- A load clears a script's changed mark; only a script started again gets it back. So a stopped global script is in the first save and missing from the next one made after loading it, and its locals are then 0. [settled for the code, not run; r110_condition_reconversion §2]
 - A global script changed in its plugin after the save runs with the save's code size and local counts (`MWsave2003.ess`: `tribunalmain` 99 bytes, Tribunal.esm now 170). [settled for the code; outcome open (M); r107_script_runtime_leftovers §1]
   - App (5.0.11): the Save Check lists a Morrowind save's scripts saved dead (size 0), changed in their plugin since (code size or
     counts), or gone from the order (`toolscore/src/save_ess.rs` `script_report`). Play's own dead map is per session.
@@ -152,10 +153,17 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   r12 row 1]
 - A function inside an expression always pushes a float (the tag is set to float after the dispatcher call), even
   GetItemCount, GetHealth or Random, so `GetItemCount x / 2` is float division. [settled; r12 row 2]
-- Precedence: * and / bind tighter than + and -, left to right; parentheses work; unary minus is rewritten to `-1 *`.
+- Precedence, in a `set`, a result and the console: * and / bind tighter than + and -, left to right; parentheses work;
+  unary minus is rewritten to `-1 *`.
   The operator stack holds 63 entries; more is STACKOVERFLOW (error 2) and the infix-to-postfix step fails the script.
   The value stack's size was not read. The evaluator's scratch buffer is 0x200 bytes. [settled; r12 row 3,
   q4_q5_script_runtime §Q5]
+- **In an `if`, `elseif` or `while` most arithmetic goes wrong**, with the Code Patch too. The compiled side is already in
+  operands-first order and the condition reader converts it once more: the operators are ordered again without the
+  parentheses, a minus after a variable or a function is taken for a sign, and a local that follows another value is lost.
+  Right: one operator with a literal on the right (`a - 1`), `a + f`, `f + g`, `f * g`, `1 + f`. Silently wrong: `a - b`
+  (gives -a), `f - a`, `a * 2 + 1`, `( a + 1 ) * 2`, `a - 1 - 1`. Script stopped: `a + b`, `a * b`, `f + a`, `1 + a`, `-a`,
+  `a - f`, `f - g` (a, b locals; f, g functions or globals). Read and modelled, not run. [corrected; r110 §1 over r12 row 3]
 - Division by zero (int / int, or a zero float divisor) is expression error 4 DIVIDEBYZERO. In `set` it logs the "Set
   expression returned" line and kills the script; in `if` / `while` it logs "Script Error: EXPRESSION" plus "Left eval"
   or "Right eval" (strings 0x7af8f4 / 0x7af8e8), the condition is false and the script is killed. [settled; r12 row 4]
@@ -260,8 +268,8 @@ Sources: [r12](archive/r12.md), [r39_backlog](archive/r39_backlog.md)
 - Read: 0 when the ref has no script instance (evaluator case 'R'). [settled; r92_scripts_items_keys §2]
 - At bind time (`FUN_004fc900`) the ref's base object must have a script, else "Script %s Could not find a script for
   ..." / "Could not find variable "%s.%s"". [settled; r10 §5]
-- Whether `ref.var` works on a ref in an unloaded cell that still has a script block in the cell list: not verified.
-  [open (L); r10 §5]
+- Nothing tests the ref's cell: `ref.var` works in an unloaded cell as long as the ref keeps its script block (M: it
+  does, r67 §4). [settled; r110 §3]
 
 ### 5.3 Another script's variables: `script.var` (operand 'M')
 
@@ -698,7 +706,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   data is built only for positive counts). Every reader uses the absolute value (GetItemCount,
   `ComputeInventoryBurden` 0x49a080), so AddItem -N adds N items and marks the stack negative, the sign the record
   loader uses for "not restocked / fixed" stacks. [corrected; r22 §2 over r12 row 33 ("negative counts not decoded")]
-  The meaning of the negative sign past the readers: [open (M); r22 §2]
+  A negative stack is a restocking one ([items_services_and_lists.md](items_services_and_lists.md) §1.2). [settled; r110 §3]
 - AddItem adds a levelled item record (LEVI) itself, with no resolution through the list; resolving it is the Code
   Patch's fix 174. [corrected; r33 (via r12 row 33's note), r43_script §2.4 over r12 row 33 ("resolved through the
   list")]
