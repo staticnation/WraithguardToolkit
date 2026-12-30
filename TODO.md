@@ -73,6 +73,12 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   (r50 1).
 
 **Items**
+- **Guesses to confirm or correct in Ghidra (Toggle POV waits)** (`viewer-shell/ui/src/95_wg_play.js` `viewHeld`, `viewStep`,
+  `swingEnd`; `cs-ghidra/archive/r81_open_rows.md` 4):
+  - Guess: drawing a weapon and putting it away hold the view too, since they play the weapon group's Equip and Unequip keys (groups 137 to 145).
+  - Guess: the empty slot value 0xff, which the game's test would also count, is never seen by it with a body standing.
+  - Guess: the idle camera's end goes back to the first person at once, whatever plays (`setVanityState` not read).
+  - Picking a lock and probing hold the view and take the whole pitch in the game; Play shows no PickProbe clip, so neither is in.
 - **Guesses to confirm or correct in Ghidra (A drop onto the world)** (`viewer-shell/ui/src/95_wg_play_menus.js` `drop`,
   `landing`, `nearestHit`, `settle`, `lift`, `boundItem`; `06_gl.js` `pickRay` `noSkin`; `73_wg_scripts.js` `pcDrop`;
   `cs-ghidra/archive/r73_reading_list.md` 2.4): r73 (H) is in: a ray from the camera through the cursor, iMaxActivateDist

@@ -114,7 +114,7 @@ const WgPlayBody={
   /* ---- where ------------------------------------------------------------------------------------- */
 
   /** The third person's stands under the eye and turns with the look. The first person's has its skeleton's camera at the
-   *  eye and turns about it with the look's heading and three quarters of its pitch, all of it in a swing, back over two
+   *  eye and turns about it with the look's heading and three quarters of its pitch, all of it in a swing or cast, back over two
    *  seconds after one (r62 1); sneaking takes the eye's drop off it with the camera (06_gl.js `camLift`). */
   matrix(b){
     const S=WgScripts, p=S.posOf({player:true}), o=(App._scene && App._scene.origin)||[0, 0], rot=S.rotOf({player:true});
@@ -130,10 +130,12 @@ const WgPlayBody={
     }
     return out;
   },
-  /** The share of the pitch the first-person body follows (`updateFirstPersonTransform` 0x5684e0). */
+  /** The share of the pitch the first-person body follows (`updateFirstPersonTransform` 0x5684e0): all of it in a swing or a
+   *  cast (`isInAttackAnim` 0x5567d0; a pick or probe too, which Play has no clip for), then back to three quarters over two
+   *  seconds (cs-ghidra/archive/r79_open_rows.md 2). */
   follow(A){
     const now=performance.now()/1000;
-    if(A && A._cb && A._cb.swing){ this._swung=now; return 1; }
+    if(A && A._cb && (A._cb.swing || A._cb.cast)){ this._swung=now; return 1; }
     const left=this._swung==null? 0 : 2-(now-this._swung);
     return left>0? 0.75+0.25*(1-(2-left)*0.5) : 0.75;
   },

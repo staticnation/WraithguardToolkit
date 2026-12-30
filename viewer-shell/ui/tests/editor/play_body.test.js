@@ -54,4 +54,5 @@ module.exports = async (t) => {
 
   // The pitch the arms follow: all of it in a swing, back to three quarters over two seconds.
   B._swung = null; t.ok(B.follow({}) === 0.75 && B.follow({ _cb: { swing: sw } }) === 1 && B.follow({}) > 0.99, 'the share of the pitch');
+  B._swung = null; t.ok(B.follow({ _cb: { cast: {} } }) === 1 && B.follow({}) > 0.99, 'a cast has all of it too (r79 2)');
 };

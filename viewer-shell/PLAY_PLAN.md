@@ -109,7 +109,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   unnoticed, the game's message timing. Doors: Activate within `iMaxActivateDist`, the tooltip, swinging doors with their
   sounds and their collision where they end up, teleport doors with the fade and the loading bar, locks, keys and traps
   as plugins and scripts set them.
-- **Camera and bodies:** first and third person, Toggle POV tapped; held over 0.25 s, the camera swings round the player
+- **Camera and bodies:** first and third person, Toggle POV tapped (waiting for a swing, cast, draw, block or
+  knockdown; r81 4, `viewHeld`); held over 0.25 s, the camera swings round the player
   (140 out, 75 to 500 by the wheel, the player keeping its heading; r58_open 8, `swingStart`); in the first person a
   sneaking player's eye and arms drop `i1stPersonSneakDelta` x race height (r62 1, `sneakDrop`). Third person stands 180
   units behind the head with no zoom, pulled in by objects and the land, round a pivot at race height x 124, FOV 75

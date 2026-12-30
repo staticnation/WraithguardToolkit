@@ -163,6 +163,7 @@ module.exports = async (t) => {
   // 8. The moons: one clock, (days + 16) % 24, three days a phase; the textures by phase day (r52 1).
   t.ok(Sky.moonPhase(0).stage === 16 && Sky.moonPhase(0).phase === 5, 'day 0: stage 16, phase 5');
   t.ok(Sky.moonPhase(8).phase === 0 && Sky.moonPhase(8 + 24).phase === 0 && Sky.moonPhase(11).phase === 1, 'a 24-day cycle, 3 days a phase');
+  t.ok(Math.abs(Sky.moon('masser', 23, 1, 8).radius - 94 / 512) < 1e-12 && Math.abs(Sky.moon('secunda', 23, 1, 8).radius - 50 / 512) < 1e-12, 'half its width over its distance is Size / 512 (r79 1)');
   t.ok(Sky.moonParams('masser').size === 94 && Sky.moonParams('secunda').size === 50, 'the ini\'s size, else the code default');
   Sky.next = null; Sky.blend = 0; Sky.weather = 'Clear';
   const m0 = Sky.moon('masser', 23, 1, 8), m1 = Sky.moon('masser', 12, 1, 8);   // stage 0: rises at 0, over 11.76 h

@@ -103,6 +103,25 @@ module.exports = async (t) => {
   t.ok(P._swing.dist === 75, 'and in to 75');
   camR.cam.az = 2.5; P.povUp();
   t.ok(!P._swing && camR.walkAz === null && camR.cam.az === 1 && camR.cam.el === 0.2 && J(thirds[3]) === '[false,0]', 'let go: back to the first person, looking where it did');
+  // ---- a change of view waits for a swing, a cast, a draw, a block and a knockdown (r81 4)
+  { const had = w.WgPlayFight, me = { _cb: {} }, n = thirds.length; w.WgPlayFight = { player: () => me };
+    camR._uvSecs = 5;
+    const holds = [{ _cb: { swing: {} } }, { _cb: { cast: {} } }, { _cb: { draw: {} } }, { _cb: { sheathe: {} } }, { _bodyAct: { group: 'Shield', until: 6 } }, { down: 1 }, { out: true }];
+    t.ok(holds.every(h => { w.WgPlayFight.player = () => h; return P.viewHeld(); }), 'each holds it off');
+    t.ok([{ _cb: { drawn: true } }, { _bodyAct: { group: 'Hit1', until: 6 } }, { _bodyAct: { group: 'Shield', until: 4 } }, { dead: true, _cb: { swing: {} } }].every(h => { w.WgPlayFight.player = () => h; return !P.viewHeld(); }), 'a ready weapon, a hit, a block over and a dead player do not');
+    w.WgPlayFight.player = () => me;
+    me._cb = { swing: {} }; P.povDown(); P.povUp(); P.viewStep();
+    t.ok(thirds.length === n && P._viewWait, 'asked in a swing: nothing yet');
+    P.povDown(); P.povUp(); me._cb = {}; P.viewStep(); P.viewStep();
+    t.ok(thirds.length === n + 1 && thirds[n][0] === true && !P._viewWait, 'the swing over: once, however often it was asked');
+    P.povDown(); P.povUp(); t.ok(thirds.length === n + 2 && thirds[n + 1][0] === false, 'nothing under way: at once');
+    me._cb = { cast: {} }; P.povDown(); await new Promise(res => setTimeout(res, 300));
+    t.ok(!P._swing && P._pov.late, 'held in a cast from the first person: no camera swing yet');
+    me._cb = {}; P.viewStep(); t.ok(P._swing && P._swing.first, 'and then it swings');
+    me._cb = { swing: {} }; P.povUp();
+    t.ok(!P._swing && P._viewWait && camR.thirdDist === P.CAM.dist, 'let go in a swing: the third person until it is over');
+    me._cb = {}; P.viewStep(); t.ok(camR.thirdDist === 0 && !P._viewWait, 'then the first');
+    if (had === undefined) delete w.WgPlayFight; else w.WgPlayFight = had; }
   // ---- the idle camera (vanity): after fVanityDelay (30 s) of nothing, the swing turns slowly round the player.
   { P.povDown(); await new Promise(res => setTimeout(res, 300));
     t.ok(P._swing.dist === 75 && Math.abs(Math.cos(camR.cam.az - 2.5) - 1) < 1e-9, 'the next swing begins where the last one stood, at its distance: ' + J([P._swing.dist, camR.cam.az])); P.povUp();

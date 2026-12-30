@@ -1090,6 +1090,7 @@ const WgPlayFight={
     if(st.draw){ const d=st.draw; WgCombat.drawStep(S, A, dt); if(d.keyed) this.hear(S, d, d.g, d.start+d.t); }
     if(st.swing) this.swingStep(S, A, dt);
     if(st.cast) this.castStep(S, A, dt);
+    if(typeof WgPlay==='object' && WgPlay.viewStep) WgPlay.viewStep();   // a change of view that waited for these
     this.draw(A);
     this.drawSpells(S, A);
   },

@@ -1272,6 +1272,7 @@ const WgPlay={
   third(on, d){
     const R=App.R; if(!R) return;
     d=d||this.CAM.dist;
+    this._viewWait=false;   // a view set outright is no longer waited for
     const was=R.thirdDist>0;
     if(on && typeof WgMenus==='object' && WgMenus.load) WgMenus.load();   // the race's height, for the pivot
     if(on && !was){ const e=R._eye? R._eye() : R.cameraEye(); R.cam.tx=e[0]; R.cam.ty=e[1]; R.cam.tz=e[2]; R.thirdDist=d; R.cam.dist=d; this.camStep(); this.camLoop(); if(typeof WgPlayBody==='object') WgPlayBody.start(); }
@@ -1356,16 +1357,33 @@ const WgPlay={
   },
   povDown(){
     if(this._pov) return;
-    this._pov={timer:setTimeout(()=>{ if(this._pov && !this._swing) this.swingStart(); }, this.POV_SWING.hold*1000)};
+    this._pov={timer:setTimeout(()=>{ const p=this._pov; if(p && !this._swing && !this.swingStart()) p.late=true; }, this.POV_SWING.hold*1000)};
   },
   povUp(){
     const p=this._pov; this._pov=null; if(!p) return;
     clearTimeout(p.timer);
-    if(this._swing) this.swingEnd(); else this.third(!(App.R && App.R.thirdDist>0));
+    if(this._swing) this.swingEnd(); else{ this._viewWait=true; this.viewStep(); }
+  },
+  _viewWait:false,   // a change of view asked for and not made yet: one flag, however often it is asked
+  /** Whether a change of view must wait (`updateCameraMode` 0x542570; cs-ghidra/archive/r81_open_rows.md 4): the player is
+   *  knocked down or out, or a body slot plays an animation group of 128 or more: a swing, a cast, a weapon drawn or put
+   *  away, a block. Never for a dead one. */
+  viewHeld(){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, A=F && F.player? F.player() : null; if(!A || A.dead) return false;
+    const st=A._cb, h=A._bodyAct;
+    return !!(A.out || A.down>0 || (st && (st.swing || st.cast || st.draw || st.sheathe)) || (h && h.group==='Shield' && ((App.R && App.R._uvSecs)||0)<h.until));
+  },
+  /** Each frame of the fight (95_wg_play_fight.js `step`) and each tick: the change of view that waited, or the swing of a key still held, once nothing holds it off. */
+  viewStep(){
+    const p=this._pov; if(!this._viewWait && !(p && p.late)) return;
+    if(this.viewHeld()) return;
+    if(this._viewWait){ this._viewWait=false; this.third(!(App.R && App.R.thirdDist>0)); }
+    if(p && p.late && !this._swing){ p.late=false; this.swingStart(); }
   },
   swingStart(){
     const R=typeof App==='object' && App.R; if(!R || !R.cam || !this.on) return false;
     const c=R.cam, first=!(R.thirdDist>0);
+    if(first && this.viewHeld()) return false;   // the swing is seen from the third person: `viewStep` or the idle clock asks again
     const S=this.POV_SWING, D=this._swingDist>0? this._swingDist : S.dist;
     this._swing={first, az:c.az, el:c.el, dist:D};
     R.walkAz=c.az;                       // the player keeps its heading (06_gl.js `_walkStep`, 73_wg_scripts.js `rotOf`)
@@ -1425,15 +1443,17 @@ const WgPlay={
     this._idleT+=dt;
     if(this._idleT>=this.vanityDelay() && this.swingStart()) this._vanity=true;
   },
-  vanityEnd(){ this._vanity=false; this._idleT=0; if(this._swing) this.swingEnd(); },
-  swingEnd(){
+  vanityEnd(){ this._vanity=false; this._idleT=0; if(this._swing) this.swingEnd(true); },
+  /** The swing is over. `now`: back to the first person at once, whatever plays (the idle camera's end, the end of Play). */
+  swingEnd(now){
     this._vanity=false;
     const R=typeof App==='object' && App.R, s=this._swing; this._swing=null;
     if(this._wheel){ window.removeEventListener('wheel', this._wheel, {capture:true}); this._wheel=null; }
     if(!R || !s) return;
     { const T=Math.PI*2; this._swingAng=((Math.PI/2-R.cam.az)%T+T)%T; }
     R.walkAz=null; R.cam.az=s.az; R.cam.el=s.el;
-    if(s.first) this.third(false); else if(R.thirdDist>0) this.camStep();
+    if(s.first && !now && this.viewHeld()){ this._viewWait=true; R.thirdDist=R.cam.dist=this.CAM.dist; this.camStep(); }
+    else if(s.first) this.third(false); else if(R.thirdDist>0) this.camStep();
     R.dirty=true;
   },
   /** The game's field of view while Play holds the camera: 75 degrees across, the height's from the window's shape. */
@@ -1557,7 +1577,7 @@ const WgPlay={
       if(typeof WgPlaySave==='object' && (acts.includes('quickSave') || acts.includes('quickLoad'))) WgPlaySave.key(acts, e); };
     this._ku=e=>{ const acts=this.actionsFor(e.code); if(acts.includes('run')) this._held.run=false; if(acts.includes('pov')) this.povUp(); };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
-    this._timer=setInterval(()=>{ this.tick(); this.vanityStep(0.1); }, 100);
+    this._timer=setInterval(()=>{ this.tick(); this.viewStep(); this.vanityStep(0.1); }, 100);
     this.compassLoop();
     if(typeof WgPlayFight==='object') WgPlayFight.begin();
     if(typeof WgMenus==='object') WgMenus.begin();
@@ -1594,7 +1614,8 @@ const WgPlay={
     this._swingRaf=0; this._asides.clear(); this._npcAsked.clear();
     if(typeof WgScripts==='object' && WgScripts.place && this._doors && [...this._doors.values()].some(d=>d.dir)) this.swingStep(10);
     if(this._pov){ clearTimeout(this._pov.timer); this._pov=null; }
-    if(this._swing) this.swingEnd();
+    this._viewWait=false;
+    if(this._swing) this.swingEnd(true);
     this._autoRun=false;
     const R=App && App.R; if(R){ R.playKeys=null; R.playRules=null; R.playLook=null; R.playHeld=null; R.walkAz=null; if(R.thirdDist>0) this.third(false); this.fov(false); }
     if(this._camRaf && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._camRaf);

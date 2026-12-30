@@ -801,8 +801,9 @@ const Sky={
     const shadow=Math.min(hf, fade(ang, E-P.earlyFadeAngle, E), g);
     return {name, phase, stage, dir, progress:prog, alpha:alpha<0.001? 0 : alpha, shadow:shadow<0.001? 0 : shadow,
             texture:'tx_'+name+'_'+this.MOON_PHASES[phase]+'.dds',
-            // The quad's half-width over its distance: OpenMW's 450 x Size / 125 at 1000 units (the exe's own not read).
-            radius:0.5*450*P.size/125/1000};
+            // The quad's half-width over its distance: corners at plus and minus Size, 512 units out (`Moon::ctor` 0x4443b0,
+            // cs-ghidra/archive/r79_open_rows.md 1).
+            radius:P.size/512};
   },
   _moonHeld:null,   // moon name -> {day, stage}: the phase day each moon holds
   moons(hour, glare){
