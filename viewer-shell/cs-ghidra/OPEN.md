@@ -145,6 +145,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r45_magic §4; r39_backlog §S1 | Movement bit 0x1000: "jumping" is Astra's name; the code only shows it as an airborne bit the jump refuses (0x4000 is falling: r107 §3) | M | 71_wg_walk.js | L |
 | r50_play_research §4 | Nothing beyond the `player` record's shirt, pants and shoes is added at the start; the release fee is a dialogue result | M | | |
+| r73_reading_list §4 | The joystick (settled: button N is DirectInput's own, codes from 0x20 the hat in 45-degree steps with a diagonal for both neighbors, `Joystick X Turns` 1 by default and on only at 1; done in `joyHeld`, `pad`). Left: which code is which hat direction (Play: 0x20 up, clockwise) and whether codes from 0x28 are a second hat (0x406dc0); the X Turns turn's rate, whether X still sets the pace, and whether the Slide keys turn only with the joystick on (0x568910); what `Joystick Look Up/Down` 6 and `Left/Right` 3 index (0x406780) (TODO.md "joystick hat", "Joystick X Turns") | M | 95_wg_play.js `hatHolds`, `pad`, `iniJoystick` | L |
 
 ## Items, services and leveled lists ([items_services_and_lists.md](items_services_and_lists.md))
 

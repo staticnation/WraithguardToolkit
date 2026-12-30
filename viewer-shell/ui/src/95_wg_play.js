@@ -52,6 +52,53 @@ const WgPlay={
    *  then 8 9 10 11 (its 6 and 7 are the triggers). */
   JOY_STD:[0, 1, 2, 3, 4, 5, 8, 9, 10, 11],
   joyStd(b){ return b<0? -1 : b<this.JOY_STD.length? this.JOY_STD[b] : b+2; },
+  /** The hat (POV) as the game reads it (0x406dc0): a binding's code of 0x20 or more is a direction of the hat in steps of 45
+   *  degrees, not a button; a diagonal counts for both its neighbors. Guess (TODO.md): 0x20 is up and the codes go clockwise
+   *  (0x21 up-right, 0x22 right, ... 0x27 up-left), DirectInput's own POV order, and codes past 0x27 (a second hat?) hold
+   *  nothing. The browser has no POV: the standard pad's D-pad (buttons 12 up, 13 down, 14 left, 15 right) is taken as the hat
+   *  (TODO.md: a raw pad's hat, which some browsers give as an axis). Its direction: 0 to 7 clockwise from up, -1 centered. */
+  HAT:0x20,
+  hatDir(p){
+    const b=i=>{ const x=p && p.buttons && p.buttons[i]; return !!x && (typeof x==='object'? (x.pressed || x.value>0.5) : +x>0.5); };
+    const x=(b(15)? 1 : 0)-(b(14)? 1 : 0), y=(b(12)? 1 : 0)-(b(13)? 1 : 0);
+    if(!x && !y) return -1;
+    return [[7, 0, 1], [6, -1, 2], [5, 4, 3]][1-y][x+1];
+  },
+  /** Whether the hat held in `dir` holds the code (0x20 + 0 to 7): that direction, or a diagonal's two neighbors too. */
+  hatHolds(code, dir){
+    const k=code-this.HAT;
+    if(k<0 || k>7 || dir<0) return false;
+    return k===dir || (dir%2===1 && (k===(dir+1)%8 || k===(dir+7)%8));
+  },
+  /** Whether the pad holds the game's joystick code: a button (`joyStd`) under 0x20, the hat's direction from 0x20 up. */
+  joyHeld(p, code){
+    if(code<0) return false;
+    if(code>=this.HAT) return this.hatHolds(code, this.hatDir(p));
+    const b=p && p.buttons && p.buttons[this.joyStd(code)];
+    return !!b && (typeof b==='object'? (b.pressed || b.value>0.5) : +b>0.5);
+  },
+  /** Morrowind.ini's joystick lines in `[General]` (the player's constructor, 0x565ed5-0x565eed): `Joystick X Turns` (1
+   *  without a line, on only at 1), `Joystick Look Up/Down` (6) and `Joystick Look Left/Right` (3). The two look axes are read,
+   *  not used: Play looks with the right stick (TODO.md). */
+  JOY_INI:{xTurns:true, lookUD:6, lookLR:3},
+  iniJoystick(text){
+    const out=Object.assign({}, this.JOY_INI), seen=new Set(),
+      keys={'joystick x turns':'xTurns', 'joystick look up/down':'lookUD', 'joystick look left/right':'lookLR'};
+    let sec='';
+    for(const raw of String(text||'').split(/\r?\n/)){
+      const l=raw.trim(), h=/^\[(.+)\]$/.exec(l); if(h){ sec=h[1].trim().toLowerCase(); continue; }
+      if(sec!=='general' || l[0]===';') continue;
+      const e=l.indexOf('='); if(e<0) continue;
+      const id=keys[l.slice(0, e).trim().toLowerCase()]; if(!id || seen.has(id)) continue;
+      seen.add(id);   // the first line of a name counts, as GetPrivateProfileInt reads it
+      // The leading whole number, 0 when there is none (GetPrivateProfileInt).
+      const m=/^\s*(-?\d+)/.exec(l.slice(e+1)), v=m? parseInt(m[1], 10) : 0;
+      out[id]=id==='xTurns'? v===1 : v;
+    }
+    return out;
+  },
+  _joyIni:null,
+  joyIni(){ return this._joyIni || this.JOY_INI; },
   /** The joystick buttons in force, action -> the game's button number: the defaults, then the registry's slot 2 where it is a
    *  joystick's (device 2; any other there leaves the action without a button), then the player's changes (`wgPlayJoy`). */
   joymap(over){
@@ -91,20 +138,23 @@ const WgPlay={
   /** A frame of the pad in the world (49_wg_gamepad.js `apply`; 0x568910): its buttons by the joystick bindings (`joymap`); the
    *  left stick past its dead zone holds the four move actions, at the pace times the axis pushed farther x 0.02 (half way is
    *  the whole pace), and past 98 of 100 holds Run too; the right stick turns as the mouse does, a fifth of the axis in counts
-   *  a frame, here at 60 frames a second. (The game asks its INI's `Use Joystick` first, 0 in the retail one, and looks by the
+   *  a frame, here at 60 frames a second. With Morrowind.ini's `Joystick X Turns` on (1, the default) the left stick's X turns
+   *  the view instead of sliding. A binding of 0x20 or more is the hat's (`joyHeld`). (The game asks its INI's `Use Joystick` first, 0 in the retail one, and looks by the
    *  axes the INI names; Play reads any pad, the right stick the look.) */
   pad(p, dt, look){
-    const map=this.joymap(), btn=i=>{ const b=p.buttons && p.buttons[i]; return !!b && (typeof b==='object'? (b.pressed || b.value>0.5) : +b>0.5); };
+    const map=this.joymap(), turns=this.joyIni().xTurns;
     const [lx, ly, rx, ry]=[0, 1, 2, 3].map(i=>this.joyAxis((p.axes||[])[i]));
     const want=new Map(), far=Math.max(Math.abs(lx), Math.abs(ly));
-    for(const [, id] of this.ACTIONS){ const b=map[id]; if(b>=0) want.set(id, (want.get(id)||false) || btn(this.joyStd(b))); }
-    const stick={forward:ly<0, back:ly>0, left:lx<0, right:lx>0, run:far>98};
+    for(const [, id] of this.ACTIONS){ const b=map[id]; if(b>=0) want.set(id, (want.get(id)||false) || this.joyHeld(p, b)); }
+    // `Joystick X Turns` on: the left stick's X turns the view, as the right stick's does, and does not slide.
+    const stick={forward:ly<0, back:ly>0, left:!turns && lx<0, right:!turns && lx>0, run:far>98};
     for(const [id, on] of Object.entries(stick)) want.set(id, (want.get(id)||false) || on);
     for(const [id, on] of want) this.padAct(id, on);
     this.stickSpeed=far? Math.min(1, far*0.02) : 1;
     if(rx || ry || far) this.active();
     const R=typeof App==='object' && App.R;
-    if(R && R.turn && dt>0 && (rx || ry)){ const m=this.mouse(), n=v=>Math.trunc(v*0.2)*60*dt; R.turn(-n(rx)*m.h, n(ry)*m.v*(m.flip? -1 : 1), true); }
+    const tx=turns? lx : 0;   // Guess (TODO.md): the left stick turns at the look's rate, a fifth of the axis in counts a frame
+    if(R && R.turn && dt>0 && (rx || ry || tx)){ const m=this.mouse(), n=v=>Math.trunc(v*0.2)*60*dt; R.turn(-(n(rx)+n(tx))*m.h, n(ry)*m.v*(m.flip? -1 : 1), true); }
   },
   /** DirectInput scan code -> the browser's KeyboardEvent.code. */
   SCAN:(()=>{
@@ -1074,6 +1124,8 @@ const WgPlay={
       if(text){ this._ini=this.parseColors(text); if(this._hud) this.drawHud(); }
       // Morrowind.ini's `[General] Always Run` (the player's constructor 0x565eab; 0 when it is not there: Run is held).
       if(this._alwaysRun==null){ this._alwaysRun=this.iniAlwaysRun(text); if(this._held) this._held.alwaysRun=this._alwaysRun; }
+      // Its joystick lines (0x565ed5-0x565eed): `Joystick X Turns` and the look axes.
+      this._joyIni=this.iniJoystick(text);
     }catch(_){ /* the stock colors stand */ }
   },
 
@@ -1857,7 +1909,7 @@ body.wg-tm #vpwrap,body.wg-tm #vpwrap *{cursor:none!important}
     'HUD: the crosshair, compass arrow, sneak icon and their borders are your install\'s art. The local map is drawn by the Preview\'s renderer a moment after a cell stands, and a save\'s own explored squares and notes are not read. Bare hands show the Hand-to-hand skill\'s icon in the weapon slot (the game\'s own path for it was not read); an enchanted item\'s icon stands on the inventory\'s magic glow. The row of active effects (left of the map, one 16 pixel icon an effect) and the health bar of the one you last struck (above your bars, for fNPCHealthBarTime then fading) are placed as OpenMW places them: the game\'s layout for them is not read. Under water the breath bar shows at the top\'s middle in color_misc (its place and color are guesses), and the breath comes back whole as you surface.',
     'Main menu, Options and console: Esc opens the main menu, as in the game (Return, New, Save, Load, Options, Credits, Exit; the buttons\' order, words, questions and pictures are guesses), and Shift+Esc lets the mouse go and shows the Preview\'s interface again, which hides while Play has the view (Wraithguard\'s own). Options, from the main menu, has the Preview\'s three volumes (no separate voice and footsteps), the difficulty, Always Run and Subtitles for the session, and Wraithguard\'s all topics and videos switches; its parts and words follow OpenMW (the game\'s window is not read). The key left of 1 opens the console: a line runs as a one-line script with the object you click as its reference, and a function that answers prints its value; the console-only commands (coc, tgm, tcl and the like) are not run.',
     'Saves: Save and Load in the main menu, and QuickSave and QuickLoad on their keys (F5 and F9 unless rebound), keep and bring back the whole session in Wraithguard\'s own format, in the browser storage beside the page (Export and Import move one to a file and back). They are not Morrowind saves; the load list can write one as an .ess, with the player and the globals (not the world\'s changes, and not tried in the game yet). The save and load lists\' parts and words, the messages, and when the game refuses to save are guesses (the game\'s save menus are not read). A save made with Lua mods keeps what they saved; animations, sounds and spells in flight start again on a load, and a script waiting on a video or partway through a block starts it again. New Game, Load and the death panel\'s buttons end the game in hand cleanly first.',
-    'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). A game controller is the game\'s joystick: its buttons by the game\'s joystick bindings (the registry\'s on Windows), the left stick moves and the right stick looks. The view\'s sway and the idle orbit camera are not there.',
+    'Keys: on Windows, the keys you rebound in the game are read from the registry, with the mouse sensitivity and Mouse Flip Y; elsewhere the game\'s defaults. The mouse turns by the game\'s radians a count, a page pixel taken as one count a screen pixel. The order Next and Previous Weapon and Spell go in, and what a quick key does, are OpenMW\'s (not read in the game yet). A game controller is the game\'s joystick: its buttons by the game\'s joystick bindings (the registry\'s on Windows), the left stick moves and the right stick looks; with Morrowind.ini\'s Joystick X Turns on (as it is without the line) the left stick\'s left and right turn instead of sliding, and a binding to the hat (POV) is the D-pad. The view\'s sway and the idle orbit camera are not there.',
     'New game: the prison ship and character creation run as the load order\'s scripts do. The menus have the game\'s parts and sizes in your install\'s art and font, and the race menu turns the head as it is drawn. From a save: a Morrowind save gives where the player stands, the stats (with current health, magicka and fatigue, level, race, class and sex), what the player carries and has equipped, the factions joined and their ranks, and the spells it knows (one made in the save is in the save alone, so it cannot be cast; an OpenMW save\'s spells are not read); the cells and references a save changed are not read yet.',
     'OpenMW Lua mods run in Play on an OpenMW setup, each on or off in Lua mods, with one box for all of them (all on at first, as in the game; the Preview keeps its own switches). They get Play\'s player, menus, keys, fights and effects; the rules underneath stay Morrowind\'s, not OpenMW\'s, and what a mod may still miss is in viewer-shell/PLAY_LUA.md. MWSE mods: only the few calls the Preview answers.'],
   fidelityCard(){

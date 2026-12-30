@@ -133,7 +133,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   lasting roll after 20:00 (10% rising in steps, everyone after 20.24; r72), the beast races too (`18_cellpreview.js`
   `npcTorchOut`, npc.rs `held_torch`).
 - **Open:**
-  - Joystick: in (stack 76), the game's joystick bindings on a game controller; the left stick's pace and Run as the game's (player_and_progress 2.2)
+  - Joystick: in (stack 76), the game's joystick bindings on a game controller; the left stick's pace and Run as the game's (player_and_progress 2.2);
+    a binding of 0x20 up is the hat (the D-pad) and `Joystick X Turns` is read (r73 4; the hat's code order and the turn's rate are guesses)
     (TODO.md).
   - The view's sway with the first-person clip (r62 1: the eye rides the skeleton's camera node; there is no separate
     head bob). (The idle camera after `fVanityDelay`: in 2026-12-26, as read since, player_and_progress 7.4.)

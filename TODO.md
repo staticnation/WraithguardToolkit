@@ -52,8 +52,19 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - The view's sway with the first-person clip (`cs-ghidra/archive/r62_first_person.md` 1).
 - Guess (joystick, `95_wg_play.js` `JOY_STD`): a DirectInput joystick button N is taken as the standard pad's (0-5 as they
   are, 6 and 7 as Back and Start, 8 and 9 the sticks' clicks). Compare with a real pad in the game. The INI's `Use
-  Joystick` (0 without a line, 0x4061d0), `Joystick X Turns` (1), `Joystick Look Up/Down` (axis 6) and `Joystick Look
-  Left/Right` (axis 3, all 0x565b80) are not read: any pad drives Play, the right stick looks.
+  Joystick` (0 without a line, 0x4061d0) is not read: any pad drives Play. Game buttons 10-13 land on the D-pad (12-15),
+  which is also the hat now.
+- Guess (joystick hat, `95_wg_play.js` `HAT`, `hatHolds`): a binding code of 0x20 + k is taken as the hat at k x 45 degrees
+  clockwise from up (0x20 up, 0x22 right, 0x24 down, 0x26 left), and codes past 0x27 hold nothing. Read 0x406dc0: which
+  code is which direction, whether a straight push holds anything but its own code, and whether codes from 0x28 are a
+  second hat (DIJOYSTATE has four). The browser side is ours: the standard pad's D-pad (12-15) stands for the hat; a raw
+  pad's hat (often an axis) is not read.
+- Guess (`Joystick X Turns`, `95_wg_play.js` `pad`): the left stick's X turns at the look's rate (a fifth of the axis in
+  counts a frame, by the mouse sensitivity), and still counts for the pace and Run. Read 0x568910's X Turns branch for the
+  turn's rate and whether the X axis still sets the speed scale; player_and_progress 2.2 says the Slide keys turn too then
+  (not done: read whether that is only with the joystick on). `Joystick Look Up/Down` (6) and `Look Left/Right` (3) are read
+  (`iniJoystick`), not used: read 0x568910 / 0x406780 for what the numbers index (DIJOYSTATE axes from 1, X Y Z Rx Ry Rz,
+  so 3 Z and 6 Rz, a DirectInput pad's right stick?) before mapping them to the browser's axes.
 
 **HUD, menus and videos**
 - The maps (`95_wg_play_map.js`): what a save has explored. Pinned windows (`95_wg_play_menus.js` `pin`, 2026-12-26) start

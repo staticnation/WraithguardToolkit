@@ -62,6 +62,8 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
    not 0 (default 0; `InputController` 0x4061e0, the Controls menu's switch 0x5bce70) and DirectInput finds one: +0x18f0 is
    the count of pads. [settled; Play 2026-12-28 over r45_magic §4 (M)] Button N is DirectInput's own, 0 to 31 (0x4067f0); a code of 0x20 or more is a
    direction of the hat in steps of 45 degrees, a diagonal counting for both neighbors (0x406dc0). [settled; r73_reading_list §4]
+   Which code is which direction (Play takes 0x20 as up, then clockwise), the X Turns turn's rate and what the look axes'
+   numbers index: [open (M); r73_reading_list §4]
 3. Run state: action 10 (pressed) toggles the always-run byte +0x5b7; action 9 (held) inverts it while held (always-run on
    + Run = walk; off + Run = run). When any direction bit is set and the actor is not flying, walk 0x100 (not running) or
    run 0x200 (running) is OR'd into the movement word. Always Run starts from `Morrowind.ini` `[General] Always Run`, 0

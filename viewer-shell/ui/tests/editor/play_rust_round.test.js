@@ -80,6 +80,48 @@ module.exports = async (t) => {
     t.ok(P.joyAxis(0.1) === 0 && P.joyAxis(-1) === -100 && P.joyAxis(0.55) === 50, 'a tenth of the axis is dead');
     P.padRelease();
     t.ok(got[got.length - 1] === 'keyup KeyW' && !P._padHeld.size, 'everything let go when the pad stops driving');
+
+    // Morrowind.ini's joystick lines (0x565ed5-0x565eed): X Turns 1 without a line and on only at 1; the look axes 6 and 3.
+    t.ok(J(P.iniJoystick('')) === J({ xTurns: true, lookUD: 6, lookLR: 3 }), 'no lines: the defaults: ' + J(P.iniJoystick('')));
+    t.ok(P.iniJoystick('[General]\r\nJoystick X Turns=0\r\n').xTurns === false && P.iniJoystick('[General]\nJoystick X Turns=2\n').xTurns === false
+      && P.iniJoystick('[General]\njoystick x turns = 1\n').xTurns === true && P.iniJoystick('[General]\nJoystick X Turns=\n').xTurns === false,
+      'only 1 turns it on; a line with no number is 0');
+    t.ok(P.iniJoystick('[Other]\nJoystick X Turns=0\n').xTurns === true && P.iniJoystick('[General]\n;Joystick X Turns=0\n').xTurns === true,
+      'only [General] counts, a comment does not');
+    const li = P.iniJoystick('[General]\nJoystick Look Up/Down=5\nJoystick Look Left/Right=4\nJoystick Look Up/Down=2\n');
+    t.ok(li.lookUD === 5 && li.lookLR === 4, 'the look axes are read, the first line of a name counts: ' + J(li));
+
+    // The left stick's X: turns with X Turns on (the default), slides with it off.
+    const turned = []; w.App = { R: { turn: (h, v) => turned.push([h, v]) } };
+    P._joyIni = null; let at = got.length;
+    P.pad(pad([], [-1, 0, 0, 0]), 1 / 60);
+    t.ok(!got.slice(at).includes('keydown KeyA') && turned.length === 1 && turned[0][0] > 0, 'X Turns on: the stick left turns left, no Slide Left: ' + J(got.slice(at)) + J(turned));
+    P.padRelease();
+    P._joyIni = P.iniJoystick('[General]\nJoystick X Turns=0\n'); at = got.length; turned.length = 0;
+    P.pad(pad([], [-1, 0, 0, 0]), 1 / 60);
+    t.ok(got.slice(at).includes('keydown KeyA') && !turned.length, 'X Turns off: the stick left is Slide Left\'s key: ' + J(got.slice(at)));
+    P.padRelease(); P._joyIni = null; delete w.App;
+
+    // The hat (0x406dc0): a code of 0x20 or more is a direction, 45 degrees a step, a diagonal holding both neighbors.
+    t.ok(P.hatDir(pad([])) === -1 && P.hatDir(pad([12])) === 0 && P.hatDir(pad([12, 15])) === 1 && P.hatDir(pad([15])) === 2
+      && P.hatDir(pad([13])) === 4 && P.hatDir(pad([13, 14])) === 5 && P.hatDir(pad([14])) === 6 && P.hatDir(pad([12, 14])) === 7,
+      'the D-pad as the hat, clockwise from up');
+    t.ok(P.hatHolds(0x20, 0) && !P.hatHolds(0x21, 0) && !P.hatHolds(0x27, 0), 'straight up holds only up');
+    t.ok(P.hatHolds(0x21, 1) && P.hatHolds(0x20, 1) && P.hatHolds(0x22, 1) && !P.hatHolds(0x23, 1), 'up-right holds itself, up and right');
+    t.ok(P.hatHolds(0x27, 7) && P.hatHolds(0x26, 7) && P.hatHolds(0x20, 7), 'up-left holds up too, round the circle');
+    t.ok(!P.hatHolds(0x20, -1) && !P.hatHolds(0x28, 0) && !P.hatHolds(0x1f, 0), 'centered or past the eight codes: nothing');
+    t.ok(P.joyHeld(pad([0]), 0) && !P.joyHeld(pad([12]), 0x22) && P.joyHeld(pad([12, 15]), 0x22) && !P.joyHeld(pad([]), -1),
+      'a binding below 0x20 is a button, from 0x20 the hat');
+    const jm = P.joymap({ jump: 0x20 });
+    t.ok(jm.jump === 0x20, 'a player\'s hat binding is kept');
+    P.padRelease(); at = got.length;
+    w.localStorage.setItem('wgPlayJoy', J({ jump: 0x22 }));
+    P.pad(pad([15]), 0.016);
+    t.ok(got.slice(at).includes('keydown KeyE'), 'Jump bound to the hat\'s right: the D-pad right jumps: ' + J(got.slice(at)));
+    P.padRelease(); at = got.length;
+    P.pad(pad([12]), 0.016);
+    t.ok(!got.slice(at).includes('keydown KeyE'), 'the hat up does not hold right');
+    P.padRelease(); w.localStorage.removeItem('wgPlayJoy');
     t.ok(!P.padOwns(), 'with no game under way the pad keeps its own modes');
   }
 

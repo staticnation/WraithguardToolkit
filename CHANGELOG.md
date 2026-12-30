@@ -144,6 +144,15 @@
 
 ### Changed
 
+- **Play: the joystick's hat and `Joystick X Turns`** (`95_wg_play.js` `pad`, `joyHeld`, `hatDir`, `hatHolds`, `iniJoystick`;
+  `cs-ghidra/archive/r73_reading_list.md` 4). A joystick binding of 0x20 or more is now the hat (POV), as in the game: eight
+  directions 45 degrees apart, a diagonal holding both its neighbors too, read from the standard pad's D-pad. Before, such a
+  binding read a button the pad does not have. Morrowind.ini's `[General] Joystick X Turns` is now read (1 when the line is
+  missing, on only at 1): when on, the left stick's left and right turn the view instead of sliding; at any other value
+  they slide as before. `Joystick Look Up/Down` and `Joystick Look Left/Right` are read but not used yet (the right stick
+  still looks). Which code is which direction, and how fast the stick turns, are guesses (TODO.md). Tests: page
+  `play_rust_round`.
+
 - **Play and the Preview: an armor hit's volume as the game's** (`92_wg_combat.js` `armorHitVolume`, `armorWear`;
   `73_wg_scripts.js` `sound`, `playAt`; `cs-ghidra/archive/r73_reading_list.md` 6.2). The struck piece's Light, Medium or
   Heavy Armor Hit (pitch 1) no longer always plays at full volume. When the armor took at least twice what was left of the
