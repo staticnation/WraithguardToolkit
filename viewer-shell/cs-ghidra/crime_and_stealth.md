@@ -330,6 +330,7 @@ and r16 §1c (medium)]
   r48_crimes §4, r50_stealth §3]
   - if the crime's victim faction is one the player has joined and is not expelled from, the player is expelled from it
     (`setExpelled`); the faction is expelled, not charged;
+    for an attack or a killing it is the NPC victim's own faction (instance slot +0x68, `NPC::getFaction` 0x4daf40), none for a creature [settled; r85_data_rows §1];
   - then, unless the player is in werewolf form and not a known werewolf, the bounty is raised (section 7);
   - then, if the witness is a guard: already in behavior state 9, nothing more; else it stops its idle animation, its
     attack state := idle, greeting length 0, its target := the player, itself in the player's hostile list,

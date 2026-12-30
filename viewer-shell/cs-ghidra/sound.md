@@ -355,3 +355,5 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
 
 Sources: [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r50_play_research](archive/r50_play_research.md), [r58_open](archive/r58_open.md),
 [r69_open_rows](archive/r69_open_rows.md)
+
+- The swim generators with no creature name the sounds `Swim Left` and `Swim Right`. [settled; [r85_data_rows](archive/r85_data_rows.md) §7]

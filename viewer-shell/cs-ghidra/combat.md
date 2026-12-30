@@ -986,3 +986,5 @@ state is given so nothing is lost.
   the camera to the sun, not the heading alone. [settled; r58_open §23]
 
 Sources: [r39_backlog](archive/r39_backlog.md), [r39_settle](archive/r39_settle.md), [r52_anim](archive/r52_anim.md), [r10](archive/r10.md), [r58_open](archive/r58_open.md)
+
+- Shipped combat, fatigue, flee and crime settings, and the seconds from Equip Start to Equip Stop for each weapon group: [settled; [r85_data_rows](archive/r85_data_rows.md) §5, §7]

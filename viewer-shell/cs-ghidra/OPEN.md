@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r75, r77, r79, r81, r83) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75, r77, r79, r81, r83, r85) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -146,7 +146,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r8 intro | Morrowind.esm overrides of the AI GMSTs (e.g. fAIFleeHealthMult, fAIFleeFleeMult) were not checked; the notes give exe defaults | M | 77_wg_ai.js (reads the load order's GMSTs) | |
 | r16 §1a; U5 | Disposition of an NPC record with no NPDT block (the constructor's value, not traced) | L | 77_wg_ai.js disposition (term not used) | L |
 | r71_theft_and_stairs §5 | What held up the NPCs Static saw on stairs (the path-grid replay finds no fault in the rays; `room`'s push is suspected): needs a look in Play | M | 77_wg_ai.js `room`, 73_wg_scripts.js `stepTo` | H |
 | r32; r33; r40_mcp_a | How the unpatched walk (no race term) and the race-weight scaled body and steps (0x524033) combine; the "heavier races faster" net is the Code Patch's word | H reads, net open | 77_wg_ai.js `speeds` (walk x race weight) | |
@@ -155,13 +154,12 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r46_classes §2.2 | Meaning of package vtable slots 1-3 (Update, Navigate, Process/check) | L | | |
 | r39_settle §3; r46_todo §1; r46_mwse | Which package class owns each target setter, 0x534d70 and 0x535730 (r39's Follow / Escort names were guesses; by address range they sit in Escort's and Follow's code) | L (inferred) | | |
 | r42_fight §2.4 | How the flee endings (fFleeDistance without sight, Flee 0 drop, 3 s re-decision) combine in play | M | 77_wg_ai.js `flees` | |
-| r52_services §11 | The two auto-calculated reputation GMSTs' names (iAutoRepFacMod, iAutoRepLevMod), placed by their position in the table | M | ordercore::autocalc | |
 
 ## Combat ([combat.md](combat.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r10 intro; r39_down 2, 3; r39_settle 6; r39_spells 6 | Morrowind.esm's shipped values of the combat GMSTs (fFatigueBase/Mult, fFatigueReturnBase/Mult, fEndFatigueMult, fUnarmoredBase1/2, iBlockMinChance, fHandToHandReach, fFatigueSpellBase/Mult, fAIMagic*, fCombatDelay*, iMaxActivateDist) and the global WereWolfClawMult: no real ESM was available | unverified | 92_wg_combat.js (reads GMSTs from the loaded plugins) |  |
+| r10 intro; r85_data_rows §7 | The global WereWolfClawMult's shipped value (the combat settings are read) | unverified | 92_wg_combat.js | |
 | r39_down 1a, "Remaining" | Purpose of the short +0x36c set to iGreetDuration on a swim-state knockout | L |  |  |
 | r39_down 1b, "Remaining" | KnockOut group's key names and positions (Start, Loop Start, Loop Stop, Stop inferred from the mode code); KnockDown group length (animation data) | M-H |  |  |
 | r40_combat 6 (Q4) | Origin of actor flag +0x10 bit 2 (only its tests read; the actor tick and fatigue return skip actors without it) | M |  |  |
@@ -169,7 +167,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r39_wear 1.5, 5 | Does a broken weapon / armor piece / shield stay in the inventory (only unequip read)? | M-H |  |  |
 | r39_wear 1.1, 5 | Would a creature carrying a weapon entry wear it? | L |  |  |
 | r39_wear 2, 5 | Strafe speed 0.75 x walk speed (one factor mapping not disentangled) | M-H | 92_wg_combat.js strafe |  |
-| r39_wear 3.2, 5 | Actual Equip duration (Equip Start to Equip Stop is NIF data) | L |  |  |
 | r39_ranged 1, 4, 7 | Thrown reach (1000 x weapon speed) and the doubled thrown damage (own chop added as ammo) rest on one read each | H-M | 92_wg_combat.js thrown |  |
 | r39_ranged 2 | Arrow re-attach at the end of Follow Stop (0x5415f0 cases 5-7) | H-M |  |  |
 | r39_ranged 3, 7 | Projectile start fallback (0.9 height up, 0.7 width forward); no lifetime, hidden beyond max(view distance, 4912) | M-H |  |  |
@@ -187,7 +184,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r48_crimes §1.1 | Which virtual call gives the victim's faction for an Attack event (an NPC target)? | M | | |
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
 | r71 | The eight other places r71 names for the same cell test, and which list each walks: the code puts `cellHere` in all 13 searches of `WgScripts.actors` for nearby actors (head turn, Idle lines, Detect, rest, sneak eye and GetDetected included) | M | `73_wg_scripts.js` `cellHere` (TODO.md "The same cell test beyond crimes") | |
 | r71; crime_and_stealth 5.1-5.3 | Which actors "active" (flag bit 2) covers in `detectAttack` 0x570c60, `checkAlarmRadius` 0x5704b0 and `detectPresence` 0x570a60: the process manager's list of actors in loaded cells (the code's reading), and whether the same-cell test compares the actor's own cell after a script moved it | M | `73_wg_scripts.js` `crimeHere` (TODO.md "Who is looked at for a crime") | |
@@ -195,7 +191,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r71; r74_todo_guesses §3; crime_and_stealth 5.3 | The sight ray 0x53b200 (r71, H: head to head against the collision shapes; r74 §3, H: from 5 over each actor's +0x2c height, 138 for people, a creature's box, no scale; land blocks out of doors first; no slack; done in `los`/`headOf`/`landIn`). Left: whether walls block from both sides (coded so), combat's ranged heights (0.7 / 0.05 of height, not given to `los` yet), other writers of +0x2c, and Play's land sampling (64 apart, not the land's triangles): TODO.md "Line of sight" | M | `73_wg_scripts.js` `los`, `headOf`, `landIn`; `71_wg_walk.js` `lineIn` | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
-| r8 §3; r48_crimes §6 | Which values Morrowind.esm sets for the crime and sneak GMSTs (only the exe defaults were read) | open | `CRIME_GMSTS` (taken from the load order) | L |
 
 ## Magic ([magic.md](magic.md))
 
@@ -205,13 +200,11 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r46_classes §2.1 | The magic manager's three maps (+0x8, +0x18, +0x28) and count +0x14: structure read, keys inferred | M |  |  |
 | r45_magic §2 | Effect flag bits 0x2, 0x40, 0x80, 0x100, 0x2000 (differ between groups, not decoded) | L |  |  |
 | r30 §1 | `FUN_0052f790`'s re-aim skips (+0xc0, +0xdd in {0x12,0x13}, +0xdc in {3,5,6,9,0x10}) and whether the release is the cast animation's key; a dead or dying caster cancels | M | 73_wg_scripts.js Cast (animation delay not modeled) | L |
-| r39_spells §4; r39_spells §6 | The ESM's values of fFatigueSpellBase and fFatigueSpellMult (the shipped game may charge no spell fatigue) | unread | Preview charges no spell fatigue |  |
 | r39_spells §3; r40_combat §1.6 | Clamp flags of 0x519850 per effect kind (Damage floor 0; Drain/Restore cap, no floor; Fortify no cap), so the Restore heal clamp (Drain answered by r73, H: no floor, a negative read as 0 except fatigue; in 2026-12-29. Left: Restore's cap; what the HUD shows and what Damage does on a negative value, TODO.md "Drain below 0", M.) | M-H | 92_wg_combat.js `onceOn`, `attr`, `skill`; 73_wg_scripts.js `famSet`, `famGet` | L |
 | r39_spells §3; r40_combat §5 | The health-damage reaction 0x5577f0: exact steps (death, knock-out, hostility toward the caster) | M |  |  |
 | r45_magic §2 row 4 | Fire/Frost/Lightning Shield: the add after the roll is an integer-style add on the stored word | M |  |  |
 | r46_todo §6 | Light: the reversal at expiry (colour subtracted again) was not traced; whether runtime flag 0x800 is ever set for Light itself | M | 93_wg_magic.js | L |
 | r52_magic §"Slow Fall (0x45f840, updateConstantVelocity 0x55e7a0)" | Slow Fall above 200: how the bobbing looks in play | M | 71_wg_walk.js jump | L |
-| r45_magic §2 rows 137-142 | Which creatures 138-142 are in the shipped data (wolf, bear, bonewolf, Creature 04/05) | M |  |  |
 | r70_open_rows §1; r74_todo_guesses §1 | Dispel and Remove Curse (settled by r74: add then roll, the magnitude rolled again each frame, own spell not spared, the walk restarted; done in `chanceStep`, `removeType`). Left: how long a duration-0 one stays in the list, which frame time 0x518460 passes, whether a 0 roll runs, whether the spell-list removal restarts too: TODO.md "Dispel and Remove Curse" | M | 93_wg_magic.js `chanceStep`, `removeType` | L |
 | r73_reading_list §2 | Enchanting a worn item: is it taken off the worn list anywhere before it is removed (0x5c3d90, 0x499550)? | M | 95_wg_play_craft.js | L |
 
@@ -243,7 +236,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r52_services §10 | The barter on-sale test's vtable +0x9c: is it the weight? | M | | |
 | r46_classes §2.4 | Inventory, ItemStack and ItemData layouts and method names | M | | |
 | r30 §5; r72_guesses_and_rows §3 | App: torch only at night outdoors from 20:00 to 6:00 with the dusk ramp (10, 30, 50, 70, 90%, a step each 0.06 hour), an interior torch when the cell's ambient sum is under 0.8 at any hour and sleeping is allowed there, and the first light in inventory order (any light, unpatched) | H | viewcore/src/npc.rs `choose_kit` | |
-| r72_guesses_and_rows §7 | Do the retail skeletons have the group SwimAttack1? It decides whether the legs copy a swing in water | unread | 92_wg_combat.js `anim` | L |
 | r37 §3 | App: `auto_equip` and `choose_kit` differ from 0x4d9a20 (weapon pick, rings, raw rating, beasts, shield); one pass for both | H | commands.rs `auto_equip`, npc.rs `choose_kit` | |
 | r52_misc A reference's lock | Is the loader flag that skips the KNAM locked-bit step the save-loading flag? | M | | |
 | r65_leveled_spawns §1 | Disabled lights and activators get their 3D and stay hidden | M | | |
@@ -258,9 +250,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r19 §5; r24 §4 | Do any per-class NIF block loaders compare against a version loaded from the stream (the immediate-compare scan cannot see that)? | M-H | gardenfell-nif | L |
 | r6 §1 | A failed NIF load: is the mesh always skipped (not partly loaded) at every caller? Checked on 0x4083d0 only. | M | | |
 | r6 §1 | CS NIF header and version logic (0x5ae080): same as the game's? Strings match; logic not decompiled. | M | | |
-| r6 §2; r44_anim §3b | A non-.1st file with 2 roots: does 0x47d0c0 reject it ("Only one root object allowed on file") or use the first root? Do all consumers take only root 0? | M | gardenfell-nif (Verify note) | L |
-| r26 §7; r44_anim §3b | Does vanilla ship the X<name>.NIF / .KF files in Morrowind.bsa, or are they always made by the game's extraction? Does 0x47d0c0 test for an existing X file? | M | world.rs `kf_beside`, `x_twin` | L |
-| r26 §7; r44_anim §3b | What does the extracted X<name>.NIF hold: the mesh with keyframe controllers and text keys removed (r26) or with its controllers (r44)? | M | world.rs `x_twin` | L |
 | r26 §1 | A bare-shape root (no NiNode): does its own transform apply under the wrapper node? | L | viewcore nif.rs `node_trafo` | L |
 | r44_anim §3b | Bounding-box nodes: what does virtual +0x98 do on the nodes listed at 0x789498 (0x472b70)? | M-L | | |
 | r44_anim §3b | General mesh loader: really no stripping of NiStencilProperty or rewriting of property flags? | M | | |
@@ -279,11 +268,9 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r44_anim §1b | `GetMovementGroupStanceOffset`: stance offset mapping not re-read | M | | L |
 | r52_misc §8; r29 §6 | OpenMW's torch / shield rule (one left-hand slot, torch at night or dark interiors) as described | M | viewcore npc.rs | L |
 | r83_open_rows §7 | What sets the settings flag +0x24 bit 0x10000 that forces animation rate 1.0 (no writer found) | L | | |
-| r83_open_rows §6 | Which creature skeletons have a `Bip01 Head` node (data), and does one without it never turn its head? | M | 77_wg_ai.js | L |
 | r47_mwse_ida §3; r48_harmful §3 | Talk / Blink Start / Stop times read from the head mesh's text keys by `setHead` 0x4704b0 | M-H | 18_cellpreview.js `WgBlink` | L |
-| r62_first_person §"Not read" | The arm camera's lights (lead `attachLightEffectToThirdPersonSceneNode` 0x56bb30) | unread | | |
+| r85_data_rows §3 | Has the arm camera a light of its own? None was found; the arms are lit as any reference | M | | |
 | r62_first_person §2 | Arm camera identity (import field names shifted by one) and clear flags 6 = keep colour, clear depth and stencil | M | | |
-| r62_first_person §5 | First-person weapon group set at action 2: is that "Equip Stop"? | M | | |
 | r77_open_rows §3 | Paper doll: do a readied lockpick or probe leave the off hand its shield or light? | unread | 95_wg_play_menus.js `figure` | L |
 | r63_paper_doll §4 | Shape of the window element the 512 x 512 picture is stretched to | M | 95_wg_play_menus.js `figureFrame` | |
 | r63_paper_doll §6 | The stock skeleton file's Inventory group times vs the visibility windows of a skeleton's own shapes | M | viewcore npc.rs `&figure` | |
@@ -328,7 +315,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r58_open §27, "Still open" | Which sounds the default (creature-less) Swim Left / Swim Right generators name in Morrowind.esm (data, not code) | unread | 91_wg_animsound.js `sound()`, 71_wg_walk.js `step`, world.rs `creature_sound_gens` | L |
 | r44_anim §1f; r16 §5d | Meaning of the foot-sound skip for actor+0x10 bit 10 (werewolf flag) while running with no weapon drawn; r16 had read that bit with the run bit as the sneak change | L | 91_wg_animsound.js | |
 | r44_anim §1f | The key-volume factor world+0xb4ec -> +0x60 applied when the cell's flag bit 1 and a global bit are set ("interior volume mult"): its name and condition | L | | |
 | r44_anim §1f | How the sound manager's distance gates animation sound events when the camera is far | M | | |

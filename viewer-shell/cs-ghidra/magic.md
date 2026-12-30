@@ -1039,3 +1039,6 @@ Sources: [r30](archive/r30.md), [r31](archive/r31.md), [r39_settle](archive/r39_
 
 Sources: [r39_spells](archive/r39_spells.md), [r58_open](archive/r58_open.md), [r60_enchanted_items](archive/r60_enchanted_items.md),
 [r70_open_rows](archive/r70_open_rows.md)
+
+- Shipped fFatigueSpellBase, fFatigueSpellMult and fFatigueSpellCostMult are 0, so casting costs no fatigue. Summons 138 to 140 are the grey wolf, black bear and bonewolf; 141 and 142 have no
+  effect record. [settled; [r85_data_rows](archive/r85_data_rows.md) §7]

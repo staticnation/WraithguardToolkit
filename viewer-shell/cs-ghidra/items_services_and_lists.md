@@ -317,3 +317,5 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r65_leveled_spawns](a
 - App: `95_wg_play_rest.js` (`respawnContainers` there, the count from MonthsToRespawn and iMonthsToRespawn). [App line checked 2026-12-28]
 
 Sources: [r58_open](archive/r58_open.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md), [r18](archive/r18.md)
+
+- iAutoRepFacMod is 2 and iAutoRepLevMod 0 in Morrowind.esm. [settled; [r85_data_rows](archive/r85_data_rows.md) §7]

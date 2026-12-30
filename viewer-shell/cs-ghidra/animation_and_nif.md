@@ -250,6 +250,9 @@ Sources: [r45_classes](archive/r45_classes.md), [r44_anim](archive/r44_anim.md)
 
 ### 3.2 X files and the `.KF` keyframe files
 
+- The X files ship in the three BSAs, each `.kf` with its X `.nif`. The X `.nif` keeps every controller but the keyframe ones. 0x47d0c0
+  does not test for an existing X file, and a wrong number of roots only logs an error: it goes on with the first root. [settled; r85_data_rows §4]
+- No shipped skeleton of people, beasts or the werewolf has SwimAttack1; only the horkers and `swimmer` do. [settled; r85_data_rows §5]
 - Morrowind does have keyframe files: the exe holds the extensions as plain "KF" (0x789d84) and "NIF" (0x789d88), with
   no dot, which is why no ".kf" string exists. r10 and r19 said the exe knows only .nif names and "Morrowind has no .kf
   files"; r25 found the extraction strings and r26 the path rule. [corrected; r26 §7, r25 §R25-11 over r19 §3, r10 §1]
@@ -790,6 +793,7 @@ Sources: [r6](archive/r6.md), [r9](archive/r9.md), [r19](archive/r19.md), [r44_a
 
 ### 10.1 Head tracking (`headTracking` / `UpdateHeadTracking` 0x46f910)
 
+- 56 of the 89 shipped creature models have a node named exactly `Bip01 Head`; wolves, bears, netches, cliff racers, kwama workers and others do not. [settled; r85_data_rows §6]
 - Caller 0x56f4d0 (from 0x563870) loops over the actors near the processed actor (the process's own nearby-actor list)
   and runs 0x46f910 both ways (A looks at B, B at A); a follower / linked case (+0x10 bit 16 with +0xec) tracks the linked
   ref. [settled; r9 §3, r44_anim §"Head tracking"]
@@ -874,6 +878,8 @@ Sources: [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md),
 
 ## 12. The first-person body
 
+- It is lit as any reference is, by the cell's lights that reach it, asked again once the player is over 64 units from the last time (0x5616a0). [settled; r85_data_rows §3]
+- Dressed with the weapon drawn, its three sections are set to the weapon group at Equip Stop (action 2 of 0x78abc8). [settled; r85_data_rows §2]
 - The first-person body is a reference of its own (`Player1stPerson`) with its own scene node, placed by
   `updateFirstPersonTransform` 0x5684e0 (called from `updateScenegraph` at 0x567a09): the player's x and y, and z plus
   the global player camera height, race height x 124. [settled; r62_first_person §1]
