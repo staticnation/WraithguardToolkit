@@ -634,8 +634,11 @@ const WgLootBag={
    *  2048th, or all of them once it has a bag, go into the bag. Answers how many went in. */
   unload(key, rec){
     const S=this.S(); if(!S || !S.moved || !rec || !Array.isArray(rec.refs)) return 0;
-    const cell=key.startsWith('i:')? key.slice(2) : key;
-    let n=(S.placed||[]).filter(p=>String(p.cell).toLowerCase()===cell && !this.gone(S, p.key) && this.loose(p.id)).length;
+    // A room's placed things carry its lower-cased name; an exterior's carry no cell and lie in the grid square they stand
+    // in (WgScripts.build), so the bag there gets none either, or the exterior would never draw it.
+    const room=key.startsWith('i:'), cell=room? key.slice(2) : '';
+    const here=p=>room? String(p.cell||'').toLowerCase()===cell : !p.cell && S.gridKey && S.gridKey(((S.moved.get(p.key)||{}).pos) || p.pos || [0, 0])===key;
+    let n=(S.placed||[]).filter(p=>here(p) && !this.gone(S, p.key) && this.loose(p.id)).length;
     let bag=this.bagOf(S, key), put=0;
     for(const r of rec.refs){
       if(!r.key || !S.moved.has(r.key) || this.gone(S, r.key) || !this.loose(r.id)) continue;

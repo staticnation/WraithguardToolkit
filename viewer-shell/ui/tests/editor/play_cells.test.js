@@ -128,11 +128,12 @@ module.exports = async (t) => {
     const refs = [1, 2, 3, 4].map(i => ({ id: i === 4 ? 'gold_001' : 'iron_dagger', key: 'd' + i, pos: [i * 10, 0, 5], count: i === 4 ? 7 : 1 }));
     refs.push({ id: 'chest_small', key: 'box', pos: [0, 0, 0] });
     for (const r of refs) S.moved.set(r.key, { pos: r.pos.map((v, k) => v + (k === 2 ? 1 : 0)) });
-    S.placed.push({ id: 'iron_dagger', key: 'scr:900', cell: '7,7', pos: [0, 0, 0] });   // dropped: counted, never put in
+    S.placed.push({ id: 'iron_dagger', key: 'scr:900', cell: '', pos: [7 * 8192 + 5, 7 * 8192 + 5, 0] });   // dropped: counted, never put in
+    S.placed.push({ id: 'iron_dagger', key: 'scr:901', cell: '', pos: [5, 5, 0] });                          // dropped in another square: not counted
     S.moved.delete('d2');                                                              // not changed: read again from the file
     t.ok(L.unload('7,7', { refs }) === 2, 'past the count: two go in');
     const bag = S.placed.find(p => p.id === 'LootBag');
-    t.ok(bag && bag.cell === '7,7' && bag.pos.join() === '30,0,6', 'the bag on the overflowing one\'s spot: ' + JSON.stringify(bag && bag.pos));
+    t.ok(bag && bag.cell === '' && bag.pos.join() === '30,0,6', 'the bag on the overflowing one\'s spot: ' + JSON.stringify(bag && bag.pos));
     await new Promise(r => setImmediate(r));
     const B = S.actorOf({ key: bag.key, id: 'LootBag' }, true);
     t.ok(B.items.get('iron_dagger') === 1 && B.items.get('gold_001') === 7 && S.disabled.has('d3') && S.disabled.has('d4') && !S.disabled.has('d1') && !S.disabled.has('box'), 'in it with their counts, gone from the world: ' + JSON.stringify([...B.items]));

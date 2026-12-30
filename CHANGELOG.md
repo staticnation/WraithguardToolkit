@@ -9,6 +9,8 @@
   the next one makes the Overflow Loot Bag (LootBag) on its spot and goes into it with its count and data; from then on
   every such item of that cell goes into the bag each time the cell is let go (`95_wg_play_spawn.js` `WgLootBag`, from
   `WgCellCache.drop`). Tests: `play_cells` (new cases).
+  Outdoors the bag is placed with no cell, as Play's other dropped things are, so the exterior draws it, and what was
+  dropped there counts by the grid square it lies in (review of 145).
 - **Save Check: a Morrowind save's scripts against the load order** (`cs-ghidra/archive/r107_script_runtime_leftovers.md` 1). A load
   copies the save's script header (SCHD: the local counts and the code size) over the plugin's script, so the report now
   lists each saved script that the game will run wrong: one saved with code size 0, stopped for good with an error in that
