@@ -166,14 +166,13 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
   §3 over r21 §3 (no clamp seen)].
 - AI Data dialog FUN_004a7900: Fight, Flee, Alarm (0x626-0x628) 0..100; Hello 0x629 0..65535. Record sizes: AI Hello is
   an i16, fight/flee/alarm i8; disposition/reputation/rank i8 in the codec [settled; r21 §3, r18 §3].
-- AI packages: Wander (FUN_004aa510): seven idle chance boxes 0x3ed-0x3f3 each 0..100, duration 0x5f4 0..24, time of
+- AI packages: Wander (FUN_004aa510): eight idle chance boxes 0x3ec-0x3f3 each 0..100 (r121 §7), duration 0x5f4 0..24, time of
   day 0x40b 0..23. Travel / Escort / Follow / Activate dialogs (FUN_004aa910, FUN_004abb80): duration 0x5f4 0..24
-  [settled; r21 §3]. The record has eight idle bytes (Idle2..Idle9) while the dialog was read as seven boxes; no limit on
-  the number of packages or destinations was found; the meaning of the package's reset byte in the CS was not traced
-  [open (M); r24 §1b].
-- Creature dialog FUN_00425560: stats 0..255 [settled; q2_q7_limits §Q2]. The paired attack min/max damage controls are
-  read by q2 as 0..2147483647 and coupled (editing one reads its +/-3 partner), while r24 found no CS clamp for the
-  Attack 1-3 boxes; the two readings disagree [open (M); q2_q7_limits §Q2, r24 §1a].
+  [corrected; r121 §7 over r21 §3 (seven boxes)]. OK sets the package's reset byte to 1. No limit on the number of
+  packages or destinations was found [open (M); r24 §1b].
+- Creature dialog FUN_00425560: stats 0..255 [settled; q2_q7_limits §Q2]. The attack boxes 0x4af-0x4b4 are
+  0..2147483647 and coupled: editing one moves its +/-3 partner when they cross [settled; r121 §7, q2_q7_limits §Q2 over
+  r24 §1a (no clamp)].
 - Faction FUN_004270b0: reaction (0x3e9) -128..128; 0x4a7, 0x4a8, 0x4aa, 0x4ab 0..255; 0x4a9 (rank cost-type value)
   0..2147483647 [settled; q2_q7_limits §Q2].
 - Generic object dialog FUN_0041afd0 (weapon, armor and the rest): the only clamp calls are the three damage pairs,
@@ -181,13 +180,13 @@ Script name: limit 31 (same as an ID). An over-long ID cannot be typed (the edit
   of 0 cannot be typed). A minimum typed above the maximum raises the maximum; a maximum below the minimum lowers the
   minimum. Weight, value, health and quality have no clamp here (weight is a float) [corrected; r18 §3 over
   q2_q7_limits §Q2 (value/health/quality 0..2147483647)].
-- The record stores weapon damage as bytes (WPDT), so a value over 255 is cut on save (not decoded) [open (M); r18 §3].
+- The record stores weapon damage as bytes (WPDT), and OK keeps only the low byte of each box, so 256 becomes 0
+  [settled; r121 §7].
 - Spell (0x432f0b/0x432f6e) and Enchanting (0x433f66/0x433fc9) numeric boxes: 0..2147483647 [settled; q2_q7_limits
   §Q2, r18 §3].
 - Globals dialog (0x42fd40): the value 0x405 is clamped to -32768..32767 for a short (0x430443), the full signed range for a
   long (0x430471). Sound dialog (0x42e4e0): minimum and maximum range 0x3ea/0x3eb 0..255 [settled; r69_open_rows §9].
-- Other clamp calls whose dialog was not identified: control 0x427 0..100 (0x420cd6); 0x400 0..2^31-1 (0x4210ac)
-  [open (M); q2_q7_limits §Q2].
+- Reference dialog (0x41ef80): lock level 0x427 0..100, health or uses left 0x400 0..2^31-1 [settled; r121 §7].
 - Leveled lists: a level edited in place is accepted only when it is 1 or more (4 characters at most); "Chance None" is
   held to 0..100 as it is typed [settled; r52_cs §1].
   App (as of r24): `CS_RANGES` / `CS_PACKAGE_RANGES` in the record forms carry these ranges (marked, never changed);
@@ -293,8 +292,8 @@ changing ids (section 1.3).
 - **Armor**: ID, Name, Type combo 0x48f, Script, Weight 0x5c6, the weight class text 0x5d1 (not a tab stop) beside
   weight, AR 0x42c, Health 0x400, Value 0x405, Add World Art, Inventory Image, Enchantment 0x41d, Enchanting 0x443, then
   three columns of 7 combos: "Biped Object" 0x579-0x57f, "Male Armor" 0x580-0x586, "Female Armor" 0x587-0x58d (x
-  184/284/404); OK/Cancel/ICON/Persist/Blocked. So the armor dialog holds 7 biped rows [settled; r24 §1]. The clothing
-  dialog (137) was not read for its row count, nor the female part's sex filter [open; r24 §1b].
+  184/284/404); OK/Cancel/ICON/Persist/Blocked. So the armor dialog holds 7 biped rows [settled; r24 §1]. Clothing has the
+  same seven; the Male and Female lists filter by sex flag, kind and part, not by Playable [settled; r121 §7].
 - **Spellmaking**: ID, Full Name, the Effects grid (headers Effects, Cost, Range, Area, Duration, Magnitude, Total Cost)
   of 8 rows; each row left to right and in tab order: Range combo 0x555+n, Attribute/Skill combo 0x658+n, Effect combo
   0x4df+n, Area 0x4e7+n, Duration 0x4ef+n, Magnitude min 0x4f7+n, max 0x4ff+n (a cost static per row 0x507+n/0x514+n);
@@ -334,8 +333,8 @@ Sources: [r24](archive/r24.md), [r18](archive/r18.md)
   listed twice (major/minor type comes from the class lists, fMajor/fMinorSkillBonus via FUN_0056a520) was not traced;
   likely the later list wins, no crash [open (L); r17 §1].
 - Race height and weight: neither program checks them at load (the CS loader only logs "Race ... already has a default
-  body part", 0x6a5034). In the game race+0xd0 floats scale NPCs; a height of 0 gives a zero scale, not a refusal [open
-  (L); r17 §2].
+  body part", 0x6a5034). In the game race+0xd0 floats scale NPCs; a height of 0 gives a zero scale, not a refusal
+  [settled; r121 §9].
 - Faction with the same favored attribute or skill twice: neither program checks; skill records have no check string
   either [settled; r25 §R25-2].
 - Leveled lists: the resolve step (CS FUN_0051cff0 creatures, FUN_0051fe20 items; entries 0x22 bytes = 32-byte id +
@@ -349,9 +348,8 @@ Sources: [r24](archive/r24.md), [r18](archive/r18.md)
   FUN_005c5490, the player's enchanting menu. Nothing compares an existing item's enchantment cost with its points; such
   an item in a plugin loads and works [settled; r17 §5].
 - Spells, enchantments and potions with zero effects, or max magnitude below min: the CS saves them and a plugin with
-  them loads; only the game's player menus refuse them (section 2.5) [settled; r18 §4, r21 §2]. Whether the game rolls
-  a negative range in play for max < min was not read here (the magic topic gives the roll as an integer in [min, max))
-  [open; r18 §4].
+  them loads; only the game's player menus refuse them (section 2.5) [settled; r18 §4, r21 §2]. With max < min the
+  game's roll gives a value between the two [settled; r121 §9].
 - Required globals: the CS string table has no "GameHour", "DaysPassed", "PCRace", "Month" or "TimeScale". The game
   (world init FUN_0040e920) looks each of these up by name and creates it when missing: GameHour (float 12.0), Year
   (short 427), Month (short 7), Day (short 17), DaysPassed (short 1), TimeScale (float 30.0), CharGenState (short 0),
@@ -384,9 +382,8 @@ Sources: [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r
   0x6cf784 = Shift held; 0x6cf78a = Space held; 0x6cf78f = left button down; 0x6cf794 / 0x6cf795 = left / right button
   used for camera navigation; 0x6cf786 / 787 / 788 = X / Y / Z held (set by VK 'X' 0x45b00a, 'Y' 0x45b037, 'Z' 0x45b069,
   cleared on key-up, 0x45c0a0..); 0x6cf78b toggled by Scroll Lock; 0x6cf785 set by S and by Ctrl+S [settled;
-  q7_pathgrid_keys §"Globals (render window proc FUN_0045a3f0)", r3 §4b]. r3 reads the modifier flags from
-  GetAsyncKeyState at the top of the proc; q7 names GetKeyState for Ctrl [open (M); r3 §4b, q7_pathgrid_keys §"Globals
-  (render window proc FUN_0045a3f0)"].
+  q7_pathgrid_keys §"Globals (render window proc FUN_0045a3f0)", r3 §4b]. The call is GetAsyncKeyState, for Shift and
+  Space too [corrected; r121 §4 over q7_pathgrid_keys (GetKeyState)].
 - Mode flags: 0x6cf790 = landscape-edit mode, 0x6cf791 = path grid editing mode, 0x6cf792 = another edit mode. When set
   they disable many reference commands [settled; q7_pathgrid_keys §"Globals (render window proc FUN_0045a3f0)", r3 §4b].
 - The selection list is at 0x6ce968; the reference clipboard list at 0x6ce96c [corrected; r3 §4b over r2_load_prefs §7
@@ -427,11 +424,11 @@ Sources: [r17](archive/r17.md), [r18](archive/r18.md), [r21](archive/r21.md), [r
 | Pause (VK 0x13), Shift | each has a larger selection-related case |
 
 [settled; r3 §4b] for the command ids of Ctrl+C/X/V/D/Shift+V/Z/Y/S and the clipboard model; arrow, PageUp and Home
-details are medium, and the meanings of T, R, 0-9, H, A, M, L, W, B, Backspace, Pause, Shift and F2-F5 are not resolved
-(only the command ids are certain) [open (L); r3 §4b]. F was "not resolved" in r3 and is now drop to ground [corrected;
+details are medium. What T, C, R, I, 0-9, H, A, M, L, W, B, Backspace (undo), Pause and F2-F5 do is in r121 §4
+[settled; r121 §4]. F was "not resolved" in r3 and is now drop to ground [corrected;
 r26 §5 over r3 §4b]. With a path grid point selected, C and T centre the view on the point's position instead of an
-object's (0x45b294..0x45b313, 0x45b446..0x45b4d3) [settled; q7_pathgrid_keys §"CS bindings while the mode"]. Whether Edit
-menu items send the same command ids was not read [open; r3 §4b].
+object's (0x45b294..0x45b313, 0x45b446..0x45b4d3) [settled; q7_pathgrid_keys §"CS bindings while the mode"]. The Edit
+menu's items have their own ids (0x9ca1-0x9ca4, 0x9ce2) [settled; r121 §4].
 
 ### 5.3 Copy, cut, paste and duplicate
 - The CS has a reference clipboard. Paste all (0x9cd7, Ctrl+V) duplicates every reference in the clipboard (new
@@ -453,7 +450,9 @@ menu items send the same command ids was not read [open; r3 §4b].
   in absolute world units, with its own sign branch for z. Delta = mouse pixels x distance to the camera x Obj Move
   (0x6ce9b4) x (1/300) [settled; r25 §R25-6].
 - Snap Grid and Snap Angle are registry/INI value strings at 0x6965cc and 0x6965d8; "Snap to grid" and "Snap to angle"
-  are menu strings at 0x6980bf and 0x6980cc. The selection-box and the rest of the selection code were not located; the
+  are menu strings at 0x6980bf and 0x6980cc. The selection box (0x45d914) takes every reference whose origin is inside
+  it, in all loaded cells [settled; r121 §2]. Turning is 0x4652d0: 0.1 radian a pixel x Obj Rotate, actors about Z only, a
+  group about its center, all three angles rounded with Snap to Angle [settled; r121 §1]. The
   camera-centre helpers are 0x4a1370 (change the active cell to a form and centre on a position) and 0x469b40
   (refresh/render to a position) [open (L); r42_cs §3, r42_cs §6].
 
@@ -536,9 +535,8 @@ Sources: [r3](archive/r3.md), [q7_pathgrid_keys](archive/q7_pathgrid_keys.md), [
 | Esc | not path grid specific |
 
 [settled; q7_pathgrid_keys §"CS bindings while the mode", r2_load_prefs §"Extra facts seen"] for clicks, right click,
-delete and drag. The X/Y/Z meaning is inferred from which key flags the move helper receives (not decompiled), and "no
-auto-link on right click" from the absence of a link call in 0x45da12..0x45ddf7 (callee 0x403396 not decompiled) [open
-(M); q7_pathgrid_keys §"Recommended changes (ranked)"]. The CS help has nothing on these controls; it only describes
+delete and drag. X, Y and Z move along that axis only, a right click links
+nothing, and a dragged exterior point is held inside its cell [settled; r121 §5]. The CS help has nothing on these controls; it only describes
 "Test/Fix All Path Grids" [settled; q7_pathgrid_keys §"CS bindings while the mode"]. These bindings were "not recovered"
 in the first pass [corrected; q7_pathgrid_keys over q2_q7_limits §Q7].
 - App (as of q7): Wraithguard adds a point with Shift+click linked to the selection (the CS: right click, no link),
@@ -688,14 +686,14 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
 - Common tail for tabs that fall through: Model, then Persists(C) for the types that can persist, then always
   Blocked(C); the exact per-type tail is in the column builder 0x441050 (Body Part goes to LAB_004411cc and skips
   Persists) [settled; r42_cs §"Columns per tab (H; from"].
-- Medium: the Body Part "Part" header (0x694874), the headers at 0x6944d4 and 0x694558, and the centred flags of
-  Creature "Type" and Weapon "Name" (decoded, not rechecked) [open (M); r42_cs §7].
+- 0x6944d4 is Rank, 0x694558 Cost, and Body Part has Part [settled; r121 §8]. The centred flags of Creature "Type" and
+  Weapon "Name" are not rechecked [open (M); r42_cs §7].
 - Columns are inserted with format 0 (left) or 2 (centred); the column id order is creation order [settled; r42_cs
   §"Columns per tab (H; from"].
 
 ### 9.3 Header table and exact titles
 - The global header table 0x6944b0 has 64 entries; the index is the sort key: 0 ID, 1 Count, 2 Model, 3 Name, 4 Race, 5
-  Class, 6 Faction, 7 Script, 8 (header at 0x69437c), 9 Rank, 10 Type, 11 Weight, 12 Value, 13 Health, 14 Quality, 15
+  Class, 6 Faction, 7 Script, 8 Cell, 9 Rank, 10 Type, 11 Weight, 12 Value, 13 Health, 14 Quality, 15
   Inventory, 16 Enchantment, 17 Rating, 18 Speed, 19 Block, 20 Reach, 21..26 Chop Min, Chop Max, Slash Min, Slash Max,
   Thrust Min, Thrust Max, 27 Ignores Resist, 28 Part, 29 Female, 30 Scroll, 31 Teaches, 32 Level, 33 Key, 34 Trap, 35..38
   Effect 1..4, 39 Time, 40 Radius, 41 Uses, 42 Cost, 43 Item Name, 44 Animation, 45 Creature List, 46 Item List, 47
@@ -718,8 +716,8 @@ Every tab starts with ID (left) and Count (centred); then (C = centred) [settled
 - The count is a use count, not only placed references: +0x128 adds one, +0x12c takes one; 0x46a8a0 keeps it when a
   record is edited: each leveled list entry counts 1; a container's, NPC's or creature's items count their stack size
   times the holder's own Count; an NPC's or creature's spells count the holder's Count [corrected; r52_cs §6 over r42_cs
-  §"Count and users (M)" (number of references)]. That placing a reference also adds one is not read [open (M); r52_cs
-  §6].
+  §"Count and users (M)" (number of references)]. A loaded or placed reference adds one to
+  its object [settled; r121 §8].
 - The same use count feeds the delete confirmation (FUN_004401b0): "%s is in use %d times." + "Delete it and its
   references?" (0x694a74), "... in use 1 time..." (0x694ab4), "Delete object '%s'?" for 0 uses (0x694a5c); scripts:
   "Script '%s' is used %i times. Are you sure you wish to delete it?" (0x693b64). Deleting removes the references too.

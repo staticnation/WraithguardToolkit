@@ -379,7 +379,8 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   least one. [settled; r69_open_rows §6]
 - Code defaults: diameter 300, height 150..200, Rain Threshold
   0.6, Entrance Speed 5, Max Raindrops 200, Land Fog Depth 1.5. Pools are built by 0x43c030 from Raindrop.nif and
-  BM_Snow_01.nif. [open (M-H); r43_sky §4]
+  BM_Snow_01.nif, as many drops as the larger of rain's and thunder's Max Raindrops. Thunder: threshold 0.7, height
+  150..200, Entrance Speed 10. [settled; r121 (0x44b4c0, 0x449be0)]
 - Sounds: the ambient loop's volume is x w and plays from w >= 0.05; the rain loop's volume is (w - Rain Threshold) /
   (1 - Threshold), clamped 0..1 (x w instead while both sides of a change are rain or thunder). [corrected; r52_sky §5 over
   r43_sky §4 (rain loop "x w from w >= threshold")]

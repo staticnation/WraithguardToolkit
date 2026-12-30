@@ -12,9 +12,9 @@ Open guesses in `TODO.md`: each leaf bullet in a block whose column-0 bullet sta
 |---|---:|
 | matches | 39 |
 | differs | 81 |
-| guess | 3 |
+| guess | 5 |
 | not_ported | 10 |
-| unread | 4022 |
+| unread | 4020 |
 | out_of_scope | 9 |
 | **all** | 4164 |
 
@@ -27,15 +27,15 @@ In scope: 4155. Matched: 39 (0.9%).
 | (none) | 4 | 2 | 0 | 0 | 2696 | 0 | 2702 | 0.1% |
 | ai_and_actors.md | 1 | 2 | 0 | 1 | 68 | 0 | 72 | 1.4% |
 | animation_and_nif.md | 4 | 3 | 0 | 0 | 177 | 1 | 184 | 2.2% |
-| code_patch.md | 2 | 3 | 0 | 0 | 148 | 0 | 153 | 1.3% |
+| code_patch.md | 2 | 3 | 0 | 0 | 147 | 0 | 152 | 1.3% |
 | combat.md | 2 | 4 | 0 | 1 | 90 | 0 | 97 | 2.1% |
 | crime_and_stealth.md | 3 | 7 | 0 | 0 | 11 | 0 | 21 | 14.3% |
-| cs_editor.md | 0 | 0 | 0 | 0 | 3 | 0 | 3 | 0.0% |
+| cs_editor.md | 0 | 0 | 2 | 0 | 3 | 0 | 5 | 0.0% |
 | dialogue_and_journal.md | 2 | 4 | 0 | 0 | 3 | 0 | 9 | 22.2% |
 | ghidra_project_names.md | 2 | 4 | 0 | 0 | 215 | 1 | 221 | 0.9% |
 | items_services_and_lists.md | 0 | 4 | 0 | 2 | 27 | 0 | 33 | 0.0% |
 | magic.md | 0 | 6 | 0 | 0 | 173 | 2 | 179 | 0.0% |
-| player_and_progress.md | 2 | 5 | 0 | 0 | 32 | 0 | 39 | 5.1% |
+| player_and_progress.md | 2 | 5 | 0 | 0 | 31 | 0 | 38 | 5.3% |
 | records_and_files.md | 1 | 3 | 1 | 0 | 188 | 4 | 193 | 0.5% |
 | script_runtime.md | 4 | 10 | 0 | 4 | 79 | 0 | 97 | 4.1% |
 | sky_weather_and_render.md | 8 | 8 | 2 | 0 | 29 | 1 | 47 | 17.0% |
@@ -46,4 +46,4 @@ In scope: 4155. Matched: 39 (0.9%).
 ## Open elsewhere
 
 - Open guesses in TODO.md: 164
-- Open rows in OPEN.md: 135
+- Open rows in OPEN.md: 114

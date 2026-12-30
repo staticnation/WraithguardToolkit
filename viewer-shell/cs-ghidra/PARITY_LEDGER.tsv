@@ -871,8 +871,8 @@ address	name	topic	wg_location	status	source	note
 0x4a7920	Race_loadRecordSpecific	records_and_files.md				unread
 0x4a7a90	getDescription_004a7a90	(none)				unread
 0x4a7c90	Race_freeDescription	(none)				unread
-0x4a7ea0	GUESS_GetRaceHeightForSex	player_and_progress.md				unread
-0x4a7ec0	getWeight_004a7ec0	code_patch.md				unread
+0x4a7ea0	GUESS_GetRaceHeightForSex	cs_editor.md		guess	r121 §9	no guard on 0 or less; the app side not compared
+0x4a7ec0	getWeight_004a7ec0	cs_editor.md		guess	r121 §9	no guard on 0 or less; the app side not compared
 0x4a7ee0	Class_ctor	records_and_files.md				unread
 0x4a7f50	Class_DeletingDtor	(none)				unread
 0x4a7f90	GUESS_Class_dtor	records_and_files.md				unread

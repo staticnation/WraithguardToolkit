@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105, r106, r107, r108, r109, r110, r111, r112, r113, r114, r115, r116, r117, r118, r119, r120) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105, r106, r107, r108, r109, r110, r111, r112, r113, r114, r115, r116, r117, r118, r119, r120, r121) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -146,7 +146,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r43_sky §4 | Rain's code defaults (diameter 300, height 150..200, entrance 5, max 200, land fog depth 1.5) and the pools from 0x43c030 were not re-read (the spawn rule is: r69_open_rows §6) | M-H | 43_wg_rain.js, 44_wg_precip.js | L |
 | r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? | M | 44_wg_precip.js | L |
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
@@ -175,33 +174,13 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r68_cs_editor | Whether opening the NPC dialog changes a loaded disposition over 100 (its edit box holds 0..100, OK 0..255) | M | 50_wg_editor_record.js `CS_RANGES` | L |
-| q2_q7_limits §Q2 | Clamp calls whose dialog and field are not identified: 0x427 0..100 (0x420cd6); 0x400 0..2^31-1 (0x4210ac) | M | 53_wg_record_forms.js | |
-| q2_q7_limits §Q2; r24 §1a | Creature Attack 1-3 min/max (0x4af-0x4b4): clamped 0..2147483647 and coupled (q2), or no clamp (r24)? | M | 53_wg_record_forms.js (attack boxes, min 0 only) | |
-| r24 §1b | Wander dialog read as seven idle boxes (0x3ed-0x3f3) where the record has eight (Idle2..Idle9); meaning of a package's reset byte in the CS; any limit on the number of packages or travel destinations | M | 53_wg_record_forms.js `WgForms.AI` | |
-| r24 §1b | Clothing dialog (137): biped row count (7 assumed, as Armor); the female part's sex filter; whether the Head and Hair dialogs also filter on Playable | open | 53_wg_record_forms.js biped grid, head/hair pickers | |
-| r18 §3 | Weapon damage typed over 255 is cut to a byte on save (WPDT): not decoded | M | | |
-| r21 §2 | Spell/Enchanting/Alchemy OK handlers: no silent early return on zero effects (every message box read, not every branch); ENCH and ALCH record loaders not traced (loading appears silent) | M / M-L | verify.rs "no magic effects" (Enchanting, Alchemy still errors as of r18) | L |
-| r18 §4 | What the game does in play with a spell whose max magnitude is below its min (negative range) | unread | verify.rs magnitude warning | |
+| r24 §1b; r121 §7 | Is there any limit on the number of packages or travel destinations in the CS? What does the reset byte OK sets do? | open | 53_wg_record_forms.js `WgForms.AI` | L |
+| r21 §2; r121 §7 | Enchanting and Alchemy OK handlers: any silent return on zero effects (Spell has none)? The ENCH and ALCH record loaders are not traced | M / M-L | verify.rs "no magic effects" | L |
 | r17 §1 | The game at run time with a class skill listed twice (which list sets the major/minor type) | L | | |
-| r17 §2 | The game with a race height of 0 or less (NPC scale) | L | verify.rs race height/weight warnings | |
-| r3 §4b | Render window keys whose meaning is unresolved: T (message 0x40e), Ctrl+Shift+Space+R, 0, 1, 5-9, H, A, M, L, W, B, Backspace, Pause, Shift, F2-F5; arrow / PageUp / Home details | L (arrows M) | Editor | |
-| r3 §4b; q7_pathgrid_keys | Are the modifier flags read with GetAsyncKeyState (r3) or GetKeyState (q7, Ctrl at 0x45a56d)? | M | | |
-| r3 §4b | Do Edit menu items send the same command ids as the keys (0x9cd5-0x9cd7, 0x9cfc)? | open | | |
-| r42_cs §3, §6 | Render window selection box and snap-to-angle code paths not located | L | Editor | L |
-| q7_pathgrid_keys | Path grid drag: X/Y lock and Z vertical inferred from the move helper's flags (0x403ad0 not decompiled); no auto-link on right click inferred (callee 0x403396 not decompiled) | M | 54_wg_pathgrid_edit.js | |
 | r25 §R25-7; r23 §5; r13 | Landscape brush: radius x 128, falloff, 640-unit fade, 5080 skip and Land Mult x 4.0 read in part; vertex-colour and texture strokes not read; the first stroke (r23 reads DATA 9, no VCLR, no VTEX; r25 still calls it unanswered) | M | 67_wg_land.js; 72_wg_landbrush.js; places.rs `flat_land` | L |
-| r42_cs §7 | Object Window: the Body Part "Part" header, the headers at 0x69437c, 0x6944d4, 0x694558, the header indexes from 8 up, and the centred flags of Creature Type and Weapon Name | M | columns.rs | |
 | r42_cs §"Filter (M)", §7 | No text filter box in the 1.2 Object Window (inferred from the proc having no edit-control handling) | M | 50_wg_editor_objects.js | |
-| r52_cs §6; r42_cs §6 | Does placing a reference add one to the use count (form+0x40, +0x128)? | M | Object Window Count column (not yet applied) | |
-| r42_cs §"Count and users (M)", §7; r41_cs §4 | Use Info: the per-type fields each object list reads, the cell-list rule (+0x30 vs +0x40 by target type), the row display details | M | 50_wg_editor_uses.js | L |
-| r41_cs §4 | Text Search (0x4378d0 / 0x4370c0): what each list searches (medium read) | M | | |
-| r42_cs §6; q2_q7_limits §"Column titles" | The main Cell View window (interior/exterior switch, columns) not located; strings 0x6928f0 / 0x6962fc | open | 50_wg_editor_cells.js | |
 | r49_cs_compare §4.1 | Dialogue Name Conflicts: the id lookup's case rule; Cells with Bad Land: exact float compare and only land with the height-data flag | M | | |
-| ida_mwse_cs_names §"The report lists (TODO: the" | Door::getDisplayName 0x43a110 and the Type column's compareObjectsByType 0x43b010 / formatObjectTypeDisplayText 0x43b0d0: named by address, not read | M | | |
 | r49_cs_compare §2 | Do any of the 77 re-laid-out templates interact with code that sizes child windows from the template (the report procs do not) | M | none | L |
-| r59_text_tables §1 | Export "New": do the active plugin's records carry the modified bit from load (setter not read)? | M | texttables.rs | |
-| r52_cs §4.2; r59_text_tables §5 | Hint Guide (0x44b870): its file format | unread | | |
 
 ## The Morrowind Code Patch ([code_patch.md](code_patch.md))
 
