@@ -219,7 +219,10 @@ pub(super) fn tools_save_check(cfg: String, saves: Vec<String>, details: usize, 
     let report = if ess.len() == 2 {
         toolscore::save_ess::report_diff(&ess[0].0, &ess[0].2, &ess[1].0, &ess[1].2)
     } else if let Some((name, size, parsed)) = ess.first() {
-        toolscore::save_ess::report(name, *size, parsed)
+        // Its script headers against the load order's (r107 1): a global script saved dead, or changed in its plugin since.
+        let found: Vec<(String, std::path::PathBuf)> = setup.locate(&setup.plugins()).into_iter().filter_map(|(n, p)| p.map(|p| (n, p))).collect();
+        let (scripts, unread) = toolscore::save_ess::plugin_scripts(&found);
+        toolscore::save_ess::report(name, *size, parsed) + &toolscore::save_ess::script_report(&toolscore::save_ess::scripts(parsed), &scripts, &unread)
     } else if stats.len() == 2 {
         save::report_diff(&stats[0], &stats[1], 30, &mods)
     } else {

@@ -318,6 +318,125 @@ pub fn report_diff(a_name: &str, a: &SaveFile, b_name: &str, b: &SaveFile) -> St
     o
 }
 
+/// A script's header as a save holds it (`SCPT`'s `SCHD`, 0x34 bytes: the name, the three local counts, the code size
+/// and the size of the local names; `cs-ghidra/archive/r107_script_runtime_leftovers.md` 1), and whether it runs as a
+/// global script (an `RNAM` beside it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedScript {
+    pub id: String,
+    pub counts: [u32; 3],
+    pub code: u32,
+    pub global: bool,
+}
+
+/// A script's header as the load order has it: the last plugin's record that defines it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginScript {
+    pub counts: [u32; 3],
+    pub code: u32,
+    pub plugin: String,
+}
+
+/// The script headers a save holds (its raw `SCPT` records), in its order. A record whose `SCHD` is too short is left out.
+pub fn scripts(save: &SaveFile) -> Vec<SavedScript> {
+    let mut out = Vec::new();
+    for raw in save.raw_records().filter(|r| &r.tag == b"SCPT") {
+        let Ok(subs) = raw.subrecords() else { continue };
+        let Some(h) = subs.iter().find(|s| &s.tag == b"SCHD").map(|s| &s.data) else { continue };
+        if h.len() < 0x30 {
+            continue;
+        }
+        let word = |at: usize| u32::from_le_bytes([h[at], h[at + 1], h[at + 2], h[at + 3]]);
+        let end = h[..32].iter().position(|b| *b == 0).unwrap_or(32);
+        out.push(SavedScript {
+            id: String::from_utf8_lossy(&h[..end]).into_owned(),
+            counts: [word(32), word(36), word(40)],
+            code: word(44),
+            global: subs.iter().any(|s| &s.tag == b"RNAM"),
+        });
+    }
+    out
+}
+
+/// The load order's script headers by lower-cased id, `plugins` in load order (name, path): the last definition wins, a
+/// deletion takes it out. A plugin that cannot be read is skipped and named in the second list.
+pub fn plugin_scripts(plugins: &[(String, std::path::PathBuf)]) -> (BTreeMap<String, PluginScript>, Vec<String>) {
+    let mut out: BTreeMap<String, PluginScript> = BTreeMap::new();
+    let mut unread = Vec::new();
+    for (name, path) in plugins {
+        let Ok(plugin) = tes3::esp::Plugin::from_path_filtered(path, |tag| &tag == b"SCPT") else {
+            unread.push(name.clone());
+            continue;
+        };
+        for obj in &plugin.objects {
+            let tes3::esp::TES3Object::Script(sc) = obj else { continue };
+            let k = sc.id.to_ascii_lowercase();
+            if sc.flags.contains(tes3::esp::ObjectFlags::DELETED) {
+                out.remove(&k);
+                continue;
+            }
+            let h = &sc.header;
+            out.insert(k, PluginScript { counts: [h.num_shorts, h.num_longs, h.num_floats], code: h.bytecode_length, plugin: name.clone() });
+        }
+    }
+    (out, unread)
+}
+
+/// What the game will make of a save's script headers on this load order (Markdown; `cs-ghidra/archive/r107_script_runtime_leftovers.md` 1).
+/// A load copies the save's `SCHD` over the plugin's script, so a script killed by an error is saved with code size 0
+/// and stays dead in that save, and a script changed in its plugin after the save runs with the save's code size and
+/// local counts: cut short when the new code is longer, read past its end when shorter, and "only %d local" errors when
+/// it now has more locals. Neither the game nor the Construction Set says so. A script the plugins no longer have is
+/// skipped as the save loads.
+pub fn script_report(saved: &[SavedScript], plugins: &BTreeMap<String, PluginScript>, unread: &[String]) -> String {
+    let mut o = String::from("\n## Scripts in the save\n\n");
+    let kind = |s: &SavedScript| if s.global { "global script" } else { "stopped script" };
+    let (mut dead, mut changed, mut gone) = (Vec::new(), Vec::new(), Vec::new());
+    for s in saved {
+        let Some(p) = plugins.get(&s.id.to_ascii_lowercase()) else {
+            gone.push(format!("- **{}**: no plugin of this load order has it; the game skips it as the save loads.", s.id));
+            continue;
+        };
+        if s.code == 0 && p.code > 0 {
+            dead.push(format!(
+                "- **{}** ({}): its code size is 0 in this save, so it stopped for good with an error. It stays dead in this save; a save made while it ran gives it back.",
+                s.id,
+                kind(s)
+            ));
+            continue;
+        }
+        if s.code != p.code || s.counts != p.counts {
+            let mut why = Vec::new();
+            if s.code != p.code {
+                why.push(if p.code > s.code {
+                    format!("its code is {} bytes in {} and {} in the save, so it runs cut short at byte {}", p.code, p.plugin, s.code, s.code)
+                } else {
+                    format!("its code is {} bytes in {} and {} in the save, so it reads past its end", p.code, p.plugin, s.code)
+                });
+            }
+            if s.counts != p.counts {
+                let more = (0..3).any(|k| p.counts[k] > s.counts[k]);
+                why.push(format!(
+                    "its locals (shorts, longs, floats) are {:?} in {} and {:?} in the save{}",
+                    p.counts,
+                    p.plugin,
+                    s.counts,
+                    if more { ", so a new local gives \"Trying to access ... only %d local\" errors" } else { "" }
+                ));
+            }
+            changed.push(format!("- **{}** ({}): changed after the save: {}.", s.id, kind(s), why.join("; ")));
+        }
+    }
+    let _ = writeln!(o, "{} script headers saved: {} stopped for good, {} changed since, {} no longer in the load order.", saved.len(), dead.len(), changed.len(), gone.len());
+    for l in dead.iter().chain(&changed).chain(&gone) {
+        let _ = writeln!(o, "{l}");
+    }
+    if !unread.is_empty() {
+        let _ = writeln!(o, "\nNot read (their scripts are not compared): {}", unread.join(", "));
+    }
+    o
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,6 +451,64 @@ mod tests {
         let mut v = text.as_bytes().to_vec();
         v.resize(n, 0);
         v
+    }
+
+    /// A save's `SCPT`: its `SCHD` (name, the counts, code size, names' size), `RNAM` when it runs.
+    fn scpt(id: &str, counts: [u32; 3], code: u32, running: bool) -> Vec<u8> {
+        let schd = [fixed(id, 32), counts.iter().chain(&[code, 0]).flat_map(|v| v.to_le_bytes()).collect()].concat();
+        let mut subs = vec![sub(b"SCHD", &schd)];
+        if running {
+            subs.push(sub(b"RNAM", &[0; 4]));
+        }
+        rec(b"SCPT", &subs.concat())
+    }
+
+    /// r107 1: the save's script headers against the load order's: dead (size 0), changed since, gone.
+    #[test]
+    fn a_saves_script_headers_are_checked_against_the_load_order() {
+        let data = [ess(&["Morrowind.esm"], 0, 0, 1), scpt("TribunalMain", [0, 0, 0], 99, true), scpt("DeadOne", [1, 0, 0], 0, false), scpt("Same", [1, 2, 3], 40, true), scpt("Gone", [0, 0, 0], 10, false)].concat();
+        let save = read(&data).unwrap();
+        let saved = scripts(&save);
+        assert_eq!(saved.len(), 4);
+        assert_eq!(saved[0], SavedScript { id: "TribunalMain".into(), counts: [0, 0, 0], code: 99, global: true });
+        let p = |c: [u32; 3], code: u32| PluginScript { counts: c, code, plugin: "Tribunal.esm".into() };
+        let plugins: BTreeMap<String, PluginScript> =
+            [("tribunalmain".into(), p([2, 0, 0], 170)), ("deadone".into(), p([1, 0, 0], 50)), ("same".into(), p([1, 2, 3], 40))].into_iter().collect();
+        let r = script_report(&saved, &plugins, &[]);
+        assert!(r.contains("4 script headers saved: 1 stopped for good, 1 changed since, 1 no longer in the load order."), "{r}");
+        assert!(r.contains("**TribunalMain** (global script): changed after the save: its code is 170 bytes in Tribunal.esm and 99 in the save, so it runs cut short at byte 99"), "{r}");
+        assert!(r.contains("Trying to access ... only %d local"), "{r}");
+        assert!(r.contains("**DeadOne** (stopped script): its code size is 0"), "{r}");
+        assert!(r.contains("**Gone**: no plugin"), "{r}");
+        assert!(!r.contains("**Same**"), "{r}");
+    }
+
+    /// The load order's last definition wins and a deletion takes it out; a file that cannot be read is named.
+    #[test]
+    fn the_load_orders_script_headers_are_the_last_plugins() {
+        use tes3::esp::{Header, ObjectFlags, Plugin, Script, ScriptHeader, TES3Object};
+        let dir = std::env::temp_dir().join(format!("wg-scpt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, scripts: Vec<Script>| {
+            let mut objects = vec![TES3Object::Header(Header::default())];
+            objects.extend(scripts.into_iter().map(TES3Object::Script));
+            let path = dir.join(name);
+            Plugin { objects }.save_path(&path).unwrap();
+            (name.to_string(), path)
+        };
+        let sc = |id: &str, code: u32, deleted: bool| Script {
+            id: id.into(),
+            header: ScriptHeader { num_shorts: 1, bytecode_length: code, ..Default::default() },
+            flags: if deleted { ObjectFlags::DELETED } else { ObjectFlags::default() },
+            ..Default::default()
+        };
+        let a = write("A.esm", vec![sc("Main", 10, false), sc("Old", 5, false)]);
+        let b = write("B.esp", vec![sc("main", 20, false), sc("Old", 5, true)]);
+        let (got, unread) = plugin_scripts(&[a, b, ("C.esp".into(), dir.join("C.esp"))]);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got["main"], PluginScript { counts: [1, 0, 0], code: 20, plugin: "B.esp".into() });
+        assert_eq!(unread, vec!["C.esp".to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A save: masters, the player in Balmora, a global, the player record, an unmodeled record.

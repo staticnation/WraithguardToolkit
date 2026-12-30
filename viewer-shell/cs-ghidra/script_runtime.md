@@ -124,6 +124,8 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   r75_play_plan_and_open_rows §4]
 - So a global script that died is saved with size 0 and stays dead in that save for good; a save made while it lived gives the size back. A script that runs only on references is not saved: dead until a restart. [settled; r107_script_runtime_leftovers §1]
 - A global script changed in its plugin after the save runs with the save's code size and local counts (`MWsave2003.ess`: `tribunalmain` 99 bytes, Tribunal.esm now 170). [settled for the code; outcome open (M); r107_script_runtime_leftovers §1]
+  - App (5.0.11): the Save Check lists a Morrowind save's scripts saved dead (size 0), changed in their plugin since (code size or
+    counts), or gone from the order (`toolscore/src/save_ess.rs` `script_report`). Play's own dead map is per session.
 - What kills a script: an expression error in `set` (a "Set expression returned" line); a Left eval / Right eval error
   in a condition; "Unable to find referenced object" for a `ref->` id; a RunFunction index below 0 or above 444; a
   function with no case (CellUpdate); SayDone on a ref with no animation controller (section 10.2). [settled; r12

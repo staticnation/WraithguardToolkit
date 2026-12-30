@@ -194,7 +194,9 @@ plugin keeps its date, so in a Morrowind.ini setup it keeps its place in the loa
 
 **Will my save load with this order?**
 **Tools, Save Check** lists the content files a save needs that the order lacks, and shows
-the space each mod takes in it.
+the space each mod takes in it. For a Morrowind save it also names the scripts the game will
+run wrong: one that died with an error and was saved dead, and one changed in its plugin since
+the save (the game runs it with the save's code size and local counts).
 
 **The game doesn't report a problem, but something is wrong.**
 Run **Lint**: the evil GMSTs, the interior fog bug, new interiors with no path grid, blank

@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Save Check: a Morrowind save's scripts against the load order** (`cs-ghidra/archive/r107_script_runtime_leftovers.md` 1). A load
+  copies the save's script header (SCHD: the local counts and the code size) over the plugin's script, so the report now
+  lists each saved script that the game will run wrong: one saved with code size 0, stopped for good with an error in that
+  save; one whose code size or local counts differ from the last plugin that defines it, which runs cut short or past its
+  end, and gives "only %d local" errors when it now has more locals; and one no plugin of the order has, which the game
+  skips (`toolscore/src/save_ess.rs` `scripts`, `plugin_scripts`, `script_report`; the program's Save Check and the MCP
+  server's). Neither the game nor the Construction Set says any of this. Tests: toolscore `save_ess` (two new).
 - **Play: Options' Help Delay, Menu Transparency and AI Distance** (`95_wg_play_options.js`; `cs-ghidra/archive/r73_reading_list.md`
   5.1). The game's Preferences page now has its three sliders under Difficulty, always shown, at the game's defaults and kept
   in the browser (the game keeps them in the registry, not Morrowind.ini). Help Delay waits 0 to 2 seconds (the slider x 0.02;

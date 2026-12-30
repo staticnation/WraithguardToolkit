@@ -1280,7 +1280,10 @@ pub fn save_check(config: &Config, save: &str, compare_with: Option<&str>, detai
     let report = if ess.len() == 2 {
         toolscore::save_ess::report_diff(&ess[0].0, &ess[0].2, &ess[1].0, &ess[1].2)
     } else if let Some((name, size, parsed)) = ess.first() {
-        toolscore::save_ess::report(name, *size, parsed)
+        // Its script headers against the load order's (r107 1), as the program's Save Check gives them.
+        let found: Vec<(String, PathBuf)> = l.cfg.locate(&l.cfg.plugins()).into_iter().filter_map(|(n, p)| p.map(|p| (n, p))).collect();
+        let (scripts, unread) = toolscore::save_ess::plugin_scripts(&found);
+        toolscore::save_ess::report(name, *size, parsed) + &toolscore::save_ess::script_report(&toolscore::save_ess::scripts(parsed), &scripts, &unread)
     } else if stats.len() == 2 {
         sv::report_diff(&stats[0], &stats[1], 30, mods)
     } else {
