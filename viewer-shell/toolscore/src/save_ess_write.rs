@@ -231,13 +231,14 @@ const VAMPIRISM: i64 = 133;
 /// cs-ghidra/records_and_files.md 11.5). Each: `NAME` a number; `SPDT`, 160 bytes: the source's kind +0 (1 a spell, 2 an
 /// enchantment, 3 a potion), its id +4, the cast chance +36, Corprus hours +40, the cast time +44, the state +48, the
 /// caster's id +52, the item's id +84, its charge +116, the place of the item's data +120 (-1 none), the item's id again
-/// +124, ignore resistances +156; `TNAM` a reference. Then for each effect on each target `NPDT`, 56 bytes: the target's id
+/// +124, ignore resistances +159 (a byte; +156 to +158 padding); `TNAM` a reference. Then for each effect on each target `NPDT`, 56 bytes: the target's id
 /// +0, the effect's index +32, the share resisted +36, the magnitude +40, the time +44, the sum so far +48, the state +52;
-/// `VNAM` (4) for Vampirism; `NAM0` after each; `XNAM` after the spell. The ids are 32 bytes each, as the offsets leave
+/// `VNAM` (4) for Vampirism; `NAM0` after each and `XNAM` after the spell, one byte of 0 each (the game reads one:
+/// cs-ghidra/archive/r97_saved_effects.md 2). Every working effect is in state 5 (r97 1). The ids are 32 bytes each, as the offsets leave
 /// them (+4 to +36, +52 to +84, +84 to +116, +124 to +156; the target's +0 to +32). The player is the caster and the only
 /// target. A worn thing's data is its worn copy's place in its stack (`copy_data`). None with nothing in force.
-// TODO.md "Play's .ess export": the numbering, the order, the cast chance, cast time and spell state, TNAM's contents, the
-// payloads of NAM0, XNAM and VNAM, and whether an empty SPLM is written are guesses (read 0x4544e0, 0x4545b0, 0x513560, 0x513c00).
+// TODO.md "Play's .ess export": the order, the cast chance, cast time and spell state, TNAM's contents and VNAM's payload are
+// guesses (read 0x4544e0, 0x4545b0, 0x513560, 0x513c00). r97 settled NAME from 0, NAM0 and XNAM as one byte, and no SPLM when empty.
 fn splm(p: &Value, items: &[Stack]) -> Option<Vec<u8>> {
     let mut b = Vec::new();
     let mut n = 0u32;
@@ -286,9 +287,9 @@ fn splm(p: &Value, items: &[Stack]) -> Option<Vec<u8>> {
             if e.get("effect").and_then(Value::as_i64) == Some(VAMPIRISM) {
                 sub(&mut b, b"VNAM", &[0; 4]);
             }
-            sub(&mut b, b"NAM0", &[0; 4]);
+            sub(&mut b, b"NAM0", &[0]);
         }
-        sub(&mut b, b"XNAM", &[0; 4]);
+        sub(&mut b, b"XNAM", &[0]);
         n += 1;
     }
     (n > 0).then_some(b)
@@ -817,10 +818,10 @@ mod tests {
         snap["player"]["equipped"] = json!(["iron dagger", "ring_x"]);
         snap["player"]["now"] = json!({"attributes": [54, 50, 40, 60, 55, 45, 35, 30], "skills": (0..27).map(|i| if i == 8 { 20 } else { 5 + i }).collect::<Vec<_>>()});
         snap["player"]["active"] = json!([
-            {"kind": 1, "id": "Argonian Breathing", "cast": 300.0, "effects": [{"index": 0, "effect": 0, "magnitude": 1, "state": 5}, {"index": 1, "effect": 79, "magnitude": 10, "state": 8}]},
+            {"kind": 1, "id": "Argonian Breathing", "cast": 300.0, "effects": [{"index": 0, "effect": 0, "magnitude": 1, "state": 5}, {"index": 1, "effect": 79, "magnitude": 10, "state": 5}]},
             {"kind": 2, "id": "dagger_en", "item": "Iron Dagger", "cast": 300.0, "effects": [{"index": 0, "effect": 90, "magnitude": 20, "state": 5}]},
             {"kind": 2, "id": "ring_en", "item": "ring_x", "effects": [{"index": 2, "effect": 133, "magnitude": 0, "state": 5}]},
-            {"kind": 3, "id": "p_fortify_strength_s", "cast": 299.5, "effects": [{"index": 0, "effect": 79, "magnitude": 10, "time": 12.5, "resisted": 25, "sum": 10, "state": 8}]},
+            {"kind": 3, "id": "p_fortify_strength_s", "cast": 299.5, "effects": [{"index": 0, "effect": 79, "magnitude": 10, "time": 12.5, "resisted": 25, "sum": 10, "state": 5}]},
             {"kind": 2, "id": "lost_en", "item": "not carried", "effects": [{"index": 0, "effect": 3}]},
             {"kind": 0, "id": "nothing", "effects": [{"index": 0}]},
             {"kind": 1, "id": "no effects", "effects": []}
@@ -851,8 +852,8 @@ mod tests {
         assert_eq!((fl(&r, 116), int(&r, 120), &r[84..91]), (0.0, -1, &b"ring_x\0"[..]));
         // NPDT: the target, the effect's index, resisted, magnitude, time, the sum, the state.
         let e = part_of(3, b"NPDT");
-        assert_eq!((e.len(), &e[0..15], int(&e, 32), fl(&e, 36), int(&e, 40), fl(&e, 44), fl(&e, 48), int(&e, 52)), (56, &b"PlayerSaveGame\0"[..], 0, 25.0, 10, 12.5, 10.0, 8));
-        assert_eq!((fl(&part_of(3, b"SPDT"), 44), part_of(0, b"TNAM"), part_of(0, b"NAM0").len(), part_of(0, b"XNAM").len()), (299.5, b"PlayerSaveGame\0".to_vec(), 4, 4));
+        assert_eq!((e.len(), &e[0..15], int(&e, 32), fl(&e, 36), int(&e, 40), fl(&e, 44), fl(&e, 48), int(&e, 52)), (56, &b"PlayerSaveGame\0"[..], 0, 25.0, 10, 12.5, 10.0, 5));
+        assert_eq!((fl(&part_of(3, b"SPDT"), 44), part_of(0, b"TNAM"), part_of(0, b"NAM0").len(), part_of(0, b"XNAM").len()), (299.5, b"PlayerSaveGame\0".to_vec(), 1, 1));
         assert_eq!(int(&splm.spells[1].subrecords.iter().find(|s| &s.tag == b"NPDT").unwrap().data, 32), 0);
         assert_eq!(int(&part_of(2, b"NPDT"), 32), 2);
         // The current numbers keep what those put on; the base is the record's.

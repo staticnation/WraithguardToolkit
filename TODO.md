@@ -79,37 +79,36 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   - Guess: the empty slot value 0xff, which the game's test would also count, is never seen by it with a body standing.
   - Guess: the idle camera's end goes back to the first person at once, whatever plays (`setVanityState` not read).
   - Picking a lock and probing hold the view and take the whole pitch in the game; Play shows no PickProbe clip, so neither is in.
-- **Guesses to confirm or correct in Ghidra (A drop onto the world)** (`viewer-shell/ui/src/95_wg_play_menus.js` `drop`,
-  `landing`, `nearestHit`, `settle`, `lift`, `boundItem`; `06_gl.js` `pickRay` `noSkin`; `73_wg_scripts.js` `pcDrop`;
-  `cs-ghidra/archive/r73_reading_list.md` 2.4): r73 (H) is in: a ray from the camera through the cursor, iMaxActivateDist
-  long, against the objects and the land; the nearest hit with a normal's z of 0.5 or more takes it, else the player's own
-  position; turned as the player is; bound items refused with sBarterDialog12; OnPCDrop set; nothing while bartering.
-  - Guess: "skinned meshes ignored" is taken as every shape with skin data left out of the ray (so an NPC's body and a
-    skinned creature's), while a creature's rigid parts still count. Read 0x590560's pick flags.
-  - Guess: the normal is the met triangle's, turned to face the ray (a two-sided shape seen from below then counts as
-    facing down); the land's comes from its heights 16 round the point, as the walk's. Read what 0x590560 reads as the
-    normal and whether it is turned.
-  - Guess: "straight down from half height" is 0x590560 asked with half the body box's height (race height x 133, 71_wg_walk.js
-    `headHeight`): a ray from half that over the feet to as far under them, the nearest hit with a normal's z of 0.5 or more
-    giving the height, else the feet's own. Read 0x58f810's call and what height it passes.
-  - Guess: "raised by its bounding box's depth" is the part of the mesh's drawn box under its origin (-min z), when over 0
-    and under 128; read before the mesh is loaded, it is added once the mesh is read. Read 0x49b090 for which field of the
-    box and whether it is the collision or the drawn one.
-  - Guess: "turned as the player is" is the player's heading alone (z). Read whether 0x49b090 copies the x and y turn too.
-  - Guess: a bound item is one a Bound effect's setting names (sMagicBound*ID, 93_wg_magic.js `ids`); the word without a
-    load order is "You cannot sell or drop bound items." Read the test 0x58f810 makes (an item flag or the ids).
-  - Guess (kept from before): a stack is dropped as one reference a copy, 4 apart along x, and at most 20 are placed (the
-    rest of a larger stack leaves the pack and is not placed: a bug of Play's own to fix with this). Read whether
-    0x58f810 drops a stack as one reference with its count.
-  - Open: the player's flag bit 21, which skips the fall-back to the player's position (not coded: read what sets it).
-- Which copy the game's RemoveItem and a sale of part of a stack take (not read); a light's time left and a filled soul
-  gem's soul (barter values lights and gems as new); a save's own conditions; a copy a Lua mod splits off or puts in
-  the world comes as new.
+- **A drop onto the world, left** (`viewer-shell/ui/src/95_wg_play_menus.js` `drop`, `landing`, `settle`, `lift`;
+  `73_wg_scripts.js` `scriptDrop`; `06_gl.js` `pickRay` `noSkin`; `cs-ghidra/archive/r103_drops_and_view.md`): r73 and r103 (H)
+  are in: the ray, one reference with its count, gold as a pile by its amount, the fall in the air with no slope test, the
+  script Drop (one taken, the whole count placed, fix 46 where the actor stands). Left (r103, H, low):
+  - Raise by |lowest z| when under 128, a mesh wholly over its origin too, from the "Bounding Box" node when it has one
+    (`lift` raises only one reaching under its origin, by the drawn box).
+  - Back faces passed through and the normal not turned for a drop; a skinned nearest throws its root's answer away, so
+    a person in front hides items and activators behind (`06_gl.js` `pickRay` under `opt`).
+  - Cursors 3 and 4 while a thing is held over the world.
+  Guesses (M): copies with data of their own dropped together lie 4 apart, one reference each; the script Drop takes an
+  as-new copy first, and a gold count stays gold_001 with that count, not a pile.
+- RemoveItem copy order (r73_reading_list §2.2 read it: a worn one off, then the stack's first copy with data, the last
+  such into its place, as-new last; a sale takes the tile picked). Two guesses left in `95_wg_play_menus.js`
+  `WgCopies.remove`: (1) Play keeps one worn copy per id, so with two of the same ring worn which one the game takes off
+  is not modeled; read 0x4965d0's call to `unequipItem` 0x496710 (which equipment entry it matches). (2) Play puts the
+  active copy (worn or in use) first of those with data, then `_spare` in the order they came; read where 0x499370 and
+  the equip side (0x4958b0) put a worn copy's data in the stack's list (index 0, or where it was).
+- A light's time left and a filled soul gem's soul (barter values lights and gems as new); a save's own conditions; a
+  copy a Lua mod splits off or puts in the world comes as new. Lua's remove (a count only, `74_wg_lua.js` `inv`) still
+  takes as-new copies first: read whether MWSE's tes3.removeItem goes through the game's remove-one (0x4965d0).
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
 
 **Fight, magic and crime**
-- Which prison's chest holds the confiscated ones
-  (`cs-ghidra/archive/r61_stolen_goods.md`).
+- Confiscation chest (r73 change 11 coded: the `PrisonMarker` by the Interventions' search, its door's cell, the first
+  undeleted `stolen_goods`; `95_wg_play_fight.js` `goodsChestKey`, viewcore `usage.rs` `prison_chest`). Guesses to read:
+  (1) a found marker with no destination ends it with no chest (nothing taken); read 0x48ee30 for whether it skips such a
+  marker and searches on. (2) A disabled chest, or one a script deleted in play, still counts (only the files' deleted
+  references are skipped); read what 0x48ee30 tests on the `stolen_goods` reference. (3) In jail the marker is looked for
+  after the move, from the prison (`95_wg_play_talk.js` `serve`); read in `crimePrisonTime` 0x56a620 whether 0x48ee30 is
+  called after `game_cellChange`.
 - Alchemy: an apparatus is picked by clicking its slot through those carried; the game empties the slot and shows a list.
 - The pickpocket window is not a Lua `Container` mode (the Lua's `I.UI` sees no window open).
 - Timed Fortify and Drain (`92_wg_combat.js` `onceOn`, 2026-12-26) change the current value only, as the game's spells
@@ -207,34 +206,28 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     and 0x513c00 for each):
     - Field types: SPDT +36 cast chance (100, a float), +40 Corprus hours (0, a float), +44 cast time (a float: DaysPassed x 24
       + the hour, less the time the spell has run at the timescale; a constant one's the hour now), +48 the spell's state (5),
-      +116 the item's charge (the worn copy's, else 0, a float), +156 ignore resistances (0, an int); NPDT +36 resisted (a
+      +116 the item's charge (the worn copy's, else 0, a float), +159 ignore resistances (0; r97: a byte, +156 to +158 padding); NPDT +36 resisted (a
       float percent, Play's share for a running health one, else 0), +44 time (seconds run, a float; 0 for a constant one),
       +48 the sum so far (a float: Play's applied value for a Fortify, Drain, Resist or counter, else 0), +40 the magnitude (an int;
       for a timed Fortify or Drain the one left after resistance, its resisted share then 0, as Play keeps no other). Read what each
       field is and counts in.
     - Ids taken as 32 bytes (the gaps between the offsets) and the player as `PlayerSaveGame` at the caster (+52), in TNAM
       and as the target (NPDT +0). Read what TNAM names and what id the game writes for the player.
-    - NAME counts the spells from 0 in the order written: abilities, diseases and curses by the spell list, then worn
-      things, then running ones in the order Play holds them. Read what NAME numbers and the order 0x4544e0 walks.
-    - NAM0, XNAM and VNAM written as 4 bytes of 0, XNAM after each spell; no SPLM when nothing is in force. Read their
-      sizes and contents, and whether the game writes an empty SPLM.
-    - State 8 for Fortify Attribute, Health, Magicka, Fatigue, Skill, Maximum Magicka and Attack, 5 for the rest; whether
-      the load starts a working effect again (which would put its change on the numbers twice: the export keeps it on).
+    - NAME counts the spells from 0 in the order written (r97: valid, the load raises its counter to the highest): abilities,
+      diseases and curses by the spell list, then worn things, then running ones in the order Play holds them. Read the
+      order 0x4544e0 walks.
+    - VNAM written as 4 bytes of 0. Read its size and contents (r97 settled NAM0 and XNAM as one byte of 0).
+    - Load an export with a Fortify in force in Morrowind (every working effect is state 5 now, r97 1) and check its
+      number does not climb.
     - A disease, blight and curse written as kind 1, as an ability. Read the source kind 0x513560 gives them.
     - The effect's index: its place in the source's effect list, the first not taken (Self first) for a running one.
     - A running enchantment's item: the first carried thing with that enchantment (Play does not keep which cast it).
-    - A worn thing as new (no data of its own) gets -1 at SPDT +120, as for none. Read whether 0x513c00 then still finds the
-      worn one, or drops the spell.
     - Left out: another's spell on the player (its caster is a clone the export does not write), INAM (Disintegrate,
       Bound) and CNAM (summons) effects, an eaten ingredient (read what source it is in the game).
     Each copy's own data (`save_ess_write.rs` `copy_data`, `95_wg_play_save.js` `essCopies`; read 0x4998e0 for each):
-    - `XIDX` is written as 4 bytes counting the stack's copies from 0, and `WIDX`'s second number is that same place. Read
-      what 0x4998e0 writes for XIDX (the place in the stack's data list, its size) and what `WIDX` +4 counts at the load.
-    - The copies' order: the worn (active) one first, then the others as Play holds them. Read in what order the stack's
-      data list is walked, and whether the load needs the worn one at a given place.
-    - `XCHG` is written for every copy of an enchanted thing (any cast type), Play's charge left or else the
-      enchantment's whole; "when used" in r73 5.3 is read as the data's charge slot being in use. Read 0x4998e0's test for
-      XCHG (a -1 sentinel, the object having an enchantment, or its cast type), and what a copy loaded without one holds.
+    - Settled by r97 §3 (H): XIDX is 4 bytes, the place in the stack's data list from 0 in its own order (worn or not); XHLT for
+      every copy with data; XCHG when the charge is not -1, not below 0 and the thing is enchanted, any cast type. Play's
+      order (the active copy first) is its own list's. Left: what `WIDX` +4 counts at the load.
     - `XHLT` 0 for a copy of a thing with no condition (a soul gem, clothing): read what the item data's condition holds
       for such a thing when it is made (0x4998e0 writes it always).
     - `XSOL` written as the creature's id with its NUL, as a plugin reference's (records_and_files.md 6.2); read its form
@@ -244,8 +237,24 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     turns collision off and stops everyone); tm hides the HUD, not the windows as the game's does.
 - **Guesses to confirm or correct in Ghidra (Spellmaking and Enchanting).** Left of the round of 2026-12-28
   (`95_wg_play_craft.js`, `cs-ghidra/items_services_and_lists.md` 12):
-  - What is worn is left out of the enchanting window's items (`enchantable`). Read `ui_showInventorySelectMenu` and what
-    `Inventory::removeItemWithData` 0x499550 does with a worn one.
+  - Enchanting a worn item (`makeEnchantment`; `95_wg_play_menus.js` `WgCopies.wornGone`, `leaveWorn`, `unGone`): the list
+    has worn things (r73_reading_list §2.5) and the game takes nothing off as one is made from (r90_magic_and_player §1:
+    neither 0x5c3d90 nor 0x499550 touches the worn list, and the copy's data is freed). Play now does the same by default
+    (Static 2026-12-30, "Game's way, add switch"): the id stays in `A.equipped` with nothing carried behind it. Guesses,
+    each to read in the game:
+    - the figure keeps drawing it, the armor rating counts it and the weapon stays in hand (0x4958b0's equipment list
+      walked by the paper doll 0x5cd560, the rating 0x4a0fd0 and the readied weapon), at the gone copy's last condition
+      (the freed data's bytes; what 0x4a0fd0 and the weapon's wear read from the freed pointer);
+    - a copy of it still carried is not the worn one (the worn mark 0x5d46b0 by object and data, or by object alone?);
+    - the entry comes off when a copy carried is put on (0x495110 by slot), when the figure is clicked (0x5cb740), on a
+      script's RemoveItem (0x4965d0's unequip by object) and when the last copy carried goes in a drop or a sale (0x58f810
+      "unequipped first when none would be left", by object?);
+    - the .ess export leaves it out of WIDX (`95_wg_play_save.js` `essGone`): what the game's save writes for a worn entry
+      whose data is freed (0x4998e0), and what a load of that does;
+    - Play's Lua condition list (`95_wg_play_lua.js`) reads the entry's condition for the id while a copy is carried.
+    Options > Wraithguard > "Enchanting takes a worn piece off" (`95_wg_play_options.js` `enchantTakeOff`, off at first)
+    is Play's fix: the piece comes off and the gear is told. It sits beside Play's other not-the-game's-rule switches
+    (Videos follow the Master volume, Shuffled music); confirm the home with Static.
   - A soul gem's script variable OnPCSoulGemUse is set by its use in enchanting; Play does not run carried items' scripts.
 - **Code Patch fix 30** (`viewer-shell/ui/src/92_wg_combat.js` `AIM_SPINE`; `cs-ghidra/animation_and_nif.md` 10.2): it makes the four
   shares of the ranged aim over the spine 0.347 each; a switch could offer it.
@@ -291,9 +300,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **NPC torches, a chosen difference** (`viewer-shell/ui/src/18_cellpreview.js` `npcRoll`, `npcNightTenths`): the game rolls about
   once a second until an NPC's torch is out (`cs-ghidra/archive/r72_guesses_and_rows.md` 3); Play gives each NPC one lasting roll
   against the steps after 20:00 and everyone a torch after 20.24, since a torch means building the NPC again.
-- **Body heights** (`viewer-shell/ui/src/73_wg_scripts.js` `bodyHeight`; `cs-ghidra/archive/r72_guesses_and_rows.md` 2): the game keeps
-  a height per actor. Play takes 133 x scale for people and the drawn model's box for creatures (M): read what sets the game's
-  (+0x2c) for each race and creature. A bolt or an arrow that hits an actor is taken to have hit its middle.
+- **Guesses to confirm or correct in Ghidra (r105's changes)** (`cs-ghidra/archive/r105_blight_heights_placeatme.md`): AddSpell,
+  body heights (133, a creature's box, no scale), PlaceAtMe's ground ray and landing on earlier copies are in. Left (M):
+  - A creature's box is its drawn model's; the game takes the mesh's "Bounding Box" node when it has one (0x4eefc0).
+  - AddSpell's race test for an NPC: Play does not know an NPC's race here, so its race's powers count only when its record
+    lists them (`carriesSpell`).
+  - PlaceAtMe's level ray against an earlier copy uses its box; the game meets its triangles (r105 3, H, low; not done).
 - **Guesses to confirm or correct in Ghidra (Music, region sounds and snow ripples)** (`viewer-shell/ui/src/63_wg_sound.js`
   `musicPick`, `worldSound`; `viewer-shell/ui/src/44_wg_precip.js` `_snowStep`; `cs-ghidra/archive/r69_open_rows.md`): r69 says the
   music is a fresh random pick each time (not a shuffle) and snow ripples form every frame a flake is under the water. Each of these is in the code until read (M):
@@ -368,18 +380,41 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - An actor a script moved (Position, PositionCell) is in the cell `cellNow` gives; read whether 0x5704b0 compares the
     actor's own cell or its reference's list.
   - Whether the Code Patch changes any of it (no fix is noted in `cs-ghidra/code_patch.md`); if it does, add a switch.
+- **Guesses to confirm or correct in Ghidra (Expelled for a crime)** (`viewer-shell/ui/src/73_wg_scripts.js` `commitCrime`,
+  `crimeSeen`; `cs-ghidra/archive/r85_data_rows.md` 1, `cs-ghidra/crime_and_stealth.md` step 7): r85 (H) is in: the first witness
+  with Alarm 100 expels the player from the victim's faction (the NPC victim's own, for an Attack or a Killing) when joined and
+  not expelled, before the bounty and with or without one. Guesses (M):
+  - A Pickpocket, Theft or Trespass carries no victim faction (r85 read only the four makers of an attack or killing
+    event). Read whether the pickpocket's report (0x5b4d70, 0x5b7330) or the theft's (`checkTheft`) fills one.
+  - Play shows sExpelledMessage with the faction's name, as its PCExpell does. Read whether `setExpelled` 0x4ad2e0
+    shows it or only the script function's wrapper does.
+  - A hidden werewolf's Attack or Killing never reaches a witness in Play (`crimeSeen`'s processCrimes gate, r48), so the
+    expulsion r85 has for it ("also when a hidden werewolf gets no bounty") is reached only by the crimes past that gate.
+    Read whether 0x522040 really drops such an offender, or only `crimeWitnessed` holds back its bounty.
 - **Guesses to confirm or correct in Ghidra (The same cell test beyond crimes)** (`viewer-shell/ui/src/73_wg_scripts.js`
-  `cellHere`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H) says the same cell test belongs in eight other places, actor spacing
-  first. The code puts it in every search of `WgScripts.actors` for nearby actors it found (13 places, listed at `cellHere`).
-  Guesses (M):
-  - Which eight r71 means: the list here is wider (the head turn, Idle lines, Detect on the map, rest's "enemies nearby",
-    the sneak eye and GetDetected are taken to walk the same active list). Read the r71 note's list and each caller's list
-    walk (the process manager's active actors?) and narrow the code to the game's.
-  - GetDetected: its observers are taken to be the loaded cells' only, whatever cell the subject is in. Read the
-    GetDetected handler's loop.
-  - Detect Animal on the map: only the loaded cells' actors (as its items are). Read 0x5ecd50's list.
+  `cellHere`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r97 §4 and r101 (H) settle the callers: `detectPresence`'s nine
+  callers, Detect on the map, the head turn, the idle lines and the spacing all match `cellHere`. Left (M):
+  - GetDetected: its observers are taken to be the loaded cells' only, whatever cell the subject is in. Read which of the
+    two script functions behind `detectPresence` is GetDetected (r97 §4 left it open) and its loop.
   - The Preview (not Play) loads several cells: an actor of an interior other than the scene's centre now neither walks nor
     blocks there. That is the game's one interior, not an editor need; if it gets in the way, it wants a switch.
+- **Guesses to confirm or correct in Ghidra (r77's changes)** (`cs-ghidra/archive/r77_open_rows.md`): the crosshair, Touch's
+  reach, the map's fog, the doll's shield and the Activate package on a load door are in. Guesses (M):
+  - The map's blob on its square's south-west corner: H for x, H/M for y (`95_wg_play_map.js` `blobs`). Read 0x420710 and
+    0x420520's row once more if the fog looks shifted north or south.
+  - The paper doll: lockpicks and probes are taken as leaving the off hand free (`95_wg_play_menus.js` `dollPath`). Read
+    0x5cd560's test for them.
+  - Load doors (`95_wg_play.js` `npcThroughDoor`): a locked one keeps the NPC out, and once through it stands on the far side
+    with its package not done (`73_wg_scripts.js` activate, `through`). Read 0x4e9610's lock test for a non-player and what the
+    package does with a target in another cell. A script's Activate with an actor (r77 5) is not in yet.
+  - Touch's reach (`92_wg_combat.js` `touchReach`): Code Patch fix 96 is taken to change it as it changes a blow's (one
+    function, 0x5584c0).
+- **Guesses to confirm or correct in Ghidra (Idle lines)** (`viewer-shell/ui/src/95_wg_play_talk.js` `idleTick`, `idleBody`;
+  `cs-ghidra/archive/r101_who_is_near.md`): r101 (H) is in: a line is rolled only while the NPC's lower body is in a group
+  under Idlehh, so none in a weapon's stance. Guesses (M):
+  - A walk, a turn or any other group is taken as past Idlehh too, by the group numbers of `cs-ghidra/archive/r44_anim.md` 1b
+    (so a walking NPC says none), and nothing played on the lower body (the mesh's own pose) as Idle. Read 0x53fba0's
+    compare and which group a standing NPC with no play has.
 - **Guesses to confirm or correct in Ghidra (Actors sliding past each other)** (`viewer-shell/ui/src/77_wg_ai.js` `room`,
   `HEAD_ON`, `HEAD_TURN`, `KEEP`; `viewer-shell/ui/src/73_wg_scripts.js` `stepTo`, `NO_PROGRESS`, `go`; `cs-ghidra/archive/r71_theft_and_stairs.md`): r71 (H)
   says actors slide past each other instead of pushing, and an NPC making no progress counts as blocked (M that this

@@ -192,11 +192,15 @@ module.exports = async (t) => {
     S.actorOf = (x) => (x && x.player ? Pl : (all.find(y => x && y.A.key === x.key) || {}).A || null);
     S.posOf = (x) => (x && x.player ? [100, 0, 0] : pO2.call(S, x));
     const got = S.areaActors({ point: [0, 0, 0] }, 10, null);
-    // Each actor's own height (cs-ghidra/archive/r72_guesses_and_rows.md 2): an NPC 133, a creature its drawn box, times the scale.
+    // Each actor's own height (cs-ghidra/archive/r72_guesses_and_rows.md 2): an NPC 133, a creature its drawn box, no scale (r105 2).
     S.actorDefs.set('man_h', { tag: 'NPC_' });
     const live = ctx.App._liveRefs; ctx.App._liveRefs = new Map([['e1', { vis: { z0: -10, z1: 290 } }]]);
     t.ok(S.bodyHeight({ player: true }) === 133 && S.bodyHeight({ id: 'man_h', key: 'zz' }) === 133, 'a person: 133');
     t.ok(S.bodyHeight({ id: 'mud_edge', key: 'e1' }) === 300 && S.bodyHeight({ id: 'mud_edge', key: 'e2' }) === 128, 'a creature: its box, 128 with none');
+    // r105 2: no scale goes in (setupCollision 0x52b9d0).
+    S.moved.set('zz', { scale: 2 }); S.moved.set('e1', { scale: 0.5 });
+    t.ok(S.bodyHeight({ id: 'man_h', key: 'zz' }) === 133 && S.bodyHeight({ id: 'mud_edge', key: 'e1' }) === 300, 'scaled: the same heights');
+    S.moved.delete('zz'); S.moved.delete('e1');
     ctx.App._liveRefs = live; S.actorDefs.delete('man_h');
     S.actorOf = aO2; S.posOf = pO2;
     for (const x of all) scene.cells[0].refs.splice(scene.cells[0].refs.indexOf(x.ref), 1);

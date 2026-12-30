@@ -223,6 +223,28 @@ module.exports = async (t) => {
     T.gm.iVoiceHitOdds = 0;
   }
 
+  // ---- idle lines only from an NPC whose lower body is in a plain idle (r101): none in a weapon's stance or a walk.
+  {
+    const keep = { speak: T.speak, odds: T.gm.fVoiceIdleOdds, los: S.los, dist: S.dist, canTalk: T.canTalk, cellHere: S.cellHere };
+    const said = [];
+    T.speak = (A, kind) => { said.push([A.id, kind]); }; T.gm.fVoiceIdleOdds = 1e9; S.los = () => true; S.dist = () => 100; T.canTalk = () => true; S.cellHere = () => true;
+    const only = () => { for (const A of S.actors.values()) if (A !== F) A._helloBusy = true; };
+    const free = () => { for (const A of S.actors.values()) delete A._helloBusy; };
+    const lower = g => { S.anims.set(F.key, { slots: [g ? { group: g } : null, null, null, null], queue: [] }); };
+    const keepAnim = S.anims.get(F.key); F.combat = null; only();
+    const tick = () => { said.length = 0; T.idleTick(1, () => 0); return said.length; };
+    lower(null); const none = tick();
+    lower('Idle4'); const idle4 = tick();
+    lower('Idle1h'); const stance = tick();
+    lower('Idle2w'); const stance2 = tick();
+    lower('WalkForward'); const walk = tick();
+    lower('IdleSneak'); const sneak = tick();
+    t.ok(none === 1 && idle4 === 1, 'a plain idle, or nothing played: the line is rolled: ' + J([none, idle4]));
+    t.ok(stance === 0 && stance2 === 0 && walk === 0 && sneak === 0, 'a weapon stance, a walk or IdleSneak: no idle line: ' + J([stance, stance2, walk, sneak]));
+    if (keepAnim) S.anims.set(F.key, keepAnim); else S.anims.delete(F.key);
+    free(); Object.assign(T, { speak: keep.speak, canTalk: keep.canTalk }); T.gm.fVoiceIdleOdds = keep.odds; S.los = keep.los; S.dist = keep.dist; S.cellHere = keep.cellHere;
+  }
+
   // ---- PlayBink in a result: the video plays, then the statements after it run (not an error, nothing lost).
   let ended; const played = [];
   w.WgVideo = { play: (file, opt) => { played.push([file, opt.esc]); return new Promise(done => { ended = done; }); } };

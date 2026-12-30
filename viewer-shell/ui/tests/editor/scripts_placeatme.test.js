@@ -121,6 +121,29 @@ module.exports = async (t) => {
   t.ok(near3(p.pos.map(v => Math.round(v * 1e6) / 1e6), [950, 1000, 0]), 'the third behind: ' + JSON.stringify(p.pos));
   S.staticIds.clear(); ctx.App.R.pickables = [];
 
+  // r105 3: a later copy lands on an earlier one (the last ray meets it), and the indoor ground test looks down from the
+  // camera's height over the anchor, fFallDamageDistanceMin long, at statics alone.
+  {
+    const box = { x0: -10, y0: -10, z0: 0, x1: 10, y1: 10, z1: 50 };
+    t.ok(S.placeFloor([500, 500, 0], 100, [{ pos: [500, 500, 0], rot: [0, 0, 0], box }]) === 50 && S.placeFloor([500, 500, 0], 100, []) === 0, 'on an earlier copy\'s top: 50, else the land');
+    const R = ctx.App.R, keepRay = R.pickRay, keepCentre = ctx.App._scene.centre, asked = [];
+    R.pickRay = (eye, d, max) => { asked.push([eye[2], max]); return asked.length === 1 ? { obj: { refKey: 'c', id: 'crate_a' }, t: 10 } : { obj: { refKey: 's', id: 'floor_s' }, t: 200 }; };
+    ctx.App._scene.centre = { kind: 'int' }; S.staticIds.add('floor_s');
+    const ok = S.placeGround([0, 0, 1000], [100, 0, 1000]);
+    t.ok(ok && asked[0][0] === 1116 && asked[0][1] === 300, 'indoors: from 116 over the anchor, 300 long, past what is no static: ' + JSON.stringify(asked));
+    R.pickRay = keepRay; ctx.App._scene.centre = keepCentre; S.staticIds.clear();
+  }
+
+  // r103 4: a script's Drop: no test of carrying, one taken from the pack, one reference with the whole count; 0 places one.
+  {
+    const A = { items: new Map([['gold_001', 1]]) }, at = { key: 'a1', id: 'post_a' };
+    const r1 = S.scriptDrop(at, A, 'gold_001', 100, 'Gold_001');
+    t.ok(!A.items.has('gold_001') && r1.count === 100 && r1.id === 'Gold_001', 'Drop gold_001 100: one coin taken, a reference of 100 placed: ' + JSON.stringify([r1.count, [...A.items]]));
+    const r2 = S.scriptDrop(at, A, 'rock', 0, 'rock');
+    t.ok(r2 && r2.count === undefined && S.placed.includes(r2), 'not carried, a count of 0: one placed all the same');
+    t.ok(near3(r2.pos, S.posOf(at)) && near3(r2.rot, S.rotOf(at)), 'with no screen ray here: where the actor stands, turned as it is');
+  }
+
   // PlaceAtPC: from the player's feet by its heading (looking along +x), the copy turned that way.
   p = run('PlaceAtPC "rock" 1 100 0');
   t.ok(near3(p.pos.map(v => Math.round(v * 1000) / 1000), [2100, 2000, 0]), 'PlaceAtPC in front of the player: ' + JSON.stringify(p.pos));

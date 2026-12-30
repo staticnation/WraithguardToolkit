@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105, r106, r107, r108, r109, r111) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -40,8 +40,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r44_cells 1.2 | An AMBI inside an exterior CELL would overwrite the land pointer and grid x/y slots | M |  |  |
 | r5 Save | Flag 0x40 is the CS's "moved" flag on a reference (inferred from the setter and FUN_005384b0) | M |  |  |
 | r5 Save | A CS-saved plugin that only edits a moved reference re-emits MVRF + CNDT in the home cell (code path; no real plugin inspected) | M | editcore build.rs |  |
-| r44_cells 1.2 | Game: a moved reference whose FRMR finds no object is created new and its move dropped (pending record flagged 8) | L-M |  |  |
-| r44_cells 1.2 | Game lazy pass: the cell's moved-out id list +0x54 keeps a reference moved away by another plugin from coming back | M |  |  |
 | r13 1 | Which extra-data kind each of the CS's 12 clear helpers (FUN_0053ced0) clears | M |  |  |
 | r25 R25-8 | What a reader does with a PGRD whose PGRC is longer than the one-byte edge counts say | M | 54_wg_pathgrid_edit.js | L |
 | r2_load_prefs 3 | A game-side equivalent of the CS's constant-effect forcing (no "forced Self range" string in the game) | M |  |  |
@@ -58,19 +56,10 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r23 §5 | No joining of land across cell edges (mesh builder 0x4cc490 sees only its own cell's arrays) | M-H |  | L |
-| r44_cells §1.1 | Exterior cache eviction (0x48fa00): only cells outside the ring mask, oldest first by a plain array shift; slot state values 0-4 | M-H |  | L |
-| r44_cells §1.1 | Ring load order from the table at 0x789ff0 (centre, edge neighbours, 3x3 corners, outer ring) | M |  | L |
+| r106 §1 | How many references of a real load order the wrong low-number rule hides (`refs_low_index`), and how many plugins with the master flag lose a temporary reference to a number taken | not counted | gardenfell-world world.rs `in_cell` | H |
+| r106 §2 | A master's temporary reference moved by a plugin that lists that master at another place than its load place stands twice: seen in the game? | M | editcore build.rs `master_slot_warnings` | L |
 | r58_open §29 | Ring-mask bit 0x80 = north-east (by the pattern only) | M | none | L |
-| r44_cells §1.1 | A missing exterior cell on a shift gets a synthetic one via 0x4c1730 when within +-99999 | M |  | L |
-| r44_cells §1.4 | When exactly a left cell is unloaded (0x4bab00 only as the cache decides) | M |  | L |
-| r44_cells §1.3 | Persistent-part references split to +0x30 (NPC_, CREA, NPCC, CREC) and +0x40 (others) | M-H |  | L |
-| r44_cells Limits; OPEN.md | Helpers not read in code: 0x4dba10 / 0x4dba60 (reference searches), 0x4dc480, 0x4c1730, 0x4ce0e0 (roles from callers and Astra names only) | M/L | 18_cellpreview.js | L |
-| r44_cells Limits | How 0x4dd6a0 handles the +0x54 list; meaning of bits 4/8 of a moved record | L-M |  | L |
-| r44_cells §1.3 | Moved records swept by the respawn/expiry pass 0x4e29b0 | M |  | L |
-| r44_cells Differences 3 | A replaced reference is found only in the loading cell's three lists, top-byte-zero FRMR matching by low 24 bits | M-H | ordercore refs (Preview) | L |
-| r44_cells Differences 6 | Does the Preview leave a moved reference with a missing destination in its home cell, as the game does? | M | cellviewer/commands.rs `refsMoveDropped` | L |
 | r44_cells Differences 1 | Do real mods omit LTEX for the land they edit (so the Preview's load-order fallback shows)? | H (code) | gardenfell-world world.rs `ltex_for` | L |
-| r65_leveled_spawns §6 | The caller of `isLocationMarker` 0x4f1030 (vtable slot asked before 3D is made) | M |  | L |
 | r67_teleports §4 | A left cell's references keep their variables and their scripts go on when it loads again | M |  | L |
 | r56_land_blend §6 | When the CS redoes the neighbours' texture blending while painting | M |  | L |
 
@@ -78,39 +67,21 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r1_compiler §Q4; r15 §1a; r33 | What does a bare name that is only another script's local (lookup case (d), type 'V') compile to: a reference with no index (r1, inferred) or the "script.var" ('M') form writing the record's shared locals (r15)? r33 found the unpatched game's 'M' read uses the reading script's own local. | M | check.rs `advice` (other-script-local warning) | M |
-| r22 §4 | Recompile All on a script that no longer compiles: is its bytecode really replaced by an empty output (code size 0, no locals) and marked modified? Code path read, outcome not run. | M | none (no recompile-all in the app) | L |
-| r7 §2, §3 | GetFactionReaction (0x1153) in an expression: the game's evaluator FUN_004790e0 parses no faction operands; what FUN_00505770 then uses as faction1 / faction2 was not traced. OPEN.md points to r43_script, which only lists the handler. | M-L | editcore mwscript (expression form writes no amount) | L |
-| r1_compiler §Q5; r11 row 38 | What the game does with a comma byte copied raw into a compiled expression. | I | check.rs `cs_expression` (comma warning) | L |
-| r11 row 3 | Aftermath of a line of 512+ characters: the reader overruns into the neighbouring word buffer and compiling carries on; is the script then refused (error flag 0x6d61c0) or stored? | M | check.rs `line_checks` | L |
-| r11 row 9 | Can a very long id in an error message overflow FUN_00559a10's 260-byte buffer and crash the CS? | M | none (note only) | L |
-| r15 §4 (r11 row 24) | Exact message the CS gives for `(` glued before an id and `->` (the stale previous word is looked up). | M | check.rs `quirks` | L |
-| r11 row 23 | A second `->` on an if / while / set line fails with "Could not find variable or function" (rule read, not run). | M | check.rs `line_checks` | L |
-| r11 rows 4, 5, 8, 20 | Outcomes of leading-symbol dropping, non-word characters ending a word, the dotted `ref.var` id check, and `set x to-1` / `to5` giving an empty expression: decompile read, aftermath not run. | M | check.rs `line_checks`, `quirks`, `refid_words`, `cs_expression` | L |
-| r11 row 26 | `short s`, `float f` and similar: the declared name points into its own keyword and can never be found. | M-H | check.rs `check_script_start` | L |
-| r11 row 28; q4_q5_script_runtime §Q4a | No per-type local count limit and no name-length limit besides the 4096-byte name block. | M | compiler.rs (MWEdit's 255 / 32 limits, stricter) | L |
-| r11 row 31 | int slots truncate (`2.5` reads 2, `1e3` 1, `0x10` 0, `5abc` 5); float slots read `1e3` as 1000 but no hex. | M-H | check.rs `cs_slots` (`literal_cut`) | L |
-| r1_compiler §Q3; q4_q5_script_runtime §Q4b | A variable in a pure number (atof / atoi) slot reads as 0 with no message: inferred from atof / atoi, not run in the CS. | I | check.rs `cs_slots`, `cs_refuses` | L |
-| r1_compiler §Q1, §Legend | Signatures of 0x1030, 0x1031, 0x1060, 0x1061 (outside the case lists, inferred Set/Mod `val`), and the AI functions' trailing reset word (only measured, not parsed). | I | data.rs AI flags | L |
-| r11 row 1; r15 §3 | CR-only script text: does a `;` comment really swallow everything up to the next LF (the rest of the file)? | M | check.rs lone-CR and comment warnings | L |
+| r108 §1 | A bare name that is only another script's local (`V 01 00`) as a MessageBox variable: what does the game show? | L | check.rs `advice` | L |
+| r108 §6; r15 §2 | The Script Edit window has a second compile path near 0x42cbfe that seems to store with no test of the result (r15 §2: "only on success"): which command reaches it? | M | none | L |
+| r108 §5 | An id of over 260 characters in an error message overruns the stack buffer (read): does the CS crash? Run it. | M | none (note only) | L |
+| r11 rows 4, 5, 8 | Outcomes of leading-symbol dropping, non-word characters ending a word and the dotted `ref.var` id check: decompile read, aftermath not run. | M | check.rs `line_checks`, `quirks`, `refid_words` | L |
 
 ## The game's script interpreter ([script_runtime.md](script_runtime.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r12 row 17; r75_play_plan_and_open_rows §4 | A killed script stays dead over a load in the running game (0x4ff9d0 does not write the size back). Does anything else revive it before a restart? | M | 73_wg_scripts.js dead-script map (Reset clears it) | L |
-| r12 row 18; r10 §5 | An out-of-range local index (more locals than an old save holds) logs "Trying to access / set ..." and then reads or writes anyway: confirmed only from the strings and branches, not run. | M | Editor: a warning when a script's local count changes (needs the save) | |
-| r12 row 5 | `set` of an overflowing value to a long gives 0x80000000 through ftol: the exact edge value was not confirmed. | M | 73_wg_scripts.js `fit()` | |
-| r12 row 6 | A float local or global is stored as a 32-bit float and compared in extended precision against a double literal, so `if ( f == 0.1 )` after `set f to 0.1` is false: read, not run. | M-H | check.rs `cs_expression` warning; 73_wg_scripts.js Math.fround | |
-| r12 row 7 | Short and long globals are stored as a float and truncated on read, not on write (`set g to 2.7` keeps 2.7). | M | 73_wg_scripts.js (globals cut on write) | |
-| r22 §6 | Does the CS let a literal, a global or a `ref.var` through as GetSquareRoot's operand inside an expression (where the game's evaluator then fails the script)? | M | check.rs (GetSquareRoot info not done) | |
+| r12 row 18; r107 §1 | A global script changed in its plugin after a save runs with the save's code size and local counts (read, H): what happens in the game (run it), and does a load clear the script's changed mark? | M | a save check: SCHD in the `.ess` against the load order | H |
 | r22 §6 | Random's 0..32767 range is the CRT rand's, taken from the runtime, not read in the exe. | M | 73_wg_scripts.js `rand15` | L |
 | r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r10 §5 | Does `ref.var` work on a ref in an unloaded cell that still has a script block in the data handler's cell list? | L | | |
-| r43_script §3 | Fall: what the actor's vfunc +0x50 called with 1 does (fall / knock-down handling assumed). | M | | |
 | r22 §2 | What a negative stack count means past the readers (AddItem with a negative count flips the stack sign). | M | | |
-| r46_todo §2; r43_script §2.5 | The placed ref's script instance (0x4e7050) is created at placement; does its script first run on the next script pass? | M | 73_wg_scripts.js `placeatme` | |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
 
 ## Dialogue, the journal and books ([dialogue_and_journal.md](dialogue_and_journal.md))
@@ -154,12 +125,14 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r50_stealth §1.2 | Who reads the observer's flag bits 29 and 30 that the sneak roll sets? | L | | |
 | r74_todo_guesses §3; r89_play_guesses §4 | Line of sight (settled: both faces block, land every 128 units; the app's step is 64). Left: combat's ranged heights (0.7 / 0.05 of height, not given to `los` yet) | M | `73_wg_scripts.js` `los`, `headOf`, `landIn` | |
 | r50_stealth §4 | That no path other than the ordinary combat flee makes a witness run from a crime | M | | |
+| r73_reading_list §2.6 | The confiscation chest (settled: the `PrisonMarker` by the Interventions' search, its door's cell, the first undeleted `stolen_goods` there; done in `goodsChestKey`, viewcore `prison_chest`). Left: whether 0x48ee30 skips a marker with no destination and searches on, or stops (Play stops: nothing taken); whether a chest disabled, or deleted by a script in play, still counts (Play: yes, only the files' deletions skipped); for jail, that the marker is looked for from the prison after the move (Play's reading of the order in `crimePrisonTime` 0x56a620) (TODO.md "Confiscation chest") | M | `95_wg_play_fight.js` `goodsChestKey`, `confiscate`; `95_wg_play_talk.js` `serve` | L |
 | r52_dialogue §7.1 | The vanilla wording and INFO ids of the guard's arrest greeting and its Choice lines (the load order read had mods over some guard lines) | M | `95_wg_play_talk.js` | |
 
 ## Magic ([magic.md](magic.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r109 §7 | App: Fortify Maximum Magicka (84) from a spell, potion or worn enchantment does nothing; the game raises the maximum by 0.1 x magnitude x Intelligence while it lasts | H | 92_wg_combat.js `effects`, 95_wg_play_fight.js `constants` | |
 | r45_magic §2; r90_magic_and_player §1 | Effect flag 0x2000, set for Chameleon alone and tested nowhere: what is it for? | L |  |  |
 | r30 §1 | A script Cast's release (0x52f790's skips settled by r90 §1): is it the cast animation's key; a dead or dying caster cancels | M | 73_wg_scripts.js Cast (animation delay not modeled) | L |
 | r52_magic §"Slow Fall (0x45f840, updateConstantVelocity 0x55e7a0)" | Slow Fall above 200: how the bobbing looks in play | M | 71_wg_walk.js jump | L |
@@ -168,7 +141,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r45_magic §4; r39_backlog §S1 | Movement bits 0x1000 / 0x4000: "jumping" and "falling" are Astra's names; the code only shows both as airborne bits the jump refuses | M | 71_wg_walk.js | L |
+| r45_magic §4; r39_backlog §S1 | Movement bit 0x1000: "jumping" is Astra's name; the code only shows it as an airborne bit the jump refuses (0x4000 is falling: r107 §3) | M | 71_wg_walk.js | L |
 | r50_play_research §4 | Nothing beyond the `player` record's shirt, pants and shoes is added at the start; the release fee is a dialogue result | M | | |
 
 ## Items, services and leveled lists ([items_services_and_lists.md](items_services_and_lists.md))
@@ -176,11 +149,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r30 §5; r72_guesses_and_rows §3 | App: torch only at night outdoors from 20:00 to 6:00 with the dusk ramp (10, 30, 50, 70, 90%, a step each 0.06 hour), an interior torch when the cell's ambient sum is under 0.8 at any hour and sleeping is allowed there, and the first light in inventory order (any light, unpatched) | H | viewcore/src/npc.rs `choose_kit` | |
-| r37 §3 | App: `auto_equip` and `choose_kit` differ from 0x4d9a20 (weapon pick, rings, raw rating, beasts, shield); one pass for both | H | commands.rs `auto_equip`, npc.rs `choose_kit` | |
-| r65_leveled_spawns §1 | Disabled lights and activators get their 3D and stay hidden | M | | |
-| r65_leveled_spawns §2 | A leveled item placed in the world shows nothing (no mesh) | M | 95_wg_play_spawn.js | |
-| r65_leveled_spawns §3, §4 | After Dispose of Corpse the body's time runs on, so the scan frees the list and a respawning body lives again when its time is up | M | 95_wg_play_spawn.js | |
-| r58_open §13 | App: containers with the Respawns flag lose their changed contents at the month's turn when `MonthsToRespawn` reaches 0 (missing in Play as of r58_open) | H | Play | |
+| r109 §1, §2 | App: a two-hander, bow or crossbow takes the shield off (the game keeps it worn: it counts for armor but cannot block); a second ring always goes on; a bracer is rated against a gauntlet | H | commands.rs `auto_equip`, npc.rs `choose_kit`, 95_wg_play_menus.js `displaced`, 92_wg_combat.js `gear.shield` | H |
+| r109 §3 | A leveled creature list that is disabled when its cell loads spawns at once (H in the code): seen in the game? App: it waits until enabled | M | 95_wg_play_spawn.js `lists` | |
 
 ## Animation and NIF models ([animation_and_nif.md](animation_and_nif.md))
 
@@ -309,16 +279,11 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r42_cs §0 | The CS Cell View's interior/exterior switch: how it works (the window proc is 0x40efa0, template 175, found by r46_tables; the switch itself is unread) | open | | L |
 | r46_tables §Table B | Dialog calls whose template id is a register (`GUESS_OpenNewObjectDialogForTab`, `OpenObjectEditDialogFromRow`, the render window creator) and object-edit tab pages that share a generic proc: which template each serves | open | | L |
 | r46_tables §Table C | Menu commands not paired with a worker: Go To Cell, Compare Dialogue Conditions, Test/Fix All PathGrids, 0x4731f0 (Landscape Editing 40191 and Edit Cell Path Grid 40194); the compare-tree handlers of the render window 0x45a3f0, object window 0x451320 and script edit 0x42c6c0 were not extracted | open | | L |
-| r47_review §patch 2 item 9 | 0x4f0ff0 (ours `GUESS_FindLoadedReferenceById`, IDA `isClone`) and 0x4ca9e0 (ours QueryTerrainHeightAtPosition, IDA `getPositionOfPatchVertex`, now in place): re-read the bodies before trusting either name | M | | L |
-| r47_review §Summary, §patch 2 item 9; r42_game §2 | 0x4083d0: the general NIF loader the mesh loader 0x47d0c0 calls (r42) or IDA's `loadCursorNif`? | M | | L |
-| r47_review §Summary; r47_mwse_ida §8 | 0x4415e0: MWSE's `inactivateWeather` covers only the sky-node hiding; the body also picks the current weather from the cell's region and loads moon textures. Settle the name | M | | L |
-| r47_review §Summary; r47_mwse_ida §8 | Animation state byte +0x9a (`animGroupIdle2`, second idle group): its readers were not re-read | M | | L |
 | r47_ida_names §doubts | IDA's `getName` on a static's model getter looks wrong | L | | L |
 | r47_review §patch 2 item 7 | Audit the game's other constructor and destructor names from r45/r46 against the vtables they write (as done for 0x51f970, 0x54ca50 and the CS destructors) | L | | L |
 | r47_review §Summary (NO DATA), §Still needing | Eleven `/MW` Code Patch labels differ from ours (0x736200, 0x736a20, 0x736a70, 0x736d00, 0x736d14, 0x736f80, 0x745e30, 0x745990, 0x7362e0, 0x736be0, 0x736ed4): compare against `/Morrowind.exe` bytes | L | none (names) | L |
 | r51_game_functions §Body ends | 24 non-patch function ends differ from Astra's export; 11 not explained (e.g. `ui_onSelectMortar`, `ui_onSelectRetort`, `ui_onSelectAlembic` 89 bytes longer) | open | | L |
 | r49_locals §Applied | Astra's local names were applied to the game programs only; apply them to the CS program? | open | | L |
-| r57_names §What stays | Four game functions below 0x660000 (0x53a1b0, 0x650360, 0x6567a0, 0x657c50): what they do is clear, what they are for is not | open | | L |
 | r57_names §What stays | Globals left unnamed: those used only in the CS render window proc 0x45a3f0 (too large to decompile); the game's hand effect slots 0x7cefcc-0x7cf0f4, particle and D3D state blocks | open | | L |
 | r57_names §How the CS's, §batch 1-3 | Classes of the r57 `GUESS_` names (13 game, 18 CS functions, 2 CS globals; e.g. 0x5a6a40 `GUESS_NiDX8SourceCubeMapData_dtor`, a dtor of a class with a resource at +0x68) and of the plain names ending in an address | L | | L |
 | r57_names §Existing names | CS names that look wrong, not changed: 0x56a0e0 `SoundGen_dtor` (a tree node's destructor?), 0x4d6340 `getAttributeBonus` / 0x4d6310 `getSkillBonus` (the race's weight and height by sex?), 0x52c770 `vanilla_NPCBase_getRaceId` (reads the head, `BNAM`) | open | | L |

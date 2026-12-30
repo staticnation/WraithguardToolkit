@@ -335,6 +335,8 @@ and r16 §1c (medium)]
   - if the crime's victim faction is one the player has joined and is not expelled from, the player is expelled from it
     (`setExpelled`); the faction is expelled, not charged;
     for an attack or a killing it is the NPC victim's own faction (instance slot +0x68, `NPC::getFaction` 0x4daf40), none for a creature [settled; r85_data_rows §1];
+    App (5.0.11, `73_wg_scripts.js` `commitCrime`, `crimeSeen`): in, through PCExpell's own `faction`, the engine sending
+    each NPC's faction (`actor_faction`); a Pickpocket, Theft or Trespass carries none there (a guess, TODO.md "Expelled for a crime");
   - then, unless the player is in werewolf form and not a known werewolf, the bounty is raised (section 7);
   - then, if the witness is a guard: already in behavior state 9, nothing more; else it stops its idle animation, its
     attack state := idle, greeting length 0, its target := the player, itself in the player's hostile list,
@@ -557,6 +559,11 @@ Sources: [r48_guards](archive/r48_guards.md), [r52_dialogue](archive/r52_dialogu
   r52_dialogue §7.2]
 - App (as of r53): Play does not mark stolen goods, so there is nothing to confiscate. [settled; r53_review §"unconfirmed
   list"]
+- App (as of r73 change 11, 5.0.11): Play takes the goods into that chest alone (`95_wg_play_fight.js` `goodsChestKey`,
+  viewcore `usage::prison_chest`): the marker by the 10.2 search, its door's cell, the first `stolen_goods` not deleted in the
+  game's order there; it is locked at 50 then, and any other `stolen_goods` is a plain container. No marker, no destination
+  or no chest: nothing is taken. Whether the search skips a marker with no destination is open (M; OPEN.md). [settled;
+  r73_reading_list §2.6]
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive/r52_dialogue.md), [r53_review](archive/r53_review.md), [r61_stolen_goods](archive/r61_stolen_goods.md)
 

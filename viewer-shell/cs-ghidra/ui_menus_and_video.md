@@ -211,7 +211,8 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   0x777050), loaded in `TES3Game_initialize` (0x4188c1) and drawn at the screen center in the "Menu" camera scene
   (`Menu Camera Root` 0x777210). [open (M); r50_ui §3] The main loop hides it in third person or with the option off (0x41ab9f-0x41ac08); an
   open menu, the loading window and ToggleMenus hide it as well. [settled; r77_open_rows §6] A change of view
-  shows or hides it at once (0x542570 through 0x4106c0). [settled; r79_open_rows §3]
+  shows or hides it at once (0x542570 through 0x4106c0). [settled; r79_open_rows §3] App (5.0.11): the third person,
+  `95_wg_play_options.js` `drawCross`.
 
 Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), [r74_todo_guesses](archive/r74_todo_guesses.md), [r50_ui](archive/r50_ui.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md), [r58_menus](archive/r58_menus.md), [r64_maps](archive/r64_maps.md)
 
@@ -391,7 +392,7 @@ Sources: [r58_menus](archive/r58_menus.md)
   (`updateFogOfWarNeighbors` 0x420710). [settled; r64_maps §2]
 - A blob's middle is its square's south-west corner (0x42fa50; y by 0x420710 and 0x420520). [settled; r77_open_rows §2]
 - A place counts as uncovered over 2 of 255 outdoors, over 32 indoors (`ui_MenuMap_isPositionUncoveredByFogOfWar` 0x5edec0).
-  [corrected; r77_open_rows §2 over r64_maps §2 (2 for both)]
+  [corrected; r77_open_rows §2 over r64_maps §2 (2 for both)] App (5.0.11): both, `95_wg_play_map.js` `blobs`, `shown`.
 
 ### 9.3 The map window and the HUD's box
 

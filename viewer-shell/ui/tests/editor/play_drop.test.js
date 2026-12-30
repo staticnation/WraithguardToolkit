@@ -99,7 +99,7 @@ module.exports = async (t) => {
   const M = w.WgMenus;
   await M.load();
   const A = M.player();
-  A.items.set('potion', 6); A.items.set('rock', 3); A.items.set('tall', 1); A.items.set('bound_dagger', 1);
+  A.items.set('potion', 7); A.items.set('rock', 3); A.items.set('tall', 1); A.items.set('bound_dagger', 1);
   const S = w.WgScripts, last = () => S.placed[S.placed.length - 1];
   // The scene: the player (renderer units) at (10, 20), feet at 30. The cursor's ray and what it meets are the test's own.
   const scene = { hit: null, land: null, rays: [] };
@@ -130,7 +130,11 @@ module.exports = async (t) => {
   M.drop('potion', 1, { x: 1, y: 1 });
   t.ok(near3(last().pos, [1010, 2020, 50]), 'set down from half height onto the table: ' + J(last().pos));
   const down = scene.rays[scene.rays.length - 1];
-  t.ok(near3(down.eye, [10, 20, 94]) && down.max === 128 && near3(down.d, [0, 0, -1]), 'the ray straight down: from half height (64), twice that long: ' + J(down));
+  t.ok(near3(down.eye, [10, 20, 94]) && down.max >= 1e6 && near3(down.d, [0, 0, -1]), 'the ray straight down: from half height (64), as far as it goes (r103 2): ' + J(down));
+  // Standing on something (the walk's ground, mobile bit 21): the feet's own, the table not asked (r103 2).
+  w.App.R.walkSt = { ground: true }; M.drop('potion', 1, { x: 1, y: 1 });
+  t.ok(near3(last().pos, [1010, 2020, 30]), 'standing: the feet\'s own spot: ' + J(last().pos));
+  delete w.App.R.walkSt;
   scene.table = false;
   // Nothing under the cursor (it looks up at the sky), the land 10 under the feet: the fall-back finds the land.
   scene.hit = null; scene.land = 20; scene.dir = [0, 0.6, 0.8];
@@ -145,15 +149,20 @@ module.exports = async (t) => {
   scene.land = null; scene.hit = { obj: {}, t: 250, p: [100, 200, 26], n: [0, 0, 1] };
   M.drop('potion', 1, { x: 1, y: 1 });
   t.ok(near3(last().pos, [1010, 2020, 30]), 'past iMaxActivateDist: the player\'s feet: ' + J(last().pos));
-  t.ok(!A.items.has('potion'), 'all six dropped');
+  t.ok(!A.items.has('potion'), 'all seven dropped');
 
   // Raised by the box's depth under its origin when under 128 (a mesh already read); 200 deep is not raised.
   scene.hit = { obj: {}, t: 150, p: [100, 200, 26], n: [0, 0, 1] };
   M.drop('rock', 2, { x: 1, y: 1 });
-  const two = S.placed.slice(-2);
-  t.ok(two.every(r => near(r.pos[2], 38)) && near(two[1].pos[0] - two[0].pos[0], 4), 'two rocks raised by 12: ' + J(two.map(r => r.pos)));
+  const two = last();
+  t.ok(near(two.pos[2], 38) && two.count === 2, 'two rocks: one reference with its count (r103 3), raised by 12: ' + J([two.pos, two.count]));
   M.drop('tall', 1, { x: 1, y: 1 });
   t.ok(near(last().pos[2], 26), 'a box 200 deep: not raised: ' + J(last().pos));
+
+  // Gold becomes one pile by its amount, which it keeps (r103 3): 37 gold is gold_025 holding 37; taken, 37 come back.
+  A.items.set('gold_001', 37);
+  t.ok(M.drop('gold_001', 37, { x: 1, y: 1 }) && last().id === 'gold_025' && last().gold === 37 && !A.items.has('gold_001'), 'gold: a pile by its amount: ' + J([last().id, last().gold]));
+  t.ok(M.goldPile(4) === 'gold_001' && M.goldPile(5) === 'gold_005' && M.goldPile(10) === 'gold_010' && M.goldPile(99) === 'gold_025' && M.goldPile(100) === 'gold_100', 'the pile table');
 
   // A bound item: refused with sBarterDialog12, kept.
   const n0 = S.placed.length;

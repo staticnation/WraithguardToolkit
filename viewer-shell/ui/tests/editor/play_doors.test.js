@@ -125,4 +125,19 @@ module.exports = async (t) => {
   const at = [30, -32, 0];   // beside the open leaf, which stands along -y
   t.ok(P.npcDoor(C, at, -1, 0) === true && heard[0] === 'Door Close' && P._doors.get('d1').dir === -1, 'an open door it walks into it shuts: ' + J(heard));
   P._doors.clear(); P._asides.clear(); P._npcAsked.clear(); S.actors.clear();
+
+  // ---- r77 5: an NPC's Activate package on a load door takes it through, with the door's open sound at the player.
+  {
+    const moved = [], keep = { on: P.on, svc: w.WgPlaySvc, target: w.doorTarget };
+    P.on = true; w.WgPlaySvc = { moveFollowers: (list, cell, at, rz) => moved.push([list.map(x => x.id), cell, at, rz]) };
+    w.doorTarget = dd => (dd ? 'int:' + dd.cell : null);
+    const load = doorOf('ld1', { id: 'ex_door', door: { pos: [10, 20, 30], rot: [0, 0, 1.5], cell: 'Arrille\'s Tradehouse' } });
+    w.App.R.pickables = [door, load]; heard.length = 0;
+    const N = actor('n', [0, 0, 0]);
+    t.ok(P.npcThroughDoor(N, { key: 'ld1', id: 'ex_door' }) && heard[0] === 'Door Open'
+      && J(moved) === J([[['n'], 'Arrille\'s Tradehouse', [10, 20, 30], 1.5]]), 'through the load door to its marker, its open sound heard: ' + J([heard, moved]));
+    moved.length = 0;
+    t.ok(!P.npcThroughDoor(N, { key: 'd1', id: 'in_door' }) && !moved.length, 'a swinging door takes no one anywhere');
+    P.on = keep.on; w.WgPlaySvc = keep.svc; w.doorTarget = keep.target; w.App.R.pickables = [door]; S.actors.clear();
+  }
 };

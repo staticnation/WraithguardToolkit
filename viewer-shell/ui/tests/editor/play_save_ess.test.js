@@ -110,6 +110,15 @@ module.exports = async (t) => {
   t.ok(JSON.stringify(by.get('iron cuirass')) === '[{"health":250,"worn":true}]' && JSON.stringify(by.get('pick_apprentice_01')) === '[{"health":7}]', 'the worn armor\'s condition and a lockpick\'s uses: ' + JSON.stringify([by.get('iron cuirass'), by.get('pick_apprentice_01')]));
   t.ok(JSON.stringify(by.get('misc_soulgem_petty')) === '[{"health":0,"soul":"mudcrab"}]', 'a gem\'s soul, with XHLT 0 where the thing has no condition: ' + JSON.stringify(by.get('misc_soulgem_petty')));
   t.ok(by.get('iron arrow') === undefined && by.get('gold_001') === undefined, 'ammunition and things all as new bring no copies');
+  // A worn entry left on a gone copy (the worn dagger enchanted from, the game's way: r90_magic_and_player §1): not written
+  // as worn, nor its data on a copy carried (TODO.md "Enchanting a worn item"); a gone one with none carried is left out too.
+  const gone = Object.assign({}, kit, { items: new Map([['iron dagger', 2], ['iron cuirass', 1]]), equipped: new Set(['iron dagger', 'iron cuirass']), _wornGone: new Set(['iron dagger', 'iron cuirass']),
+    _spare: new Map([['iron dagger', [{ c: 120 }]]]), _cond: new Map([['iron dagger', 300], ['iron cuirass', 250]]) });
+  gone.items.delete('iron cuirass');
+  const gs = V.essSnapshot(Object.assign({}, rec, { state: V.encode({ scripts: { state: { globals: new Map() }, actors: new Map([['player', gone]]) }, play: { session: {} } }) }));
+  const gby = new Map(gs.player.items.map(x => [x[0], x[3]]));
+  t.ok(JSON.stringify(gby.get('iron dagger')) === '[{"health":120,"charge":40}]' && JSON.stringify(gs.player.equipped) === '[]' && !gby.has('iron cuirass'),
+    'a worn entry left on a gone copy: no copy carried is written worn or with its data, and WIDX leaves it out: ' + JSON.stringify([gby.get('iron dagger'), gs.player.equipped]));
 
   // The spells in force (SPLM, r73_reading_list 5.3): its abilities and diseases (not a storm's blight nothing started), what it
   // wears with a constant enchantment, and what it cast on itself or drank that still runs; another's spell is left out.
@@ -136,8 +145,8 @@ module.exports = async (t) => {
   const act = ms.player.active;
   t.ok(JSON.stringify(act.map(a => [a.kind, a.id, a.item || null])) === '[[1,"argonian breathing",null],[1,"rust chancre",null],[2,"ring_en","ring_w"],[3,"p_fortify_strength_s",null],[1,"fire shield",null]]', 'abilities and diseases, the worn ring, the potion and its own Fire Shield, nothing of the drain or the idle blight: ' + JSON.stringify(act.map(a => [a.kind, a.id, a.item])));
   t.ok(JSON.stringify(act[1].effects) === '[{"index":0,"effect":17,"magnitude":7,"time":0,"resisted":0,"sum":0,"state":5}]' && act[0].cast === 54, 'a disease\'s effect at the magnitude it holds, the hours passed as its time: ' + JSON.stringify([act[1].effects, act[0].cast]));
-  t.ok(JSON.stringify(act[2].effects.map(e => [e.index, e.effect, e.magnitude, e.state])) === '[[0,79,12,8],[1,90,20,5],[2,2,1,5],[3,80,10,8]]', 'the worn ring\'s effects, its Fortify in state 8: ' + JSON.stringify(act[2].effects));
-  t.ok(JSON.stringify(act[3].effects) === '[{"index":0,"effect":79,"magnitude":5,"time":30,"resisted":0,"sum":5,"state":8}]' && act[3].cast === 54 - 30 * 30 / 3600, 'the potion: half run, cast that long ago at timescale 30: ' + JSON.stringify(act[3]));
+  t.ok(JSON.stringify(act[2].effects.map(e => [e.index, e.effect, e.magnitude, e.state])) === '[[0,79,12,5],[1,90,20,5],[2,2,1,5],[3,80,10,5]]', 'the worn ring\'s effects, its Fortify in state 5 as every working effect (r97 1): ' + JSON.stringify(act[2].effects));
+  t.ok(JSON.stringify(act[3].effects) === '[{"index":0,"effect":79,"magnitude":5,"time":30,"resisted":0,"sum":5,"state":5}]' && act[3].cast === 54 - 30 * 30 / 3600, 'the potion: half run, cast that long ago at timescale 30: ' + JSON.stringify(act[3]));
   t.ok(JSON.stringify(act[4].effects.map(e => [e.index, e.effect, e.magnitude, e.time, e.sum])) === '[[1,90,30,20,30],[2,10,1,20,1]]', 'Fire Shield\'s Resist Fire and Levitate at their places in the spell: ' + JSON.stringify(act[4].effects));
   // The numbers: the base without any of them; the current keeps the ring's and the potion's (the game takes those back), not the drain's.
   t.ok(JSON.stringify([ms.player.attributes.slice(0, 4), ms.player.now.attributes.slice(0, 4)]) === '[[43,54,40,47],[60,54,40,40]]', 'base and current Strength, Intelligence and Agility (the disease\'s drain): ' + JSON.stringify([ms.player.attributes, ms.player.now.attributes]));

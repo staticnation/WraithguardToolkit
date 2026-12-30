@@ -120,20 +120,20 @@ Sources: [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r10](archive/
   message goes through the common script-error logger 0x477400 (message 0x40f970), followed by a "Current Cell Info:
   ..." line. The texts say "The script will not run anymore". [settled; r12 row 17, q4_q5_script_runtime §Q5,
   r43_script intro, r46_todo §7]
-  A load in the running game reads the compiled bytes again (0x4ff9d0) but not the size, so the script stays dead [settled], until a restart (no other
-  writer was looked for) [open (M); r75_play_plan_and_open_rows §4].
+  A load in the running game reads the compiled bytes again (0x4ff9d0) but not the size. The save's own SCPT record does write it: SCHD (counts and code size) is copied over the script in memory. [corrected; r107_script_runtime_leftovers §1 over
+  r75_play_plan_and_open_rows §4]
+- So a global script that died is saved with size 0 and stays dead in that save for good; a save made while it lived gives the size back. A script that runs only on references is not saved: dead until a restart. [settled; r107_script_runtime_leftovers §1]
+- A global script changed in its plugin after the save runs with the save's code size and local counts (`MWsave2003.ess`: `tribunalmain` 99 bytes, Tribunal.esm now 170). [settled for the code; outcome open (M); r107_script_runtime_leftovers §1]
 - What kills a script: an expression error in `set` (a "Set expression returned" line); a Left eval / Right eval error
   in a condition; "Unable to find referenced object" for a `ref->` id; a RunFunction index below 0 or above 444; a
   function with no case (CellUpdate); SayDone on a ref with no animation controller (section 10.2). [settled; r12
   row 17, r12 row 21, r43_script §1, r46_todo §7]
 - The compiled script lives in the script record, which every ref using that script shares, so all refs running it
   stop, not one. Nothing restores the field during the session. [settled; r12 row 17, r46_todo §7]
-- Whether a dead script comes back only on restart or also when the data is re-read (a save load): not read. [open
-  (M); r12 row 17]
 - Errors that do not stop the script: an out-of-range local index logs "Trying to access / set short|long|float %d in
   script %s when there are only %d local ..." (strings 0x7af718, 0x7af7b4, 0x7af84c; checks `FUN_004ffb90`,
   `004ffc00`, `004ffc70`) and then reads or writes anyway, touching memory past the locals. A typical cause is a script
-  edited to have more locals than an old save holds. [open (M); r12 row 18, r10 §5, q4_q5_script_runtime §Q5]
+  edited to have more locals than an old save holds (the counts are the save's). [settled; r107_script_runtime_leftovers §1, r12 row 18]
 - App (as of r12, Runner 2026-12-07): the Preview keeps a dead-script map (script id to message), checked for every
   ref and global; any thrown error kills, logged once; Reset clears it.
 
@@ -161,20 +161,20 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   (error 5). [settled; r12 row 9]
 - GetSquareRoot inside an expression (evaluator case 0x11ac) accepts only a LOCAL short, long or float (the type byte
   is tested; a literal, a global or `ref.var` fails) whose value is >= 0; anything else is expression error 5 and kills
-  the script. [corrected; r22 §6 over r12 row 10 (r12 read it from the decompile only, medium-low)] Whether the CS
-  lets a literal through to that point: open (M). [open (M); r22 §6]
+  the script. [corrected; r22 §6 over r12 row 10 (r12 read it from the decompile only, medium-low)] The CS lets anything
+  through. With a parenthesis it takes the root of the first value in it alone. [settled; r108 §3]
 
 ### 3.2 Storing into variables
 
 - `set` to a local (case 0x105, kinds 's', 'l', 'f'): the value goes through ftol (truncate toward zero). A short
-  stores only the low 16 bits (40000 becomes -25536); a long that overflows gives 0x80000000; a float local is rounded
-  to a 32-bit float. [settled; r12 row 5] The ftol edge value: [open (M); r12 row 5]
+  stores only the low 16 bits (40000 becomes -25536); a long that overflows wraps (the low 32 of 64 bits); a float local is rounded
+  to a 32-bit float. [corrected; r107_script_runtime_leftovers §2 over r12 row 5 (0x80000000)]
 - A literal like 0.1 is parsed as a double (atof) while a float local or global is stored as a 32-bit float, and the
   comparison is done in extended precision on the loaded values; so `if ( f == 0.1 )` after `set f to 0.1` is false.
-  [open (M-H); r12 row 6 (read, not run)]
+  [settled; r107_script_runtime_leftovers §2, r12 row 6] The two sides are compared as doubles.
 - Global variables are stored as a float in the global record (+0x34); a short or long global is truncated on READ
-  (ftol, evaluator kinds 'F', 'L', 'S'), not on write: `set g to 2.7` on a short global keeps 2.7 and reads back 2.
-  [open (M); r12 row 7]
+  (ftol, evaluator kinds 'F', 'L', 'S'), not on write: `set g to 2.7` on a short global keeps 2.7 and reads back 2;
+  a long global over 16777216 loses its last digits, and a short one is not cut to 16 bits. [settled; r107_script_runtime_leftovers §2, r12 row 7]
 
 ### 3.3 Conditions
 
@@ -627,8 +627,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   player or an actor. **HurtCollidingActor** (op 0x11A5, case 0x50d0c9): damage to the colliding actor. [settled; r43_script §3]
 - **Face** (op 0x1162, case 0x50622c): an actor with a ref: sets its AI action to face the point (x, y, z) and clears any move velocity; ignored
   when the ref is disabled. [settled; r43_script §3]
-- **Fall** (op 0x1166, case 0x507148): an actor with a ref: calls the actor's vfunc +0x50 with 1 (the actor's fall / knock-down handling; the
-  target not decoded). [open (M); r43_script §3]
+- **Fall** (op 0x1166, case 0x507148): an actor with a ref is marked as falling from its present height (0x5295d0): the falling flag (movement bit 0x4000) and air physics, no knock-down, no damage by itself; the landing works out the damage from
+  that height. [settled; r107_script_runtime_leftovers §3]
 
 ### 10.5 Animation
 
@@ -704,7 +704,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   removes nothing, removing more than carried just stops. Each remove-one first takes a worn one off (`unequipItem` 0x496710,
   no sound), then takes one off the stack, so RemoveItem 1 of three with one worn leaves two unworn; the actor does not
   dress again. [settled; Play 2026-12-28] The one taken is the stack's first copy with data of its own (0x499370, index 0; the last such copy
-  moves into its place), as-new copies last. [settled; r73_reading_list §2] NPC and creature: equipment refresh (0x4e8b50, animation
+  moves into its place), as-new copies last. [settled; r73_reading_list §2.2] Play: `WgCopies.remove` (95_wg_play_menus.js), the active copy
+  counted first of those with data. [open (M); r73_reading_list §2.2] NPC and creature: equipment refresh (0x4e8b50, animation
   update). Player: UI refresh and, with the Dialogue window open, a message (settings 0x23b / 0x23c). [settled; r22 §2,
   r43_script §2.4]
 - **Drop** (op 0x110D, case 0x50b353): actor only. Calls 0x52c460(actor, item, 0, count, 1). Unpatched it lands where a ray through the middle of the screen meets the world, turned as the actor (fix 46: where
@@ -853,7 +854,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the
   direction. [settled; r69_open_rows §2]
 - `FUN_004e7050` creates the new ref's script instance right after placement, so its script is active from the next
-  script pass (not run inside PlaceAtMe). [open (M); r46_todo §2, r43_script §2.5]
+  script pass (not run inside PlaceAtMe). [settled; r46_todo §2, r43_script §2.5] The copy goes to the end of the persistent list (an actor: the actors' list) of the player's cell, so its script runs in the same frame when a global script or one earlier in the
+  lists placed it, else in the next. [settled; r107_script_runtime_leftovers §4]
 - A new NPC or creature is re-registered with the AI registry ([0x7c67dc]+0x5c, 0x5636a0) and enabled (vfunc +0x70,
   argument 1); other types are not touched further. [settled; r46_todo §2]
 - **PlaceAtPC** (op 0x10E6, case 0x50994e): the same body with the player's ref as the anchor ([player]+0x14 via 0x40ff20 / 0x467350) and the

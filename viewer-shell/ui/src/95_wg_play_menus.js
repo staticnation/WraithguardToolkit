@@ -36,6 +36,30 @@ const WgCopies={
     return Object.keys(out).length? out : null;
   },
   same(a, b){ return !!a && !!b && a.c===b.c && a.u===b.u && a.q===b.q && a.s===b.s; },
+  /** A worn entry left on a copy that is gone: the game's way when the worn copy is enchanted from (95_wg_play_craft.js
+   *  `makeEnchantment`; cs-ghidra/archive/r90_magic_and_player.md §1: neither 0x5c3d90 nor 0x499550 touches the worn list, and
+   *  the copy's data is freed). The id stays in `A.equipped` and `A._wornGone` holds it: the active copy's data (`_cond` and
+   *  the fight's reading) is that entry's, and no copy carried is the worn one or the active one (`state`). Off once the id is
+   *  not equipped. TODO.md "Enchanting a worn item". */
+  wornGone(A, id){ const G=A && A._wornGone; return G instanceof Set && G.has(id) && !!(A.equipped && typeof A.equipped.has==='function' && A.equipped.has(id)); },
+  /** The worn entry of `id` left on the copy just gone, with that copy's last data `d` (what the game reads there is freed;
+   *  TODO.md "Enchanting a worn item"). A copy carried that took the active place meanwhile goes back among the others. */
+  leaveWorn(A, id, d){
+    if(Math.abs(A.items.get(id)|0) && !this.whole(id)){
+      const cur=this.active(A, id);
+      if(cur){ const S=A._spare||(A._spare=new Map()); S.set(id, (S.get(id)||[]).concat([cur])); }
+    }
+    (A.equipped||(A.equipped=new Set())).add(id);
+    (A._wornGone instanceof Set? A._wornGone : (A._wornGone=new Set())).add(id);
+    this.setActive(A, id, this.norm(id, d));
+  },
+  /** That entry gone from the worn list (taken off, or replaced by a copy carried put on): `drop` forgets its data too. */
+  unGone(A, id, drop){
+    const G=A && A._wornGone; if(!(G instanceof Set) || !G.has(id)) return false;
+    G.delete(id); if(!G.size) A._wornGone=null;
+    if(drop) this.setActive(A, id, null);
+    return true;
+  },
   /** The active copy's data: the fight's own reading first, where it has the piece in use. */
   active(A, id){
     const d={}, f=A.fight||{};
@@ -56,13 +80,17 @@ const WgCopies={
   /** Where the copies of `id` stand: {n, worn, act: its own row, d, sp, fresh}. A script may have changed the count: as new
    *  ones go first, then the others, the active last. `bare`: what is worn is no matter (a container, a body). */
   state(A, id, bare){
-    const n=Math.abs(A.items.get(id)|0), worn=!bare && !!(A.equipped && A.equipped.has(id)), S=A._spare;
-    if(!n){ this.clear(A, id); return {n:0, worn:false, act:false, d:null, sp:[], fresh:0}; }
+    // A worn entry left on a gone copy that something else took off the worn list: its data goes with it.
+    if(A._wornGone instanceof Set && A._wornGone.has(id) && !this.wornGone(A, id)) this.unGone(A, id, true);
+    const gone=!bare && this.wornGone(A, id);
+    const n=Math.abs(A.items.get(id)|0), worn=!bare && !!(A.equipped && A.equipped.has(id)) && !gone, S=A._spare;
+    if(!n){ if(!gone) this.clear(A, id); return {n:0, worn:false, act:false, d:null, sp:[], fresh:0}; }
     const sp=(S && S.get(id))||[];
     if(this.whole(id)) return {n, worn, act:false, whole:true, d:null, sp:[], fresh:n};
-    let d=this.active(A, id);
+    // The active data is the gone copy's worn entry's: none of those carried is it.
+    let d=gone? null : this.active(A, id);
     // Nothing active and none as new: the first of the others is.
-    if(!d && !worn && sp.length && sp.length>=n){ d=sp.shift(); this.setActive(A, id, d); }
+    if(!d && !worn && !gone && sp.length && sp.length>=n){ d=sp.shift(); this.setActive(A, id, d); }
     const act=worn || !!d, most=n-(act? 1 : 0);
     if(sp.length>most) sp.length=most;
     if(S && !sp.length) S.delete(id);
@@ -75,7 +103,8 @@ const WgCopies={
     if(s.act) out.push({at:'w', n:1, d:s.d, worn:s.worn});
     s.sp.forEach((d, i)=>{ const o=out.find(x=>x.at!=='w' && this.same(x.d, d)); if(o) o.n++; else out.push({at:i, n:1, d, worn:false}); });
     if(s.fresh>0) out.push({at:'f', n:s.fresh, d:null, worn:!!s.whole && s.worn});
-    if(out.length===1) out[0].at='';
+    // Not the id alone while a worn entry is left on a gone copy: what reads the id reads that entry.
+    if(out.length===1 && !(!bare && this.wornGone(A, id))) out[0].at='';
     for(const x of out) x.key=this.key(id, x.at);
     return out;
   },
@@ -102,9 +131,34 @@ const WgCopies={
     if(!got) return {n:0, ds};
     const left=s.n-got;
     if(left) A.items.set(id, left); else A.items.delete(id);
-    if(gone || !left){ if(!bare && A.equipped) A.equipped.delete(id); this.setActive(A, id, null); }
+    // A worn entry left on a gone copy is none of these: it stays while some are left, and comes off with the last, as
+    // what is worn does (TODO.md "Enchanting a worn item").
+    if(gone || !left){ if(!bare && A.equipped) A.equipped.delete(id); this.unGone(A, id); this.setActive(A, id, null); }
     if(!left) this.clear(A, id); else this.state(A, id, bare);
     return {n:got, ds};
+  },
+  /** The game's RemoveItem: `n` times one copy (`Actor::removeItem` 0x4965d0, through 0x499370; cs-ghidra/script_runtime.md).
+   *  Each time a worn one is taken off first (silently; the actor does not dress again), then the first copy with data of its
+   *  own goes and the last such copy moves into its place; as-new copies go last. Play's order of the copies with data is
+   *  the active one, then `_spare` in order (as `list` shows them). How many went. Sales and moves keep `take`. */
+  remove(A, id, n, bare){
+    let got=0;
+    for(let i=0; i<(n|0); i++){
+      // TODO.md "RemoveItem copy order": one worn copy per id in Play (two of a ring worn: which one the game takes off).
+      // A worn entry left on a gone copy comes off the same way, its data with it (TODO.md "Enchanting a worn item").
+      if(!bare && A.equipped && (this.unGone(A, id, true), A.equipped.delete(id))) A._gearSig=null;
+      const s=this.state(A, id, bare); if(!s.n) break;
+      const S=A._spare||(A._spare=new Map()), sp=s.sp;
+      // TODO.md "RemoveItem copy order": the active copy stands first of those with data (the game's index 0) is a guess.
+      if(s.d){ this.setActive(A, id, sp.length? sp.pop() : null); }
+      else if(sp.length){ const last=sp.pop(); if(sp.length) sp[0]=last; }
+      if(sp.length) S.set(id, sp); else S.delete(id);
+      const left=s.n-1; got++;
+      if(left) A.items.set(id, left); else{ A.items.delete(id); this.clear(A, id); break; }
+      this.state(A, id, bare);
+    }
+    if(got) A._gearSig=null;
+    return got;
   },
   give(A, id, n, ds){
     if(!(n>0)) return;
@@ -291,19 +345,24 @@ const WgMenus={
     return out;
   },
   equip(id){
-    const A=this.player(), [k, at]=WgCopies.split(id); if(!A || !(A.items.get(k)>0 || A.items.has(k))) return false;
+    const A=this.player(), [k, at0]=WgCopies.split(id); if(!A || !(A.items.get(k)>0 || A.items.has(k))) return false;
+    // The id alone while a worn entry is left on a gone copy: a copy carried, the first row (not that entry's data).
+    let at=at0; if(at==='' && WgCopies.wornGone(A, k)){ const x=WgCopies.list(A, k)[0]; at=x? x.at : 'f'; }
     const r=this.item(k);
     if(!this.slotOf(r)) return false;
     const why=this.cannotWear(at===''? A : WgCopies.view(A, k, WgCopies.dataAt(A, k, at)), r);
     if(why){ this.say(why); return false; }
     WgCopies.wear(A, k, at);
-    for(const x of this.displaced(A.equipped, k)) A.equipped.delete(x);
+    for(const x of this.displaced(A.equipped, k)){ WgCopies.unGone(A, x, true); A.equipped.delete(x); }
+    WgCopies.unGone(A, k);   // a worn entry left on a gone copy: the copy put on takes its place (`wear` gave it its data)
     A.equipped.add(k);
     this.applyGear(A);
     return true;
   },
   unequip(id){
-    const A=this.player(); if(!A || !A.equipped.delete(String(id).toLowerCase())) return false;
+    const A=this.player(), k=String(id).toLowerCase(); if(!A || !A.equipped.has(k)) return false;
+    WgCopies.unGone(A, k, true);   // a worn entry left on a gone copy: off, its data with it
+    A.equipped.delete(k);
     this.applyGear(A);
     return true;
   },
@@ -381,18 +440,31 @@ const WgMenus={
     this.applyGear(A);
     const S=WgScripts, L=this.landing(at);
     if(S.placed && L){
-      const refs=[];
-      for(let i=0;i<Math.min(count, 20);i++){
-        const ref={id:this.item(k).id||k, pos:[L.pos[0]+i*4, L.pos[1], L.pos[2]], rot:L.rot.slice(), scale:1, key:'scr:'+(++S._placeN),
-          data:got.ds[i]||null, cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+      const refs=[], put=(id, i, n, data, gold)=>{
+        const ref={id, pos:[L.pos[0]+i*4, L.pos[1], L.pos[2]], rot:L.rot.slice(), scale:1, key:'scr:'+(++S._placeN),
+          data:data||null, cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+        if(n>1) ref.count=n;
+        if(gold>0) ref.gold=gold;
         S.placed.push(ref); refs.push(ref);
         if(S.pcDrop) S.pcDrop(ref);
+      };
+      // One reference for the stack, with its count (0x49b090, cs-ghidra/archive/r103_drops_and_view.md 3): nothing is lost
+      // over 20. Gold becomes one pile by its amount, which it keeps (table 0x791c54). Each copy with data of its own is a
+      // reference of its own (TODO(r103 guess): they lie 4 apart, as Play's own spacing).
+      if(k==='gold_001') put(this.goldPile(count), 0, 1, null, count);
+      else{
+        const fresh=count-got.ds.length;
+        got.ds.forEach((d, i)=>put(this.item(k).id||k, i, 1, d));
+        if(fresh>0) put(this.item(k).id||k, got.ds.length, fresh, null);
       }
       this.lift(k, refs);
       S._dirtyScene=true;
     }
     return true;
   },
+  /** The gold pile a drop of `n` gold makes (table 0x791c54, cs-ghidra/archive/r103_drops_and_view.md 3): under 5 gold_001,
+   *  from 5 gold_005, from 10 gold_010, from 25 gold_025, from 100 gold_100. */
+  goldPile(n){ return n>=100? 'gold_100' : n>=25? 'gold_025' : n>=10? 'gold_010' : n>=5? 'gold_005' : 'gold_001'; },
   /** Whether the barter window is up: nothing is dropped then (0x58f810). */
   bartering(){ const V=typeof WgPlaySvc==='object'? WgPlaySvc : null; return !!(V && V.open && V.kind==='barter'); },
   /** Whether `id` is a bound item: one a Bound effect gives (93_wg_magic.js `ids`, the sMagicBound*ID settings). */
@@ -406,13 +478,14 @@ const WgMenus={
    *  iMaxActivateDist long (95_wg_play.js `reach`), against the drawn objects (skinned shapes left out) and the land: the
    *  nearest hit takes it when its normal's z is 0.5 or more. Otherwise (or with no cursor) the player's own position, set
    *  down by a ray straight down from half the body's height to as far below the feet (`settle`). Turned as the player is. */
-  landing(at){
+  landing(at, ray, who){
     const S=WgScripts, p=S.posOf? S.posOf({player:true}) : null; if(!p) return null;
     const R=typeof App==='object'? App.R : null, o=(typeof App==='object' && App._scene && App._scene.origin)||[0, 0];
-    const r=S.rotOf? S.rotOf({player:true}) : [0, 0, 0], rot=[0, 0, (r && +r[2])||0];
+    // Turned as the one who drops it is: all three angles (0x5902f0 on; r103 3).
+    const r=S.rotOf? S.rotOf(who||{player:true}) : [0, 0, 0], rot=who? (r||[0, 0, 0]).slice(0, 3) : [0, 0, (r && +r[2])||0];
     const reach=typeof WgPlay==='object' && +WgPlay.reach>0? +WgPlay.reach : 192;
-    if(at && R && R.rayAt){
-      const {eye, dir}=R.rayAt(at.x, at.y);
+    if((ray || at) && R && (ray || R.rayAt)){
+      const {eye, dir}=ray || R.rayAt(at.x, at.y);
       const h=this.nearestHit(R, eye, dir, reach);
       if(h && h.n && h.n[2]>=0.5) return {pos:[h.p[0]+o[0], h.p[1]+o[1], h.p[2]], rot};
     }
@@ -459,14 +532,16 @@ const WgMenus={
     const gx=(h[1]-h[0])/(2*e), gy=(h[3]-h[2])/(2*e), l=Math.sqrt(1+gx*gx+gy*gy);
     return [-gx/l, -gy/l, 1/l];
   },
-  /** The player's own position for a drop (0x590560 asked with half the body's height): a ray straight down from half the
-   *  height over the feet, twice that long, against the objects and the land; the nearest hit with a normal's z of 0.5 or
-   *  more gives the height, else the feet's own. `p` is the world position of the feet, `o` the scene's origin. */
+  /** The player's own position for a drop (0x590560; cs-ghidra/archive/r103_drops_and_view.md 2): standing on something (mobile
+   *  flag bit 21, Play's walk's `ground`), the feet's own; in the air, levitating or swimming, a ray straight down from half the
+   *  body's height, as far as it goes, against the objects and the land, the nearest hit giving the height with no test of
+   *  its slope, so a thing dropped while levitating falls to the ground. `p` is the world position of the feet, `o` the
+   *  scene's origin. */
   settle(R, p, o){
     const W=typeof WgWalk==='object' && WgWalk.headHeight? WgWalk : null, half=(W? +W.headHeight() : 133)/2;
-    if(!R || !(half>0)) return p.slice();
-    const eye=[p[0]-o[0], p[1]-o[1], p[2]+half], h=this.nearestHit(R, eye, [0, 0, -1], 2*half);
-    return h && h.n && h.n[2]>=0.5? [p[0], p[1], h.p[2]] : p.slice();
+    if(!R || !(half>0) || (R.walkSt && R.walkSt.ground)) return p.slice();
+    const eye=[p[0]-o[0], p[1]-o[1], p[2]+half], h=this.nearestHit(R, eye, [0, 0, -1], 1e6);
+    return h? [p[0], p[1], h.p[2]] : p.slice();
   },
   /** A dropped item raised by its box's depth under its origin, when that is under 128 (0x49b090): its mesh's drawn box,
    *  read now if the mesh is at hand, else once it is (`loadMesh`). */
@@ -565,6 +640,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
 .wg-cell{position:relative;box-sizing:border-box;width:44px;height:44px;flex:none;border:1px solid transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .wg-cell:hover{border-color:#8b7a4f}
 .wg-cell.on{border-color:var(--gm-header);background:#3a2f16}
+.wg-win option.on{background:#3a2f16;color:var(--gm-header)}
 .wg-cell img{filter:drop-shadow(4px 4px 0 rgba(0,0,0,.5))}
 :root[data-gm~="tile"] .wg-cell{border:0}
 :root[data-gm~="tile"] .wg-cell:hover{outline:1px solid rgba(139,122,79,.6);outline-offset:-1px}
@@ -701,16 +777,27 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   /** The player's body as one mesh name, for the inventory's figure and for the body in the world: the engine puts it together
    *  (`__npc/`, viewcore npc.rs `Look`) from the race, sex, head, hair and exactly what is worn. `drawn`: the weapon in hand;
    *  left out, whenever one is worn. '' while the race is not known. */
-  figurePath(A, drawn){
+  figurePath(A, drawn, drop){
     const race=A && this.rec('races', A.race); if(!race) return '';
-    const safe=v=>/[&|?]/.test(v||'')? '' : String(v||''), worn=[...(A.equipped||[])].filter(safe).sort();
+    const safe=v=>/[&|?]/.test(v||'')? '' : String(v||''), worn=[...(A.equipped||[])].filter(safe).filter(id=>!(drop && drop.has(id))).sort();
     if(drawn==null) drawn=worn.some(id=>this.slotOf(this.item(id))==='weapon');
     return '__npc/player?look&race='+safe(race.id)+(A.sex==='f'? '&f' : '')+'&head='+safe(A.head)+'&hair='+safe(A.hair)+'&worn='+worn.join('|')
       +(drawn? '&drawn' : '')+(worn.some(id=>this.item(id).t==='LIGH')? '&night' : '');
   },
+  /** The paper doll's own mesh name (`ui_MenuInventory_updateCharacterImage` 0x5cd560, cs-ghidra/archive/r77_open_rows.md 3,
+   *  cs-ghidra/animation_and_nif.md 13): the weapon in the figure's hand, drawn or not (put there when it is not, and a thrown one
+   *  in the first person too); with a weapon that leaves the off hand busy (anything but a one-handed or a thrown one) the
+   *  shield and a carried light come off the figure. A free hand keeps what is worn (the shield or the light, the one slot they
+   *  share here). TODO(r77 guess): lockpicks and probes are taken as leaving the hand free (not read). */
+  dollPath(A){
+    const worn=[...((A && A.equipped)||[])], wid=worn.find(id=>this.slotOf(this.item(id))==='weapon'), w=wid? this.item(wid) : null;
+    const kind=w && w.t==='WEAP'? w.st|0 : -1, free=!w || w.t!=='WEAP' || [0, 1, 3, 7, 11].includes(kind);
+    const drop=free? null : new Set(worn.filter(id=>this.slotOf(this.item(id))==='shield'));
+    return this.figurePath(A, !!w, drop);
+  },
   /** The player standing in the inventory's box, drawn by the Preview's renderer: as tall as the box, half as wide. */
   figure(A){
-    const cv=wgEl('canvas', {'data-el':'MenuInventory_CharacterImage', role:'img', 'aria-label':A.name||'', style:'flex:1;min-height:0;display:block'}), path=this.figurePath(A);
+    const cv=wgEl('canvas', {'data-el':'MenuInventory_CharacterImage', role:'img', 'aria-label':A.name||'', style:'flex:1;min-height:0;display:block'}), path=this.dollPath(A);
     if(path && typeof App==='object' && App.R && App.R.thumbBegin && typeof loadMeshes==='function') this.figureMesh(path);
     cv._draw=()=>this.drawFigure(cv);
     // A click on what the figure wears takes it off (`ui_MenuInventory_clickCharacterImage` 0x5cb740, r63_paper_doll 7).
@@ -1030,7 +1117,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       // cs-ghidra/archive/r74_todo_guesses.md 8.3, H). The amount is the count times the pile's own size (gold_005: 5), as
       // `take` gives it, and shows at 1 too (M, TODO.md "Tooltips").
       const out=this.itemTip(id, n, WgCopies.view(this.player(), id, (lay && lay.data)||null)), [gid, each]=this.stack(id);
-      if(gid==='gold_001') out[0]=(this.item(id).n||id)+' ('+n*each+')';
+      if(gid==='gold_001') out[0]=(this.item(id).n||id)+' ('+(lay && lay.gold>0? lay.gold|0 : n*each)+')';
       return out;
     }
     const name=o && o.id? this.nameOf(o.id, o.name) : '';
@@ -1109,7 +1196,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     S.disabled.add(key); if(S.deleted) S.deleted.add(key); S._dirtyScene=true;
     const lay=(S.placed||[]).find(p=>p.key===key);
     // The whole stack (its NAM9 count, as the tooltip names it: cs-ghidra/archive/r74_todo_guesses.md 8.3).
-    WgCopies.give(A, id, n*this.refCount(o, lay), lay && lay.data? [lay.data] : null);
+    WgCopies.give(A, id, lay && lay.gold>0? lay.gold|0 : n*this.refCount(o, lay), lay && lay.data? [lay.data] : null);
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
     if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
     this.encumber(A);
@@ -1148,9 +1235,10 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     const body=this.kindAt(o)==='body', owner=body? '' : await this.ownerOf(o);
     await this.load();
     this.rollLists(C);
-    // The prison's chest holds what was confiscated (95_wg_play_fight.js `confiscate`).
-    const P=this.player();
-    if(id==='stolen_goods' && P && P._confiscated){ for(const [k, n] of P._confiscated) WgCopies.give(C, k, n, P._confData && P._confData.get(k)); P._confiscated=null; P._confData=null; }
+    // The prison's chest holds what was confiscated into it (95_wg_play_fight.js `confiscate`, by the chest's key); any
+    // other `stolen_goods` is a plain container (cs-ghidra/archive/r73_reading_list.md 2.6).
+    const P=this.player(), box=String(key||'').toLowerCase(), got=P && P._confiscated && P._confiscated.get(box);
+    if(got){ const D=P._confData && P._confData.get(box); for(const [k, n] of got){ if(typeof WgCopies==='object') WgCopies.give(C, k, n, D && D.get(k)); else{ if(!C.items) C.items=new Map(); C.items.set(k, (C.items.get(k)||0)+n); } } P._confiscated.delete(box); if(D) P._confData.delete(box); }
     this._cont={C, name:this.nameOf(o.id, o.name), body, owner, o, worth:0};
     this.drawContainer();
     return true;

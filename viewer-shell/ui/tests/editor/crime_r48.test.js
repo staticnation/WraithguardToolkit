@@ -95,7 +95,7 @@ module.exports = async (t) => {
   reset(); S.state.crimeStamp = 0; for (const X of [Po, G]) { X._crimeStamp = 0; X._arrestBit = false; }
   cells[0].refs[5].pos = [300, 4000, 0]; cells[0].refs[3].pos = [0, 4500, 0]; S.moved.clear();
   const far = S.commitCrime('Attack', { victim: tb });
-  t.ok(!far.includes('porter') && !far.includes('guard_g'), 'the porter and the guard are past 4096: not witnesses (the rat sees it, the victim reacts): ' + far);
+  t.ok(!far.includes('porter') && !far.includes('guard_g'), 'the porter and the guard are past fAlarmRadius (2000): not witnesses (the rat sees it, the victim reacts): ' + far);
 
   // Nobody sees the player (the rat too is far): an Attack is still the victim's to react to (0x556f40 lists its planner), a
   // Killing needs a witness the radius found, and the dying victim is not one.
@@ -111,7 +111,8 @@ module.exports = async (t) => {
   cells[0].refs[1].pos = [3000, 6000, 0]; cells[0].refs[5].pos = [3300, 6000, 0]; cells[0].refs[3].pos = [3000, 6400, 0]; S.moved.clear();
   t.ok(S.commitCrime('Attack', { victim: tb }).join() === 'duelist_b', 'a blow: judged round the player, no one near');
   reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; }
-  t.ok(S.commitCrime('Attack', { victim: tb, atVictim: true }).sort().join() === 'duelist_b,guard_g,porter,squire', 'a spell: judged round its victim');
+  // The squire, 3000 from the victim, is past fAlarmRadius's 2000 (r85 7).
+  t.ok(S.commitCrime('Attack', { victim: tb, atVictim: true }).sort().join() === 'duelist_b,guard_g,porter', 'a spell: judged round its victim');
   // And the other way: those by the player do not count when the victim is far from them.
   reset(); S.state.crimeStamp = 0; for (const X of [Po, G, B]) { X._crimeStamp = 0; X._arrestBit = false; }
   cells[0].refs[5].pos = [300, -1800, 0]; cells[0].refs[3].pos = [0, -1700, 0]; cells[0].refs[2].pos = [9000, -9000, 0]; S.moved.clear();

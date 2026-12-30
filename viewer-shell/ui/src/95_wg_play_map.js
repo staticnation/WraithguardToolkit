@@ -166,12 +166,15 @@ const WgPlayMap={
     }
     return true;
   },
-  /** The middles of the blobs on a square, its neighbors' too: [x, y] in squares from its south-west corner. */
+  /** The middles of the blobs on a square, its neighbors' too: [x, y] in squares from its south-west corner. Each blob sits on
+   *  its sub-square's south-west corner, not its middle (0x42fa50: sub / 16 of the tile; y from the tile's bottom, by the
+   *  neighbors' offsets 0x420710 and the interior's row 0x420520; cs-ghidra/archive/r77_open_rows.md 2, H for x, H/M for y:
+   *  TODO.md "r77's changes"). */
   blobs(t){
     const out=[];
     for(let y=-1; y<=1; y++) for(let x=-1; x<=1; x++){
       const s=this.seen.get(this.near(t, x, y).key); if(!s) continue;
-      for(let j=0; j<16; j++) if(s[j]) for(let i=0; i<16; i++) if(s[j]&(1<<i)) out.push([i+0.5+x*16, j+0.5+y*16]);
+      for(let j=0; j<16; j++) if(s[j]) for(let i=0; i<16; i++) if(s[j]&(1<<i)) out.push([i+x*16, j+y*16]);
     }
     return out;
   },
@@ -210,11 +213,12 @@ const WgPlayMap={
     });
     return c;
   },
-  /** Whether a place has been uncovered (`ui_MenuMap_isPositionUncoveredByFogOfWar` 0x5edec0: over 2 of 255). */
+  /** Whether a place has been uncovered (`ui_MenuMap_isPositionUncoveredByFogOfWar` 0x5edec0: over 2 of 255 outdoors, over
+   *  32 indoors; cs-ghidra/archive/r77_open_rows.md 2). */
   shown(u, v, P){
     const q=this.square(u, v, P), t=q && this.tiles.get(q.key); if(!t || !t.mask) return false;
     const x=Math.min(63, Math.floor((u-q.u)/128)), y=Math.min(63, Math.floor((v-q.v)/128));
-    return t.mask[(63-y)*64+x]>2;
+    return t.mask[(63-y)*64+x]>(t.inside? 32 : 2);
   },
 
   /* ---- the world map --------------------------------------------------------------------- */

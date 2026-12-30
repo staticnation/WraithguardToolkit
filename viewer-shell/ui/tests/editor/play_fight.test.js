@@ -465,11 +465,20 @@ module.exports = async (t) => {
     t.ok(F.ownerMark(P, { owner: 'Arrille' }) === 'n:arrille' && F.ownerMark(P, { faction: 'Hlaalu', rank: 1 }) === 'f:hlaalu' && F.ownerMark(P, {}) === '', 'whose');
     F.markStolen(P, 'Cup', 'n:arrille'); F.markStolen(P, 'cup', 'f:hlaalu'); F.markStolen(P, 'gold_001', 'n:arrille');
     t.ok(F.stolenFrom(P, 'cup', ['f:hlaalu']) && !F.stolenFrom(P, 'cup', ['n:other']) && !F.stolenFrom(P, 'gold_001') && !F.stolenFrom(P, 'knife'), 'gold is never marked');
-    t.ok(F.confiscate(P) === 1 && !P.items.has('cup') && !P.equipped.has('cup') && P.items.get('knife') === 1 && P._confiscated.get('cup') === 2, 'taken away');
-    const chest = { id: 'Stolen_Goods', key: 'sg' }; F.goodsChest(S, P, { id: 'chest', key: 'x' }); t.ok(!S.locks.has('x'), 'no other chest'); F.goodsChest(S, P, chest);
-    t.ok(S.locks.get('sg') === 50 && !P._chestLock, 'the chest locked at 50'); S.locks.delete('sg');
+    // The chest is the first stolen_goods in the cell the PrisonMarker leads to (cs-ghidra/archive/r73_reading_list.md 2.6).
+    const mk0 = ctx.WgPlay.marker, asked = [], L0 = S.locks.size; let found = null;
+    ctx.WgPlay.marker = async (id) => { asked.push(id); return found; };
+    t.ok(await F.confiscate(P) === 0 && P.items.get('cup') === 2 && P.equipped.has('cup') && asked[0] === 'PrisonMarker', 'no marker: nothing is taken');
+    found = { cell: '', pos: [0, 0, 0], door: null, chest: 'Morrowind.esm:7' };
+    t.ok(await F.confiscate(P) === 0 && P.items.get('cup') === 2, 'a marker that leads nowhere: nothing is taken');
+    found = { cell: '', pos: [0, 0, 0], door: { cell: 'Prison', pos: [0, 0, 0] }, chest: null };
+    t.ok(await F.confiscate(P) === 0 && P.items.get('cup') === 2 && S.locks.size === L0, 'no stolen_goods there: nothing is taken');
+    found = { cell: '', pos: [0, 0, 0], door: { cell: 'Prison', pos: [0, 0, 0] }, chest: 'Morrowind.esm:7' };
+    t.ok(await F.confiscate(P) === 1 && !P.items.has('cup') && !P.equipped.has('cup') && P.items.get('knife') === 1 && P._confiscated.get('morrowind.esm:7').get('cup') === 2, 'taken away, into that chest');
+    t.ok(S.locks.get('Morrowind.esm:7') === 50 && S.locks.size === L0 + 1, 'that chest locked at 50, no other');
+    S.locks.delete('Morrowind.esm:7'); ctx.WgPlay.marker = mk0; if (!mk0) delete ctx.WgPlay.marker;
     F.forgive(P, 'n:arrille'); t.ok(!F.stolenFrom(P, 'cup', ['n:arrille']) && !!F.stolenFrom(P, 'cup'), 'forgiven by the one alone');
-    P.items = it; P.equipped = eq; P._stolen = new Map(); P._confiscated = null;
+    P.items = it; P.equipped = eq; P._stolen = new Map(); P._confiscated = null; P._confData = null;
   }
 
   // ---- a scripted container's lock and trap stand when its script activates it.

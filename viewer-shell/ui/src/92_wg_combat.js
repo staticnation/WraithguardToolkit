@@ -126,6 +126,16 @@ const WgCombat={
     const r=+w.reach||1;
     return (patched? r : Math.max(1, r))*d;
   },
+  /** How far a Touch spell reaches (0x554f20 through 0x554c30 / 0x554ba0: `getActorAttackReach` 0x5584c0, times fCombatDistance;
+   *  cs-ghidra/archive/r77_open_rows.md 1): the readied melee weapon's reach as a blow's (`reach`, at least 1 unpatched); no weapon,
+   *  with magic readied, 1 x fCombatDistance (not fHandToHandReach); a bow, crossbow or thrown weapon max(1000,
+   *  fProjectileMaxSpeed) x its ammunition's speed, so no first limit. The second limit (iMaxActivateDist or the caster's
+   *  width) is the caster's own (95_wg_play_fight.js `landCast`). */
+  touchReach(A){
+    const w=this.weapon(A), d=this.g('fCombatDistance');
+    if(w && (w.kind===9 || w.kind===10 || w.kind===11)){ const am=this.ammo(A); return Math.max(this.g('fProjectileMaxSpeed'), 1000)*(am? +am.speed||1 : 1); }
+    return w? this.reach(A) : d;
+  },
   /** The weapon group it fights with, and its stance suffix (cs-ghidra/archive/r38.md 2): bare hands HandToHand (hh); a creature with no
    *  weapon its own Attack1-3. */
   stance(A){
@@ -726,7 +736,8 @@ const WgCombat={
     return true;
   },
   /** How far it attacks from: melee `reach`; a bow or thrown weapon max(fProjectileMaxSpeed, 1000) x its ammunition's speed
-   *  (r39.md 2); a Target spell max(fTargetSpellMaxSpeed, 1000) x its bolt's speed, a Touch one 128, a Self one anywhere. */
+   *  (r39.md 2); a Target spell max(fTargetSpellMaxSpeed, 1000) x its bolt's speed, a Touch one as far as its weapon (`touchReach`,
+   *  r77 1), a Self one anywhere. */
   reachFor(A){
     const st=A._cb||{};
     if(st.mode==='ranged'){ const am=this.ammo(A); return Math.max(this.g('fProjectileMaxSpeed'), 1000)*(am? +am.speed||1 : 1); }
@@ -734,7 +745,7 @@ const WgCombat={
     if(st.mode==='spell' && st.spell){
       const r=this.spellRange(st.spell);
       if(r===2) return Math.max(this.g('fTargetSpellMaxSpeed'), 1000)*this.boltSpeed(st.spell);
-      if(r===1) return this.g('fCombatDistance');
+      if(r===1) return this.touchReach(A);
       return Infinity;
     }
     return this.reach(A);

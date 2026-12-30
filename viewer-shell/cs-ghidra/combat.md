@@ -284,8 +284,9 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r48_combat_stats](archiv
   body state 0 (idle), 2 (winding up) or 0x11 (ready). If either actor has no scene node the block is simply true
   (0x5557d0 path). [settled; r39_settle §6]
 - Only an equipped shield blocks: +0x390 is filled by 0x52d5b0 and 0x496e60(8) (armor type 8) and cleared by 0x496710.
-  The shield stays equipped only while a one-handed weapon, a thrown weapon (groups 0x8c, 0x8d) or nothing is drawn; a
-  two-hander, bow or crossbow clears it (0x52d5b0). 0x5379e0 only picks the best shield in the inventory for the
+  The shield is in hand only while a one-handed weapon, a thrown weapon (groups 0x8c, 0x8d) or nothing is drawn; a
+  two-hander, bow, crossbow or readied spell clears +0x390 (0x52d5b0), but the shield stays worn and still counts for the
+  armor rating (0x54d3b0). [settled; r109_autoequip_shields_disabled_lists §2] 0x5379e0 only picks the best shield in the inventory for the
   controller (+0x18); its threshold uses Unarmored (skill 0x11) x fUnarmoredBase1 (998) and fUnarmoredBase2 (999): the
   shield must beat the unarmored floor. A carried but unequipped shield never blocks. [corrected; r39_settle §6 over an
   r38 pass ("the slot 0x538f00 fills with the best shield")]

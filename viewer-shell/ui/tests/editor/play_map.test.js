@@ -29,6 +29,12 @@ module.exports = async (t) => {
   t.ok(P.wanted().some(q => q.key === '0,0'), 'once more when the scene was built again');
   t.ok(P.blobs({ key: '1,0', x: 1, y: 0, u: 8192, v: 0 }).length === 2, 'a neighbor counts the blobs that reach over');
   t.ok(P.shown(100, 260) && !P.shown(9000, 100), 'uncovered where a picture and a blob are');
+  // r77 2: a blob sits on its sub-square's south-west corner; indoors a place shows over 32 of 255, outdoors over 2.
+  t.ok(P.blobs({ key: '0,0', x: 0, y: 0, u: 0, v: 0 }).some(([x, y]) => x === 0 && y === 0), 'the blob of the first sub-square is on its corner: ' + J(P.blobs({ key: '0,0', x: 0, y: 0, u: 0, v: 0 }).slice(0, 2)));
+  { const keepSq = P.square, tin = { key: 'in', u: 0, v: 0, inside: true, mask: new Uint8Array(4096).fill(20) }; P.tiles.set('in', tin); P.square = () => ({ key: 'in', u: 0, v: 0 });
+    const at20 = P.shown(10, 10); tin.mask.fill(33); const at33 = P.shown(10, 10); tin.inside = false; tin.mask.fill(3); const out3 = P.shown(10, 10);
+    t.ok(!at20 && at33 && out3, 'indoors over 32, outdoors over 2: ' + J([at20, at33, out3]));
+    P.square = keepSq; P.tiles.delete('in'); }
   // The console's ToggleFogOfWar and FillMap: a square shows whole, explored or not.
   { const t0 = P.tiles.get('0,0'); t0.mask.fill(0);
     t.ok(!P.shown(7000, 7000) && P.toggleFog() === true && t0.mask.every(x => x === 255) && P.shown(7000, 7000), 'ToggleFogOfWar shows the whole square');

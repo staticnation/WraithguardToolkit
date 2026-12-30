@@ -353,6 +353,8 @@ function sceneTables(r) {
     ['actor_flies', 'u', actors.flatMap(([, a], row) => a.flies ? [[row]] : [])],
     // An NPC whose class id is "guard" (`guard`) and its abilities' constant effects (`consts`: [Burden, Feather, change to Strength, Resist Magicka]; the last is 0 when left out).
     ['actor_guard', 'u', actors.flatMap(([, a], row) => a.guard ? [[row]] : [])],
+    // An NPC's own faction (`faction`: its id), which a crime against it expels from (r85 1).
+    ['actor_faction', 'us', actors.flatMap(([, a], row) => a.faction ? [[row, a.faction]] : [])],
     ['actor_consts', 'uiiii', actors.flatMap(([, a], row) => a.consts ? [[row, ...a.consts.slice(0, 3), a.consts[3] | 0]] : [])],
     // The abilities among them (`abils`) and every ability's own sums (`abilityConsts`).
     ['actor_abils', 'us', actors.flatMap(([, a], row) => (a.abils || []).map(k => [row, k]))],

@@ -109,8 +109,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   unnoticed, the game's message timing. Doors: Activate within `iMaxActivateDist`, the tooltip, swinging doors with their
   sounds and their collision where they end up, teleport doors with the fade and the loading bar, locks, keys and traps
   as plugins and scripts set them.
-- **Camera and bodies:** first and third person, Toggle POV tapped (waiting for a swing, cast, draw, block or
-  knockdown; r81 4, `viewHeld`); held over 0.25 s, the camera swings round the player
+- **Camera and bodies:** first and third person, Toggle POV tapped (waiting for a swing, cast, draw or
+  block; r81 4, `viewHeld`); held over 0.25 s, the camera swings round the player
   (140 out, 75 to 500 by the wheel, the player keeping its heading; r58_open 8, `swingStart`); in the first person a
   sneaking player's eye and arms drop `i1stPersonSneakDelta` x race height (r62 1, `sneakDrop`). Third person stands 180
   units behind the head with no zoom, pulled in by objects and the land, round a pivot at race height x 124, FOV 75
@@ -176,7 +176,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   used, on strike, recharging, worn constant effects (r60). Mark, Recall and the Interventions (r67). Skill gain per use
   and the game's level-up window with its coins and the `iLevelup*` settings (r54, r52_rest_level 4-5). Crime:
   `commitCrime` with witnesses for theft, attack, killing and trespass (r48_crimes 1, 3), theft from taking, trespass from
-  a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). A crime's observers and witnesses are actors in a loaded cell, in the player's own cell indoors, and no creature notices a theft or trespass (crime_and_stealth 5.1-5.3; r71; what "active" covers is a guess: TODO.md "Who is looked at for a crime"). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
+  a pick on an NPC's lock, an Open spell on another's door or container (r52_followups 3) or an owned bed, stolen marks and confiscation (r61). A crime's observers and witnesses are actors in a loaded cell, in the player's own cell indoors, and no creature notices a theft or trespass (crime_and_stealth 5.1-5.3; r71; what "active" covers is a guess: TODO.md "Who is looked at for a crime"). The first witness with Alarm 100 expels the player from an NPC victim's faction before the bounty (r85 1; TODO.md "Expelled for a crime"). The sneak roll (`WgAI.sneakNoticed`, r50_stealth 1);
   the sneak attack is the critical strike; a hidden player (Invisibility or Chameleon) rolled for again on every step of an
   NPC's target choice (`WgScripts.hiddenPick`, r52_misc 4), and unnoticed with no one else to fight, the fighter runs from the player when the player fights it, else its fight ends (combat 2.5, 0x54a7a0); Chameleon's opacity with the game's limits (0.25 floor, the player 0.75; not drawn yet, magic 8), and a script Cast's area rolling each actor's own magnitude (magic 3.4). Area in fights (magic 3.3-3.4, combat 15): a
   spell's Touch and Target area reaches the other actors around the impact (to their mid-body, strictly inside, the player even knocked down; r69; each actor's own height, r72: TODO.md "Body heights"), a bolt meeting a wall, the land or the water
@@ -201,7 +201,10 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   - (Done 2026-12-29: blight storms give a blight disease, r73 change 6 with r75 §6.1: `95_wg_play_fight.js` `blightStep`, added
     to the player's spells with nothing started, so GetSpell, GetBlightDisease and the cures see it and the numbers do not;
     kept so over Play's save and load; Code Patch switch 72. Open (M): whether it ever starts, TODO.md "Blight storm disease".)
-  - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
+  - (Done 2026-12-30: confiscated goods go into the chest the prison marker leads to, r73 change 11: the `PrisonMarker` by the
+    Interventions' search, the first undeleted `stolen_goods` in its door's cell, locked at 50; only that chest gives them back;
+    no chest, nothing taken. Open (M): TODO.md "Confiscation chest".)
+  - Werewolf and harmful-spell crimes (r48_crimes 1.3).
 
 ### P4: Menus
 
@@ -209,7 +212,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   The inventory (the game's four filters, equip by slot, drop (under the cursor, as the game's 0x58f810: r73 2.4; 5.0.11), tooltips, weight against encumbrance, the player's
   figure with what it wears, a first version), stats, magic, the map (local and world, fog of war, notes, door marks;
   `95_wg_play_map.js`, r64; its picture without people, doors, items and lights, r70), the container, the message box with buttons, the journal, books and scrolls (skill books
-  teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens
+  teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`); a script's RemoveItem takes a worn one off, then copies with data of their own first and as-new ones last, as the game's (r73 2.2, `WgCopies.remove`; 5.0.11), while a sale takes the tile picked. No menu opens
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
   message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
   `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Exit
@@ -250,7 +253,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   (`95_wg_play_services.js`, r52_services 1-10). Spellmaking and Enchanting (`95_wg_play_craft.js`): the effects of the
   spells known, the game's values, costs, prices, chances, checks and records
   (cs-ghidra/items_services_and_lists.md 12), the made spell known and cast as any; one's own enchanting from a filled soul
-  gem in the pack; the made item strikes, casts or is worn as the load order's. Soultrap fills
+  gem in the pack; worn things offered with the worn mark, a worn piece made from left on the worn list as the game leaves it, taken off by a Wraithguard Options switch (r73 2.5, r90 1; 5.0.11); the
+  made item strikes, casts or is worn as the load order's. Soultrap fills
   the smallest gem that holds the soul (cs-ghidra/magic.md 8.9); a filled gem sells at its value x the soul. Guild
   commands: join, rank, expulsion, faction reputation. Rest and wait (`95_wg_play_rest.js`, r52_rest_level 2-3, read in the exe in R53): the checks, the hourly pass, recovery, the
   interruption roll and spawn, effects run on, level-up after a sleep. Another's bed: an NPC sees the player only within
@@ -294,8 +298,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   find a spot for each copy, a static's earlier copies in the way of the later ones (r74 2.1, `placeSpot`; test
   `scripts_placeatme`). An actor of a cell
   left behind keeps its state but does not think, walk, block, take room or get looked at (the AI's look and avoid, blows,
-  arrows, sneak, rest, Idle lines, Detect) until its cell is loaded again (`cellHere`; r71; which eight places r71 names is
-  a guess: TODO.md "The same cell test beyond crimes"). Test: `play_cell_r71`. An actor walking to a
+  arrows, sneak, rest, Idle lines, Detect) until its cell is loaded again (`cellHere`; r71; r97 §4 and r101 found the game's callers match). An idle line comes only
+  from an NPC whose lower body is in a plain idle, none in a weapon's stance (r101, `idleBody`; TODO.md "Idle lines"). Test: `play_cell_r71`. An actor walking to a
   point stops by the game's arrival test, |dx| + |dy| within 64 (animation_and_nif 9.4). A wanderer drops
   its path grid after seven points in a row with no way to them (ai_and_actors 3.1). Actors slide past each other
   instead of pushing, keeping 0.99 of the way to the other and sliding the rest; head on (a dot under -0.7) the normal

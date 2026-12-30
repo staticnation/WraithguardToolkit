@@ -2,7 +2,7 @@
    corrected by r75_play_plan_and_open_rows.md 6.1): each frame outdoors a roll of 0 to 1 at or under Blight's weight x
    Disease Chance x the frame's seconds adds a random blight with no Corprus to the player's own spells, unstarted: it is
    in the list (GetSpell, GetBlightDisease, a cure) with no effect on the numbers, also after Play's save and load; the
-   same spell given by AddSpell starts as usual; a cure takes it and its mark; the Code Patch's fix 72 jumps over the roll;
+   same spell given by AddSpell does nothing (carried, r105 1), RemoveSpell then AddSpell starts it; a cure takes it and its mark; the Code Patch's fix 72 jumps over the roll;
    a plain interior has none. */
 'use strict';
 const vm = require('vm');
@@ -84,10 +84,12 @@ module.exports = async (t) => {
   t.ok(back.attr[0] === str0 && back.pcSkills[8] === ath0, 'loaded: still no effect on the numbers: ' + J([back.attr[0], back.pcSkills[8]]));
   S.actors.set('player', P);
 
-  // AddSpell of the same blight starts it as that path does: the mark goes and its drains go on.
-  S.call({ fn: 'addspell', args: [{ k: 'str', v: 'black-heart blight' }], ref: 'player', raw: 'AddSpell' }, { run: { script: 'blight', locals: new Map() }, self: null });
-  F.gear(S, P);
-  t.ok(!F.idle(P) && P.attr[0] === str0 - 10 && P.pcSkills[8] === Math.max(0, ath0 - 10), 'AddSpell of it: started, its drains on: ' + J([P.attr[0], P.pcSkills[8]]));
+  // AddSpell of the same blight does nothing: it is carried (0x50ba40, r105 1). RemoveSpell, then AddSpell, starts it.
+  const add = fn => S.call({ fn, args: [{ k: 'str', v: 'black-heart blight' }], ref: 'player', raw: fn }, { run: { script: 'blight', locals: new Map() }, self: null });
+  add('addspell'); F.gear(S, P);
+  t.ok(F.idle(P) && F.idle(P).has('black-heart blight') && P.attr[0] === str0 && P.pcSkills[8] === ath0, 'AddSpell of a carried blight: nothing started: ' + J([P.attr[0], P.pcSkills[8]]));
+  add('removespell'); add('addspell'); F.gear(S, P);
+  t.ok(!F.idle(P) && P.attr[0] === str0 - 10 && P.pcSkills[8] === Math.max(0, ath0 - 10), 'RemoveSpell then AddSpell: started, its drains on: ' + J([P.attr[0], P.pcSkills[8]]));
   P.spells.delete('black-heart blight'); F.gear(S, P);
   t.ok(P.attr[0] === str0 && P.pcSkills[8] === ath0, 'taken off: given back');
 

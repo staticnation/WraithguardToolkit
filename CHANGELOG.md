@@ -122,9 +122,28 @@
 
 ### Changed
 
+- **Play: confiscated goods go into the prison's own chest** (`95_wg_play_fight.js` `confiscate`, `goodsChestKey`;
+  viewcore `usage::prison_chest`; `cs-ghidra/archive/r73_reading_list.md` 2.6). As the game picks it (0x48ee30): the
+  `PrisonMarker` found by the same search the Interventions use, the cell its door leads to, and the first `stolen_goods`
+  there that is not deleted. That chest is locked at 50 as the goods go in, and only it gives them back when opened; any
+  other `stolen_goods` is a plain container. With no marker, no destination or no chest, nothing is taken. In jail the
+  goods are taken after the player is moved to the prison, as the game does. `nearest_marker` now also answers the
+  chest's reference key.
+
+- **Play: enchanting offers worn items** (`95_wg_play_craft.js` `enchantable`, `makeEnchantment`, `drawEnchanting`;
+  `cs-ghidra/archive/r73_reading_list.md` 2.5, `r90_magic_and_player.md` 1). As in the game (the list 0x5d3e70 with its
+  filter 0x5c6b40), the item list of one's own enchanting and of an enchanter's service now has what is worn, as a row of its
+  own with the inventory's worn mark (0x5d46b0). On success the very copy picked goes, with its data (0x499550). As in the
+  game, a worn piece made from is not taken off: its worn entry stays with nothing carried behind it (`WgCopies.wornGone`,
+  `leaveWorn`). The figure, the armor rating and the weapon in hand keep it at its last condition; a copy of it still
+  carried is not the worn one; putting one on, taking it off on the figure, a script's RemoveItem or the last copy carried
+  going takes the entry off; the .ess export leaves it out of WIDX. What the game reads there next is open (TODO.md). A new
+  switch, Options > Wraithguard > **Enchanting takes a worn piece off** (off at first, kept in the browser), is Play's fix:
+  the piece comes off as it is used up, and the gear is told. The Code Patch has no fix for this, so it is not a Code Patch
+  switch. The soul gem side is unchanged. Tests: `play_craft_magic`, `play_options`, `play_save_ess`.
 - **Play: Toggle POV waits for what the player is doing** (`95_wg_play.js` `viewHeld`, `viewStep`, `swingEnd`;
   `cs-ghidra/archive/r81_open_rows.md` 4). As in the game (0x542570), first and third person change places only once a swing,
-  a cast, a weapon being drawn or put away, a block, or being knocked down or out is over; asked twice meanwhile, it
+  a cast, a weapon being drawn or put away, or a block is over (a knockdown holds nothing: its groups are under 128); asked twice meanwhile, it
   changes once. The held key's camera swing waits too, when it would start from or go back to the first person. A dead player's
   view does not wait. Tests: `play_controls`.
 - **Play: the first-person arms follow the whole pitch in a cast** (`95_wg_play_body.js` `follow`;
@@ -133,6 +152,12 @@
 - **The moons are drawn at the game's size** (`25_sky.js` `moon`; `cs-ghidra/archive/r79_open_rows.md` 1): half the width over
   the distance is Size / 512, read from the exe, about 8.5% larger than the OpenMW figure used before. Tests:
   `sky_weather_r43`.
+- **Play: a script's RemoveItem takes copies with their own data first** (`95_wg_play_menus.js` `WgCopies.remove`,
+  `73_wg_scripts.js`; `cs-ghidra/archive/r73_reading_list.md` 2.2). As the game's remove-one (0x4965d0, 0x499370), each copy
+  removed first takes a worn one off, then takes the first copy with a condition, uses or charge of its own, the last such
+  copy moving into its place; copies as new go last. Before, as-new copies went first. A sale, a move to a container and the
+  other ways an item leaves keep taking the copy picked, as the game's tiles do.
+
 - **Play: a drop lands under the cursor** (`95_wg_play_menus.js` `drop`, `landing`; `06_gl.js` `pickRay`;
   `73_wg_scripts.js` `pcDrop`; `cs-ghidra/archive/r73_reading_list.md` 2.4). An item dropped from the inventory (Ctrl+click,
   or dragged out of the inventory or a container onto the world) now goes where a ray from the camera through the cursor,
@@ -307,6 +332,53 @@
 
 ### Fixed
 
+- **Play follows r103: a dropped stack is one reference, gold a pile, a drop in the air falls, the script Drop as the game's**
+  (`cs-ghidra/archive/r103_drops_and_view.md`). A stack dropped onto the world is one reference with its count, so nothing
+  is lost over 20 any more, and gold becomes one pile by its amount (gold_001 under 5, gold_005, gold_010, gold_025, gold_100),
+  which gives that amount back when taken (`95_wg_play_menus.js` `drop`, `goldPile`, `take`). Standing, a thing dropped with
+  no place under the cursor lies at your feet; in the air, levitating or swimming it falls to whatever is under you, however
+  far, with no slope test (`settle`). A script's Drop no longer needs the actor to carry it: one is taken from the pack, and
+  one reference with the whole count lands where the ray through the middle of the screen meets the world, turned as the actor
+  is; the new Code Patch switch for fix 46 drops it where the actor stands (`73_wg_scripts.js` `scriptDrop`,
+  `19_wg_codepatch.js`). The idle camera's end now waits for a swing or a cast to be over, as any change of view does
+  (`95_wg_play.js` `vanityEnd`). Tests: `play_drop`, `play_menus`, `scripts_placeatme`, `play_controls`.
+- **Play follows r105: AddSpell of a carried spell, body heights, PlaceAtMe's ground and stacking**
+  (`cs-ghidra/archive/r105_blight_heights_placeatme.md`). AddSpell of a spell the actor already carries (its own list, its
+  race's, the player's birthsign's) does nothing, so it no longer starts a storm's blight; RemoveSpell and then AddSpell
+  does (`73_wg_scripts.js` `carriesSpell`). Every NPC is 133 tall and a creature its box's height, with no scale
+  (`bodyHeight`: the mid-body for areas and bolts). PlaceAtMe's ground test looks down from the camera's height over the
+  anchor, fFallDamageDistanceMin long, at statics alone (`placeGround`), and a later copy of the same call can land on an
+  earlier one (`placeFloor`). Tests: `play_blight_storm_r73`, `codepatch`, `scripts_placeatme` (new cases).
+- **Play follows r77: no crosshair in the third person, Touch as far as the weapon, the map's fog, the doll's shield, NPCs
+  through load doors** (`cs-ghidra/archive/r77_open_rows.md`). The crosshair is hidden in the third person and shown
+  again in the first, as the game's main loop does (`95_wg_play_options.js` `drawCross`, asked at each change of view).
+  A Touch spell reaches as far as the readied weapon does, 1 x fCombatDistance with no weapon, a bow, crossbow or thrown
+  weapon with no first limit, for the player and for an NPC closing in (`92_wg_combat.js` `touchReach`). The map's
+  fog: indoors a place is uncovered over 32 of 255 (outdoors over 2), and each blob sits on its square's south-west
+  corner (`95_wg_play_map.js` `shown`, `blobs`). The inventory figure leaves off the shield or a carried light when a
+  two-handed, long or ranged weapon is in the hand (`95_wg_play_menus.js` `dollPath`). An NPC's Activate package on a load
+  door takes it through to the door's marker, with the door's open sound at the player (`95_wg_play.js`
+  `npcThroughDoor`). Tests: `play_options`, `combat`, `play_map`, `play_menus`, `play_doors`.
+- **Play: an NPC in a weapon's stance says no idle lines** (`95_wg_play_talk.js` `idleTick`, `idleBody`;
+  `cs-ghidra/archive/r101_who_is_near.md`). The game rolls an idle line only while the NPC's lower body is in one of the plain
+  idles (Idle to Idle9, the groups under Idlehh), so an NPC standing with its weapon out, swimming, sneaking or in a storm
+  idle stays quiet; Play asked only that it was not fighting. A walking NPC is taken as quiet too (a guess, TODO.md "Idle
+  lines"). Test: `play_talk`.
+- **Play: a crime reported by a witness with Alarm 100 expels you from the victim's faction** (`73_wg_scripts.js`
+  `commitCrime`, `crimeSeen`, `readScene`, `actorOf`; `src/cellviewer/commands.rs` `actor_body_tables`;
+  `cs-ghidra/archive/r85_data_rows.md` 1). When you attack or kill a member of a faction you have joined and are not
+  expelled from, the first witness with Alarm 100 or more expels you from it (as PCExpell, with sExpelledMessage),
+  before it raises your bounty and whether or not a hidden werewolf form keeps the bounty off; Play raised only the
+  bounty. The program now sends each NPC's own faction (`actor_faction`), which a script on the NPC also means when it
+  names none (PCExpell, GetPCRank and the rest). The crime code's fAlarmRadius, with no setting in the load order, is the
+  masters' 2000 rather than 4096 (r85 7). Tests: page `crime_expel_r85`, `crime_r48`; Rust
+  `guards_and_constant_effects_are_sent`.
+- **Play's Morrowind save export: a Fortify in force no longer climbs at the load** (`95_wg_play_save.js` `essActive`,
+  `save_ess_write.rs` `splm`; `cs-ghidra/archive/r97_saved_effects.md` 1, 2). Every working effect is written in state 5,
+  as the game keeps it; the export wrote Fortify Attribute, Health, Magicka, Fatigue, Skill, Maximum Magicka and Attack in
+  8, Corprus's own state, which the game applies again on every update and never ends. NAM0 and XNAM are one byte each, as
+  the game reads them. Load one export with a Fortify in force in Morrowind before relying on it. Tests: `save_ess_write`
+  `the_spells_in_force_go_in_splm_after_game`, page `play_save_ess`.
 - **Play: a world stack's tooltip shows its count, and gold its amount** (`95_wg_play_menus.js` `tipFor`, `refCount`,
   `take`; `17_cell.js` `refs`; `src/cellviewer/commands.rs` `refs_tables_marked`; `viewcore/src/rawrec.rs`; gardenfell
   `esp.rs` `CellRef::count`; `cs-ghidra/archive/r74_todo_guesses.md` §8 item 3, 0x590d90). The program now sends each

@@ -29,9 +29,9 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 ### 2.2 Slot rules in 0x4958b0
 - Boots and shoes unequip each other, and so do gauntlets and gloves: of two items of the other kind, the later one equipped replaces the earlier. [settled; r27 §2, r37 §3]
 - Light against shield: both use the left hand. Equipping a LIGH first removes any equipped light, then the equipped shield (slot 8), and a weapon unless its animation group is 0x8c or 0x8d. Equipping a shield removes an equipped light. The last one equipped wins. These rules are the same in the unpatched game: the Code Patch's changes in 0x4958b0 (two jumps made unconditional at 0x495bb6 and 0x495c54, and the ring and gauntlet searches, slots 6 and 9) are the gauntlet-and-bracer and ring fixes. [settled; r30 §5, r34] The weapon clause is less certain. [open (M-L); r30 §5] r39_settle reads groups 0x8c and 0x8d as the thrown-weapon groups, in the rule that keeps the shield equipped (0x52d5b0). [settled; r39_settle §6]
-- The shield stays equipped only while a one-handed weapon, a thrown weapon or no weapon is drawn. A two-handed weapon, bow or crossbow takes off the shield and any torch (0x52d5b0). [settled; r39_settle §6, r37 §3]
+- The shield is **in hand** (+0x390) only while a one-handed weapon, a thrown weapon or no weapon is drawn and no spell is ready (0x52d5b0). Equipping a two-handed weapon, bow or crossbow takes off a light only: the shield stays **worn**, counts for the armor rating (0x54d3b0) and cannot block (0x5557f0). [corrected; r109_autoequip_shields_disabled_lists §1, §2, r89_play_guesses §6 over r39_settle §6 and r37 §3 ("takes off the shield": fix 142's)]
 - Rings: an actor wears two; putting on a third takes off the first of the two found on the worn list (0x495a48-0x495aa6). [settled; Play 2026-12-28 over r37 §3] Of two identical rings, taking one off finds the tile by the item alone, so the other can lose its mark. [open (M); Play 2026-12-28, r40_mcp_a fix 23]
-  App (as of r37): `auto_equip` (commands.rs) allows one ring.
+  The auto-equip pass (section 3) puts a second ring on only when it is worth more than the first found. [settled; r109_autoequip_shields_disabled_lists §1] App (as of r109): `auto_equip` (commands.rs) always puts it on.
 - Every equipped item whose enchantment is constant effect has its effects activated by 0x4958b0 (`ActiveMagicManager::activateMagic` 0x454a60, called at 0x4964ce). There is no combat or player test. Unequip (0x496710, 0x4968a1) removes them item by item. [settled; r52_followups §1, r39_settle §8]
 
 ### 2.3 Constant effects and the end of a fight
@@ -46,7 +46,7 @@ Sources: [r46_classes](archive/r46_classes.md), [r52_services](archive/r52_servi
 - A piece of weight 0 returns the record's rating unscaled, whatever the skill; `getWeightClass` 0x4a0f30 gives light for weight 0. This is how bound armor is rated (a fresh bound piece is whole). [settled; r52_misc §2] Any condition scaling is the caller's. [settled; r69_open_rows §10]
   App (as of r52_misc): `92_wg_combat.js` `armorRating` and `boundPick` count a bound piece's record rating unscaled in its slot.
 
-Sources: [r27](archive/r27.md), [r30](archive/r30.md), [r34](archive/r34.md), [r37](archive/r37.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_mcp_a](archive/r40_mcp_a.md), [r46_classes](archive/r46_classes.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r10](archive/r10.md),
+Sources: [r109_autoequip_shields_disabled_lists](archive/r109_autoequip_shields_disabled_lists.md), [r27](archive/r27.md), [r30](archive/r30.md), [r34](archive/r34.md), [r37](archive/r37.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r40_mcp_a](archive/r40_mcp_a.md), [r46_classes](archive/r46_classes.md), [r52_followups](archive/r52_followups.md), [r52_misc](archive/r52_misc.md), [r10](archive/r10.md),
 [r69_open_rows](archive/r69_open_rows.md),
 [r70_open_rows](archive/r70_open_rows.md)
 
@@ -59,10 +59,12 @@ The NPC constructor (0x4d8300) calls the auto-equip pass 0x4d9a20 at load. It wa
 - Clothing competes only with clothing of its slot (slot byte +0xa8). The compared quantity is the clothing object's virtual at vtable+0xa0 (class vtable 0x748634, built at 0x4a2c70; slot address 0x7486d4 -> 0x4adfb0), which returns the u16 at object +0xb0: the record's value (CLDT). It is worn only if no clothing is in that slot or its value is strictly greater. [settled; r39_backlog S6 over r27 §2 and r37 §3, which rated the value rule medium]
 - Beast races (race flag +0xd8 bit 1) skip armor that lists a head part (0) or a foot part (0x0f or 0x10), and clothing that lists a foot part only (not a head part). Hair does not count; there is no fallback by type. [settled; r39_backlog S6, r37 §3, r27 §2]
 - Weapon: the NPC's highest weapon skill above 0 among those it has a weapon for, in the order Long Blade, Axe, Spear, Short Blade, Marksman, Blunt; within it, the weapon with the highest single attack maximum (largest of the three damage maxima); a later weapon wins a tie. No arrows or bolts. [settled; r27 §2, r37 §3]
+- Rings are compared like other clothing: the second goes on only when worth more than the first ring on the worn list, a third when worth more than that same ring, which it takes off. [settled; r109_autoequip_shields_disabled_lists §1]
+- A bracer (9, 10) is compared with a worn bracer only, a gauntlet (6, 7) with a gauntlet; the one put on takes the other kind off. So the later in the inventory wins, whatever the ratings. [settled; r109_autoequip_shields_disabled_lists §1]
 - There is no light branch: LIGH items (0x4847494c) are never touched in this pass. The mesh builder 0x4d9e10 draws whatever is in the equipped list, LIGH included (0x473930). [settled; r30 §5, r37 §3]
-- App (as of r39_backlog): `src/cellviewer/commands.rs` `auto_equip` matches the beast parts ({0,15,16} for armor, {15,16} for clothing) and the strict clothing test. App (as of r37): it differs in having no weapon and one ring; `choose_kit` (npc.rs) differs more (raw rating, boots against shoes across armor and clothing, beasts by boots and shoes only, weapon by value, shield always; its clothing and first-light rules match).
+- App (as of r39_backlog): `src/cellviewer/commands.rs` `auto_equip` matches the beast parts ({0,15,16} for armor, {15,16} for clothing) and the strict clothing test. App (as of r109): it picks the weapon too, and differs in rings, bracers and the shield (below); `choose_kit` (npc.rs) differs more (raw rating, boots against shoes across armor and clothing, beasts by boots and shoes only, weapon by value, shield always; its clothing and first-light rules match).
 
-Sources: [r27](archive/r27.md), [r30](archive/r30.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r10](archive/r10.md)
+Sources: [r109_autoequip_shields_disabled_lists](archive/r109_autoequip_shields_disabled_lists.md), [r27](archive/r27.md), [r30](archive/r30.md), [r37](archive/r37.md), [r39_backlog](archive/r39_backlog.md), [r39_settle](archive/r39_settle.md), [r39_wear](archive/r39_wear.md), [r10](archive/r10.md)
 
 ## 4. NPC torches (0x524e40)
 
@@ -118,7 +120,7 @@ Read in the game with Astra names; GMSTs are named only and take their values fr
 
 ### 5.5 The barter window
 - What the merchant trades (`ui_MenuBarter_serviceActorCanTradeTile` 0x5a5f00): an item with an enchantment passes on the service bit 0x1000; otherwise (and for an enchanted item without that bit) its type's bit decides: WEAP and AMMO 0x1, ARMO 0x2, CLOT 0x4, BOOK 0x8, INGR 0x10, LOCK 0x20, PROB 0x40, LIGH 0x80, APPA 0x100, REPA 0x200, MISC 0x400 (never a key), ALCH 0x2000. Any other type does not trade. [settled; r52_services §10]
-- What is on sale (`UiInventoryController::addMerchantItems` 0x6337c0): the merchant's inventory; then, in the player's current cell only, every container whose owner is the merchant's record (all of its contents), and every loose thing owned by it that is not the werewolf robe or a light that cannot be carried, weighs something, and passes the trade test. Faction ownership does not count. [settled; r52_services §10] The "weighs something" test reads vtable +0x9c, `getWeight` by the project's types. [M; r92_scripts_items_keys §3]
+- What is on sale (`UiInventoryController::addMerchantItems` 0x6337c0): the merchant's inventory; then, in the player's current cell only, every container whose owner is the merchant's record (all of its contents), and every loose thing owned by it that is not the werewolf robe or a light that cannot be carried, weighs something, and passes the trade test. Faction ownership does not count. [settled; r52_services §10] The "weighs something" test reads vtable +0x9c, `getWeight` by the project's types. [open (M); r92_scripts_items_keys §3]
 - The merchant's pane lists what passes (`ui_MenuBarter_updateTiles` 0x5a5620). Dropping one of the player's things the merchant does not trade gives `sBarterDialog4` (`ui_MenuBarter_onDropFromCursor` 0x5a4820). [settled; r52_services §10]
 - A tile's price is `determineBarterPrice` of count × the tile's value, added to a running total (0x5a4820). [settled; r52_services §10]
 - Tile value (`ui_getInventoryTileBarterValue` 0x5a46e0): the object's value, then by type when the item has its own data: LIGH `trunc(time left / light time (+0x60) * value)`; LOCK, PROB, REPA `trunc(uses left / max uses * value)`; WEAP, ARMO `trunc(condition / max condition * value)`; a MISC soul gem with a creature soul: value × the creature's soul (+0xb0), in integers. ALCH takes the record's 16-bit value (+0x58). Without item data, the plain value. [settled; r52_services §10]
@@ -227,7 +229,11 @@ the values window 0x61a690-0x61c830. [settled; Play 2026-12-28, over r52_service
   ammunition or a thrown weapon).
 - Choosing an item writes its name in the name box; only scrolls of the books, nothing enchanted already (0x5c6b40).
   Worn things are offered too, with the worn mark (0x5d3e70, 0x5d46b0). [settled; r73_reading_list §2] The one used is removed with its own data
-  (0x499550); nothing takes it off the worn list, a fault of the game [settled; r90_magic_and_player §1].
+  (0x499550); nothing takes it off the worn list, a fault of the game [settled; r90_magic_and_player §1]. App: Play offers them
+  with the worn mark, for one's own and a service alike, and by default leaves the worn entry of a worn piece made from, with
+  nothing carried behind it, as the game does (`95_wg_play_craft.js` `enchantable`, `makeEnchantment`; `95_wg_play_menus.js`
+  `WgCopies.leaveWorn`); Options > Wraithguard "Enchanting takes a worn piece off" is Play's fix, off at first. What the game
+  does next with the entry left (figure, rating, weapon, condition, a save) is [open; r90_magic_and_player §1].
 - Create or Buy (0x5c3d90), in order: at a service, an item or gem stolen from that NPC or its faction is kept, reported as a
   theft (sNotifyMessage49), and the talk ends (0x5c6ca0); no gem sNotifyMessage52; points over the item's (0 with no item)
   sNotifyMessage29; no effect sEnchantmentMenu11; no name sNotifyMessage10; no item sNotifyMessage11; cast cost 0
@@ -276,7 +282,7 @@ Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r52_misc](arc
 - `LeveledCreature::spawnLeveledReference` 0x4cfa90 stands in the class's vtable (0x749a94) where other classes load their model, so it runs when the reference's 3D would be made. The reference gets an empty node named after the list; no marker mesh is ever loaded. [settled; r65_leveled_spawns §1]
 - If it has a spawn already (`getLeveledBaseReference` 0x4e7ee0, attachment LeveledData), nothing more happens. Otherwise it picks. [settled; r65_leveled_spawns §1]
 - The pick becomes a new reference at the placed one's position and rotation, with its scale, in its cell, with its script. The two are linked both ways (`resolveLeveledSource` 0x4e7f30) and marked modified, so a save keeps them. [settled; r65_leveled_spawns §1]
-- `addReferenceToSceneGraph...` 0x486330 skips deleted references, and disabled ones of every type but lights and activators. So a disabled list does not spawn until it is enabled. [settled; r65_leveled_spawns §1] Disabled lights and activators get their 3D and stay hidden. [open (M); r65_leveled_spawns §1]
+- `addReferenceToSceneGraph...` 0x486330 skips deleted references, and location markers of every type but lights and activators; it does not ask for disabled. Disabled references of every type get their 3D, then 0x485fe0 hides it. So a list that is disabled when its cell loads spawns at once. [corrected; r109_autoequip_shields_disabled_lists §3 over r65_leveled_spawns §1] App (as of r109): it waits until the list is enabled.
 - The rest-interruption creature is also picked through `LeveledCreature::resolve` 0x4cf870 (called at 0x635236 in the hourly rest pass 0x6350b0) and placed by `Cell::insertReference` 0x4dc030 (0x635368). [settled; r52_rest_level]
 
 ### 14.2 The pick (creatures 0x4cf870, items 0x4d0bd0)
@@ -286,15 +292,15 @@ Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r52_misc](arc
 
 ### 14.3 Leveled items in inventories
 - `resolveLeveledLists` 0x49a190 runs when an NPC, creature or container gets its own copy of its record (an actor when it is made; a container when first opened), when a container's menu closes, and in `resurrect`. One roll for the whole count, or one each (LEVI flag 1). A restocking (negative) count stays negative. [settled; r65_leveled_spawns §2]
-- A leveled item placed in the world is never rolled: the item pick is called by inventories only. [settled; r65_leveled_spawns §2] The list has no mesh, so it shows nothing. [open (M); r65_leveled_spawns §2]
+- A leveled item placed in the world is never rolled: the item pick is called by inventories only. [settled; r65_leveled_spawns §2] Its mesh path is empty, so it shows nothing. [settled; r109_autoequip_shields_disabled_lists §4]
 
 ### 14.4 When a placed list is rolled again
 - `scanClearRespawnCorpses` 0x4e29b0 runs as a cell's 3D is made (0x486112, 0x48ff18), not while a game is saved or loaded (data handler +0xb375, set by saveGame, loadGameIngame, loadGameMainMenu). [settled; r65_leveled_spawns §3]
 - For each list in the cell: a spawn whose body is past its time is deleted and the link cleared; a list with no spawn has its link cleared too. The 3D is made next, so both are rolled again. A living spawn is kept for good. [settled; r65_leveled_spawns §3]
 - `resolveLeveledSource` with a new source frees the old spawn: destroyed when it is dead or within 8192 units of the list, else only marked deleted. While saving or loading it is only marked. [settled; r65_leveled_spawns §3]
-- `expireCorpse` 0x4ebcf0 (a body cleared out of the loaded cells, or Dispose of Corpse) clears the link in the first case. Dispose of Corpse only deletes the body, whose time runs on, so the scan frees the list once it is up. [open (M); r65_leveled_spawns §3]
+- `expireCorpse` 0x4ebcf0 (a body cleared out of the loaded cells, or Dispose of Corpse) clears the link in the first case. Dispose of Corpse only deletes the body, whose time runs on, so the scan frees the list once it is up. [settled; r109_autoequip_shields_disabled_lists §5, r65_leveled_spawns §3]
 
-Sources: [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md)
+Sources: [r109_autoequip_shields_disabled_lists](archive/r109_autoequip_shields_disabled_lists.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md)
 
 ## 15. Corpses
 - `checkCorpseDecay` 0x4e28f0: the actor is dead, its record not persistent (flag bit 10, 0x400), and strictly more hours than the delay have passed since its stamp: `fCorpseRespawnDelay` with the Respawn flag (result 2), else `fCorpseClearDelay` (result 1). Now = DaysPassed × 24 + GameHour. [settled; r65_leveled_spawns §4, r58_open §13]
@@ -316,6 +322,6 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r65_leveled_spawns](a
 - It takes every container with the Respawns flag (0x2) that was changed since its record: the changed copy is thrown away and the reference goes back to the record's contents, so what was put in is lost, leveled lists roll again when it is next opened, and taken things return. It covers every cell, loaded or not. The Organic flag is not asked. [settled; r58_open §13]
 - App: `95_wg_play_rest.js` (`respawnContainers` there, the count from MonthsToRespawn and iMonthsToRespawn). [App line checked 2026-12-28]
 
-Sources: [r58_open](archive/r58_open.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md), [r18](archive/r18.md)
+Sources: [r109_autoequip_shields_disabled_lists](archive/r109_autoequip_shields_disabled_lists.md), [r58_open](archive/r58_open.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r52_rest_level](archive/r52_rest_level.md), [r18](archive/r18.md)
 
 - iAutoRepFacMod is 2 and iAutoRepLevMod 0 in Morrowind.esm. [settled; [r85_data_rows](archive/r85_data_rows.md) §7]

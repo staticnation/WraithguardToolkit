@@ -590,10 +590,12 @@ const WgTalk={
       }
       if(S.drawState) S.drawState();
     }
-    // The stolen goods go to the prison's chest (`crimePrisonTime` 0x56a620).
-    if(P && typeof WgPlayFight==='object' && WgPlayFight.confiscate) WgPlayFight.confiscate(P);
     const where=await this.prisonDoor();
     if(where && typeof WgPlay==='object' && WgPlay.goDoor) await WgPlay.goDoor(where);
+    // Then the stolen goods go to the prison's chest, the marker looked for from the prison (`crimePrisonTime` 0x56a620:
+    // moved, the days, then confiscation; cs-ghidra/crime_and_stealth.md 9.3, 10.4). TODO(guess): that the marker search
+    // runs after the move (TODO.md "Confiscation chest").
+    if(P && typeof WgPlayFight==='object' && WgPlayFight.confiscate) await WgPlayFight.confiscate(P);
     const lines=[this.fmt(plan.days===1? this.word('sNotifyMessage42', 'You have been in prison for 1 day.') : this.word('sNotifyMessage43', 'You have been in prison for %d days.'), plan.days)];
     const last=new Map(); for(const c of plan.changes) last.set(c.skill, c);
     for(const [i, c] of last){
@@ -681,12 +683,22 @@ const WgTalk={
     const r=rand||Math.random; let n=0;
     for(const A of S.actors.values()){
       if(A.key==='player' || A.tag!=='NPC_' || !((A.rates && +A.rates[0])>0) || A.combat || A._helloBusy) continue;
+      if(!this.idleBody(A)) continue;   // a weapon stance, a walk or any group past the plain idles says none (cs-ghidra/archive/r101_who_is_near.md)
       if(S.cellHere && !S.cellHere(A)) continue;   // an NPC of a cell left behind says nothing here (cs-ghidra/archive/r71_theft_and_stairs.md)
       if(Math.floor(r()*32768)%10000>=odds*dt) continue;
       if(S.dist(A.t, {player:true})>3000 || (S.los && !S.los(A.t, {player:true}))) continue;
       this.speak(A, 'idle'); n++;
     }
     return n;
+  },
+  /** Whether an NPC's lower body is in one of the plain idles, the only groups an idle line is rolled in: Idle, Idle2 to Idle9,
+   *  the group numbers under Idlehh (0x53fba0, cs-ghidra/archive/r101_who_is_near.md, H). So an NPC in a weapon's stance (Idlehh,
+   *  Idle1h, Idle2c, Idle2w) says none, nor one in IdleSwim, IdleSpell, IdleCrossbow, IdleSneak or IdleStorm. TODO(r101 guess): a walk
+   *  or any other group is taken as past them too, by the group numbers of cs-ghidra/archive/r44_anim.md 1b, and with nothing
+   *  played on the lower body (the mesh's own pose) as Idle. */
+  idleBody(A){
+    const S=typeof WgScripts==='object'? WgScripts : null, st=S && S.anims && A && S.anims.get(A.key), p=st && st.slots && st.slots[0];
+    return !p || /^idle[2-9]?$/i.test(String(p.group||''));
   },
   /** The load order's GMSTs before anyone has been spoken to (the voice lines' odds are among them): one voice question
    *  about the first NPC, asked once, its line neither said nor run. */

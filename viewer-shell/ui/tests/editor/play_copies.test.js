@@ -69,6 +69,22 @@ module.exports = async (t) => {
   A.items.delete('sword'); K.list(A, 'sword'); A.items.set('sword', 1);
   t.ok(rows('sword') === '[["",1,null,false]]', 'a later one is new: ' + rows('sword'));
 
+  // The game's RemoveItem (`WgCopies.remove`, r73_reading_list §2.2): the worn one taken off, then copies with data of their
+  // own first, the last such moving into the gap; as-new ones last.
+  const H = { key: 'h', id: 'h', items: map({ sword: 5 }), equipped: new w.Set(['sword']), _cond: map({ sword: 10 }), _spare: map({ sword: [{ c: 20 }, { c: 30 }, { c: 40 }] }) };
+  t.ok(rows('sword', H) === '[["w",1,10,true],[0,1,20,false],[1,1,30,false],[2,1,40,false],["f",1,null,false]]', 'five copies: ' + rows('sword', H));
+  t.ok(K.remove(H, 'sword', 1) === 1 && !H.equipped.has('sword') && H.items.get('sword') === 4, 'taken off, one gone');
+  t.ok(rows('sword', H) === '[["w",1,40,false],[0,1,20,false],[1,1,30,false],["f",1,null,false]]', 'the active one went, the last moved into its place: ' + rows('sword', H));
+  t.ok(K.remove(H, 'sword', 2) === 2 && rows('sword', H) === '[["w",1,20,false],["f",1,null,false]]', 'two more with data: ' + rows('sword', H));
+  t.ok(K.remove(H, 'sword', 1) === 1 && rows('sword', H) === '[["",1,null,false]]', 'the as-new one last: ' + rows('sword', H));
+  t.ok(K.remove(H, 'sword', 9) === 1 && !H.items.has('sword') && !H._cond.has('sword') && !(H._spare.get('sword')), 'more than carried just stops');
+  // No active copy with data: the first spare goes, the last takes its place; the worn as-new one stays, taken off.
+  const G = { key: 'g', id: 'g', items: map({ sword: 4 }), equipped: new w.Set(['sword']), _spare: map({ sword: [{ c: 20 }, { c: 30 }, { c: 40 }] }) };
+  t.ok(K.remove(G, 'sword', 1) === 1 && !G.equipped.has('sword') && J(G._spare.get('sword').map(x => x.c)) === '[40,30]' && G.items.get('sword') === 3, 'the first with data, the last into its place: ' + J(G._spare.get('sword')));
+  // A sale or a move still takes as new first (`take`).
+  const B = { key: 'b', id: 'b', items: map({ sword: 3 }), equipped: new w.Set(), _spare: map({ sword: [{ c: 20 }] }) };
+  t.ok(K.take(B, 'sword', 1, '').ds.length === 0 && B._spare.get('sword').length === 1, 'take keeps as new first');
+
   // Charge.
   w.WgCombat = { chargeOf: (H, id, en) => (H._charge.has(id) ? H._charge.get(id) : en.charge) };
   A.items.set('ring', 2); A._charge.set('ring', 12);

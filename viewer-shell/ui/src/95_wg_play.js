@@ -460,6 +460,22 @@ const WgPlay={
     }
     return false;
   },
+  /** An NPC's Activate package (or a script's Activate with it) on a load door takes it through (the plain activation 0x4e9610's
+   *  load door branch: the door's open sound at the player, then `cellChangeNonPlayerMobile` to the door's marker;
+   *  cs-ghidra/archive/r77_open_rows.md 5). Walking into one does nothing (`npcDoor`). True when it went. TODO(r77 guess): a locked
+   *  load door keeps it out, and a follower of the player is moved as one the player leads (`moveFollowers`). */
+  npcThroughDoor(A, t){
+    const S=typeof WgScripts==='object'? WgScripts : null, V=typeof WgPlaySvc==='object'? WgPlaySvc : null;
+    if(!this.on || !S || !V || !V.moveFollowers || !A || !t || !t.key) return false;
+    const o=((App.R && App.R.pickables)||[]).find(x=>x && x.refKey===t.key && x.door), at=!o && S.sceneCellOf? S.sceneCellOf(t.key) : null;
+    const door=(o && o.door) || (at && at.r && at.r.door), plan=door? this.doorPlan(door) : null;
+    if(!plan || !this.leads(door)) return false;
+    if(o && this.isLocked(o)) return false;
+    this.sound(o && o.doorDef && o.doorDef.open);   // at the player, as the game plays it
+    V.moveFollowers([A], plan.kind==='int'? plan.name : '', plan.pos, +plan.rot||0);
+    if(S.say) S.say(A.id, 'do', A.id+' goes through '+(t.id||'a door')+' to '+(plan.kind==='int'? plan.name : plan.cell));
+    return true;
+  },
   /** A door's script's `Activate` on itself after an NPC walked into it: the door swings. False when no NPC asked it. */
   npcActivated(t){
     const o=t && this._npcAsked.get(t.key); if(!o) return false;
@@ -1238,6 +1254,7 @@ const WgPlay={
     const R=App.R; if(!R) return false;
     const o=(App._scene && App._scene.origin)||[0,0];
     R.thirdDist=0;
+    if(typeof WgPlayOptions==='object') WgPlayOptions.drawCross();
     if(plan.pos){
       const c=R.cam;
       c.tx=plan.pos[0]-o[0]; c.ty=plan.pos[1]-o[1]; c.tz=plan.pos[2]+116; c.dist=1;
@@ -1280,6 +1297,7 @@ const WgPlay={
     else if(!on && was){ const c=R.cam, e=[c.tx, c.ty, c.tz], ce=Math.cos(c.el); R.thirdDist=0; c.dist=1;
       c.tx=e[0]-ce*Math.cos(c.az); c.ty=e[1]-ce*Math.sin(c.az); c.tz=e[2]-Math.sin(c.el); }
     if(this.session) this.session.third=!!on;
+    if(typeof WgPlayOptions==='object') WgPlayOptions.drawCross();   // none in the third person (r77 6)
     R.dirty=true;
   },
   /** How far behind the pivot `p` the third-person camera stands along `u` (unit, from the pivot toward the camera):
@@ -1365,13 +1383,13 @@ const WgPlay={
     if(this._swing) this.swingEnd(); else{ this._viewWait=true; this.viewStep(); }
   },
   _viewWait:false,   // a change of view asked for and not made yet: one flag, however often it is asked
-  /** Whether a change of view must wait (`updateCameraMode` 0x542570; cs-ghidra/archive/r81_open_rows.md 4): the player is
-   *  knocked down or out, or a body slot plays an animation group of 128 or more: a swing, a cast, a weapon drawn or put
-   *  away, a block. Never for a dead one. */
+  /** Whether a change of view must wait (`updateCameraMode` 0x542570; cs-ghidra/archive/r81_open_rows.md 4): a body slot
+   *  plays an animation group of 128 or more: a swing, a cast, a weapon drawn or put away, a block. A knockdown (KnockDown 34,
+   *  KnockOut 35, cs-ghidra/animation_and_nif.md 6) is under 128, so it holds nothing. Never for a dead one. */
   viewHeld(){
     const F=typeof WgPlayFight==='object'? WgPlayFight : null, A=F && F.player? F.player() : null; if(!A || A.dead) return false;
     const st=A._cb, h=A._bodyAct;
-    return !!(A.out || A.down>0 || (st && (st.swing || st.cast || st.draw || st.sheathe)) || (h && h.group==='Shield' && ((App.R && App.R._uvSecs)||0)<h.until));
+    return !!((st && (st.swing || st.cast || st.draw || st.sheathe)) || (h && h.group==='Shield' && ((App.R && App.R._uvSecs)||0)<h.until));
   },
   /** Each frame of the fight (95_wg_play_fight.js `step`) and each tick: the change of view that waited, or the swing of a key still held, once nothing holds it off. */
   viewStep(){
@@ -1443,8 +1461,10 @@ const WgPlay={
     this._idleT+=dt;
     if(this._idleT>=this.vanityDelay() && this.swingStart()) this._vanity=true;
   },
-  vanityEnd(){ this._vanity=false; this._idleT=0; if(this._swing) this.swingEnd(true); },
-  /** The swing is over. `now`: back to the first person at once, whatever plays (the idle camera's end, the end of Play). */
+  /** The idle camera is over: the change back to the first person is only asked for and then waits as any other does, for a
+   *  swing, a cast or a knockdown (0x542530, cs-ghidra/archive/r103_drops_and_view.md 5). `now`: at once (the end of Play). */
+  vanityEnd(now){ this._vanity=false; this._idleT=0; if(this._swing) this.swingEnd(!!now); },
+  /** The swing is over. `now`: back to the first person at once, whatever plays (the end of Play). */
   swingEnd(now){
     this._vanity=false;
     const R=typeof App==='object' && App.R, s=this._swing; this._swing=null;
@@ -1452,7 +1472,7 @@ const WgPlay={
     if(!R || !s) return;
     { const T=Math.PI*2; this._swingAng=((Math.PI/2-R.cam.az)%T+T)%T; }
     R.walkAz=null; R.cam.az=s.az; R.cam.el=s.el;
-    if(s.first && !now && this.viewHeld()){ this._viewWait=true; R.thirdDist=R.cam.dist=this.CAM.dist; this.camStep(); }
+    if(s.first && !now && this.viewHeld()){ this._viewWait=true; R.thirdDist=R.cam.dist=this.CAM.dist; this.camStep(); if(typeof WgPlayOptions==='object') WgPlayOptions.drawCross(); }
     else if(s.first) this.third(false); else if(R.thirdDist>0) this.camStep();
     R.dirty=true;
   },
@@ -1598,7 +1618,7 @@ const WgPlay={
     if(this._ku) window.removeEventListener('keyup', this._ku);
     this._kd=this._ku=null;
     if(this._idle){ for(const n of ['keydown', 'pointerdown', 'pointermove']) window.removeEventListener(n, this._idle, true); this._idle=null; }
-    if(this._vanity) this.vanityEnd();
+    if(this._vanity) this.vanityEnd(true);
     if(typeof WgMenus==='object') WgMenus.end();
     if(typeof WgQuick==='object') WgQuick.end();
     if(typeof WgPlayOptions==='object') WgPlayOptions.end();

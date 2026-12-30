@@ -63,7 +63,7 @@ round and its section number or a short name, e.g. `r4 §Phase 2b`, `q1_save §a
   (deleted) is clear (game save path). [open (M); r46_classes §1.1]
 - App (as of r40_cs): the editor masks flags to the CS set (`CS_FLAGS`) and writes CS-style deleted stubs.
 
-Sources: [r40_cs](archive/r40_cs.md), [r25](archive/r25.md), [q1_save](archive/q1_save.md), [r2_load_prefs](archive/r2_load_prefs.md), [r41_cs](archive/r41_cs.md), [r47_review](archive/r47_review.md), [r46_classes](archive/r46_classes.md)
+Sources: [r106](archive/r106_replaced_refs_cell_cache_loot_bag.md), [r40_cs](archive/r40_cs.md), [r25](archive/r25.md), [q1_save](archive/q1_save.md), [r2_load_prefs](archive/r2_load_prefs.md), [r41_cs](archive/r41_cs.md), [r47_review](archive/r47_review.md), [r46_classes](archive/r46_classes.md)
 
 ## 2. Record classes and their virtual slots
 
@@ -612,9 +612,15 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
 - Unpatched game (`LoadCellRecord` 0x4dcbb0, and 0x4dd6a0 for the temporary part): the full id is formed as slot x
   0x1000000 + (FRMR & 0xffffff) and looked for in the cell's own lists (+0x30 by full id, 0x4dba60 on +0x40 and +0x58),
   and when there is no such reference (the master not loaded, or r35's "the AND is not the slot") the first reference in
-  the cell with the same low 24 bits (0x4dba10 over +0x30, +0x40, +0x58) is taken, whatever plugin it came from. A zero
-  top byte (a reference made by this plugin) is looked up by its low 24 bits only, so a new reference whose number
-  equals a master's in the same cell takes that master reference over. [corrected; r35, r44_cells §2.2 over r25 §R25-3 (which said a byte past the list or an unloaded master matches nothing: that is the Code Patch's behaviour in /Morrowind.exe)]
+  the cell with the same low 24 bits (0x4dba10 over +0x30, +0x40, +0x58) is taken, whatever plugin it came from. [corrected; r35, r44_cells §2.2 over r25 §R25-3 (which said a byte past the list or an unloaded master matches nothing: that is the Code Patch's behaviour in /Morrowind.exe)]
+- The two readers differ. Before NAM0 (0x4dcbb0) a reference with a zero top byte (the plugin's own) is not looked for: it is
+  always new. After NAM0 (0x4dd6a0) it is looked for by its full id and, only when the plugin's header has the master flag
+  (TES3 flags bit 0), by the low 24 bits. The full id is a true shift there; r35's AND is in 0x4dcbb0 alone.
+  [corrected; r106 §1 over r35, r44_cells §2.2 (an own reference taking a master's over)]
+- A match by the low 24 bits edits the reference before NAM0. After NAM0 the reference is kept as it is and the record is
+  skipped, except its DELE. So a plugin with the master flag gets no temporary reference whose number is taken in the cell.
+  [settled; r106 §1]
+  - App (as of r106): `by_low_index` / `in_cell` (gardenfell-world world.rs) let every plugin's own reference take over.
 - Only the cell being loaded is searched in the game; there is no neighbour or global search.
   [corrected; r44_cells §2.2 over r4 §Morrowind.exe and r5 (which said the game also searched a global list, FUN_00736830)]
 - Not found: a new object; low id = FRMR low 24 bits, full = file slot x 0x1000000 + low; the file's highest reference
@@ -631,7 +637,9 @@ Sources: [r41_cs](archive/r41_cs.md), [r40_cs](archive/r40_cs.md), [q1_save](arc
   returns at once when flag bit 5 is set) and the moved-ref resolver detaches the 3D of a deleted moved reference. A
   FRMR with only DELE and no existing object makes a new empty object flagged deleted. [settled; r44_cells §1.2]
 - In the lazy pass the same rule applies, and the cell's moved-out id list (+0x54) stops a reference moved away by
-  another plugin from coming back to its home cell. [open (M); r44_cells §1.2]
+  another plugin from coming back to its home cell. It holds MVRF's number as written (the master's place in the plugin's
+  own list) and is compared with the load place, so where the two differ the reference is made again and stands twice.
+  [settled (the doubling M); r106 §2 over r44_cells §1.2 (M)]
 
 ### 6.8 An NPC placed twice
 - Message (CS 0x6bf010, game 0x7a7b74): `This npc "%s" has already been used.` + newline + `Only the first reference will
@@ -683,8 +691,10 @@ Sources: [q1_save](archive/q1_save.md), [r41_cs](archive/r41_cs.md), [r44_cells]
   subrecords applied field by field (FUN_005369f0); it is re-inserted in the cell being loaded. Not found with a pending
   record: the CS asks "Moved reference not found in master file. Create New Reference?" (0x6bf2c4). Not found without
   one: a new reference is created silently. [settled; r4 §How the CS loads it]
-- Game, not found: the moved reference is created new and the pending record is flagged 8, which drops the move; the game
-  never asks. [open (L-M); r44_cells §1.2]
+- Game, not found: the moved reference is created new and the pending record is flagged 8. The move is still carried out;
+  only the record and the moved flag go afterwards. The game never asks. [corrected; r106 §2 over r44_cells §1.2 (L-M)]
+- Flags of the game's moved record: 1 = back in this cell, 2 = still to be carried out, 4 = the destination is a room's name,
+  8 = the reference was made new. [settled; r106 §2]
 - Separate duplicate cleanup in the CS (FUN_00535d00, "Duplicate ... removed", 0x6bf218 / 0x6bf258) works by name and
   position, not by index. [settled; r4 §How the CS loads it]
 
@@ -937,7 +947,7 @@ Sources: [r2_load_prefs](archive/r2_load_prefs.md), [r25](archive/r25.md), [r41_
 - "Invalid trapped soul cleared for soul gem" (0x6bf614, 0x6bf668; XSOL case): accepted only if FUN_00549a80 is false and
   the object has a non-zero value at +0xC8 (the creature's soul value). FUN_00549a80 is true for CNTC, NPCC, CRCC and, by
   bit 3 of +0x4c, for CONT, NPC_ and CREA. In practice: a creature with a non-zero soul value; NPCs and containers are
-  rejected. [settled; q3_q6_dialogue_load] The bit is probably FLAG's value 8, as in the game's twin 0x4f0ff0 (true when it is clear). [open (M); r81_open_rows §7]
+  rejected. [settled; q3_q6_dialogue_load] The bit is probably FLAG's value 8, as in the game's twin 0x4f0ff0 (true when it is clear). [open (M); r81_open_rows §7] 0x4f0ff0 is `isClone`: always true for NPCC, CREC, CNTC. [settled; r106 §7]
 - INFO response text over 512 characters: the CS loader (FUN_004eeee0, NAME case) allocates len+1, keeps it all and only
   warns "Infostring is too long. Should be less than 512 characters.." (0x6a747c). Truncation happens only in the dialogue
   editor and text import ("Characters beyond the 512th will be truncated", 0x6a6b60 via FUN_004e9410; 0x6a6de8 and
@@ -1002,8 +1012,9 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
   NPCO as in a plugin, each stack's own data after it (0x4998e0: XIDX its place, the owner, SCRI and locals, XCHG the charge or XSOL the soul, then always
   XHLT, the condition as an int or a light's time as a float) [settled; r73_reading_list §5.3]. App (5.0.11,
   `save_ess_write.rs` `copy_data`): the player's copies that are not as new, XIDX from 0, XCHG or XSOL, XHLT; no owner or
-  SCRI (Play keeps none on a copy); the worn copy's place in its WIDX. XIDX's size and count, the order of the copies and
-  when XCHG is written are guesses (TODO.md "Play's .ess export"). WIDX is a place in the inventory sorted by name, then by id, no case
+  SCRI (Play keeps none on a copy); the worn copy's place in its WIDX. XIDX is 4 bytes, the place in the stack's data list from 0, in that
+  list's order (no order by worn or not); XHLT is written for every copy that has data; XCHG when the charge is not -1, not
+  below 0 and the object has an enchantment, whatever its cast type [settled; r97_saved_effects §3]. WIDX is a place in the inventory sorted by name, then by id, no case
   (`game_inventorySort` 0x5dfc40, done before the save and again at the load), and the place of the item's data or -1 (the
   game then gives the worn thing new data, 0x495110). A thing the load order has not is dropped with a message.
 - ACDT, 264 bytes (`MACT::save` 0x51ffc0, read by 0x5213c0; shorter is filled with 0, longer refused): velocity +0; flags
@@ -1055,16 +1066,18 @@ All of 11.1 to 11.5 is [settled; Play 2026-12-28], read in the unpatched Morrowi
 - SPLM (0x4544e0, 0x4545b0): each spell in force: NAME a number, SPDT 160 (source kind 1 spell, 2 enchantment, 3 alchemy; id +4; caster +52; item +84), TNAM; for each
   effect and target NPDT 56 (target, effect index +32, magnitude +40, time +44, state +52), INAM, CNAM or VNAM, NAM0; XNAM last. [settled; r73_reading_list §5]
   The rest of SPDT: cast chance +36, Corprus hours +40, cast time +44, state +48, the item's charge +116, the place of the item's data +120 (-1 none),
-  the item's id again +124, ignore resistances +156 (160 in all, so the ids are 32 bytes: +4, +52, +84, +124); NPDT: resisted percent +36, the sum so
+  the item's id again +124, ignore resistances the byte at +159, +156 to +158 padding [corrected; r97_saved_effects §2] (160 in all, so the ids are 32 bytes: +4, +52, +84, +124); NPDT: resisted percent +36, the sum so
   far +48; states 4 starting, 5 working, 6 ending, 7 over, 8 Fortify working, 9 Fortify ending; INAM (40) for Disintegrate and Bound, CNAM (36) for
-  summons, VNAM (4) for Vampirism. An ability is kind 1 and a worn enchantment kind 2 with its item, effects in state 5 or 8. An unknown caster,
+  summons, VNAM (4) for Vampirism. An ability is kind 1 and a worn enchantment kind 2 with its item, effects in state 5 (8 is Corprus's for one call and never in a save:
+  below) [corrected; r97_saved_effects §1 over r73_reading_list §5.3]. An unknown caster,
   target or item drops the spell. [settled; r73_reading_list §5.3] App (5.0.11, `save_ess_write.rs` `splm`, `95_wg_play_save.js` `essActive`): the
   player's own spells of type 1 to 4 in force, its worn constant enchantments (the worn copy's XIDX place at +120), and what it cast on itself or
   drank that still runs, the player caster and only target; another's spell, INAM and CNAM effects and eaten ingredients are left out. The types of
-  the other fields, NAME's numbering, TNAM, the NAM0, XNAM and VNAM payloads and which effects take state 8 are guesses (TODO.md "Play's .ess
-  export"; OPEN.md).
+  the other fields, TNAM and the VNAM payload are guesses (TODO.md "Play's .ess export"; OPEN.md); every working effect is written in state 5,
+  NAM0 and XNAM as one byte, NAME from 0 (r97, below).
 - State 8 is Corprus's for one call only and never belongs in a save: loaded, it adds the magnitude at each update and does not run out. A working Fortify is 5. A load does not start
-  a working effect again (eleven without a saved slot are applied again). NAME is the serial number; NAM0 and XNAM are one byte. [corrected; r97_saved_effects §1, §2]
+  a working effect again; eleven are applied again at the load unless they are ending (Slow Fall, Lock, Open, Light, Blind, Spell
+  Absorption, Reflect, Command Creature, Command Humanoid, Corprus, Vampirism). NAME is the serial number; NAM0 and XNAM are one byte. [corrected; r97_saved_effects §1, §2]
 - KLST: KNAM and CNAM (a count) for each base id killed, then a 4-byte INTV.
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r44_cells](archive/r44_cells.md), [r65_leveled_spawns](archive/r65_leveled_spawns.md), [r4](archive/r4.md)

@@ -75,7 +75,18 @@ module.exports = async (t) => {
   t.ok(O.values().voice === 100 && O.set('voice', 40) && O.values().voice === 40 && w.localStorage.getItem('wgPlayVoiceVol') === '40', 'Voice: its own volume, kept in the browser');
   t.ok(O.values().footsteps === 65 && O.set('footsteps', 55) && O.values().footsteps === 55 && O.set('footsteps', -5) && O.values().footsteps === 0 && !('footVol' in w.WgWalk.st), 'Footsteps: Play\'s own volume, 65 at first, kept to 0..100, the Preview\'s left alone');
   t.ok(O.values().restSave && O.values().crosshair && O.set('restSave', false) && !O.quickSaveRest() && O.set('restSave', true), 'Quick save and the crosshair are on at first');
+  // No crosshair in the third person, whatever Options says (r77 6); the first person shows it when Options has it on.
+  {
+    const hud = P._hud || (P._hud = d.createElement('div')), keepR = w.App.R, R = w.App.R = Object.assign({}, keepR || {}, { thirdDist: 200 });
+    O.drawCross(); const third = hud.classList.contains('nox');
+    R.thirdDist = 0; O.drawCross(); const first = hud.classList.contains('nox');
+    O.set('crosshair', false); const off = hud.classList.contains('nox'); O.set('crosshair', true);
+    t.ok(third && !first && off, 'the crosshair: hidden in the third person, shown in the first, hidden when Options turns it off: ' + J([third, first, off]));
+    w.App.R = keepR;
+  }
   t.ok(O.values().videoMaster === false && O.set('videoMaster', true) && O.videoMaster() && O.set('videoMaster', false) && !O.videoMaster(), 'Videos follow the Master volume: off at first, kept');
+  t.ok(O.values().enchantTakeOff === false && O.set('enchantTakeOff', true) && O.enchantTakeOff() && w.localStorage.getItem('wgPlayEnchantTakeOff') === '1' && O.set('enchantTakeOff', false) && !O.enchantTakeOff(),
+    'Enchanting takes a worn piece off: Play\'s fix, off (the game\'s way) at first, kept in the browser');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
   // View Distance (the game's Video page): the install's own until moved, then 2500 to 7168, kept in the browser.
   w.WgScripts.viewDistance = () => 4000;

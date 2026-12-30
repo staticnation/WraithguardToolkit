@@ -95,8 +95,16 @@ const WgPlayOptions={
   crosshair(){ return this.kept('wgPlayCross'); },
   /** Whether the videos' sound follows the Master volume: not the game's rule, so off at first. */
   videoMaster(){ try{ return localStorage.getItem('wgPlayVideoMaster')==='1'; }catch(_){ return false; } },
-  /** The crosshair as Options has it. */
-  drawCross(){ const h=typeof WgPlay==='object' && WgPlay._hud; if(h) h.classList.toggle('nox', !this.crosshair()); },
+  /** Whether a worn piece enchanted from comes off as it is used up (95_wg_play_craft.js `makeEnchantment`): not the game's rule
+   *  (it leaves the worn entry on the freed copy, cs-ghidra/archive/r90_magic_and_player.md §1), so off at first. */
+  enchantTakeOff(){ try{ return localStorage.getItem('wgPlayEnchantTakeOff')==='1'; }catch(_){ return false; } },
+  /** The crosshair as Options has it, and never in the third person: the game's main loop hides "Center Target" each frame
+   *  then, and a change of view shows it again in the first (0x41ab9f to 0x41ac08, 0x542570; cs-ghidra/archive/r77_open_rows.md 6).
+   *  Asked again whenever the view changes (95_wg_play.js `third`, `place`, `swingEnd`). */
+  drawCross(){
+    const h=typeof WgPlay==='object' && WgPlay._hud, third=!!(typeof App==='object' && App && App.R && App.R.thirdDist>0);
+    if(h) h.classList.toggle('nox', !this.crosshair() || third);
+  },
   /** The window's settings, as {id: value}: what the rows show and change. */
   values(){
     const P=typeof WgPlay==='object'? WgPlay : null, F=typeof WgPlayFight==='object'? WgPlayFight : null, T=typeof WgTalk==='object'? WgTalk : null;
@@ -112,6 +120,7 @@ const WgPlayOptions={
     out.allTopics=!!(T && T.allTopics && T.allTopics());
     out.videos=!!(P && P.videosOn && P.videosOn());
     out.videoMaster=this.videoMaster();
+    out.enchantTakeOff=this.enchantTakeOff();
     try{ out.musicShuffle=localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ out.musicShuffle=false; }   // 63_wg_sound.js `musicShuffle`
     return out;
   },
@@ -134,6 +143,7 @@ const WgPlayOptions={
     if(k==='allTopics'){ try{ localStorage.setItem('wgTalkAllTopics', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videos'){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videoMaster'){ try{ localStorage.setItem('wgPlayVideoMaster', v? '1' : '0'); }catch(_){ return false; } return true; }
+    if(k==='enchantTakeOff'){ try{ localStorage.setItem('wgPlayEnchantTakeOff', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='musicShuffle'){ try{ localStorage.setItem('wgPlayMusicShuffle', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
@@ -174,7 +184,8 @@ const WgPlayOptions={
         sw('videos', 'The logos and the intro', 'Whether Play plays the logos on entering and the intro on a new game'),
         sw('videoMaster', 'Videos follow the Master volume', 'Not the game\'s rule: the game plays its videos at their own loudness, whatever its volumes; takes effect from the next video'),
         // cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh, so one can play twice in a row; off is the game's rule.
-        sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats')]],
+        sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats'),
+        sw('enchantTakeOff', 'Enchanting takes a worn piece off', 'Not the game\'s rule: the game leaves a worn piece used up in enchanting on its worn list, worn with nothing carried behind it; on, the piece comes off as it goes')]],
     };
     if(!PAGES[this._page]) this._page='prefs';
     const tabs=Object.entries(PAGES).map(([k, [name]])=>{ const b=wgEl('button', {'data-page':k, 'aria-pressed':k===this._page? 'true' : 'false'}, name); b.onclick=()=>{ this._page=k; M.undialog('MenuPrefs'); this.show(true); }; return b; });

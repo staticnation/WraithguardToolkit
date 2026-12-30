@@ -50,6 +50,11 @@ module.exports = async (t) => {
 
   // ---- reach (cs-ghidra/archive/r38.md 1): weapon reach (at least 1) x fCombatDistance; bare hands 0.7 x 128.
   t.ok(C.reach(A) === 128 && Math.abs(C.reach(B) - 230.4) < 1e-9 && Math.abs(C.reach(M) - 89.6) < 1e-9, 'reach: sword 128, spear 1.8 x 128, a crab\'s 89.6: ' + [C.reach(A), C.reach(B), C.reach(M)]);
+  // Touch (r77 1): as far as the weapon (the spear's 230.4), the bare hands' 1 x 128 with magic readied, not 0.7.
+  t.ok(C.touchReach(A) === 128 && Math.abs(C.touchReach(B) - 230.4) < 1e-9 && C.touchReach(M) === 128, 'Touch reach: sword 128, spear 230.4, no weapon 128: ' + [C.touchReach(A), C.touchReach(B), C.touchReach(M)]);
+  B._cb = { mode: 'spell', spell: 'x' }; const keepRange = C.spellRange; C.spellRange = () => 1;
+  t.ok(Math.abs(C.reachFor(B) - 230.4) < 1e-9, 'an NPC readying a Touch spell closes to its weapon\'s reach: ' + C.reachFor(B));
+  C.spellRange = keepRange; B._cb = null;
   t.ok(C.stance(A).group === 'WeaponOneHand' && C.stance(A).sfx === '1h' && C.stance(B).group === 'WeaponTwoWide' && C.stance(B).sfx === '2w', 'stances: a one-handed sword 1h, a spear 2w');
   t.ok(C.skill(A) === 60 && C.skill(B) === 55 && C.skill(M) === 30, 'skills: Long Blade, Spear, a creature\'s combat');
 

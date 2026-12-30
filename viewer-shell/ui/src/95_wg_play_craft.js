@@ -505,10 +505,11 @@ const WgPlayCraft={
     return [];
   },
   /** What can be enchanted (the filter 0x5c6b40): a scroll, weapon, armor or clothing not enchanted yet, whatever it can hold.
-   *  GUESS: worn things are left out; whether the game's list has them is not read. */
+   *  What is worn is offered too, as its own row with the worn mark (the list 0x5d3e70 draws it, 0x5d46b0;
+   *  cs-ghidra/archive/r73_reading_list.md §2.5), for a service and one's own alike. */
   enchantable(A){
     const M=this.M();
-    return M.rows(A, 'all', {by:'game'}).filter(it=>!it.r.ench && this.castTypes(it.r).length && !it.equipped);
+    return M.rows(A, 'all', {by:'game'}).filter(it=>!it.r.ench && this.castTypes(it.r).length);
   },
   /** The filled soul gems carried: one row for each soul ({key, id, soul: creature id, value}). */
   gems(A){
@@ -559,8 +560,19 @@ const WgPlayCraft={
       useGem(); st.gem=null; M.encumber(A);
       return 'failed';
     }
-    const [bid, at]=WgCopies.split(it.key), got=WgCopies.take(A, bid, 1, at);
+    // The very copy picked goes, with its data (0x499550). A worn one: the game takes nothing off there and leaves the worn
+    // entry on the freed copy (cs-ghidra/archive/r90_magic_and_player.md §1, a fault of the game), so by default the entry
+    // stays on the worn list with nothing carried behind it (`WgCopies.leaveWorn`; what the game reads there next is open:
+    // TODO.md "Enchanting a worn item"). Options > Wraithguard's "Enchanting takes a worn piece off" (`enchantTakeOff`, off
+    // at first) is Play's fix: the piece comes off, as a script's RemoveItem takes it, and the gear is told.
+    const [bid, at]=WgCopies.split(it.key), wasWorn=!!(A.equipped && A.equipped.has(bid)) && !WgCopies.wornGone(A, bid);
+    const d0=wasWorn? WgCopies.dataAt(A, bid, at) : null, got=WgCopies.take(A, bid, 1, at);
     if(!got.n) return 'noitem';
+    if(wasWorn && !A.equipped.has(bid)){
+      const fix=typeof WgPlayOptions==='object' && WgPlayOptions && typeof WgPlayOptions.enchantTakeOff==='function' && WgPlayOptions.enchantTakeOff();
+      if(!fix) WgCopies.leaveWorn(A, bid, d0);
+      else if(A.key==='player' && M.applyGear) M.applyGear(A);
+    }
     const eid=this.newId('ench');
     this.remember('ench', eid, {id:eid, type, cost:points, charge:gem.value, fx:st.fx.map(f=>this.fx(type===3? Object.assign({}, f, {dur:0, range:0}) : f)), made:true});
     const id=this.newId('item'), base=M.item(bid);
@@ -653,8 +665,9 @@ const WgPlayCraft={
     const items=this.enchantable(A), item=items.find(x=>x.key===st.item)||null, gems=this.gems(A), gem=gems.find(g=>g.key===st.gem)||null;
     const types=item? this.castTypes(item.r, gem && gem.value) : [];
     if(item && !types.includes(st.type)){ st.type=types[0]; st.fx=st.fx.map(f=>this.clamp(f, st.type)); }
-    const pickRow=(el, list, cur, label, set)=>{
-      const s=wgEl('select', {'data-el':'MenuEnchantment_'+el, style:'flex:1'}, [wgEl('option', {value:''}, '\u2014')].concat(list.map(x=>wgEl('option', Object.assign({value:x.key}, x.key===cur? {selected:true} : {}), label(x)))));
+    // `worn`: the row has the inventory's worn mark (`.wg-cell.on`'s colors; 95_wg_play_menus.js `styles`).
+    const pickRow=(el, list, cur, label, set, worn)=>{
+      const s=wgEl('select', {'data-el':'MenuEnchantment_'+el, style:'flex:1'}, [wgEl('option', {value:''}, '\u2014')].concat(list.map(x=>wgEl('option', Object.assign({value:x.key}, x.key===cur? {selected:true} : {}, worn && worn(x)? {class:'on', 'data-worn':'1'} : {}), label(x)))));
       s.onchange=()=>{ set(s.value||null); redraw(); };
       return s;
     };
@@ -662,7 +675,7 @@ const WgPlayCraft={
     const type=wgEl('select', {'data-el':'MenuEnchantment_casttype'}, types.map(t=>wgEl('option', Object.assign({value:t}, t===st.type? {selected:true} : {}), tnames[t])));
     type.onchange=()=>{ st.type=+type.value; st.fx=st.fx.map(f=>this.clamp(f, st.type)); redraw(); };
     body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sItem', 'Item')),
-      pickRow('Item', items, st.item, x=>x.name+(x.count>1? ' ('+x.count+')' : ''), v=>{ this.enItem(st, items.find(x=>x.key===v)); })));
+      pickRow('Item', items, st.item, x=>x.name+(x.count>1? ' ('+x.count+')' : ''), v=>{ this.enItem(st, items.find(x=>x.key===v)); }, x=>x.equipped)));
     body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sSoulGem', 'Soul Gem')),
       pickRow('SoulGem', gems, st.gem, g=>g.it.name+' ('+M.nameOf(g.soul, g.soul)+', '+g.value+')', v=>{ st.gem=v; })));
     if(types.length) body.appendChild(wgEl('div', {style:'display:flex;gap:6px;align-items:center;margin:2px 0'}, wgEl('span', {style:'min-width:70px'}, W('sCastType', 'Cast Type')), type));

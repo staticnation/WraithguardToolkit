@@ -3584,7 +3584,8 @@ fn where_used(kind: String, name: String, state: State) -> Result<tauri::ipc::Re
 }
 
 /// Wraithguard: the marker a teleport of the game goes to (`viewcore::usage::nearest_marker`), from the room `room` (empty:
-/// outside, at `x`, `y`): `{cell, pos, rot, door}` as JSON, `door` where the marker itself leads (a prison's), or `null`.
+/// outside, at `x`, `y`): `{cell, pos, rot, door, chest}` as JSON, `door` where the marker itself leads (a prison's), `chest`
+/// the reference key of the `stolen_goods` confiscated goods go to there (`viewcore::usage::prison_chest`, else null), or `null`.
 #[tauri::command(async)]
 fn nearest_marker(id: String, room: String, x: f64, y: f64, state: State) -> Result<String, String> {
     let w = { state.app().world.clone() }.ok_or_else(|| viewcore::msg!("eng.no_install"))?;
@@ -3593,7 +3594,10 @@ fn nearest_marker(id: String, room: String, x: f64, y: f64, state: State) -> Res
     Ok(match hit {
         None => "null".to_string(),
         Some((cell, r)) => serde_json::json!({ "cell": cell, "pos": r.pos, "rot": r.rot,
-            "door": r.door.as_ref().map(|d| serde_json::json!({ "cell": d.cell, "pos": d.pos, "rot": d.rot })) }).to_string(),
+            "door": r.door.as_ref().map(|d| serde_json::json!({ "cell": d.cell, "pos": d.pos, "rot": d.rot })),
+            "chest": viewcore::usage::prison_chest(&w, r)
+                .and_then(|c| viewcore::refkey::RefKey::of(c.num, &w.plugins))
+                .map(|k| viewcore::refkey::key_text(&k)) }).to_string(),
     })
 }
 
@@ -4844,7 +4848,7 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
 /// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
 /// (`equip_boots_class`, cs-ghidra/archive/r27.md 2); an NPC with no skills (see `auto_equip`) takes the
 /// first Boots armor in its inventory as a stand-in. `actor_guard` `u` lists the NPCs whose class
-/// id is "guard" (case-insensitive) and `actor_consts` `uiiii` (row, Burden, Feather, change to
+/// id is "guard" (case-insensitive), `actor_faction` `us` (row, faction id) an NPC's own faction, and `actor_consts` `uiiii` (row, Burden, Feather, change to
 /// Strength, Resist Magicka less Weakness to Magicka) the constant effects of an NPC's abilities and worn enchantments and a creature's
 /// abilities (`constant_effects`), `actor_resists` `uuii` (row, slot, the abilities' part, the worn enchantments'
 /// part: `constant_resists`, one row per slot not 0), `actor_ench_fx` `uiiii` (row, effect, attribute, skill,
@@ -4935,6 +4939,18 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_guard", "u", guards.len());
     for row in &guards {
         tb.u(*row as u64);
+    }
+    // The NPCs' own faction (NPC_ ANAM), the victim's faction a crime against them expels from
+    // (`crimeWitnessed` 0x5315be, cs-ghidra/archive/r85_data_rows.md 1).
+    let factions: Vec<(usize, &str)> = actors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.1 == "NPC_")
+        .filter_map(|(row, a)| w.npc.npcs.get(&a.0).filter(|n| !n.faction.is_empty()).map(|n| (row, n.faction.as_str())))
+        .collect();
+    tb.table("actor_faction", "us", factions.len());
+    for (row, f) in &factions {
+        tb.u(*row as u64).s(f);
     }
     let mut consts: Vec<(usize, (i32, i32, i32, i32))> = Vec::new();
     let mut abils: Vec<(usize, String)> = Vec::new();
@@ -7055,6 +7071,7 @@ mod actor_body_tests {
         w.npc.npcs.insert("g2".into(), npc("GUARD", &["Feather_a", "feather_A", "Weight_a"]));
         w.npc.npcs.insert("bard".into(), npc("Bard", &["Str_ab"]));
         w.npc.npcs.insert("plain".into(), npc("Guardsman", &[]));
+        w.npc.npcs.get_mut("bard").unwrap().faction = "Mages Guild".into();
         // [effect, attribute, low, high]
         w.npc.abilities.insert("feather_a".into(), vec![[8, 0, 30, 30]]);
         w.npc.abilities.insert("weight_a".into(), vec![[7, 0, 12, 12], [79, 0, 20, 20]]);
@@ -7068,6 +7085,8 @@ mod actor_body_tests {
         let t = read(&tb.done()).unwrap();
         let guards: Vec<f64> = table(&t, "actor_guard").rows.iter().map(|r| r[0].num()).collect();
         assert_eq!(guards, vec![0.0, 1.0], "class id guard in any case; not Guardsman, not a creature");
+        let facs: Vec<(f64, &str)> = table(&t, "actor_faction").rows.iter().map(|r| (r[0].num(), r[1].str())).collect();
+        assert_eq!(facs, vec![(2.0, "Mages Guild")], "an NPC's own faction; none for one with none (r85 1)");
         let c: Vec<(f64, f64, f64, f64)> = table(&t, "actor_consts").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num(), r[3].num())).collect();
         // g1: the race's Feather 10; g2: Feather 30 once (listed twice) and the race's 10, Burden 12, Fortify Strength 20;
         // bard: +25 - 5 on Strength (not the other attribute) and the race's Feather; "plain" has only the race's.

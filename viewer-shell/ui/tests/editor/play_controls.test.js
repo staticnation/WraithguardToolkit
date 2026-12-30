@@ -103,12 +103,12 @@ module.exports = async (t) => {
   t.ok(P._swing.dist === 75, 'and in to 75');
   camR.cam.az = 2.5; P.povUp();
   t.ok(!P._swing && camR.walkAz === null && camR.cam.az === 1 && camR.cam.el === 0.2 && J(thirds[3]) === '[false,0]', 'let go: back to the first person, looking where it did');
-  // ---- a change of view waits for a swing, a cast, a draw, a block and a knockdown (r81 4)
+  // ---- a change of view waits for a swing, a cast, a draw and a block, not a knockdown (r81 4: groups of 128 and up)
   { const had = w.WgPlayFight, me = { _cb: {} }, n = thirds.length; w.WgPlayFight = { player: () => me };
     camR._uvSecs = 5;
-    const holds = [{ _cb: { swing: {} } }, { _cb: { cast: {} } }, { _cb: { draw: {} } }, { _cb: { sheathe: {} } }, { _bodyAct: { group: 'Shield', until: 6 } }, { down: 1 }, { out: true }];
+    const holds = [{ _cb: { swing: {} } }, { _cb: { cast: {} } }, { _cb: { draw: {} } }, { _cb: { sheathe: {} } }, { _bodyAct: { group: 'Shield', until: 6 } }];
     t.ok(holds.every(h => { w.WgPlayFight.player = () => h; return P.viewHeld(); }), 'each holds it off');
-    t.ok([{ _cb: { drawn: true } }, { _bodyAct: { group: 'Hit1', until: 6 } }, { _bodyAct: { group: 'Shield', until: 4 } }, { dead: true, _cb: { swing: {} } }].every(h => { w.WgPlayFight.player = () => h; return !P.viewHeld(); }), 'a ready weapon, a hit, a block over and a dead player do not');
+    t.ok([{ _cb: { drawn: true } }, { _bodyAct: { group: 'Hit1', until: 6 } }, { _bodyAct: { group: 'Shield', until: 4 } }, { dead: true, _cb: { swing: {} } }, { down: 1 }, { out: true }].every(h => { w.WgPlayFight.player = () => h; return !P.viewHeld(); }), 'a ready weapon, a hit, a block over, a knockdown, a knockout and a dead player do not');
     w.WgPlayFight.player = () => me;
     me._cb = { swing: {} }; P.povDown(); P.povUp(); P.viewStep();
     t.ok(thirds.length === n && P._viewWait, 'asked in a swing: nothing yet');
@@ -137,6 +137,13 @@ module.exports = async (t) => {
     t.ok(P._vanity, 'a key of nothing, a quick key, Activate, Use with nothing drawn: it goes on');
     P.idleEvent({ type: 'keydown', code: 'KeyE' });
     t.ok(!P._vanity && !P._swing && camR.cam.az === 1, 'Jump ends it, the view back where it was');
+    // r103 5: its end only asks for the first person back, which waits for a swing to be over like any change of view.
+    { const hadF = w.WgPlayFight, me2 = { _cb: {} }; w.WgPlayFight = Object.assign({}, hadF || {}, { player: () => me2 });
+      for (let i = 0; i < 301; i++) P.vanityStep(0.1);
+      const out = !!P._vanity; me2._cb = { swing: {} }; P.vanityEnd();
+      t.ok(out && !P._vanity && P._viewWait && camR.thirdDist > 0, 'the idle camera ends in a swing: the third person until it is over');
+      me2._cb = {}; P.viewStep(); t.ok(camR.thirdDist === 0 && !P._viewWait, 'then the first');
+      if (hadF === undefined) delete w.WgPlayFight; else w.WgPlayFight = hadF; P._idleT = 0; }
     P._idleT = 20; P.idleEvent({ type: 'pointermove', movementX: 1, movementY: 0 }); t.ok(P._idleT === 0, 'the mouse moving counts');
     P._idleT = 20; P._autoRun = true; P.vanityStep(0.1); t.ok(P._idleT === 0, 'so does walking on'); P._autoRun = false;
     w.WgChargen = { off: new Set(['vanity']) };

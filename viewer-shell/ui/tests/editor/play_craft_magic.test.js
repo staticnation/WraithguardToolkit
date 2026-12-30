@@ -43,7 +43,8 @@ module.exports = async (t) => {
     var used=[], rolls=[], sounds=[], said=[], chanceOf=[];
     var WgCombat={ft(){ return 1; }, r100(){ return rolls.length? rolls.shift() : 50; }, castChance(A, k){ chanceOf.push(WgScripts.spellDefs.get(k)); return 64.5; }};
     var WgPlayFight={used(i, a){ used.push([i, a]); }};
-    var WgPlay={sound(id){ sounds.push(id); }, say(x){ said.push(x); }};`);
+    var WgPlay={sound(id){ sounds.push(id); }, say(x){ said.push(x); }};
+    var WgPlayOptions={takeOff:false, enchantTakeOff(){ return this.takeOff; }};`);
   w.HTMLCanvasElement.prototype.getContext = () => null;
   const M = w.WgMenus, C = w.WgPlayCraft, S = w.WgScripts;
   await M.load();
@@ -152,6 +153,78 @@ module.exports = async (t) => {
   const shop = { gold: 0 };
   const rid = C.makeEnchantment(A, C.en, shop, [99]);
   t.ok(/^wg_item_/.test(rid) && A.items.get('gold_001') === 75 && shop.gold === 125 && M.rec('ench', M.item(rid).ench).charge === 400 && M.rec('ench', M.item(rid).ench).cost === 5 && A.items.get('misc_soulgem_azura') === 1, 'bought; the soul is its charge, a constant effect too');
+
+  // ---- a worn piece is offered, with the worn mark, for one's own and a service alike; made from, the game leaves its worn
+  // entry on the freed copy, and Play's switch takes it off (cs-ghidra/archive/r73_reading_list.md §2.5; r90_magic_and_player.md §1)
+  A.items.set('dagger', 2); A.equipped.add('dagger'); w.WgCopies.setActive(A, 'dagger', { c: 40 });
+  w.WgCopies.take(A, 'misc_soulgem_common', 1, ''); w.WgCopies.give(A, 'misc_soulgem_common', 1, [{ s: 'rat' }]);
+  const daggers = C.enchantable(A).filter(x => x.id === 'dagger');
+  t.ok(daggers.length === 2 && daggers[0].equipped && J(daggers[0].d) === '{"c":40}' && !daggers[1].equipped, 'the worn dagger is a row of its own: ' + J(daggers.map(x => [x.key, x.equipped])));
+  for (const self of [true, false]) {
+    C.enStart(self, null);
+    const body = w.document.createElement('div');
+    C.drawEnchanting(body, self ? null : { draw() {} });
+    const on = [...body.querySelectorAll('[data-el=MenuEnchantment_Item] option.on')].map(o => o.value);
+    t.ok(J(on) === J([daggers[0].key]), (self ? 'one\'s own' : 'a service') + ': the worn one has the worn mark: ' + J(on));
+  }
+  M.styles();
+  t.ok(/option\.on\{background:#3a2f16/.test(w.document.getElementById('wgMenuCss').textContent), 'the mark is the inventory\'s worn colors');
+  const wornAgain = () => { A.items.set('dagger', 2); A.equipped.add('dagger'); A._wornGone = null; if (A._spare) A._spare.delete('dagger'); w.WgCopies.setActive(A, 'dagger', { c: 40 }); };
+  const enchantWorn = (n) => {
+    w.WgCopies.give(A, 'misc_soulgem_common', 1, [{ s: 'rat' }]);
+    C.enStart(true, C.gems(A).find(g => g.id === 'misc_soulgem_common').key);
+    Object.assign(C.en, { name: 'Worn Fire Dagger ' + n, item: C.enchantable(A).find(x => x.id === 'dagger' && x.equipped).key, type: 1, fx: [touch] });
+    A._gearSig = 'x';
+    return C.makeEnchantment(A, C.en, null, [0]);
+  };
+  // The game's way (the switch off, as at first): the worn entry stays, with nothing carried behind it.
+  t.ok(w.WgPlayOptions.enchantTakeOff() === false, 'the switch is off at first');
+  w.WgCopies.take(A, 'misc_soulgem_common', 9, '');
+  const gid1 = enchantWorn(1);
+  t.ok(/^wg_item_/.test(gid1) && A.items.get('dagger') === 1 && A.equipped.has('dagger') && w.WgCopies.wornGone(A, 'dagger') && !A.equipped.has(gid1), 'the game\'s way: the worn copy went, its worn entry stays');
+  t.ok(J(w.WgCopies.active(A, 'dagger')) === '{"c":40}' && M.weaponInHand(A) === 'dagger', 'the entry keeps the gone copy\'s last data, and the dagger stays in hand');
+  const left = M.rows(A, 'all').filter(x => x.id === 'dagger');
+  t.ok(J(left.map(x => [x.equipped, x.d, x.count])) === '[[false,null,1]]' && left[0].key !== 'dagger', 'the one carried is not the worn one, as new, and named as a copy: ' + J(left.map(x => x.key)));
+  let threw = '';
+  try {
+    M.applyGear(A); M.armor(A); M.itemTip('dagger', 1, A); M.figurePath(A); M.dollPath(A); M.encumber(A); C.enchantable(A); w.WgCopies.list(A, 'dagger'); M.rows(A, 'all');
+  } catch (e) { threw = String(e && e.stack || e); }
+  t.ok(!threw && M.armor(A) && M.itemTip('dagger', 1, A)[0] === 'Dagger', 'the figure, inventory, armor, tooltip and gear take it: ' + threw);
+  // Putting the copy carried on takes the entry's place, as new (the id alone names a carried copy).
+  t.ok(M.equip('dagger') && A.equipped.has('dagger') && !w.WgCopies.wornGone(A, 'dagger') && w.WgCopies.active(A, 'dagger') === null
+    && J(M.rows(A, 'all').filter(x => x.id === 'dagger').map(x => [x.key, x.equipped])) === '[["dagger",true]]', 'the copy carried put on: worn, as new');
+  // The only one, worn: the entry stays with none carried; nothing breaks, and the figure takes it off.
+  A.items.set('dagger', 1); A._wornGone = null; w.WgCopies.setActive(A, 'dagger', { c: 40 });
+  const gid2 = enchantWorn(2);
+  threw = '';
+  try {
+    M.applyGear(A); M.armor(A); M.itemTip('dagger', 1, A); M.encumber(A); C.enchantable(A); M.rows(A, 'all'); w.WgCopies.state(A, 'dagger');
+  } catch (e) { threw = String(e && e.stack || e); }
+  t.ok(/^wg_item_/.test(gid2) && !A.items.has('dagger') && A.equipped.has('dagger') && w.WgCopies.wornGone(A, 'dagger') && !threw
+    && !M.rows(A, 'all').some(x => x.id === 'dagger') && J(w.WgCopies.active(A, 'dagger')) === '{"c":40}', 'none carried: the entry stays, no row, nothing throws: ' + threw);
+  t.ok(M.unequip('dagger') && !A.equipped.has('dagger') && !w.WgCopies.wornGone(A, 'dagger') && w.WgCopies.active(A, 'dagger') === null && A._wornGone === null, 'taken off on the figure: its data goes with it');
+  // A script's RemoveItem takes the entry off first; a copy carried is the one removed.
+  wornAgain(); enchantWorn(3);
+  w.WgCopies.give(A, 'dagger', 1, [{ c: 20 }]);
+  t.ok(w.WgCopies.remove(A, 'dagger', 1) === 1 && !A.equipped.has('dagger') && A._wornGone === null && A.items.get('dagger') === 1 && w.WgCopies.active(A, 'dagger') === null,
+    'RemoveItem: the entry off first, its data with it; a copy carried removed: ' + J([A.items.get('dagger'), w.WgCopies.active(A, 'dagger'), A._spare && A._spare.get('dagger')]));
+  // The last copy carried going (a drop, a sale) takes the entry off with it (TODO.md "Enchanting a worn item").
+  wornAgain(); enchantWorn(4);
+  t.ok(w.WgCopies.take(A, 'dagger', 1, 'f').n === 1 && !A.items.has('dagger') && !A.equipped.has('dagger') && A._wornGone === null, 'the last copy carried gone: the entry with it');
+
+  // Play's fix (Options > Wraithguard, "Enchanting takes a worn piece off"): the piece comes off as it is used up.
+  w.WgPlayOptions.takeOff = true;
+  wornAgain();
+  const wid = enchantWorn(5);
+  t.ok(/^wg_item_/.test(wid) && A.items.get('dagger') === 1 && !A.equipped.has('dagger') && !A.equipped.has(wid) && A._gearSig === null && !w.WgCopies.wornGone(A, 'dagger'), 'switched on: the worn copy went and is taken off; the gear told');
+  t.ok(w.WgCopies.active(A, 'dagger') === null && J(C.enchantable(A).filter(x => x.id === 'dagger').map(x => [x.equipped, x.d])) === '[[false,null]]', 'the one left is the other, as new');
+  // The other copy picked: the worn one stays on.
+  A.items.set('dagger', 2); A.equipped.add('dagger'); w.WgCopies.setActive(A, 'dagger', { c: 40 });
+  w.WgCopies.give(A, 'misc_soulgem_common', 1, [{ s: 'rat' }]);
+  const fresh = C.enchantable(A).find(x => x.id === 'dagger' && !x.equipped);
+  C.enStart(true, C.gems(A).find(g => g.id === 'misc_soulgem_common').key);
+  Object.assign(C.en, { name: 'Spare Fire Dagger', item: fresh.key, type: 1, fx: [touch] });
+  t.ok(/^wg_item_/.test(C.makeEnchantment(A, C.en, null, [0])) && A.items.get('dagger') === 1 && A.equipped.has('dagger') && J(w.WgCopies.active(A, 'dagger')) === '{"c":40}', 'the as-new one made from: the worn one stays on, its condition kept');
 
   // ---- kept with the session
   const kept = C.save();

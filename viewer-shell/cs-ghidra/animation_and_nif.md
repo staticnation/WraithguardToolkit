@@ -940,6 +940,7 @@ Sources: [r44_anim](archive/r44_anim.md), [r62_first_person](archive/r62_first_p
 - The readied weapon is put in the hand whether or not it is drawn. [settled; r63_paper_doll §2] The shield or light goes
   by the weapon: one-handed, thrown and nothing leave the off hand; the others clear a readied shield. A free one gets the shield (else the light)
   back when magic is readied or the weapon is drawn. [settled; r77_open_rows §3] Lockpicks and probes: [open (unread); r77_open_rows §3]
+  App (5.0.11): a busy off hand clears the shield or light (`95_wg_play_menus.js` `dollPath`).
 - The pose is one moment, the group's Start, on all three body sections (set with 0x471a40): [settled; r63_paper_doll §3]
 
 | Readied | Group |

@@ -340,7 +340,8 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
 - **PlaceAtPC and Drop (fix 46)**: 0x45d460 (cave 0x736570), 0x45e5c4 and `dropItemScriptCommand` 0x52c460. Unpatched,
   Drop puts the thing where the screen's own pick ray meets the world within iMaxActivateDist (0x3d8), whoever drops
   it; the patch drops it where the actor stands. PlaceAtPC gets a flag set on the player's reference data for the
-  call, and the new reference one more copied word (their meaning L). Fix 169 (multiple summons overlap):
+  call, and the new reference one more copied word (their meaning L). App (5.0.11): the Drop part, switch 46 (`73_wg_scripts.js` `scriptDrop`;
+  r103_drops_and_view §4). Fix 169 (multiple summons overlap):
   `game_placeAtActor_pickLogic` 0x45d7a0 and `game_summonCreature` 0x4664c0; unpatched every summon is asked for at
   the same distance (133.6) and angle, so several land on one spot. Fix 92 (summoned creature crash) is
   `game_unsummonCreature` 0x466760: unpatched, its scripted and carried state is taken apart while its equipment still

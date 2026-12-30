@@ -85,9 +85,10 @@ const AI_GMSTS={
 /** The crime code's game settings with Morrowind.exe's own defaults (cs-ghidra/archive/r48_crimes.md 6, read from the exe's GMST
  *  table: `crimeWitnessed` 0x530fb0, `updateBounty` 0x55be50, `checkAlarmRadius` 0x5704b0). Kept apart from `AI_GMSTS`
  *  for their readers (`gs.crime`); the engine sends both (commands.rs `AI_GMSTS`), a setting the load order has in place
- *  of the default here. */
+ *  of the default here. fAlarmRadius is the masters' shipped 2000 (cs-ghidra/archive/r85_data_rows.md 7), what a load order
+ *  with no setting of its own still has from Morrowind.esm. */
 const CRIME_GMSTS={
-  fAlarmRadius:4096, iCrimeKilling:1000, iCrimeAttack:40, iCrimePickPocket:25, iCrimeTresspass:5, fCrimeStealing:1, iWereWolfBounty:10000,
+  fAlarmRadius:2000, iCrimeKilling:1000, iCrimeAttack:40, iCrimePickPocket:25, iCrimeTresspass:5, fCrimeStealing:1, iWereWolfBounty:10000,
   iDispAttackMod:-20, fDispAttacking:-10, fDispStealing:-0.1, fDispPickPocketMod:-25, iDispTresspass:-20, iDispKilling:-50,
   iFightAttack:100, iFightAttacking:50, fFightStealing:0.1, iFightPickpocket:25, iFightTrespass:25, iFightKilling:50
 };

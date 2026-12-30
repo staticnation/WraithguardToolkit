@@ -47,7 +47,7 @@ const WgPlayFight={
       if(s.acrobatics!=null) sk[20]=+s.acrobatics||0;
     }
     A.pcSkills=sk; A.skillXp=new Array(27).fill(0); A.attrCount=new Array(8).fill(0); A.specCount=[0, 0, 0]; A.levelProgress=0; A.stat=null; A.dots=[]; A.out=false; A.down=0; A.combat=null; A.enemies=[]; A.equipped=A.equipped||new Set();
-    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._held1=null; A._wear=null; A._enchDid=null; A._enchOn=false; A._illDid=null; A._illSig=null; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null; A._chestLock=false;
+    A._cb=null; A._gearSig=null; A._spare=new Map(); A._confData=null; A._cond=new Map(); A._asked=new Set(); A._defs=new Map(); A._formGear=false; A._charge=new Map(); A._constSig=null; A._held1=null; A._wear=null; A._enchDid=null; A._enchOn=false; A._illDid=null; A._illSig=null; A._numbersHold=false; A._stolen=new Map(); A._confiscated=null;
     this._hp=null; this.closePanel();
     // The sheet's arrays are the scripts' from here: a Set or Mod before the first frame is kept.
     if(A.attr && this.S()) this.sheet(this.S(), A);
@@ -437,7 +437,8 @@ const WgPlayFight={
    *  along it, at the height `launchBolt` adds back), then `go`, and the door or container under the view. */
   landCast(S, A, k, go){
     const C=WgCombat, range=C.spellRange(k);
-    let near=range? this.aimed(S, A, range===1? C.g('fCombatDistance') : 4096, range===1) : null;
+    // Touch reaches as far as the readied weapon, a ranged one with no first limit (`touchReach`, cs-ghidra/archive/r77_open_rows.md 1).
+    let near=range? this.aimed(S, A, range===1? C.touchReach(A) : 4096, range===1) : null;
     // Touch has a second limit: the two positions no farther apart than iMaxActivateDist or the caster's width
     // (0x5147d5; cs-ghidra/archive/r58_open.md 24).
     if(range===1 && near){ const a=S.posOf(A.t), b=S.posOf(near.t), most=Math.max((typeof WgPlay==='object' && WgPlay.reach) || 192, 2*C.BODY);
@@ -713,21 +714,36 @@ const WgPlayFight={
     const s=A && A._stolen && A._stolen.get(String(id).toLowerCase()); if(!s || !s.size) return '';
     return marks? marks.find(m=>s.has(m))||'' : [...s][0];
   },
+  /** The chest confiscated things go to (`crimePayFine` 0x56ae70, `crimePrisonTime` 0x56a620): the `PrisonMarker` that the
+   *  Interventions' search finds from where the player is (0x48ee30, `WgPlay.marker`; cs-ghidra/magic.md 10.2), which must
+   *  lead somewhere, and the first `stolen_goods` not deleted in the cell its door goes to (viewcore's `prison_chest`,
+   *  cs-ghidra/archive/r73_reading_list.md 2.6): that chest's reference key, or '' when there is none. TODO(guess): a marker
+   *  with no destination ends it (not skipped for the next), and a disabled or script-deleted chest still counts (TODO.md
+   *  "Confiscation chest"). */
+  async goodsChestKey(){
+    const m=typeof WgPlay==='object' && WgPlay.marker? await WgPlay.marker('PrisonMarker') : null;
+    return m && m.door && m.chest? String(m.chest) : '';
+  },
   /** Every carried thing with a mark into the prison's stolen goods chest (`crimePayFine` 0x56ae70, `crimePrisonTime`
-   *  0x56a620), taken off first; the marks stay. The chest holds them once it is opened (95_wg_play_menus.js `container`)
-   *  and is locked at 50. How many kinds went. */
-  confiscate(A){
-    if(!A || !A.items) return 0;
-    const C=A._confiscated||(A._confiscated=new Map()); let kinds=0;
+   *  0x56a620), taken off first; the marks stay. The chest is `goodsChestKey`'s; it is locked at 50, and that chest alone
+   *  holds them once it is opened (95_wg_play_menus.js `container`): `_confiscated` and `_confData` are by the chest's key.
+   *  With no chest nothing is taken (cs-ghidra/crime_and_stealth.md 10.4). How many kinds went. */
+  async confiscate(A){
+    if(!A || !A.items || ![...A.items.keys()].some(id=>this.stolenFrom(A, id))) return 0;
+    const chest=await this.goodsChestKey(); if(!chest || !A.items) return 0;
+    const box=chest.toLowerCase(), all=A._confiscated||(A._confiscated=new Map()), C=all.get(box)||new Map(); let kinds=0;
+    const DD=A._confData||(A._confData=new Map()), D=DD.get(box)||new Map();
     for(const [id, n] of [...A.items]){
       if(!this.stolenFrom(A, id)) continue;
-      if(typeof WgCopies==='object'){ const D=A._confData||(A._confData=new Map()); D.set(id, (D.get(id)||[]).concat(WgCopies.take(A, id, Math.abs(n|0), '').ds)); }
+      if(typeof WgCopies==='object') D.set(id, (D.get(id)||[]).concat(WgCopies.take(A, id, Math.abs(n|0), '').ds));
       A.items.delete(id); C.set(id, (C.get(id)||0)+Math.abs(n|0)); kinds++;
       if(A.equipped) A.equipped.delete(id);
       if(A._tools) A._tools.delete(id);
     }
     if(kinds){
-      A._chestLock=true; A._gearSig=null;
+      all.set(box, C); DD.set(box, D);
+      const S=this.S(); if(S && S.locks) S.locks.set(chest, 50);
+      A._gearSig=null;
       const st=this.state(A); st.drawn=false; st.draw=null; st.swing=null; st.magic=false;
       if(typeof WgMenus==='object' && WgMenus.applyGear) WgMenus.applyGear(A);
     }
@@ -735,11 +751,6 @@ const WgPlayFight={
   },
   /** PayFine and PayFineThief to someone a stolen thing was offered to: nothing is marked as theirs any more (0x56b3a0). */
   forgive(A, mark){ if(A && A._stolen && mark) for(const s of A._stolen.values()) s.delete(mark); },
-  /** The chest the confiscated things are in, as the player tries it: locked at 50 once after each confiscation. */
-  goodsChest(S, A, o){
-    if(!A || !A._chestLock || String(o.id||'').toLowerCase()!=='stolen_goods') return;
-    A._chestLock=false; S.locks.set(o.refKey||o.key, 50);
-  },
   /** A crime by the player, every placed actor able to witness it. */
   crime(type, o){ const S=this.S(); if(!S || !S.commitCrime) return; this.everyone(S); S.commitCrime(type, o||{}); },
   gmst(name, dflt){ const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g[name.toLowerCase()] : null; return v==null || v===''? dflt : v; },
@@ -930,7 +941,6 @@ const WgPlayFight={
     const door=!!(o.door || o.doorDef);   // a load door or a swinging one
     if(kind==='actor' || kind==='body' || kind==='item' || (!door && kind!=='container' && !scripted)) return false;
     if(key && typeof Engine==='object' && !this._ref.has(key)){ this.refData(o).then(()=>this.activateWith(o)); return true; }
-    this.goodsChest(S, A, o);
     // An activator with OnActivate in its script (a bed): the activation is only noted, no crime (`Reference::activate`
     // 0x4e9743); another's bed is `ShowRestMenu`'s business (95_wg_play_rest.js, cs-ghidra/archive/r58_open.md 11).
     if(!door && kind!=='container') return false;

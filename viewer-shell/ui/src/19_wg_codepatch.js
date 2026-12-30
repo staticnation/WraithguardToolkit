@@ -21,6 +21,7 @@ const WgCodePatch={
     [25,  'mcp_blind',      'Blind', 'A blinded player hits worse by the magnitude (unpatched: better by it; everyone else hits worse in both).'],
     [33,  'mcp_training',   'Training price and stats', 'Training goes by your skill without what is fortified or drained on it, and a trainer no better than you refuses (unpatched: by the skill as it stands, and an equal trainer still teaches).'],
     [40,  'mcp_fist_str',   'Strength-based hand to hand', 'Hand to hand damage is scaled by Strength / 40 (unpatched: the skill alone).'],
+    [46,  'mcp_drop',       'PlaceAt Drop fix', 'A script\'s Drop puts the thing where the actor stands (unpatched: where the ray through the middle of the screen meets the world, whoever drops it).'],
     [72,  'mcp_blight_disease','Blight storm disease fix', 'A blight storm never gives you a blight disease (unpatched: each frame of it can add one to your spells).'],
     [73,  'mcp_race_speed', 'Racial variation in speed', 'An NPC\'s walk and run speed no longer carry its race\'s weight (unpatched: a heavier race covers more ground).'],
     [74,  'mcp_spell_fatigue','Spell-casting fatigue', 'A cast costs (fFatigueSpellBase + fFatigueSpellMult x burden / capacity) x its cost in fatigue (unpatched: the base multiplies, base x mult x burden / capacity x its cost).'],

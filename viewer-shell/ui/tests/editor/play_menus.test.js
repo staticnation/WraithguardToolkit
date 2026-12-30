@@ -205,6 +205,15 @@ module.exports = async (t) => {
   M.D.races = Object.assign({}, M.D.races, { elf: { id: 'Elf', n: 'Elf' } });
   t.ok(M.figurePath({ race: 'elf', sex: 'f', head: 'h1', hair: 'r1', equipped: new Set(['sword', 'shield', 'a|b']) }) === '__npc/player?look&race=Elf&f&head=h1&hair=r1&worn=shield|sword&drawn'
     && !M.figurePath({ race: 'elf', equipped: new Set(['sword']) }, false).includes('drawn') && M.figurePath({ race: 'none' }) === '', 'the player\'s mesh name');
+  // The paper doll (r77 3): the weapon in its hand; a two-handed weapon takes the shield (and a carried light) off the figure.
+  {
+    const elf = eq => ({ race: 'elf', equipped: new Set(eq) });
+    const one = M.dollPath(elf(['sword', 'shield']));
+    M.D.items.claymore2 = { t: 'WEAP', id: 'claymore2', n: 'Claymore', st: 2 };
+    const two = M.dollPath(elf(['claymore2', 'shield']));
+    t.ok(/&drawn/.test(one) && /shield/.test(one) && /&drawn/.test(two) && !/shield/.test(two), 'the doll: a one-handed sword keeps the shield, a claymore clears it: ' + J([one, two]));
+    delete M.D.items.claymore2;
+  }
   // The crosshair's tooltip: names, never ids once the records are read.
   M.D.names = { chest: 'Barrel', lever: 'Lever', rock: '' };
   t.ok(JSON.stringify([M.tipFor({ id: 'chest', refKey: 'c1' }), M.tipFor({ id: 'Lever', refKey: 'l' }), M.tipFor({ id: 'rock', refKey: 'r' }), M.tipFor({ id: 'wall', refKey: 'w' })]) === '[["Barrel"],["Lever"],null,null]', 'the tooltip says names');
@@ -249,6 +258,18 @@ module.exports = async (t) => {
     t.ok(!warn() && !M._cont && backs === 2, 'below 0 with no minimumProfit: it closes with no warning');
     A.items.delete('sword'); chest.items.set('sword', 1);
     M._cont = kept; M.drawContainer(); }
+  // ---- the prison's chest (cs-ghidra/archive/r73_reading_list.md 2.6): only the stolen_goods the goods were confiscated into gives them back.
+  { const kept = M._cont, boxes = { sg2: { items: new w.Map() }, 'Morrowind.esm:7': { items: new w.Map() } }, ao = w.WgScripts.actorOf;
+    w.WgScripts.actorOf = (x, q) => (x && boxes[x.key] ? boxes[x.key] : ao(x, q));
+    A._confiscated = new w.Map([['morrowind.esm:7', new w.Map([['cup', 2]])]]); A._confData = new w.Map([['morrowind.esm:7', new w.Map([['cup', ['d']]])]]);
+    await M.container({ id: 'stolen_goods', refKey: 'sg2' });
+    t.ok(!boxes.sg2.items.size && A._confiscated.has('morrowind.esm:7'), 'another stolen_goods is a plain container');
+    await M.container({ id: 'stolen_goods', refKey: 'Morrowind.esm:7' });
+    t.ok(boxes['Morrowind.esm:7'].items.get('cup') === 2 && !A._confiscated.size && !A._confData.size, 'the chest they went into gives them back');
+    await M.container({ id: 'stolen_goods', refKey: 'Morrowind.esm:7' });
+    t.ok(boxes['Morrowind.esm:7'].items.get('cup') === 2, 'once');
+    w.WgScripts.actorOf = ao; A._confiscated = null; A._confData = null;
+    M._cont = kept; M.drawContainer(); }
   // ---- drag and drop: where a let-go lands, and a stack asking how many.
   const pane = (n) => d.querySelector('[data-el="' + n + '"]');
   t.ok(M.targetOf(pane('MenuContents_scrollpane')) === 'cont' && M.targetOf(pane('MenuInventory_scrollpane')) === 'pack' && M.targetOf(pane('MenuContents_closebutton')) === null
@@ -282,10 +303,10 @@ module.exports = async (t) => {
   A.items.set('potion', 3);
   const placed = w.WgScripts.placed.length;
   M.pickUp(row('potion'), 'pack', null);
-  t.ok(await M.letGo('world', true) === true && !A.items.has('potion') && w.WgScripts.placed.length === placed + 3 && !pane('MenuQuantity'), 'Shift held: all three dropped in the world, no count asked');
+  t.ok(await M.letGo('world', true) === true && !A.items.has('potion') && w.WgScripts.placed.length === placed + 1 && w.WgScripts.placed[placed].count === 3 && !pane('MenuQuantity'), 'Shift held: all three dropped in the world as one reference of 3, no count asked');
   chest.items.set('potion', 2); const placed2 = w.WgScripts.placed.length;
   M.pickUp(row('potion', chest), 'cont', null);
-  t.ok(await M.letGo('world', true) === true && !chest.items.has('potion') && !A.items.has('potion') && w.WgScripts.placed.length === placed2 + 2, 'from the chest straight to the ground: taken and dropped');
+  t.ok(await M.letGo('world', true) === true && !chest.items.has('potion') && !A.items.has('potion') && w.WgScripts.placed.length === placed2 + 1 && w.WgScripts.placed[placed2].count === 2, 'from the chest straight to the ground: taken and dropped');
   d.querySelector('[data-el="MenuContents_takeallbutton"]').click();
   t.ok(A.items.get('gold_001') === 15 && A.items.get('sword') === 1 && !M.holds(), 'take all, the gold as gold_001: ' + J([...A.items]));
   t.ok(crimes.length === 1 && crimes[0][0] === 'Theft' && crimes[0][1] >= 200, 'one theft of all that was taken: ' + J(crimes));

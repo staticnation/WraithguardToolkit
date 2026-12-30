@@ -719,6 +719,46 @@ const WgScripts={
     const kind=k=>{ const d=this.spellDefs.get(k); if(d) return d.kind; const r=M && M.rec('spells', k); return r? r.type : -1; };
     return [...(A.spells||[]), ...(P? P.spellIds(A) : [])].some(k=>kind(String(k).toLowerCase())===type);
   },
+  /** A script's Drop (`dropItemScriptCommand` 0x52c460, 0x50b353; cs-ghidra/archive/r103_drops_and_view.md 4): no test that the actor
+   *  carries it; one is taken from its pack if there is one, and ONE reference with the whole count is placed (`Drop gold_001
+   *  100` takes one coin and leaves 100); a count of 0 places one; a copy with data of its own places one, with that data.
+   *  Unpatched the thing lands where the ray through the middle of the screen meets the world (95_wg_play_menus.js `landing`,
+   *  else the player's own spot), whoever drops it, turned as that actor is; the Code Patch's fix 46 puts it where the actor
+   *  stands. TODO(r103 guess): which copy is taken (as a sale takes it: as-new first), and a gold count stays gold_001 with
+   *  that count (not made a pile). */
+  scriptDrop(t, A, id, n, name){
+    let data=null;
+    if((A.items.get(id)||0)>0){
+      if(typeof WgCopies==='object' && WgCopies.take){ const got=WgCopies.take(A, id, 1, ''); data=(got.ds && got.ds[0])||null; }
+      else{ const left=(A.items.get(id)|0)-1; if(left>0) A.items.set(id, left); else{ A.items.delete(id); if(A.equipped) A.equipped.delete(id); } }
+      A._gearSig=null;
+      if(A.key==='player' && typeof WgMenus==='object' && WgMenus.D && WgMenus.applyGear) WgMenus.applyGear(A);
+    }
+    const count=data? 1 : Math.max(1, Math.abs(n|0)), r=this.rotOf(t), here=this.posOf(t);
+    let spot={pos:here.slice(), rot:(r||[0, 0, 0]).slice(0, 3)};
+    const M=typeof WgMenus==='object' && WgMenus.landing? WgMenus : null, R=typeof App==='object' && App.R;
+    if(!this.patched(46) && M && R && R.cameraEye && R.cameraLook){
+      const L=M.landing(null, {eye:R.cameraEye(), dir:R.cameraLook()}, t); if(L) spot=L;
+    }
+    const ref={id:String(name), pos:spot.pos, rot:spot.rot, scale:1, key:'scr:'+(++this._placeN), data, cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+    if(count>1) ref.count=count;
+    this.placed.push(ref); this._dirtyScene=true;
+    return ref;
+  },
+  /** Whether AddSpell finds spell `k` already on the actor (0x50ba40, cs-ghidra/archive/r105_blight_heights_placeatme.md 1): its own list
+   *  (AddSpell's, its record's, its abilities and afflictions in force, for the player Play's list), its race's spells and,
+   *  for the player, its birthsign's. TODO(r105 guess): an NPC's race is not known here, so its race's powers (type 5) count only
+   *  when its record lists them; a cure's or RemoveSpell's taking one is the list as it stands. */
+  carriesSpell(A, k){
+    if(!A) return false;
+    if((A.spells && A.spells.has(k)) || (A.abil && A.abil.has(k)) || (A.cspells && A.cspells.has(k))) return true;
+    if(((A.fight && A.fight.spells)||[]).includes(k)) return true;
+    if(A.key!=='player') return false;
+    if(typeof WgPlayFight==='object' && WgPlayFight.spellIds && WgPlayFight.spellIds(A).includes(k)) return true;
+    const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null, me=M && M.player? M.player() : null;
+    const has=r=>!!(r && (r.spells||[]).some(x=>String(x).toLowerCase()===k));
+    return !!(me && (has(M.rec('races', me.race)) || has(M.rec('signs', me.sign))));
+  },
   effectOn(A, e){
     // The magic effects running on it and the fight's damage over time (93_wg_magic.js, when the page has it).
     if(typeof WgMagic!=='undefined' && WgMagic.has && WgMagic.has(A, e)) return true;
@@ -1151,6 +1191,7 @@ const WgScripts={
       case 'additem': case 'removeitem': case 'drop': {
         const A=this.actorOf(t); if(!A){ if(fn==='drop' && t) this.say(ctx.run.script, 'warn', 'Drop: the game drops only from an actor'); return; }
         const id=String(a[0]).toLowerCase(), n=Math.trunc(this.num(a[1]));
+        if(fn==='drop'){ this.scriptDrop(t, A, id, n, a[0]); did('Drop '+a[0]+' '+n); this.drawState(); return; }
         // As the game (r22 row 2): AddItem adds |n| (0 adds 1 and logs "Count of 0 not allowed on items"); RemoveItem
         // removes one at a time, n times, so 0 or less removes nothing. (The game keeps a negative sign on the stack
         // for AddItem -n; every reader uses the absolute value, so it is not modeled.)
@@ -1159,10 +1200,15 @@ const WgScripts={
         const was=A.items.get(id)||0, now=fn==='additem'? was+add : Math.max(0, was-Math.max(0, n));
         // RemoveItem takes a worn one off before each it removes (`Actor::removeItem` 0x4965d0, silently), so what is left of
         // the stack is not worn; an actor does not dress again by it.
-        if((!now || (fn==='removeitem' && n>0 && was>0)) && A.equipped && A.equipped.delete(id)) A._gearSig=null;
-        if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); }
-        did((fn==='additem'? 'AddItem ' : fn==='drop'? 'Drop ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
-        if(fn==='drop' && was>0){ const p=this.posOf(t); this.placed.push({id:String(a[0]), pos:[p[0]+40, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++this._placeN), cell:this.cellOf(t), from:-1, door:null, gc:false, mark:'', hist:null, moved:0}); this._dirtyScene=true; }
+        // Which copy goes: one with data of its own first, as-new ones last (95_wg_play_menus.js `WgCopies.remove`, 0x499370).
+        if(fn==='removeitem' && typeof WgCopies==='object' && WgCopies.remove){
+          if(n>0 && was>0){ WgCopies.remove(A, id, n); if(A.key==='player' && typeof WgMenus==='object' && WgMenus.D) WgMenus.applyGear(A); }
+        }
+        else{
+          if((!now || (fn==='removeitem' && n>0 && was>0)) && A.equipped && A.equipped.delete(id)) A._gearSig=null;
+          if(now) A.items.set(id, now); else{ A.items.delete(id); if(typeof WgCopies==='object') WgCopies.clear(A, id); }
+        }
+        did((fn==='additem'? 'AddItem ' : 'RemoveItem ')+a[0]+' '+n+' ('+now+' now)');
         this.drawState(); return;
       }
       case 'equip': did('Equip '+a[0]); return;
@@ -1170,9 +1216,13 @@ const WgScripts={
         const A=this.actorOf(t); if(!A) return;
         A.spells=A.spells||new Set();
         const k=String(a[0]).toLowerCase();
+        // AddSpell of a spell the actor carries does nothing at all: its own list, then its race's, then for the player its
+        // birthsign's are tested first (0x50ba40 to 0x50ba5c; cs-ghidra/archive/r105_blight_heights_placeatme.md 1). So it does not start
+        // a storm's blight the player carries with nothing started; RemoveSpell and then AddSpell does.
+        if(fn==='addspell' && this.carriesSpell(A, k)){ did('AddSpell '+a[0]+': already carried, nothing done'); return; }
         if(fn==='addspell') A.spells.add(k); else A.spells.delete(k);
-        // A storm's blight it carried with nothing started is started now (95_wg_play_fight.js `startIll`).
-        if(fn==='addspell' && A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.startIll) WgPlayFight.startIll(A, k);
+        // A storm's blight taken off goes with its mark: given again, it starts (95_wg_play_fight.js `idle`).
+        if(fn==='removespell' && A._blightIdle) A._blightIdle.delete(k);
         // What it can cast in a fight, its own list (the record's stays as it is).
         if(A.fight && A.key!=='player'){
           const l=(A.fight.spells||[]).filter(x=>x!==k), d=this.spellDefs.get(k);
@@ -1455,7 +1505,9 @@ const WgScripts={
       // A creature with the Biped or Weapon and Shield flag opens swinging doors it walks into, as an NPC does (95_wg_play.js `opensDoors`).
       biped:!!(def && def.biped),
       // Whether its class id is "guard": the fight score's rule against a werewolf or a creature fighting an NPC (cs-ghidra/archive/r27.md 4).
-      guard:!!(def && def.guard)};
+      guard:!!(def && def.guard),
+      // Its own faction, lower case ('' none or a creature): `crimeSeen`'s expulsion, `factionOf`.
+      faction:(def && def.faction)||''};
     this.actors.set(key, A);
     // Its worn constant enchantments are on from load: equipping such an item starts its effects with no combat or
     // player test (cs-ghidra/archive/r52_followups.md 1); a fight's end takes them off (`combatEnd`), the next fight puts them back.
@@ -1960,7 +2012,7 @@ const WgScripts={
   commitCrime(type, o){
     o=o||{};
     const W=typeof WgAI==='object'? WgAI : null; if(!W) return [];
-    const mine=this.allies({player:true}), rad=this.cg('fAlarmRadius')||4096, P={player:true};
+    const mine=this.allies({player:true}), rad=this.cg('fAlarmRadius')||2000, P={player:true};
     const V=o.victim? this.actorOf(o.victim, true) : null;
     // Only actors where the game's crime code looks: a loaded cell, and the player's own cell indoors (`crimeHere`).
     // `actors` keeps those of cells left behind, at their own cell's coordinates (cs-ghidra/archive/r71_theft_and_stairs.md).
@@ -1979,7 +2031,11 @@ const WgScripts={
     else if(type==='Pickpocket' && V && V.tag==='NPC_' && !V.dead){ if(wit.includes(V)) wit.splice(wit.indexOf(V), 1); wit.unshift(V); }
     else if(V && V.tag==='NPC_' && !V.dead && wit.includes(V)) wit.splice(wit.indexOf(V), 1);
     if(!wit.length) return [];
-    const ev={type, stamp:(this._crimeStamp=(this._crimeStamp|0)+1), victim:V, value:+o.value||0};
+    // An Attack's or a Killing's victim faction: an NPC victim's own, none for a creature (the four makers of the event fill it
+    // from `NPC::getFaction` 0x4daf40: cs-ghidra/archive/r85_data_rows.md 1). TODO(r85 guess): a Pickpocket's, Theft's or
+    // Trespass's event carries none (only the attack and kill makers were read).
+    const faction=(type==='Attack' || type==='Killing') && V && V.tag==='NPC_'? String(V.faction||'').toLowerCase() : '';
+    const ev={type, stamp:(this._crimeStamp=(this._crimeStamp|0)+1), victim:V, value:+o.value||0, faction};
     const out=[];
     for(const B of wit) if(this.crimeSeen(B, ev)) out.push(B.id);
     return out;
@@ -2059,6 +2115,11 @@ const WgScripts={
       if(!st.crimeOnce){
         const amt=t==='Killing'? g('iCrimeKilling') : t==='Attack'? g('iCrimeAttack') : t==='Pickpocket'? g('iCrimePickPocket') : t==='Trespass'? g('iCrimeTresspass') : Math.trunc(g('fCrimeStealing')*ev.value);
         st.crimeOnce=true;
+        // The victim's faction, when the player has joined it and is not expelled, expels the player first, the bounty
+        // after, and with or without one: a hidden werewolf's crime that gets no bounty expels too (`crimeWitnessed`
+        // 0x5315be into `setExpelled` 0x4ad2e0, PCExpell's own; cs-ghidra/archive/r85_data_rows.md 1).
+        const fac=ev.faction, PF=fac? this.playerFactions() : null;
+        if(PF && PF.factions.has(fac) && !PF.facOut.has(fac)) this.say(W.id, 'do', W.id+' reports the '+t.toLowerCase()+': '+this.faction('pcexpell', fac));
         if(!wolfHid){ st.pcBounty=Math.max(0, this.bounty()+amt); this.say(W.id, 'do', W.id+' reports the '+t.toLowerCase()+': the player\'s bounty is '+st.pcBounty+(amt? ' (+'+amt+')' : '')); }
       }
       if(guard){
@@ -2450,9 +2511,14 @@ const WgScripts={
       // Within 128 units it activates its target (cs-ghidra/archive/r40_mcp_b.md, 0x536480). The unpatched game never sets the
       // package's done flag, so it stands there and GetAIPackageDone stays 0; the Code Patch's fix 134 ends it.
       case 'activate':
+        // Through a load door: it stands on the far side, its package not done (TODO(r77 guess): what the game's package does
+        // with a target left in another cell).
+        if(ai.through) break;
         if(this.go(A, this.posOf(ai.who), walk, 128, dt, false)){
           if(!ai.fired){
             ai.fired=true; if(ai.who) ai.who._activate=true;
+            // A load door takes it through (0x5364cd into the plain activation 0x4e9610; cs-ghidra/archive/r77_open_rows.md 5).
+            if(ai.who && typeof WgPlay==='object' && WgPlay.npcThroughDoor && WgPlay.npcThroughDoor(A, ai.who)) ai.through=true;
             // Activating ends its Invisibility (cancelInvis 0x52d200, cs-ghidra/archive/r52_followups.md 4).
             if(typeof WgMagic==='object') WgMagic.cancelInvis(this, A, 'it activates');
             this.say(A.id, 'do', 'activated '+(ai.who && ai.who.id || '')+(this.patched(134)? '' : ': the package goes on'+(typeof WgCodePatch==='object'? WgCodePatch.note(134) : ''))); }
@@ -2775,7 +2841,7 @@ const WgScripts={
     for(let i=0;i<4;i++, d=NEXT[d]){
       const a=(DEG[d]*Math.PI/180)+h, u=[Math.sin(a), Math.cos(a)], q=[p[0]+u[0]*dist, p[1]+u[1]*dist, p[2]];
       if(this.placeBlocked(at, p, u, dist+wide, earlier) || !this.placeGround(p, q)) continue;
-      q[2]=this.placeFloor(q, dist);
+      q[2]=this.placeFloor(q, dist, earlier);
       return q;
     }
     return p.slice();
@@ -2851,24 +2917,30 @@ const WgScripts={
     return z!=null && isFinite(z)? z : null;
   },
   /** Whether a spot has ground: out of doors, land at or above the anchor, less than fFallDamageDistanceMin under it, or not
-   *  loaded; else something straight below within that length. No view, there is. */
+   *  loaded; else a static straight below, the ray from the anchor's height + the camera's height, fFallDamageDistanceMin long
+   *  (0x45dc60, cs-ghidra/archive/r105_blight_heights_placeatme.md 3). No view, there is. */
   placeGround(p, q){
     const R=App.R; if(!R || !R.pickRay) return true;
     const sc=App._scene, o=(sc && sc.origin)||[0,0], x=q[0]-o[0], y=q[1]-o[1];
     const drop=(typeof WgAI==='object' && +WgAI.gs.ai.fFallDamageDistanceMin)||300;
     if(!(sc && sc.centre && sc.centre.kind==='int')){ const z=this.placeLand(x, y); if(z==null || p[2]-z<drop) return true; }
-    // From a little over the anchor's height, or a floor exactly at it would be missed.
-    return !!this.rayPast([x, y, p[2]+1], [0, 0, -1], drop+1, null);
+    // From the camera's height over the anchor, against statics alone: indoors a spot up to that much higher passes, and a drop
+    // deeper than the length less it does not.
+    const eye=(typeof WALK==='object' && WALK.eye)||116;
+    return !!this.rayPast([x, y, p[2]+eye], [0, 0, -1], drop, o2=>!!o2 && !this.isStaticObj(o2));
   },
   /** The surface at a copy's spot `q` (world units): the first thing or land a ray meets from `dist` over the anchor's height
    *  to `dist` under it, taken when its normal's z is at least 0.5; else the anchor's height stays, as it does at a distance
-   *  of 0. The normal is read from the heights a unit to each side (the renderer's ray gives none). */
-  placeFloor(q, dist){
+   *  of 0. The normal is read from the heights a unit to each side (the renderer's ray gives none). The earlier copies of the
+   *  same call are in the world by then, so a later one lands on them (`earlier`, by their boxes; r105 3). */
+  placeFloor(q, dist, earlier){
     const R=App.R; if(!R || !(dist>0)) return q[2];
     const o=(App._scene && App._scene.origin)||[0,0], x=q[0]-o[0], y=q[1]-o[1], top=q[2]+dist, low=q[2]-dist;
     const zAt=(a, b)=>{
       const g=this.placeLand(a, b), h=R.pickRay? R.pickRay([a, b, top], [0, 0, -1], 2*dist) : null;
-      const z=Math.max(g!=null && g<=top? g : -Infinity, h && h.t>=0 && h.t<=2*dist? top-h.t : -Infinity);
+      let c=-Infinity;
+      for(const e of earlier||[]){ const t=this.placeCopyHit(e, [a+o[0], b+o[1], top], [0, 0, -1]); if(t!=null && t<=2*dist && top-t>c) c=top-t; }
+      const z=Math.max(g!=null && g<=top? g : -Infinity, h && h.t>=0 && h.t<=2*dist? top-h.t : -Infinity, c);
       return z>=low? z : null;
     };
     const z=zAt(x, y); if(z==null) return q[2];
@@ -3640,15 +3712,16 @@ const WgScripts={
    *  mid-body (its position plus half its own height, `bodyHeight`) and takes it only strictly inside: distance < radius,
    *  one on the edge is missed (cs-ghidra/archive/r69_open_rows.md, cs-ghidra/archive/r72_guesses_and_rows.md 2, H). Only actors with a body
    *  (`move`), and (unpatched) only NPCs and creatures that can act; the player counts even when knocked down (r69). */
-  /** An actor's own height: 133 for the player and an NPC (cs-ghidra/archive/r71_theft_and_stairs.md 2), a creature's from the box of its
-   *  drawn model (`modelHeight`), times its scale. The game keeps each actor's own; the box standing in for it is M. */
+  /** An actor's own height (mobile +0x2c, `setupCollision` 0x52b9d0; cs-ghidra/archive/r105_blight_heights_placeatme.md 2): 133 for the
+   *  player and every NPC, a creature's its box's height (`modelHeight`), else its bounding radius. Neither the race's height
+   *  nor the reference's scale goes in. TODO(r105 guess): the box is the drawn model's, where the game takes the mesh's
+   *  "Bounding Box" node when it has one (0x4eefc0). */
   BODY_HEIGHT:133,
   bodyHeight(t){
     if(!t || t.player || t.key==='player') return this.BODY_HEIGHT;
-    const m=t.key? this.moved.get(t.key) : null, r=this.refOf(t), s=(m && m.scale!=null? m.scale : (r && r.scale)) || 1;
-    const d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
-    if(d && d.tag==='NPC_') return this.BODY_HEIGHT*s;
-    return this.modelHeight(t)*s;
+    const r=this.refOf(t), d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
+    if(d && d.tag==='NPC_') return this.BODY_HEIGHT;
+    return this.modelHeight(t);
   },
   /** A creature's own height, unscaled: its drawn model's box (z1 - z0), else `BOLT_BODY`'s 128 for one not drawn yet. The game
    *  reads its model's box, a box with no height giving the bounding radius (r74 3.1); the undrawn fallback is M (TODO.md "Line of sight"). */
@@ -3965,6 +4038,9 @@ const WgScripts={
     // An NPC whose class id is "guard" (the fight score's guard rule, cs-ghidra/archive/r27.md 4) and its abilities' constant effects:
     // Burden, Feather and the change to Strength (Fortify less Drain; cs-ghidra/archive/r27.md 5).
     for(const [row] of tb.actor_guard||[]) if(rows[row]) rows[row].guard=true;
+    // An NPC's own faction (NPC_ ANAM): the victim's faction an Attack or Killing against it expels from (`crimeSeen`,
+    // cs-ghidra/archive/r85_data_rows.md 1), and the one a script on it means when it names none (`factionOf`).
+    for(const [row, f] of tb.actor_faction||[]) if(rows[row] && f) rows[row].faction=String(f).toLowerCase();
     for(const [row,b,f,st,rm] of tb.actor_consts||[]) if(rows[row]) rows[row].consts=[b,f,st,rm|0];
     // Resistances by slot (cs-ghidra/archive/r40_combat.md 1): the abilities' part and the worn enchantments' part.
     // Every effect slot (0-23; cs-ghidra/archive/r40_combat.md 1.1), not only the resistances: Fortify Attack, Sanctuary, Chameleon and the rest.

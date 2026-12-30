@@ -23,7 +23,7 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
 ### 1.1 The magic manager (MagicInstanceController)
 - The manager is `*(GameSettings+0x70)` (world+0x70); `CreateActiveSpell` is one of its methods. It holds three
   red-black maps: +0x8 serial -> active spell, +0x18 item data -> serial, +0x28 reference -> serial (by the project's types, M);
-  +0x14 is the first map's count [settled; r90_magic_and_player §1 over r46_classes §2.1].
+  +0x14 is the first map's count [open (M); r90_magic_and_player §1 over r46_classes §2.1: by the project's types, not read in use].
 - Methods: `CreateActiveSpell` / `activateMagic` 0x454a60 (manager, caster ref, 0, {source, type}) creates and
   registers an active spell; `registerActiveSpell` 0x4546c0 (each effect pushes a node onto its target's list);
   `UpdateActiveSpellList` 0x455290 (per frame: `UpdateActiveSpell` 0x514380 for every spell, then drops those in state 7
@@ -44,8 +44,11 @@ unpatched result [settled; r33 §"What happened", r35 §"intro"].
   the first update done; +0xb4 state (0 new, 1 releasing, 5 running, 6 ending, 7 done/failed); +0xc0 item data; +0xe4
   source id string (copied for kinds 1-3); +0x104..+0x124 eight-dword per-effect state [settled for the listed roles;
   r30 §"Map of the code (what", r31 §"The resist roll (FUN_00517e40, called", r39_spells §2.3, r46_classes §2.1].
-- +0xb8 is the caster reference; +0xbc / +0xc0 the item cast with and its data; +0x104 to +0x120 a sound for each effect,
-  +0x124 a count of effects on targets [corrected; r90_magic_and_player §1 over r46_classes §2.1].
+- +0xb8 is the caster reference (0x518460 and 0x517e40 read it so) [settled; r90_magic_and_player §1]; +0xbc / +0xc0 the item
+  cast with and its data; +0x104 to +0x120 a sound for each effect, +0x124 a count of effects on targets: by the project's
+  types, and at odds with the line above (+0x104..+0x124 per-effect state) [open (M); r90_magic_and_player §1 over r46_classes
+  §2.1]. +0xb0, which r90 reads as when the cast began (M), is the line above's "first update done" flag: not reconciled
+  [open (M); r90_magic_and_player §1].
 - `MagicSourceInstance::process` 0x514380 (project name `ApplySpellCastFatigue`; really the active spell's per-frame
   update, about 6.6 KB, 37 KB of code by r39_backlog's count) runs the states 0/1/5/6/7 [settled; r30 §"Map of the code
   (what", r60_enchanted_items §1].
@@ -228,6 +231,7 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r
 - The reach is the readied weapon's (0x5584c0): melee its own, at least 1; magic readied and no weapon 1, not fHandToHandReach; a readied
   ranged weapon max(1000, fProjectileMaxSpeed) x its ammunition's speed, so only the second limit holds it. The height difference must
   be under it too. An NPC tests only its own targets, without a line of sight. [settled; r77_open_rows §1]
+  App (5.0.11): `92_wg_combat.js` `touchReach`, the player's cast (`95_wg_play_fight.js` `landCast`) and an NPC's (`reachFor`).
 - App (as of r58): `95_wg_play_fight.js` `castStep` has fCombatDistance right; it lacks the second limit and the
   crosshair reference, and narrows the front to 60 degrees each way [r58_open §24].
 
@@ -601,7 +605,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 81 | Fortify Magicka | 0x462470 | 0x11c0 | - | as 80 on magicka; HUD refresh | settled; r45_magic §2 |
 | 82 | Fortify Fatigue | 0x462530 | 0x11c0 | - | as 80 on fatigue; HUD refresh | settled; r45_magic §2 |
 | 83 | Fortify Skill | 0x4625f0 | 0x11c1 | - | skill modifier up | settled; r45_magic §2 |
-| 84 | Fortify Maximum Magicka | 0x4626e0 | 0x11c0 | - | adds 0.1 per point to the magicka multiplier, then the derived values again | settled; r70_open_rows §10 |
+| 84 | Fortify Maximum Magicka | 0x4626e0 | 0x11c0 | - | adds 0.1 per point to the magicka multiplier, then the derived values again; App (as of r109): at character creation only | settled; r70_open_rows §10, r109_autoequip_shields_disabled_lists §7 |
 | 85 | Absorb Attribute | 0x4627f0 | 0x21192 | 2 | target modifier down, caster up, once, undone both sides (8.1) | settled; r40_combat §5 |
 | 86 | Absorb Health | 0x462940 | 0x20190 | 2 | per frame target loses t, caster gains t (8.1) | settled; r40_combat §5 |
 | 87 | Absorb Magicka | 0x462a00 | 0x20190 | 2 | as 86 on magicka | settled; r40_combat §5 |

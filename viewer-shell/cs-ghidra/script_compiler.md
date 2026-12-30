@@ -40,7 +40,8 @@ All addresses below are in the CS unless the game is named.
 - The bytes at 0x560b98-0x560daf are code, not a table: 0x560b80 (name lookup), 0x560c40 (animation group lookup),
   0x560cb0 (command word to opcode). [settled; r1_compiler §Architecture]
 - The error reporter FUN_00559a10 shows a message box and sets the error flag 0x6d61c0. It formats with vsprintf into a
-  260-byte stack buffer, so a very long id in a message can overflow it and crash the CS. [open (M); r11 rows 3, 9]
+  260-byte stack buffer, so a very long id in a message (a word can be 511 characters) overruns it. [settled; r108 §5] That the CS then
+  crashes: open (M).
 
 ### 1.2 When the CS compiles
 
@@ -65,10 +66,9 @@ All addresses below are in the CS unless the game is named.
   modified; unchanged scripts are untouched. Then a uniqueness check on each id: a record of another type with the same
   id logs 'Script ID "%s" is not unique! Previous object is type %s' (or "type UNKNOWN") to the warnings log. It ends
   with FUN_005004c0 on the data handler and clears the status. [settled; r22 §4]
-- Recompile All on a script that no longer compiles: the driver zeroes the 13-dword output header first and returns
-  before filling it on failure; the caller ignores the result and FUN_00561ce0 has no guard, so the empty output
-  (code size 0, no locals) appears to replace the script's bytecode and mark it modified. Code path read, outcome not
-  run. [open (M); r22 §4]
+- Recompile All on a script that no longer compiles: the caller ignores the result and FUN_00561ce0 has no guard, so the
+  empty output is stored and the record marked modified: code size 0, no names, but the counts of the locals read before
+  the error stay in the header. Read, not run. [corrected; r108 §6 over r22 §4 (which said no locals)]
   - App (as of r22): Wraithguard has no recompile-all; it keeps the old bytecode on a failed compile (the safer
     behaviour).
 
@@ -103,7 +103,7 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
 - Hence: an LF-only script is read as one long line in which the word reader (which skips only space, tab and comma)
   meets LF as a bad character; a CR-only script is read as separate lines, except that a `;` comment swallows
   everything up to the next LF, i.e. the rest of the file. CRLF is the only safe form. The game runs SCDT, so the
-  source form does not matter in game. [settled (rule), open (M) for the comment aftermath; r11 row 1, r15 §3]
+  source form does not matter in game. [settled (rule), settled for the comment; r11 row 1, r15 §3, r108 §5]
   - App (as of r15): `edit.rs` turns every line break into CRLF on a script edit; `scripts.rs bare_lf_finding` warns on
     stored text with a bare LF; Script Edit warns on a lone CR and on a `;` before a CR-only break.
 - Characters at the start of a line that are not a letter, digit or quote are dropped (space, tab, `-`, `(`, `.`, `_`,
@@ -112,7 +112,8 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   strings and trailing spaces all count), reports "Script %s Line %d too long in script" (0x6c7d80) as a message box,
   once per extra character; the reader keeps copying past the 512-byte buffer into the neighbouring word buffer and
   compiling carries on. This whole-line limit, not the 511-byte text limit, is what really bounds a MessageBox or Say
-  text. [settled (rule), open (M) for the aftermath; r11 row 3, r1_compiler §Q5]
+  text. The script is stored if the rest compiles (the error flag is read for dialogue results only), and the characters
+  past 512 are overwritten by the next word read, so the end of the line is lost. [settled; r108 §5, r11 row 3]
 - Trailing blanks are trimmed. [settled; r1_compiler §Q5]
 
 ### 2.2 Words
@@ -243,12 +244,12 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   A name that is a substring of earlier text on the same line (the keyword as typed) points into the keyword: `short
   s`, `short o`, `long l`, `long n`, `float f`, `float a`, `float t`, `float lo` ... The lookup then compares "s" with
   "short", finds a letter next, and never finds the variable ("Could not find variable"); the script header gets the
-  name "short". Case matters: `short S` is fine. Code read (M-H), rare in practice. [open (M-H); r11 row 26]
+  name "short". Case matters: `short S` is fine. Rare in practice. [settled; r108 §6, r11 row 26]
 - All local names are copied into one 0x1000-byte block (name + NUL each; shorts, then longs, then floats) by
   FUN_00560590. When the total reaches 4096 bytes it reports "MAX_VAR_NAMES_SIZE too small" (0x6c7b5c); the message
   only, the compile result is not flagged. [settled; r11 row 27, r1_compiler §Q2, q4_q5_script_runtime §Q4a]
 - No per-type count limit and no name-length limit besides that block: the index is a u16, written as index+1.
-  [open (M); r11 row 28, q4_q5_script_runtime §Q4a]
+  [settled; r108 §6, r11 row 28]
   - App (as of r11): Wraithguard's compiler refuses over 255 per type and over 32 characters (MWEdit's limits), so a
     256th local or a longer name is not a CS error.
 - Duplicate declarations are accepted; each takes a slot and the first match is used. The lists are searched short,
@@ -291,10 +292,10 @@ Two kinds of slot, and neither says "literal required" [settled; r1_compiler §Q
    refused, "greater than 0"), FadeTo time, ModRegion (sum not 100), SetDelete ("1 or 0"); a PlaceAtPC / PlaceAtMe
    direction of 0 passes.
 
-- The "variable reads as 0" outcome is inferred from atof / atoi semantics, not run in the CS. [open (I); r1_compiler
+- The "variable reads as 0" outcome is what atof / atoi give, not run in the CS. [settled; r108 §6, r1_compiler
   §Q3, q4_q5_script_runtime §Q4b]
 - An int slot truncates: `AddItem x 2.5` adds 2, `1e3` reads 1, `0x10` reads 0, `5abc` reads 5. A float slot reads `1e3`
-  as 1000 but no hex. [open (M-H); r11 row 31]
+  as 1000 but no hex. [settled; r108 §6, r11 row 31]
 - SetDelete (g59) takes only a literal 0 or 1; a variable reads 0 and is refused too ("You need to enter a 1 or 0",
   0x6c55d8). [settled; r11 row 33, r1_compiler §Q1]
 
@@ -307,7 +308,7 @@ r1_compiler §Q1, q4_q5_script_runtime §Q4b]
 | Group | Functions | Arguments and rule | Messages |
 |---|---|---|---|
 | g0, g3, g10, g16, g20 | every Get* and no-argument command | no argument read; trailing words ignored | |
-| g7, g1, g17, g19, plus 0x1030 / 0x1031 / 0x1060 / 0x1061 | Set*/Mod* stats, skills, resists, Fight/Flee/Alarm/Hello, Mod/Hurt health, SetScale ... | `val` (literal or local) | 0x6c7430, 0x6c7490. The four listed opcodes sit outside the case lists and are inferred to follow the same pattern [open (I)] |
+| g7, g1, g17, g19, plus 0x1030 / 0x1031 / 0x1060 / 0x1061 | Set*/Mod* stats, skills, resists, Fight/Flee/Alarm/Hello, Mod/Hurt health, SetScale ... | `val` (literal or local) | 0x6c7430, 0x6c7490. The four listed opcodes sit outside the case lists and follow the same pattern [settled; r108 §6] |
 | g8 | SetPos, SetAngle (0x100B / 0x100D) | axis word: only its first character is taken and upper-cased, not checked for X/Y/Z; then `val` | missing axis: "You need to enter an axis (X,Y,Z)" (0x6c755c) |
 | g9 | GetPos, GetAngle, GetStartingPos, GetStartingAngle as statements | axis, first character only, not checked | |
 | g15 | Move, Rotate, MoveWorld, RotateWorld (0x1006-0x1009) | axis (first letter upper-cased, no X/Y/Z check) + float by atof | "You need to enter a value (float or int)." |
@@ -325,7 +326,7 @@ r1_compiler §Q1, q4_q5_script_runtime §Q4b]
 | g28 | PlaceAtPC, PlaceAtMe | item id exists; count, distance (float) and direction all required; direction by atoi must be 0 to 3 | "The direction entered is wrong" (0x6c6070); "enter a distance" (0x6c6134); "enter a direction" (0x6c60d4) |
 | g29 | HasSoulGem, RemoveSoulGem, DropSoulGem, GetItemCount, GetDeadCount, Equip, RepairedOnMe, HitOnMe, HitAttemptOnMe, HasItemEquipped | one id, exists (any record) | the two item messages |
 | g30 | AddSoulGem | two ids, both must exist | |
-| g31 | AIActivate | refid ("Player" allowed) + optional reset word | the reset word is only measured, not parsed [open (I)] |
+| g31 | AIActivate | refid ("Player" allowed) + optional reset word | any word at all means reset [settled; r108 §6] |
 | g32 | AIEscort, AIFollow | refid, duration (int), x, y, z, optional reset | duration 0x6c5f98; target x/y/z 0x6c774c, 0x6c76e8, 0x6c7684 |
 | g33 | AIEscortCell, AIFollowCell | refid, cell id (must exist), duration, x, y, z | "Cell %s was not found" (0x6c6730); "Need a Cell id" (0x6c5f48) |
 | g34 | AITravel | x, y, z required; the 4th (reset) optional | |
@@ -417,7 +418,7 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   with "to" (first two letters t, o): `top`, `tomorrow`, `to5` and `to-1` pass (the word reader takes `to-1` as one
   word). Whatever follows the cursor is the expression, so `set x to-1` and `set x to5` have an EMPTY expression and
   fail with "InfixToPostfix Error in line %d" (0x6c77e8). A missing `to` is "Syntax Error in line %d missing "to""
-  (0x6c77b0). [settled (rule), open (M) on the empty-expression outcome; r11 row 20, r1_compiler §Q2]
+  (0x6c77b0). [settled; r108 §6, r11 row 20, r1_compiler §Q2]
 - An empty condition (`if ()`, a bare `if` or `while`) fails the same way: InfixToPostfix FUN_00486b60 returns error 5 on
   empty input. [settled; r11 row 20]
 - The parenthesis check FUN_0055fa80 counts `(` and `)` over the whole rest of the line for `if`, `elseif`, `while` and
@@ -429,15 +430,16 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
 - The text after the first word is passed raw to InfixToPostfix (0x486b60) and then FUN_0055fb60. A word starts only at
   a letter or a quote; anything else (digits, operators, spaces) is copied raw, one byte each, so a digit-led id like
   `1gr_comp2_wb` is not read as an id. [settled; r11 row 35, r7 §1]
-- A comma in an expression is NOT whitespace: neither function treats it specially, it is copied into the compiled
-  expression, and the CS gives no message. What the game does with that byte is not shown by the CS code. [settled
-  (CS), open (I) for the game; r1_compiler §Q5, r11 row 38]
-- A hyphen glued to a name is part of the word: the expression word loop takes letters, digits, `.`, `-`, `_` as one
-  word, so in `set a to a-1` the word is "a-1"; FUN_00560650 compares the whole word and then wants a non-word character
-  after, so it is not a variable, not a function, not an id: "Could not find variable or function". `a -1`, `a - 1`
-  and `(a)-1` compile (a space or `)` ends the word); `1-a` compiles (a digit start is copied raw). [settled; r15 §4
-  (raised as open in r11 Notes)]
-  - App (as of r15): MWEdit's compiler accepts `a-1`; Script Edit now warns (`quirks`).
+- A comma in an expression is NOT whitespace: it is copied into the compiled expression, with no message. After a
+  function's name and before a space it is harmless (300 vanilla lines have one). Glued to the next word
+  (`GetDistance,Player`) or inside a number (`1,000`) the game fails the expression and stops the script. [settled;
+  r108 §4]
+- A hyphen glued to a name does NOT stay in the word: the infix converter runs first and its tokenizer (0x401221) ends a
+  word before a `-`. So `a-1`, `a -1` and `(a)-1` compile in silence to two values with no operator between them, and
+  `1-a` to `1` and a `-` glued to the variable; the game then fails the expression (error 5) and stops the script, in a
+  condition and in a `set`. `a - 1` and `a- 1` are right. Seen in the compiled bytes of two mods (`saveState -30`).
+  [corrected; r108 §2 over r15 §4]
+  - App (as of r108): `quirks` says the CS refuses `a-1`, and is silent on `a -1`.
 
 ### 7.3 Functions with arguments inside an expression
 
@@ -455,6 +457,10 @@ r1_compiler §Q1, r11 rows 34, 36, 37, r7 §1, q4_q5_script_runtime §Q4b]:
   - App (as of q4_q5): MWEdit's compiler also accepts a number 0..141; Script Edit warns (`cs_effect_number`).
 - Every other function: the argument is just the next term, resolved by the order in §8.2; existence in ANY class
   suffices, with no record-kind check. [settled; r1_compiler §Q1, r11 row 39]
+- Some of what compiles here the game cannot read: GetFactionReaction never works, GetPCFacRep takes the expression's
+  own text as its faction (M: a crash), GetPCRank and PCExpelled fail with no faction, and GetSquareRoot takes only a
+  local of 0 or more (with a parenthesis, the first value in it alone). All but the last form stop the script.
+  [settled; r108 §3]
 
 Sources: [r1_compiler](archive/r1_compiler.md), [r11](archive/r11.md), [r15](archive/r15.md), [r7](archive/r7.md),
 [q4_q5_script_runtime](archive/q4_q5_script_runtime.md)
@@ -492,12 +498,10 @@ r1_compiler §Q4, r11 rows 30, 39]:
   there is no sound check at all in expressions. [settled; r1_compiler §Q4]
   - App (as of r1): `cs_local_shadows` covered only the current script's locals and quoted words (it rightly skips
     MessageBox, Say, Choice); r1 asked for globals, other scripts' locals and unquoted words in conditions and `set`.
-- What case (d) actually emits: r1 found no index set, so the reference would be meaningless (inferred); r15 reads it
-  as the "script.var" form (game operand 'M', r12 row 24), which writes the script RECORD's shared locals rather than
-  the targeted actor's, so `Set Companion to 1` in another script compiles and silently hits the wrong place. At run
-  time r33 later found that the unpatched game's 'M' read uses the READING script's own local of that type and number
-  (the target script's block only with Code Patch fix 164). Not settled for the compile side. [open (M); r1_compiler
-  §Q4, r15 §1a, r33 table row "script.var"]
+- What case (d) emits: `V 01 00`, always, with no script name, type or number (the lookup hands back no index). In a
+  condition the game stops the script (the 0 byte ends the expression and 'V' is no operand, error 5); as the target of a
+  `set` the value is stored nowhere. It is not the 'M' form and nobody's locals are written. [corrected; r108 §1 over
+  r1_compiler §Q4 and r15 §1a] What a MessageBox does with it in the game: open.
 
 ### 8.3 Names that are not engine rules
 
@@ -528,15 +532,17 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
 - Only the FIRST `->` in a line is split off, and it is searched ANYWHERE in the line, quotes included: `MessageBox
   "Mark -> Recall" "OK"` or `Say "x" "a->b"` is cut at the arrow, the word before it is taken as a reference id, and
   "function reference object not found" follows. [settled; r11 row 22, r1_compiler §Q5]
-- A second `->` in an if / while / set line stays in the text; the expression word loop reads `b-` as one word (`-` is a
-  word character, `>` ends it) and fails with "Could not find variable or function", so two arrows on one `if` line do
-  not compile. [open (M); r11 row 23]
+- A second `->` in an if / while / set line compiles: the converter splits `b->Fn` into `b` and `->Fn`, so the id
+  becomes an operand and `->` is copied before the function. In a condition whose comparator comes first, the game drops
+  the `>`, skips the id and reads the `-` as a sign: `player->getShortblade > player->getBluntWeapon` compares with minus
+  the second value, on the FIRST arrow's reference. In a `set` it is error 5 and the script stops. Seen in 5 lines of 3
+  mods. [corrected; r108 §2 over r11 row 23]
 - The splitter takes the character just before `->` as part of the id without testing it, then walks left over word
   characters and leaves the cursor ON the character before the id. The word reader skips only space, tab and comma; if
   that character is `(` (or any non-word character) it returns an empty word and leaves the previous word in its buffer
   (+0x26c), and the reference lookup uses that stale word. So `if (player->GetX ...` with no space is parsed wrongly;
-  with a space after `(` it is read normally. [settled (mechanism), open (M) for the visible message; r15 §4 over r11
-  row 24 (L, untested)]
+  with a space after `(` it is read normally. The message is "function reference object not found" (0x6c7dac; M: with the stale
+  word in it). [settled; r108 §6, r15 §4 over r11 row 24]
 - At run time, a `ref->` Set/Mod stat function (0x1024-0x10C8, ModCurrentHealth) on a base that is not NPC_ or CREA is
   a silent no-op; the CS does not check it at compile time. [settled; r1_compiler §Wraithguard compared (from r10 §5)]
 - `ref.var`: at bind time an error when the base has no script; at run time a set on a reference with no script block
@@ -586,7 +592,8 @@ Sources: [r1_compiler](archive/r1_compiler.md), [r11](archive/r11.md), [r15](arc
 - In an `if`, the game's expression evaluator FUN_004790e0 ('X' case) has special cases for many opcodes but none for
   0x1110 / 0x1111 / 0x1153; 0x1153 falls to the default and calls FUN_00505770(0x1153, ...) with no faction operands
   parsed from the 't' tokens that follow (the infix converter FUN_00478620 treats 'X' as 3 bytes only). What
-  FUN_00505770 then sees as the factions was not traced; likely unusable. [open (M-L); r7 §2, §3]
+  FUN_00505770 takes as the factions is the expression's own text, and the first 't' operand is then error 5: it can
+  never work and the script stops (M: a crash may come first). [settled; r108 §3, r7 §2]
 
 Sources: [r7](archive/r7.md), [r1_compiler](archive/r1_compiler.md), [r11](archive/r11.md), [r22](archive/r22.md),
 [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r43_script](archive/r43_script.md)

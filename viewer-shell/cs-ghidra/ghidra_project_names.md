@@ -365,8 +365,8 @@ Sources: [r39_backlog](archive/r39_backlog.md), [r40_cs](archive/r40_cs.md), [r4
 
 ### 3.3 What stays unnamed
 
-- Game, 1,029: 4 below 0x660000 (0x53a1b0, 0x650360, 0x6567a0, 0x657c50: what they do is clear, what they are for is
-  not); the rest from 0x660000 up, mostly libraries. [open; r57_names §What stays]
+- Game, 1,029: 4 below 0x660000 (0x650360 releases two of the water's objects, 0x6567a0 serves its shaders, 0x657c50 is a
+  method of the water's scene object, 0x53a1b0 is exception clean-up: r109_autoequip_shields_disabled_lists §6); the rest from 0x660000 up, mostly libraries. [open; r57_names §What stays]
 - CS, 505 at r57's count: then 156 editor functions below 0x573000, since named in the three batches; 349 above it,
   library code. [settled; r57_names §What stays, §Batch 3]
 - The CS render window procedure 0x45a3f0 is too large for the decompiler, so globals used only there were read from
@@ -406,7 +406,8 @@ differs.
   §Summary over r42_game §2]
 - 0x4415e0 holds the moon texture load and "Weather %s texture not found" (r42); MWSE calls it `inactivateWeather`; it
   hides the sky nodes, then picks the current weather from the cell's region (r43's cell-entry reading), so MWSE's name
-  covers only the first half. [open (M); r42_game §2, r47_mwse_ida §8, r47_review §Summary]
+  covers only the first half. Ours fits (`EnterCellSetCurrentWeather`): it never turns the weather off. [settled;
+  r109_autoequip_shields_disabled_lists §6, r42_game §2]
 - **0x450000-0x46bfff, magic runtime**: the active spell list 0x454a60-0x455880; the effect-handler table 0x7884b0 with
   its handlers 0x45ff20-0x462cc0 (143 entries, ids 0-142; ids 17-21 and 22-26 share handlers); the resist roll
   0x517e40. [corrected; r47_review §Summary over r42_game §2, §4 (about 98 entries, ~35 named)]
@@ -941,12 +942,13 @@ r51_game_functions §Counts]
 
 ### 7.6 Names still in doubt
 
+- Both re-read: 0x4f0ff0 is `isClone` and 0x4ca9e0 `getPositionOfPatchVertex`. [settled; r106 §7]
 - Name differences from r47's review that "need a re-read first": 0x4f0ff0 (ours `GUESS_FindLoadedReferenceById`, IDA
   `isClone`) and 0x4ca9e0 (ours QueryTerrainHeightAtPosition, IDA `getPositionOfPatchVertex`, which the r47 pass put in
   place). [open (M); r47_review §patch 2 item 9, names.tsv]
 - 0x4083d0: r42 read it as the NIF loader that the mesh loader 0x47d0c0 calls (ours `GUESS_LoadNifMeshRoot`); IDA
-  names it `loadCursorNif`, which the review called more specific and advised taking, without a re-read. [open (M);
-  r47_review §Summary, §patch 2 item 9, r42_game §2]
+  names it `loadCursorNif`. IDA is right: its one caller is `loadCursors`. [corrected; r109_autoequip_shields_disabled_lists §6 over
+  r42_game §2]
 - The lipsync names are settled by a later read: 0x50f560 is the lipsync level getter and 0x4706a0 its setter
   `setLipsyncLevel` (clamps to 0-1, leaves -1 alone), not a voice position (`GUESS_GetActorVoicePosition`) and a blink
   amount (`GUESS_AnimationData_setEyeBlinkAmount`); 0x470780 is MWSE's `animateLipsync`, not r44's
@@ -1098,7 +1100,8 @@ Sources: [r57_names](archive/r57_names.md)
   arrays and offsets of r44 1a, the head look target fields and the blink countdown match MWSE. 0x540a90's name agrees
   with r44's role. [settled; r47_review §Summary]
 - The animation state byte +0x9a is `animGroupIdle2`, the second idle group (`selectActorAnimIdle` 0x53ded0), not a
-  wander flag; its readers were not re-read. [open (M); r47_review §Summary, r47_mwse_ida §8]
+  wander flag. It has two readers: 0x53f2d0 picks an idle only while it is 0, 0x53e020 ends that idle and clears it.
+  [settled; r109_autoequip_shields_disabled_lists §6, r47_mwse_ida §8]
 - 0x53fba0 is `actionDataStateMachine`. 0x745b78 (r44's PlayGroup path) is `patchPlayGroup`, Code Patch code, so the
   PlayGroup flag reading there may be the patch's. 0x5295d0 (`MACT::jumpingFalling`), 0x527a60 (`fatigueUseJump`) and
   0x526f70 (`calcNPCWalkSpeed`) exist as functions. [settled; r47_mwse_ida §8]

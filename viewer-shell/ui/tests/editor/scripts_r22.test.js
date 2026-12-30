@@ -187,4 +187,16 @@ module.exports = async (t) => {
   t.ok(live.locals && L(live, 'n') === 1, 'a live ref ran');
   t.ok(off.locals && L(off, 'n') === 1, 'a disabled ref still runs');
   t.ok(!gone.locals, 'a deleted ref does not run');
+
+  // RemoveItem with Play's copies (r73_reading_list §2.2, 95_wg_play_menus.js `WgCopies.remove`): the worn one taken off,
+  // then a copy with data of its own, the last such moving into its place; as-new copies last.
+  vm.runInContext(src('95_wg_play_menus.js'), ctx);
+  const R = { items: new Map([['sword', 4]]), equipped: new Set(['sword']), _cond: new Map([['sword', 10]]), _spare: new Map([['sword', [{ c: 20 }, { c: 30 }]]]), hp: 1, mp: 1, fp: 1 };
+  S.actorOf = () => R;
+  learn('rc1', 'RemoveItem "sword" 1'); run('rc1');
+  t.ok(R.items.get('sword') === 3 && !R.equipped.has('sword') && R._cond.get('sword') === 30 && JSON.stringify(R._spare.get('sword')) === '[{"c":20}]', 'RemoveItem 1: the worn damaged one went, the last copy with data in its place: ' + JSON.stringify([R._cond.get('sword'), R._spare.get('sword')]));
+  learn('rc2', 'RemoveItem "sword" 2'); run('rc2');
+  t.ok(R.items.get('sword') === 1 && !R._cond.has('sword') && !R._spare.has('sword'), 'RemoveItem 2: both with data before the as-new one: ' + JSON.stringify([...R.items]));
+  learn('rc3', 'RemoveItem "sword" 5'); run('rc3');
+  t.ok(!R.items.has('sword'), 'RemoveItem past the count: none left');
 };

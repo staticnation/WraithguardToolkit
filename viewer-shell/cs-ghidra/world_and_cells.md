@@ -45,7 +45,7 @@ are gathered in OPEN.md.
   needed its temporary references are read from each plugin in turn (section 3.2). Land and path grid follow the same
   lazy scheme: the record's file offset is kept and the layers are read when the cell is built. [settled; r44_cells intro]
 
-Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
+Sources: [r106](archive/r106_replaced_refs_cell_cache_loot_bag.md), [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
 
 ## 2. The loaded grid and cell streaming (game)
 
@@ -65,13 +65,16 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
   around it: only its outer 16 cells are optional "distance" cells. [settled; r44_cells §1.1]
 - Exterior cache: an array at +0xb4 of DAT_007c9b48 pointers (slots 0-8 = the 3x3 cells, the rest = recently left
   cells). Interior cache: +0xb0, DAT_007c9b10 entries. 0x489ec0 puts a loaded cell in the cache. [settled; r44_cells §1.1]
-- Eviction (0x48fa00) runs only when the cache is full. It drops only cells not wanted by the current ring mask, oldest
-  first (a plain array shift), then calls 0x4baaf0 -> 0x4bab00 to unload. So a cell is not unloaded the moment it is
-  left. [open (M-H); r44_cells §1.1]
+- The exterior cache is newest first (0x489ec0): a 3x3 cell goes in at place 0, a ring cell at place 9, a cell loaded again
+  moves up, and what falls off the end is unloaded (0x4bab00). Rooms likewise (0x489d20). So a cell is not unloaded the
+  moment it is left. [settled; r106 §4 over r44_cells §1.1, §1.4]
+- Eviction (0x48fa00) is the loader thread's, before a wanted ring cell, and only when the cache is full. From place 9 up it
+  unloads the first cell still in the 5x5 table that the ring mask does not want: the newest such cell, not the oldest.
+  [corrected; r106 §4 over r44_cells §1.1 ("oldest first")]
   - App (Play, 2026-12-24): `WgCellCache` (`95_wg_play_spawn.js`) keeps the two lists with the INI sizes and lets the page's
     record of a cell go as the game unloads it.
 - Slot states: 0 empty, 1 loaded, 2 queued, 3 being loaded by the thread, 4 finishing (attaching). The thread picks a
-  state-2 slot, 3x3 first, then the 5x5 ring. [open (M-H); r44_cells §1.1]
+  state-2 slot, 3x3 first, then the 5x5 ring. [settled; r106 §4, r44_cells §1.1]
 
 ### 2.3 Recentring
 - 0x486620 runs every frame from `RunMainFrame` 0x41aaf0. With local = pos - centre*8192 - 4096, nothing happens while
@@ -144,7 +147,13 @@ Sources: [r44_cells](archive/r44_cells.md), [r23](archive/r23.md)
 - 0x4bab00 (via 0x4baaf0), if the cell is not deleted: 0x4ddde0, then virtual +0x11c(0) on every reference in +0x40
   and +0x30 (drops their 3D; the reference objects stay), releases the path grid data (0x4f44a0) and drops the two
   scene nodes (0x4e3550, 0x4e2480). Land and references stay in memory, and so do moved-away and persistent data; only
-  the cell cache decides when 0x4bab00 runs. [settled for the structure, open (M) for the timing; r44_cells §1.4]
+  the cell cache decides when 0x4bab00 runs. [settled; r44_cells §1.4, timing r106 §4]
+- 0x4ddde0 (`unloadTempRefs`) empties the temporary list; the files are read again next time. A changed reference is kept in
+  the persistent list, without its plugin. [settled; r106 §5]
+- Overflow loot bag: past 2048 (0x800) kept loose items in the cell, the next changed one makes the container `LootBag` on its
+  spot and goes into it; once there is a bag, every changed loose item of the temporary list goes in at each unload.
+  [settled; r106 §5]
+  - App (as of r106): none in Play.
 
 Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r50_play_research](archive/r50_play_research.md), [r47_review](archive/r47_review.md), [r67_teleports](archive/r67_teleports.md)
 
@@ -154,7 +163,7 @@ Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r5
 - A cell keeps three reference lists: +0x30 persistent actors, +0x40 persistent others, +0x58 the temporary ones read
   lazily. 0x4de070 counts all three (the loading bar's total). [settled; r44_cells §1.3]
 - Persistent references (read at plugin load, before NAM0) go to +0x30 when their base type is NPC_, CREA, NPCC or CREC,
-  else to +0x40 (0x4de380 tail and 0x4dc0a0). [open (M-H); r44_cells §1.3]
+  else to +0x40 (0x4de380 tail and 0x4dc0a0). [settled for 0x4dc0a0; r106 §2, r44_cells §1.3]
 
 ### 3.2 Temporary references, read lazily (0x4dd650, 0x4dd6a0)
 - 0x4dd650 walks cell+0x68 (one entry per plugin, load order) and calls 0x4dd6a0 for each entry with a stored NAM0
@@ -166,13 +175,12 @@ Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r5
   plugin loads; the cell loader (0x4dcbb0, case 0x304d414e = NAM0) stops at NAM0 and keeps its offset; later references
   are read on demand. No per-reference persistence flag is read. [settled; r44_cells §1.2 (the NAM0 stop, H) over r23 §5 (M-L, cell loader tail not read)]
   - App (as of r23): NPC_ and CREA are placed persistent (`places.rs`); agrees.
-- How 0x4dd6a0 treats the +0x54 list, and the exact meaning of bits 4/8 of a moved record, are only partly traced.
-  [open (L-M); r44_cells Limits]
+- 0x4dd6a0 skips an own reference whose full id is in the +0x54 list (it was moved away); the bits of a moved record are in
+  records_and_files.md 7.2. [settled; r106 §2 over r44_cells Limits]
 
 ### 3.3 Finding a reference a later plugin replaces
-- The game finds a replaced reference only among the three lists of the cell being loaded, and an FRMR whose top byte is
-  zero matches by its low 24 bits, so a plugin's new number can silently take over a master's reference with the same
-  number in that cell. [open (M-H); r44_cells Differences 3]
+- The game finds a replaced reference only among the three lists of the cell being loaded. A plugin's own number (top byte
+  zero) does not take a master's reference over; see records_and_files.md 6.6. [corrected; r106 §1 over r44_cells Differences 3]
   - App (as of r44): the Preview (ordercore refs) resolves by plugin id across the whole world and treats those as
     different references; rare, shows only with number collisions.
 - A moved reference whose destination cell is missing: the game drops the move and logs it, and the reference stays in
@@ -198,14 +206,16 @@ Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r5
   both delays is 6 hours; the masters set 72. [corrected; r58_open §13, r65_leveled_spawns §4 over r44_cells Limits (0x4e28f0 unread)]
 - For leveled creature (LEVC) references in +0x40 and +0x58: a spawn whose body is past its time is deleted and the link
   cleared, and a list with no spawn has its link cleared too; the 3D is made next, so both are rolled again. A living
-  spawn is kept. [settled; r65_leveled_spawns §3 over r44_cells §1.3 (M)] Moved records are swept in the same pass.
-  [open (M); r44_cells §1.3]
+  spawn is kept. [settled; r65_leveled_spawns §3 over r44_cells §1.3 (M)] Of the moved references only a respawning dead
+  actor is handled; one due to be cleared is left. [settled; r106 §3 over r44_cells §1.3 (M)]
 - App (as of r44): the Preview shows the as-written state, not the respawned one. [settled; r44_cells Differences 7]
 
 ### 3.5 Location and editor markers
 - `isLocationMarker` 0x4f1030, a vtable slot of the object classes asked before their 3D is made: the statics
   DoorMarker, TravelMarker, NorthMarker, TempleMarker, DivineMarker; the door PrisonMarker; an activator whose mesh is
-  exactly `EditorMarker.nif`; a light with no mesh. [settled for the test, open (M) for its caller; r65_leveled_spawns §6]
+  exactly `EditorMarker.nif`; a light with no mesh. [settled; r65_leveled_spawns §6]
+- A marker gets no 3D (0x486330, which does not ask for activators and lights), no collision (0x488ac0, which asks for all), is
+  passed by the line of sight ray (0x53af90), and its scale is always 1 (0x4f0e60, 0x4f0ea0). [settled; r106 §6]
 - Inside any mesh, shapes named "Tri EditorMarker..." are removed as it loads (`game_removeEditorMarkers` 0x4f1400).
   [settled; r65_leveled_spawns §6]
   - App (as of r65): hides every mesh named like a marker, which covers all of these.
@@ -421,6 +431,7 @@ Sources: [r13](archive/r13.md), [r21](archive/r21.md), [r23](archive/r23.md), [r
   [settled; r52_misc §9 (read in the exe, R53)]
 - The AI never sends an NPC through a load door by itself: walking into one is only a wall (0x550df0), and no AI function asks for a
   destination (0x4e5340). An Activate package (0x5364cd) or a script's Activate with an actor does take it through. [settled; r77_open_rows §5]
+  App (5.0.11): the Activate package, `95_wg_play.js` `npcThroughDoor`; a script's Activate with an actor is not in yet (TODO.md "r77's changes").
 - A werewolf player opens doors; other things answer `sWerewolfRefusal`. It comes after a random growl, for
   containers, items, books, creatures and activators (0x4e9610). [settled; r52_misc §9, r75_play_plan_and_open_rows §6]
 

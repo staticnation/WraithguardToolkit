@@ -119,6 +119,21 @@ pub fn nearest_marker<'a>(w: &'a World, id: &str, room: Option<&str>, pos: [f32;
     marker_round(w, &id, grid(out?))
 }
 
+/// The chest confiscated goods go to (`crimePayFine` 0x56ae70, `crimePrisonTime` 0x56a620, the marker from 0x48ee30;
+/// cs-ghidra/archive/r73_reading_list.md 2.6): the `PrisonMarker` that `nearest_marker` finds must lead somewhere, and the
+/// chest is the first `stolen_goods` not deleted in the cell its door goes to, in the game's order (`in_order`). None
+/// when the marker has no destination, the cell is not in the world or holds no such chest.
+pub fn prison_chest<'a>(w: &'a World, marker: &CellRef) -> Option<&'a CellRef> {
+    let d = marker.door.as_ref()?;
+    let refs = if d.cell.is_empty() {
+        let g = ((d.pos[0].round() as i32) >> 13, (d.pos[1].round() as i32) >> 13);
+        &w.cells.get(&g)?.refs
+    } else {
+        &w.interiors.get(&crate::world::room_key(&d.cell))?.refs
+    };
+    in_order(refs).into_iter().find(|r| r.id.eq_ignore_ascii_case("stolen_goods"))
+}
+
 /// A cell's references as the game lists them: the persistent ones first, each lot in the order they were made.
 fn in_order(refs: &HashMap<RefNum, CellRef>) -> Vec<&CellRef> {
     let mut v: Vec<&CellRef> = refs.values().filter(|r| !r.deleted).collect();
@@ -282,6 +297,34 @@ mod tests {
         assert_eq!(hit(&w, "DivineMarker", Some("cellar"), [0.0, 0.0]), Some(("Shrine".to_string(), 14)));
         assert_eq!(hit(&w, "TempleMarker", Some("Cellar"), [0.0, 0.0]), Some((String::new(), 3)));
         assert_eq!(hit(&w, "TempleMarker", Some("Shrine"), [0.0, 0.0]), None);
+    }
+
+    #[test]
+    fn the_confiscation_chest_is_the_first_in_the_cell_the_marker_leads_to() {
+        use crate::esp::DoorDest;
+        let mk = |i: u32, id: &str, door: Option<(&str, f32, f32)>| {
+            let num = RefNum { content_file: 0, index: i };
+            let door = door.map(|(c, x, y)| DoorDest { pos: [x, y, 0.0], rot: [0.0; 3], cell: c.to_string() });
+            (num, CellRef { num, id: id.to_string(), door, ..Default::default() })
+        };
+        let mut w = World::default();
+        let mut gone = mk(1, "stolen_goods", None);
+        gone.1.deleted = true;
+        let mut later = mk(2, "Stolen_Goods", None);
+        later.1.temporary = true;
+        let first = mk(3, "stolen_goods", None);
+        let room = w.interiors.entry(crate::world::room_key("Jail")).or_default();
+        room.name = "Jail".to_string();
+        room.refs = [gone, later, first, mk(4, "chest_small_01", None)].into_iter().collect();
+        let chest = |w: &World, m: &(RefNum, CellRef)| prison_chest(w, &m.1).map(|r| r.num.index);
+        // Deleted ones skipped, the persistent before the temporary.
+        assert_eq!(chest(&w, &mk(9, "PrisonMarker", Some(("jail", 0.0, 0.0)))), Some(3));
+        // No destination, or a cell with none: no chest.
+        assert_eq!(chest(&w, &mk(9, "PrisonMarker", None)), None);
+        assert_eq!(chest(&w, &mk(9, "PrisonMarker", Some(("Elsewhere", 0.0, 0.0)))), None);
+        let cell = gardenfell_world::world::Cell { name: String::new(), grid: (1, -1), region: String::new(), water: None, refs: [mk(5, "stolen_goods", None)].into_iter().collect(), prov: Default::default() };
+        w.cells.insert((1, -1), cell);
+        assert_eq!(chest(&w, &mk(9, "PrisonMarker", Some(("", 9000.0, -100.0)))), Some(5));
     }
 
     #[test]
