@@ -136,7 +136,7 @@ Sources: [r25](archive/r25.md), [r39_backlog](archive/r39_backlog.md), [r43_sky]
 - Per frame (`GUESS_UpdateWeatherFog` 0x440c80): if blend >= 1 the next weather becomes current (the old one is told to
   stop) and blend = 0; if blend > 0, blend += dt x next.Transition Delta (record +8), clamped to 1. dt is the frame time
   at world +0x2c. [settled; r23 §3, r43_sky §1]
-- The unit of dt is assumed to be seconds. [open (M); r23 §3]
+- The unit of dt is seconds. [settled; r120 §5]
 - The current weather's update (vtable +4) gets weight 1 - t and the next's gets t. Colours, land fog depth, glare,
   sounds and particles all blend linearly by these weights; t is not scaled any other way. [settled; r23 §3, r43_sky §1]
 - Exception: where Glare View is blended (sun disc, moons), it is g0 + (g1 - g0) x blend / next.Clouds Maximum Percent,
@@ -150,8 +150,7 @@ Sources: [r23](archive/r23.md), [r43_sky](archive/r43_sky.md), [r52_sky](archive
   player's light bonus to every channel), `ComputeSunColor` 0x43f5f0 (0x120-0x12c); fog colours follow the same pattern.
   [settled; r20 §4, r43_sky §2]
 - Per-weather current/next blenders 0x443350..0x443df0 (named by r43_sky; M) and `lerpSun*` / `lerpFog*`
-  0x442bd0..0x443ed0 (r52_sky) do the per-kind blending; the weather colour blend is FUN_00443290. [open (M); r43_sky §2,
-  r52_sky §4, r23 §2]
+  0x442bd0..0x443ed0 (r52_sky) do the per-kind blending; 0x443290 blends the disc's sunset color. Which is which: r120 §5. [settled; r120 §5]
 - 0x43ec20 is `updateClouds` (MWSE name), not a sky-colour blender. [corrected; r47_mwse_ida §6, r52_sky §7 over r43_sky §2
   (`GUESS_BlendWeatherSkyColors`)]
 - Four periods: night, sunrise, day, sunset. Sunrise window = [Sunrise Time - pre, Sunrise Time + Sunrise Duration +
@@ -185,8 +184,8 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   built in FUN_0043d890 and share one material; both are camera-facing billboards, so only their position matters. The
   sky's sun properties have depth test and depth write off; the sun's alpha property sets NoSorter (bit 13).
   [settled; r23 §2, r27 §3, r27 §1]
-- Whether the SunGlare quad is drawn at all: r27 found no call that attaches it to the scene; r23 had it under the
-  sunVisNode taking the disc's colour and alpha. [open (M); r27 §3, r23 §2]
+- The SunGlare quad is drawn: the start of the game (0x417880) puts it in the first-person camera's scene, so over the whole world, at the sun's
+  place, with the disc's color and alpha, its scale the occlusion value. [corrected; r120 §1 over r27 §3 (no attach call found)]
 - Disc alpha (end of `ComputeSunColor` 0x43f5f0): 0 before Sunrise Time; rises (h - Sunrise Time) / Sunrise Duration over
   Sunrise Time..+Duration; 1 until Sunset Time; falls 1 - (h - Sunset Time) / Sunset Duration over Sunset Time..+Sunset
   Duration; 0 after. Then alpha = min(alpha, Glare View), Glare View blended across a change as in section 4 (the Clouds
@@ -219,7 +218,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
 - Occlusion (0x440250): the land counts (a ray of 8,000 units from the player toward the sun, outdoors), then the player's
   own body and the placed objects, each tested only on every second or third call; skipped underwater. [corrected;
   r58_open §20, r43_sky §3 over r27 §3 (no occlusion test found)]
-- The fader fades in and out at about 4 per second. [open (M); r43_sky §3]
+- The occlusion value goes 4 per second each way; falling, it drops to 0 once it would pass under 0.25; under water it is 0 at once. [settled; r120 §2]
   App (as of r27): `Sky.glareFaderAlpha` draws one full-screen quad after the scene and water, before UI overlays, with no
   occlusion test.
 
@@ -235,10 +234,10 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r27](archive/r27.md), [r
   multiplied by Glare View (+0xc, blended linearly with the next weather by t), and the stars hide below 0.001. With
   vanilla numbers: in 19-21, full 21-04, out 04-06. "Pre-Sunrise Finish" marks where the fade-out starts, not ends.
   [settled; r20 §1, r43_sky §3]
-- Star vertex alpha (0x43d5f0): the halo vertices (grey 245) get alpha 0. [open (M); r43_sky §3]
+- Star vertex alpha (0x43d5f0): the halo vertices (one certain grey) get alpha 0. [settled; r120 §5]
 - Star dome rotation (in 0x440c80): about Z by hour/24 x pi/2 plus fmod(daysPassed, 4.0) x 0.25 x 2pi, about 90 degrees
   of extra turn per day over a 4-day cycle. The constant 4.0 (double at 0x746bc0) is confirmed; the multiplier chain is
-  read from disassembly only. [open (M-H); r43_sky §3]
+  confirmed. [settled; r120 §5]
 
 Sources: [r20](archive/r20.md), [r43_sky](archive/r43_sky.md)
 
@@ -338,8 +337,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r42_game](archive/r42
 - So start = far(1 - depth) + near x depth: OpenMW's view x (1 - depth) up to the small near term. Depth 0 gives start =
   end = far (no fog before the far plane), not an infinite end. Depth above 1 (underwater 2.5) gives a negative start:
   fog already about 60 percent at the eye. [settled; r23 §1]
-- The sign of the near term is medium confidence, and what "far" is for the main camera was not traced. [open (M);
-  r23 §1]
+- The near term is as above, and the far of both cameras is the View Distance slider's, 2500 to 7168 (0x638140). [settled; r120 §5]
   App (as of r23): `openmwFog` uses start = far - depth x (far - near), end = far; `underwaterFog` and the distant-fog path
   were not changed.
 
@@ -372,7 +370,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   r43_sky §4]
 - Clear's update 0x446de0 is its own; cloudy is 0x447b80, foggy 0x448990, overcast 0x449850. Blight jitters its wind with
   k = 1. [settled; r69_open_rows §6]
-- Precipitation tilts about X by atan(speed x 0.02): negative for rain and thunder, positive for snow. [settled; r52_sky §3,
+- Precipitation tilts about X by atan(speed x 0.02): negative for rain and thunder (the top upwind), positive for snow (r120 §4). [settled; r52_sky §3,
   r43_sky §4]
 
 ### 12.2 Rain (0x44ab50)
@@ -416,7 +414,8 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   active) / target, at least one, as rain does. [settled; r70_open_rows §10]
 - The start is over the player's position, between Snow Height Min and Max, or from Low Kill to High Kill when all come at once. One past Low Kill always wraps;
   a flake (7.5 to 30 s at first, then 15 s more each time [r115 §1]) leaves only by age, and only while snow is the current weather and a change is under way. Flakes are drawn with vertex colors ignored and white
-  emissive (0x43c030), so no light touches them, tilted by the wind and not turned to the eye. [settled; r73_reading_list §6] The rain's and the snow's
+  emissive (0x43c030), so no light touches them, and turned flat to the screen: BM_Snow_01.nif's root is a NiBillboardNode, which
+  undoes the wind's tilt. [corrected; r120 §4 over r73_reading_list §6 (not turned to the eye)] The rain's and the snow's
   depth property has both bits clear: always pass, no write (0x6b833b). Both are blended and wait for the far-to-near pass [settled;
   r77_open_rows §7], so they are drawn over nearer walls and roofs too. [open (M: not watched in the game); r77_open_rows §7]
 - A ripple is one flat quad 1 unit under the surface: frames `water\<RippleTexture>NN.tga`, life RippleLifetime, size from RippleScale
@@ -458,8 +457,7 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   SRC_ALPHA / INV_SRC_ALPHA, z-test on and z-write off, with a white material (ambient 1,1,1, diffuse 1,1,1, specular and
   emissive 0, material alpha left at the default 1.0, FUN_006db0a0); no per-frame colour or alpha change was found. So
   colour = texture x scene lighting and alpha = the texture's own alpha. Textures\water\waterNN.tga frames, SurfaceFPS
-  15, SurfaceTileCount 8, divisor 2; the cell centre is (cx<<13) + 4096. [open (M: not every caller that might touch the
-  material was found); r23 §4]
+  15, SurfaceTileCount 8, divisor 2; the cell centre is (cx<<13) + 4096. The draw 0x51c550 changes only the NoSorter bit. [settled; r120 §5]
 - The pixel-shader "NVWater" path is separate and was not read. [open (unread); r23 §4]
 
 Sources: [r23](archive/r23.md)

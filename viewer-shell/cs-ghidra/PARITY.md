@@ -10,21 +10,21 @@ Open guesses in `TODO.md`: each leaf bullet in a block whose column-0 bullet sta
 
 | Status | Rows |
 |---|---:|
-| matches | 35 |
-| differs | 76 |
-| guess | 1 |
+| matches | 39 |
+| differs | 81 |
+| guess | 3 |
 | not_ported | 10 |
-| unread | 4033 |
-| out_of_scope | 8 |
-| **all** | 4163 |
+| unread | 4022 |
+| out_of_scope | 9 |
+| **all** | 4164 |
 
-In scope: 4155. Matched: 35 (0.8%).
+In scope: 4155. Matched: 39 (0.9%).
 
 ## By topic
 
 | Topic | matches | differs | guess | not_ported | unread | out_of_scope | in scope | % matched |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 4 | 2 | 0 | 0 | 2699 | 0 | 2705 | 0.1% |
+| (none) | 4 | 2 | 0 | 0 | 2696 | 0 | 2702 | 0.1% |
 | ai_and_actors.md | 1 | 2 | 0 | 1 | 68 | 0 | 72 | 1.4% |
 | animation_and_nif.md | 4 | 3 | 0 | 0 | 177 | 1 | 184 | 2.2% |
 | code_patch.md | 2 | 3 | 0 | 0 | 148 | 0 | 153 | 1.3% |
@@ -32,13 +32,13 @@ In scope: 4155. Matched: 35 (0.8%).
 | crime_and_stealth.md | 3 | 7 | 0 | 0 | 11 | 0 | 21 | 14.3% |
 | cs_editor.md | 0 | 0 | 0 | 0 | 3 | 0 | 3 | 0.0% |
 | dialogue_and_journal.md | 2 | 4 | 0 | 0 | 3 | 0 | 9 | 22.2% |
-| ghidra_project_names.md | 2 | 4 | 0 | 0 | 216 | 1 | 222 | 0.9% |
+| ghidra_project_names.md | 2 | 4 | 0 | 0 | 215 | 1 | 221 | 0.9% |
 | items_services_and_lists.md | 0 | 4 | 0 | 2 | 27 | 0 | 33 | 0.0% |
 | magic.md | 0 | 6 | 0 | 0 | 173 | 2 | 179 | 0.0% |
 | player_and_progress.md | 2 | 5 | 0 | 0 | 32 | 0 | 39 | 5.1% |
 | records_and_files.md | 1 | 3 | 1 | 0 | 188 | 4 | 193 | 0.5% |
 | script_runtime.md | 4 | 10 | 0 | 4 | 79 | 0 | 97 | 4.1% |
-| sky_weather_and_render.md | 4 | 3 | 0 | 0 | 36 | 0 | 43 | 9.3% |
+| sky_weather_and_render.md | 8 | 8 | 2 | 0 | 29 | 1 | 47 | 17.0% |
 | sound.md | 0 | 9 | 0 | 2 | 23 | 0 | 34 | 0.0% |
 | ui_menus_and_video.md | 4 | 5 | 0 | 0 | 27 | 0 | 36 | 11.1% |
 | world_and_cells.md | 0 | 2 | 0 | 0 | 33 | 0 | 35 | 0.0% |
@@ -46,4 +46,4 @@ In scope: 4155. Matched: 35 (0.8%).
 ## Open elsewhere
 
 - Open guesses in TODO.md: 164
-- Open rows in OPEN.md: 145
+- Open rows in OPEN.md: 135

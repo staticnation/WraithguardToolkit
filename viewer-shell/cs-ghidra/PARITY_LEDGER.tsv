@@ -203,25 +203,25 @@ address	name	topic	wg_location	status	source	note
 0x439830	AttributeSkill_ctor	(none)				unread
 0x439f60	ConstructWeatherManager	(none)	viewer-shell/ui/src/25_sky.js:707			unread
 0x43b1c0	WeatherController_dtor	cs_editor.md				unread
-0x43b8e0	GUESS_PositionSkyNodesAtCamera	(none)				unread
-0x43c030	loadPrecipitationParticles	sky_weather_and_render.md	viewer-shell/ui/src/44_wg_precip.js:24			unread
+0x43b8e0	GUESS_PositionSkyNodesAtCamera	sky_weather_and_render.md		out_of_scope	r120 §1	places the sky nodes at the camera
+0x43c030	loadPrecipitationParticles	sky_weather_and_render.md	viewer-shell/ui/src/44_wg_precip.js	differs	r120 §4	a billboard root
 0x43ce50	initMoons	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:738			unread
-0x43d5f0	GUESS_SetStarVertexAlpha	sky_weather_and_render.md				unread
-0x43d890	GUESS_BuildSunDiscGeometry	(none)				unread
+0x43d5f0	GUESS_SetStarVertexAlpha	sky_weather_and_render.md		guess	r120 §5	the app side not looked up
+0x43d890	GUESS_BuildSunDiscGeometry	sky_weather_and_render.md	viewer-shell/ui/src/06_gl.js:2179	differs	r120 §1	the flash over the world
 0x43e000	updateColours	ghidra_project_names.md				unread
 0x43eb20	setBackgroundToFog	(none)				unread
 0x43eb80	setFogColour	(none)				unread
 0x43ec20	updateClouds	ghidra_project_names.md	viewer-shell/ui/src/06_gl.js:9826	matches	r119 §5	opacity and speed of both layers
 0x43ede0	updateCloudVertexCols	ghidra_project_names.md				unread
 0x43ef80	updateAmbient	ghidra_project_names.md				unread
-0x43f5f0	updateSunCols	sky_weather_and_render.md				unread
+0x43f5f0	updateSunCols	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	differs	r120 §3	Clouds Maximum Percent
 0x43ff80	updateSun	sky_weather_and_render.md				unread
-0x440250	GUESS_UpdateSunGlareOcclusion	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:836			unread
+0x440250	GUESS_UpdateSunGlareOcclusion	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	differs	r120 §2	0 under water, the 0.25 cut
 0x440630	calcSunDamageScalar	magic.md	viewer-shell/ui/src/93_wg_magic.js:140			unread
 0x440820	WeatherController_enableSky	ghidra_project_names.md				unread
 0x440870	WeatherController_disableSky	ghidra_project_names.md				unread
 0x440920	updateMoons	sky_weather_and_render.md				unread
-0x440940	updateStars	sky_weather_and_render.md				unread
+0x440940	updateStars	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	matches	r120 §3	the plain blend
 0x440af0	GUESS_UpdateCameraUnderwaterState	sound.md		not_ported	r113 §5	the Underwater loop
 0x440c80	updateTick	sky_weather_and_render.md	95_wg_play_fight.js blightStep	matches	r105 §1	weather step by blend
 0x4415e0	GUESS_EnterCellSetCurrentWeather	sky_weather_and_render.md	viewer-shell/ui/src/95_wg_play_fight.js:253			unread
@@ -236,9 +236,9 @@ address	name	topic	wg_location	status	source	note
 0x442500	GUESS_GetMoonPhase	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js:860			unread
 0x442570	WeatherController_getSunGlareStrength	(none)				unread
 0x442610	WeatherController_lerpAmbientSunrise	ghidra_project_names.md				unread
-0x443290	GUESS_BlendWeatherSunDiscColor	ghidra_project_names.md				unread
-0x443fb0	WeatherController_lerpFogDepth	sky_weather_and_render.md				unread
-0x444250	WeatherController_getFogDensityMult	sky_weather_and_render.md				unread
+0x443290	GUESS_BlendWeatherSunDiscColor	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	matches	r120 §5	plain blend
+0x443fb0	WeatherController_lerpFogDepth	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	matches	r120 §5	land fog depth by hour and blend
+0x444250	WeatherController_getFogDensityMult	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	guess	r120 §5	the app side not compared
 0x4443b0	Moon_ctor	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:804			unread
 0x444d00	Moon_dtor	(none)				unread
 0x444e20	Moon_update	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:738			unread
@@ -295,7 +295,7 @@ address	name	topic	wg_location	status	source	note
 0x451ac0	WeatherParticleRaindrop_create	code_patch.md				unread
 0x452230	WeatherParticleSnowflake_deleting_dtor	(none)				unread
 0x452250	WeatherParticleSnowflake_dtor	(none)				unread
-0x452ae0	WeatherController_shouldUpdateParticles	(none)				unread
+0x452ae0	WeatherController_shouldUpdateParticles	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js	matches	r120 §4	rain and snow put away under the threshold
 0x4534a0	NiPropertyList_GetSize	(none)				unread
 0x4534c0	NiPropertyList_Clear	(none)				unread
 0x453610	WorldController_resetFrameTimes	(none)				unread
@@ -4162,3 +4162,4 @@ address	name	topic	wg_location	status	source	note
 0x5cd560	ui_characterImage_setupPose	animation_and_nif.md	viewer-shell/ui/src/95_wg_play_menus.js:812	matches	r117 §3	names over 24 characters aside
 0x4aa680	Spell_resolveInternalIDs	records_and_files.md		out_of_scope	r118 §2	autocalc cost only, no repair
 0x4ab2e0	Enchantment_resolveCosts	records_and_files.md		out_of_scope	r118 §2	autocalc cost and charge only
+0x6d3c00	NiBillboardNode_RotateToCamera	sky_weather_and_render.md	viewer-shell/ui/src/44_wg_precip.js	differs	r120 §4	mode 2 takes the camera's axes
