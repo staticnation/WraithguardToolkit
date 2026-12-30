@@ -134,15 +134,15 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r
   [settled; r30 §1, r43_script §2.4, r47_review CONFIRMED 0x52f830].
 - `aiScriptedCasting` starts the cast animation and the magic in the same step, once the caster faces the target within 15
   degrees, any drawn weapon is away and magic is readied; when the animation is over it puts magic away [settled; r113 §6].
-- `FUN_0052f790` skips re-aiming when +0xc0, +0xdd in {0x12, 0x13} or +0xdc in {3, 5, 6, 9, 0x10}; the release being the
-  animation key is inferred [open (M); r30 §1].
+- `FUN_0052f790` skips re-aiming when +0xc0, +0xdd in {0x12, 0x13} or +0xdc in {3, 5, 6, 9, 0x10}; the release is the
+  cast animation's key (0x541c30: +0xdd 0xa to 0xb) [settled; r124 §3].
 - Non-actor caster (door, container, static with a script): no animation; the instance is made at once with caster =
   that reference, +0x10 = 100.0, +0x14 = the named target (0x50c30d-0x50c34f) [settled; r30 §1].
 - ExplodeSpell: the same two paths with the caster as target: an actor aims at itself (`FUN_0052f790(ESI, ESI)`,
   0x50c1c6); a non-actor makes the instance with caster = +0x14 = itself (0x50c1d0-0x50c214) [settled; r30 §1].
 - A script Cast is free and never fails: the cost block runs only while +0x10 is about 0, and the roll passes against
   +0x10 = 100 [settled; r30 §1, r39_spells §2.3].
-- A caster that is dead or dying cancels the spell (state 7) [open (M); r30 §1].
+- A caster that is dead or dying before the release cancels the spell (state 7) [settled; r124 §3].
 
 ### 2.2 The cast chance (0x4aa950)
 - Called with (caster, check-magicka flag, out school). Returns 0 while the caster's Silence counter (+0x340, effect
@@ -176,8 +176,7 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r31](archive/r31.md), [r
   NPCs and the player [corrected; r35 §"intro", r39_spells §4 over r16 §3 (which read the Code Patch's sum
   -(base + mult x R) x c)].
 - fFatigueSpellCostMult (0x411) has no reader in the exe [settled; r16 §3, r39_spells §4].
-- The ESM's values for fFatigueSpellBase/Mult were not read (the shipped game may have no spell fatigue at all)
-  [open (unread); r39_spells §4].
+- Morrowind.esm has fFatigueSpellBase and fFatigueSpellMult at 0: no spell fatigue in the shipped game [settled; r124 §6].
 - Enchanted items pay charge instead (section 12.1) [settled; r39_spells §2.3, r60_enchanted_items §1].
 
 ### 2.4 The roll, success and failure
@@ -250,6 +249,10 @@ Sources: [r16](archive/r16.md), [r30](archive/r30.md), [r35](archive/r35.md), [r
   non-actor caster launches from its own origin, no offset [corrected; r37 §1 over r30 §1 (origin unresolved, L)].
 - Aim: the target's position plus half its height. An actor caster leads a moving target beyond 512 units,
   horizontally; a dead or missing target: along the caster's facing; the player: along the view [settled; r37 §1].
+- A bolt from an NPC or a creature goes off only on an actor in its caster's enemy list or on a script Cast's named target; it
+  flies past any other actor (0x574c20). The player's and a non-actor's goes off on anyone. App (as of r128): on anyone. [settled; r128 §1]
+- At the land or the water (no object in the contact) the first Target effect without an area ends the impact: later effects do
+  not go off. At an object they do. [settled; r128 §5]
 - Every contact (actor, object, land) is one impact at the contact point, area included, then the bolt is gone; the
   caster is ignored. No range or lifetime: it flies until it hits or its cell unloads [settled; r37 §1].
 - Water: a spell's bolt goes off where it meets the water surface (0x574da0), as on land [settled; r58_open §16].
@@ -571,7 +574,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 45 | Paralyze | 0x461350 | 0x11d8 | 10 | +0x348 counter; state +0xdc 0xe (land) / 0xf (water); player input dead | settled; r45_magic §2 |
 | 46 | Silence | 0x461490 | 0x11d8 | 2 | +0x340; cast chance 0 while non-zero | settled; r45_magic §2, r39_spells §2.1 |
 | 47 | Blind | 0x4614f0 | 0x11d0 | 2 | +0x344 (slot 21), less from the attacker's hit roll; on the player added with its sign turned (0x4615e8), so a blinded player hits better, and the screen darkens | corrected; Play 2026-12-28 over r48_combat_stats §2, r16 §3 over r45_magic §2 (NPC effect unread) |
-| 48 | Sound | 0x461690 | 0x11d0 | 2 | +0x33c, added into the cast chance sum | settled; r45_magic §2 |
+| 48 | Sound | 0x461690 | 0x11d0 | 2 | taken off +0x33c, which the cast chance adds in; plays `magic sound` on the player; App (as of r125): not in the chance | settled; r125 §2, r45_magic §2 |
 | 49 | Calm Humanoid | 0x461800 | 0x11180 | 2 | Fight minus magnitude; stops combat each frame (8.6) | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 (M-L) |
 | 50 | Calm Creature | 0x4619e0 | 0x11180 | 2 | as 49, creatures | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
 | 51 | Frenzy Humanoid | 0x461890 | 0x11180 | 2 | Fight plus magnitude | corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize (0x461800-0x461b50)" over r45_magic §2 |
@@ -597,7 +600,7 @@ resisted). Details for groups are in section 8 onwards. Unless the row says othe
 | 71 | Cure Corprus | 0x461dc0 | 0x1cc | - | ends every effect 132 (0x455880, 100%) | settled; r45_magic §2-3 |
 | 72 | Cure Poison | 0x461ec0 | 0x1cc | - | ends every effect 27 | settled; r45_magic §2-3 |
 | 73 | Cure Paralyzation | 0x461e40 | 0x1cc | - | ends every effect 45 | settled; r45_magic §2-3 |
-| 74 | Restore Attribute | 0x461f40 | 0x1c2 | - | attribute current up per frame, capped at base | settled; r45_magic §2 |
+| 74 | Restore Attribute | 0x461f40 | 0x1c2 | - | attribute current up per frame, capped at base; App (as of r125): only constant and disease effects of 7, 8, 22, 26, 74, 78 land, not a cast or potion | settled; r45_magic §2 |
 | 75 | Restore Health | 0x462030 | 0x1c0 | - | health current up per frame, then 0x527bc0 | settled; r45_magic §2 |
 | 76 | Restore Magicka | 0x4620b0 | 0x1c0 | - | magicka current up; HUD refresh | settled; r45_magic §2 |
 | 77 | Restore Fatigue | 0x462180 | 0x1c0 | - | fatigue current up; HUD refresh | settled; r45_magic §2 |
@@ -801,6 +804,8 @@ Sources: [r16](archive/r16.md), [r31](archive/r31.md), [r40_combat](archive/r40_
   Demoralize: Flee (+0x354) plus magnitude. Rally: Flee minus magnitude. All resisted by Resist Magicka, all undone at
   expiry; none starts or stops anything else itself [corrected; r52_magic §"Calm, Frenzy, Rally, Demoralize
   (0x461800-0x461b50)", r47_mwse_ida §5 over r45_magic §2 (writes unread, M-L)].
+- Command clears the target's combat flag and takes it out of its group; the running package is finished, and at the end only a
+  former Follow comes back. One too weak for the level runs that end too. [settled; r128 §3]
 - None of 49-56 or 101 can land on the player (flag 0x10000) [settled; r58_open §3].
 - Turn Undead (101, 0x4631c0): ends at once on anything but a creature and on a creature whose record type is not Undead
   (2); else Flee plus magnitude, Resist Magicka, undone at expiry [corrected; r52_magic §"Turn Undead (0x4631c0)" over
@@ -944,6 +949,9 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r72_guesses_and_rows]
   leftover is cleaned from the corpse (0x4efd50) [settled; r45_magic §2].
 - Armor 127-131: the same through 0x466270; Bound Gloves uses both the left and right gauntlet ids. Beast-race actors are
   refused Bound Helm and Bound Boots (sNotifyMessage13/14, state 6) [settled; r45_magic §2].
+- The equip takes off what the slot rules say (a two-handed one the shield and torch, a shield the two-handed weapon and torch),
+  remembered per effect. END: the weapon back only if nothing or the bound one is held, shield and torch only into a free place,
+  armor always; nothing on a dead or downed actor. A bound weapon puts the player in the weapon stance (0x56a100). [settled; r128 §2]
 - All are NonRecastable (0x4000): a recast while one runs does not land (and, by 4.1, gives the target magicka from a
   running Spell Absorption) [settled; r45_magic §2, r58_open §3].
 
@@ -980,8 +988,7 @@ Sources: [r30](archive/r30.md), [r45_magic](archive/r45_magic.md), [r58_open](ar
   constructor (0x40dc7a) starts both at 0 (enabled). Script opcodes 0x10ee/0x10ef and 0x1193/0x1194 set them (the script
   file). Levitate's refusal and DisableLevitation's effect are in 8.2 [settled; r52_misc §6].
 - Travel services and doors are not affected by either flag [settled; r52_misc §6].
-- Whether +0xe0/+0xe1 are written to the .ess and reset by a new game (`resetStateOnLoadGame` 0x40e8a0); OpenMW resets
-  both at a new game and saves them (TELE, LEVT) [open (L); r52_misc §6].
+- Both are saved (PCDT PNAM bits 0x40000 and 0x80000), read back, and cleared by `resetStateOnLoadGame` 0x40e8a0 [settled; r124 §5].
 
 Sources: [r45_magic](archive/r45_magic.md), [r52_misc](archive/r52_misc.md), [r67_teleports](archive/r67_teleports.md)
 

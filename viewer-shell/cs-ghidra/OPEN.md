@@ -1,7 +1,7 @@
 # Open questions across the cs-ghidra notes
 
 Gathered 2026-12-23 when the notes were consolidated by topic: every question still open after all rounds (q1 to q7,
-r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105, r106, r107, r108, r109, r110, r111, r112, r113, r114, r115, r116, r117, r118, r119, r120, r121) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
+r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r92, r93, r95, r97, r99, r101, r103, r104, r105, r106, r107, r108, r109, r110, r111, r112, r113, r114, r115, r116, r117, r118, r119, r120, r121, r122, r123, r124, r125, r126, r127, r128, r129, r130, r131, r132) are applied. Each topic's section lists its questions; the facts already settled are in that topic's file,
 where an open fact is tagged `[open ...]`. Columns: the round(s) that raised it (a tag like r58_open §7 is section 7 of
 `archive/r58_open.md`), the question, its confidence when noted (H/M/L; open or unread = never read), the Wraithguard code
 that depends on it (`.js` files are in `viewer-shell/ui/src`), and priority by app impact where a note gave one.
@@ -58,18 +58,16 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r12 row 18; r107 §1 | A global script changed in its plugin after a save runs with the save's code size and local counts (read, H): what happens in the game? Run it. (A load does clear the changed mark: r110 §2.) | M | a save check: SCHD in the `.ess` against the load order | H |
-| r22 §6 | Random's 0..32767 range is the CRT rand's, taken from the runtime, not read in the exe. | M | 73_wg_scripts.js `rand15` | L |
 | r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
 | r91_dialogue_rank_and_playgroup §3 | Does an actor's own movement (`selectMovementAnimAndUpdate` 0x540a90) take over from a script's PlayGroup, and when? (r86_r74_leftovers §1, H: while mobile flag bit 28 is set, 0x53e070 skips 0x540a90 and the movement step, so the AI never replaces a script's group; r91 still lists it as not settled) | M | TODO.md "PlayGroup and LoopGroup" | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
-| r73_reading_list §2.2 | RemoveItem's copy (settled: a worn one off, then the stack's first copy with data, the last such into its place, as-new last; done in `WgCopies.remove`). Left: with two of one id worn (two rings), which one 0x4965d0 takes off (Play keeps one worn per id); where a worn copy's data stands in the stack's list (Play: the active copy first, then the others in the order they came; 0x499370, 0x4958b0); whether MWSE's tes3.removeItem goes through 0x4965d0 (Lua's remove takes as-new first) (TODO.md "RemoveItem copy order") | M | 95_wg_play_menus.js `WgCopies.remove`, 73_wg_scripts.js `removeitem` | L |
+| r73_reading_list §2.2; r122 §8 | RemoveItem's copy (settled, with two alike worn: the first in the worn list goes; Play keeps one worn per id). Left: where a worn copy's data stands in the stack's list (Play: the active copy first, then the others in the order they came; 0x499370, 0x4958b0); whether MWSE's tes3.removeItem goes through 0x4965d0 (TODO.md "RemoveItem copy order") | M | 95_wg_play_menus.js `WgCopies.remove`, 73_wg_scripts.js `removeitem` | L |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
 
 ## Dialogue, the journal and books ([dialogue_and_journal.md](dialogue_and_journal.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r112 §8 | What a spell copied into another object of the same id does (0x4bd670) | M | verify.rs `object_tags` | L |
 
 ## NPC and creature AI ([ai_and_actors.md](ai_and_actors.md))
 
@@ -82,9 +80,23 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r39_wear 1.1, 5 | Would a creature carrying a weapon entry wear it? | L |  |  |
+| r126 §1 | App: silver, dwarven, glass, ebony and daedric weapons (WPDT flag bit 0) are cut by Resist Normal Weapons as iron is; arrows are never cut by it | H | commands.rs `weapons` table, 92_wg_combat.js `damage`, `arrowLands` | H |
+| r126 §2 | App: the delay before a swing starts again out of reach, so the first blow waits up to a second; in the game it has run on and comes at once | H | 92_wg_combat.js `step` | H |
+| r126 §5 | App: one lying down, out or paralyzed, or in its down swing or cast, can block | H | 92_wg_combat.js `swingStep`, 95_wg_play_fight.js `release` | |
+| r126 §3 | App: a fist on fatigue can knock down and does not stagger; health lost to a spell does neither; a hit animation or a creature's swing does not stop a stagger | H | 92_wg_combat.js `resolve`, `arrowLands`, `statChange` | |
+| r126 §4 | App: a swing and a block cost the whole weapon weight; the game takes weight x swing, none on a miss | H | 92_wg_combat.js `swingCost`, `resolve` | |
+| r126 §6 | App: weapon wear counts the critical strike and the resistance; a creature hit loses at least 1; a fist on a downed target trains only above 1 after its 0.1 | H | 92_wg_combat.js `resolve`, `damage` | L |
+| r128 §1 | App: an NPC's or creature's bolt hits whoever stands in its way; in the game it flies past anyone not in its enemy list (but a script's named target) | H | 73_wg_scripts.js `boltsFrame` | |
+| r128 §2 | App: Bound items take off only a weapon or the same armor slot (no shield, torch, two-handed weapon or tool), put all back without a look at the slot (two weapons on), and set no weapon stance | H | 92_wg_combat.js `wearBound`, `endBound` | |
+| r128 §3-5 | App: a Command leaves a fight with others going; the save against a caster short of magicka is divided by its chance; Soultrap runs without a soul gem; a mixed spell's later areas go off at the land | H | 93_wg_magic.js `land`, 92_wg_combat.js `resistRoll`, `area` | L |
+| r127 §1 | App: arrows and thrown weapons pass through walls, objects and interior floors; the game ends them there and an on-strike enchantment goes off | H | 92_wg_combat.js `arrowsFrame` | H |
+| r127 §2 | App: a fight goes on over any distance (the game ends it past 4000), and the attackable test is not asked in it: no flight from a player that cannot be reached; `targetAttackable` lacks the swimmer's and the flyer's water tests | H | 73_wg_scripts.js `retarget`, `actorStep`, `targetAttackable` | |
+| r127 §4 | App: biped creatures never sidestep; an arrow's spell goes off before its blow; a shot flies 32768 instead of the view distance (at least 4912) | H | 92_wg_combat.js `strafe`, `arrowLands`, `arrowsFrame` | L |
+| r123 §1 | App: creatures with FLAG 0x4 (Weapon and Shield) never fight with the weapon they carry; an unarmed Biped one should fight hand to hand | H | commands.rs `actor_gear`, 92_wg_combat.js `weaponPick`, `stance`, `pickSwing` | H |
+| r123 §2 | App: an actor left with its fists runs while its own summon is out | H | 77_wg_ai.js `fleeWins`, 92_wg_combat.js `decide` | |
+| r124 §1 | App: an attack spell its target already has on it is left out; the app tests the caster and recasts it | H | 92_wg_combat.js `spellPick` | H |
+| r124 §2 | App: with no armor worn the rating is the bare skin's (inventory, AI weapon score) but blows are not reduced, Shield effect or not; the app has the Shield effect alone for both | H | 92_wg_combat.js `armorRating` | |
 | r40_combat 2.4; r58_open 17 | Needs a run (r117 §6): with the 3 s re-decision pulse, how often do the mode-specific buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility) actually fire? | M | 92_wg_combat.js pulse |  |
-| r40_combat 2.5, 6 | Repeat-casting of mode 8 / 6 until magicka 0 rests on a byte-pattern search for other writers of +0x20 / +0x28 | M-H | 92_wg_combat.js |  |
 | r39_backlog U7 | Book text bytes 0x80-0xFF: valid only if the CRT's isalnum accepts them (locale dependent) | unresolved | verify.rs:795 |  |
 
 ## Crime, guards and stealth ([crime_and_stealth.md](crime_and_stealth.md))
@@ -99,16 +111,18 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r125 §1 | App: Restore and Damage Attribute and Skill (74, 22, 78, 26), Burden and Feather (7, 8) from a spell, potion, ingredient, trap or enchantment do nothing (Burden and Feather land from a script's Cast and as constant effects) | H | 92_wg_combat.js `effects` | H |
+| r125 §2 | App: Sound (48) does not lower the cast chance | H | 92_wg_combat.js `castChance` | |
+| r125 §3 | App: a Detect potion shows no marks; `drink` and `eat` do not fill the list the map reads | H | 92_wg_combat.js `drink`, 95_wg_play_items.js `eat` | |
+| r125 §1 | App: Telekinesis (59) does not lengthen the reach | H | 95_wg_play.js `reach` | L |
 | r109 §7 | App: Fortify Maximum Magicka (84) from a spell, potion or worn enchantment does nothing; the game raises the maximum by 0.1 x magnitude x Intelligence while it lasts | H | 92_wg_combat.js `effects`, 95_wg_play_fight.js `constants` | |
-| r30 §1; r113 §6 | A script Cast's start is settled (0x52f830). Left: is the release the cast animation's key; a dead or dying caster cancels | M | 73_wg_scripts.js Cast (animation delay not modeled) | L |
+| r30 §1; r124 §3 | App: a script Cast goes off at once; the game waits for the release key of the cast animation, and a caster dead or dying before it ends the spell | H | 73_wg_scripts.js Cast | L |
 
 ## The player: movement, cameras, skills and character creation ([player_and_progress.md](player_and_progress.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r45_magic §4; r39_backlog §S1 | Movement bit 0x1000: "jumping" is Astra's name; the code only shows it as an airborne bit the jump refuses (0x4000 is falling: r107 §3) | M | 71_wg_walk.js | L |
 | r50_play_research §4 | Nothing beyond the `player` record's shirt, pants and shoes is added at the start; the release fee is a dialogue result | M | | |
-| r73_reading_list §4 | The joystick (settled: button N is DirectInput's own, codes from 0x20 the hat in 45-degree steps with a diagonal for both neighbors, `Joystick X Turns` 1 by default and on only at 1; done in `joyHeld`, `pad`). Left: which code is which hat direction (Play: 0x20 up, clockwise) and whether codes from 0x28 are a second hat (0x406dc0); the X Turns turn's rate, whether X still sets the pace, and whether the Slide keys turn only with the joystick on (0x568910); what `Joystick Look Up/Down` 6 and `Left/Right` 3 index (0x406780) (TODO.md "joystick hat", "Joystick X Turns") | M | 95_wg_play.js `hatHolds`, `pad`, `iniJoystick` | L |
 
 ## Items, services and leveled lists ([items_services_and_lists.md](items_services_and_lists.md))
 
@@ -126,14 +140,10 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r19 §5; r24 §4 | Do any per-class NIF block loaders compare against a version loaded from the stream (the immediate-compare scan cannot see that)? | M-H | gardenfell-nif | L |
 | r26 §1 | A bare-shape root (no NiNode): does its own transform apply under the wrapper node? | L | viewcore nif.rs `node_trafo` | L |
-| r44_anim §3b | General mesh loader: really no stripping of NiStencilProperty or rewriting of property flags? | M | | |
 | r28 §2 | NiSortAdjustNode SUBSORT: is the node's sub-accumulator (+0xb4) the same alpha accumulator class? | M | 06_gl.js sort groups | L |
 | r28 §2; r27 §1 | The geometry's DisplayInternal "register, else render" (inferred from both ends, not read). | M-H | | |
 | r45_classes §1.2 | Vtable slot 1 (+0x04) role: type query? | L | | |
-| r44_anim §3b; OPEN.md (TODO Creature; r19) | Skinning: NiSkinInstance / NiSkinData loaders and the bone-name lookup (0x410b00) | unread | viewcore, gardenfell-nif | L |
 | r24 §3a | Sequence activation: is the root's controller parked in the manager (+0x2c) so its translation is not applied, and the root motion read separately? | M | | |
-| r44_anim §1b | Movement word bits 8, 11, 12, 13 (walk fallback, swimming, airborne) | M | 77_wg_ai.js | L |
-| r44_anim §1b | `GetMovementGroupStanceOffset`: stance offset mapping not re-read | M | | L |
 | r52_misc §8; r29 §6 | OpenMW's torch / shield rule (one left-hand slot, torch at night or dark interiors) as described | M | viewcore npc.rs | L |
 | r83_open_rows §7 | What sets the settings flag +0x24 bit 0x10000 that forces animation rate 1.0 (no writer found) | L | | |
 | r85_data_rows §3 | Has the arm camera a light of its own? None was found; the arms are lit as any reference | M | | |
@@ -154,20 +164,28 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r50_play_research §2.1 | Do all four FindFirstFile calls in `initLoadScreens` use the same pattern (0x787938) for both passes? | M | 95_wg_play.js load screen | L |
 | r50_play_research §2.2, §"Unread (topic 2)" | How the splash looks on non-4:3 screens (full-screen quad, stretched; a widescreen patch could change it) | unread | 95_wg_play.js load screen | L |
-| r50_play_research §2.3 | The loading bar centered (0.5, 0.5) when `MenuNotify3` is up: read once | M | 95_wg_play.js load screen | L |
-| r50_ui §2 | The nesting of the HUD bars' block (`MenuMulti_fillbars_layout`) and how its rows place it | M | 95_wg_play.js HUD | |
-| r75_play_plan_and_open_rows §1 | Where tile flag 4 is set (taken to be "laid out for barter": first in the order, `menu_icon_barter`) | M | 95_wg_play_menus.js, 95_wg_play_services.js | L |
 | r58_menus §7 | Which pictures the frame and scroll NIFs name (taken from the texture names) | M | | |
-| r58_menus §1.4, §7 | The code page table 0x775a3c for bytes above 127 (Windows-1252 to page 437): listed as not read in full | M | | |
-| r64_maps §1 | The map light's direction sign (from the west, 45 degrees up) | M | `06_gl.js` `mapPicture` | |
-| r73_reading_list §5.2 | The console's tcl and tm (settled: everyone, no gravity, no jumps, the look's pitch, all put down when on again; tm hides every window, the HUD, the tooltips and the cursor, shuts a dialogue, the console brings them back; done). Left: what the mark 0x565380 puts on every active actor, fliers and swimmers too (r116 §6), does to one later (Play: the floor under the feet, else the land above, everyone not disabled); whether the player's pace there takes the sneak pace and the 0.75 back and side factors (0x543a40); whether the notify messages and the console itself hide under tm (0x583e24) (TODO.md "Play's console") | M | 95_wg_play_options.js `collision`, `toggleMenus`; 73_wg_scripts.js `groundAll` | L |
+| r73_reading_list §5.2; r122 §2 | The console's tcl and tm (settled but for these): whether the player's pace under tcl takes the sneak pace and the 0.75 back and side factors (0x543a40); whether the notify messages and the console itself hide under tm (0x583e24) (TODO.md "Play's console") | M | 95_wg_play_options.js `collision`, `toggleMenus` | L |
 
 ## Sound ([sound.md](sound.md))
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r129 §1 | App: taking, wearing, dropping and moving an item is silent; the game plays `Item <kind> Up` or `Down` (0x411050) | H | 95_wg_play_menus.js `take`, `equip`, `drop`, `move` | |
+| r129 §2 | App: no near-water loop (0x48a560: a grid of land heights outdoors, the height over the water indoors, 0.9 and pitch 0.3 under water in the retail ini); the weather loops keep their pitch under water | H | 63_wg_sound.js `worldSound` | |
+| r129 §3 | App: no MW_Death.mp3 when the player dies (0x56a120) | H | 95_wg_play_fight.js `died` | |
+| r130 §1b, r92 §4 | App: `face_marks` reads "talk start" and not the stock heads' "Talk: Start" (all four keys have the colon), so mouths never move and a blink runs through the talk morph | H | gardenfell-nif nif.rs `face_marks` | |
+| r130 §1 | App: corpses blink; the game sets the head's morph clock once at death: r = rand % 100, odd: Talk Stop - r/100 x Talk Start, even: Blink Stop - r/100 x Blink Start (0x470700) | H | 18_cellpreview.js `WgBlink.time` | |
+| r130 §2 | App: a follower of the player does not ease its animation rate (`leadOf` has no player), and a werewolf's run lacks the x fWereWolfRunMult rate (no caller passes `werewolfRun`) | H | 77_wg_ai.js `leadOf`, 95_wg_play_body.js `pose` | |
+| r131 §1 | App: archers and casters do not run backward from a foe who can reach them (0x549a40: R is the target's attack reach, under 1000, the foe nearer than it) | H | 92_wg_combat.js `step` | |
+| r131 §2 | App: the sidestep's test is the target's reach, not the fighter's own, and it runs during the approach too (0x549bac); Biped creatures sidestep | H | 92_wg_combat.js `strafe` | |
+| r131 §3 | App: a fighter once running runs on until the bodies are 64 apart (0x549940); the app walks the last stretch and stops at its reach | H | 92_wg_combat.js `step` | |
+| r131 §4 | App: a Target spell or summon mode ends in each step while a summon of its own is out, a Target spell also with the target deep under water; the choice is made again at once (0x539410) | H | 92_wg_combat.js `step` | |
+| r132 §2 | App: an escort waits when the one it leads is over 384 behind, goes on under 192, and never runs (0x534b40); the app runs ahead | H | 73_wg_scripts.js `actorStep` escort | |
+| r132 §1 | App: a follower stops at D + 128, runs over D + 384, D its place in the group x 128, along the leader's trail (0x535b30) | H | 73_wg_scripts.js `actorStep` follow | |
+| r132 §3 | App: a package's hours are GameHour now less GameHour at its start, without the day; a rest and TimeScale count, midnight stops it (0x536030) | H | 73_wg_scripts.js `ai`, `actorStep` | |
+| r132 §4 | App: the player's blow and Touch have no vertical limit (0x554f20: sines against 60) | H | 95_wg_play_fight.js `aimed` | |
 | r113 §2 | Needs a run (r117 §6): hardware 3D sound: is a sound past its maximum distance silent on every card (creation flag 0x20000)? | M | 73_wg_scripts.js `playAt` | L |
 
 ## The Construction Set's editor tools ([cs_editor.md](cs_editor.md))
@@ -176,7 +194,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r24 §1b; r121 §7 | Is there any limit on the number of packages or travel destinations in the CS? What does the reset byte OK sets do? | open | 53_wg_record_forms.js `WgForms.AI` | L |
 | r21 §2; r121 §7 | Enchanting and Alchemy OK handlers: any silent return on zero effects (Spell has none)? The ENCH and ALCH record loaders are not traced | M / M-L | verify.rs "no magic effects" | L |
-| r17 §1 | The game at run time with a class skill listed twice (which list sets the major/minor type) | L | | |
 | r25 §R25-7; r23 §5; r13 | Landscape brush: radius x 128, falloff, 640-unit fade, 5080 skip and Land Mult x 4.0 read in part; vertex-colour and texture strokes not read; the first stroke (r23 reads DATA 9, no VCLR, no VTEX; r25 still calls it unanswered) | M | 67_wg_land.js; 72_wg_landbrush.js; places.rs `flat_land` | L |
 | r42_cs §"Filter (M)", §7 | No text filter box in the 1.2 Object Window (inferred from the proc having no edit-control handling) | M | 50_wg_editor_objects.js | |
 | r49_cs_compare §4.1 | Dialogue Name Conflicts: the id lookup's case rule; Cells with Bad Land: exact float compare and only land with the height-data flag | M | | |
@@ -187,8 +204,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r40_mcp_a A | Fix 141: the per-function token widths other than Random's (Random's settled by r74) | M | `check.rs` `game_bugs` | |
-| r40_mcp_a A; r37 §2 | Console 0x5028a0: is the replaced flag-0x400 toggle ToggleCollisionBoxes; what the ToggleWater rewrite does | M | | |
-| r40_mcp_a A | GetWaterLevel (fix 83): what the patch's call to 0x51d760 changes | M | | |
 | r40_mcp_a B; r32 "Open" | Fix 6: the fortify totals (0x78a420) and the 0x749408-kind exception, read at M-H | M-H | (not modeled) | |
 | r40_mcp_a B | Fix 8: the exact calm test (handler value vs effect +0xc) before StopCombat | L (fix H) | | |
 | r40_mcp_b; r47_review | Fix 24: the extra magicka restoratives (0x736da0, item kinds 0x51, 0x4c) and the limit used | M | `92_wg_combat.js` | |

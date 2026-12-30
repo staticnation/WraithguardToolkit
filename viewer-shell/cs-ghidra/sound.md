@@ -166,8 +166,7 @@ Sources: [r43_script](archive/r43_script.md), [r46_mwse](archive/r46_mwse.md), [
 - Volume: a step is (master x footsteps)/250; x 0.95 when sneaking (0x74761c); the player's also x PC Footstep Volume.
   Other key sounds use the effects volume; a creature's SoundGen sound is scaled by the actor. [settled; r58_open §27,
   r16 §5d, r44_anim §1f]
-- Which sounds the default swim generators name is data (Morrowind.esm), not read. [open (unread, data); r58_open §27, r58_open
-  "Still open"]
+- The default swim generators name `Swim Left` and `Swim Right` (Morrowind.esm). [settled; r124 §6]
 - App (as of r58_open): wrong for swimming: `91_wg_animsound.js` `sound()` drops the swim keys for NPCs, `71_wg_walk.js`
   `step` is silent in water, and `world.rs` `creature_sound_gens` does not send the creature-less generators of types 2
   and 3 (a creature without a type should fall to the default too). The first-person body's steps use the Preview's own
@@ -208,8 +207,8 @@ Damage`, +0x300 `Drown`, +0x304 `Drowning Damage`, +0x308 `Hand To Hand Hit`, +0
 - A werewolf swings with one of three files of its own in place of the swish (0x5416ae). [settled; r55_weapon_sounds]
 - The hit-slot roll that picks the armor piece also picks the hit sound's class; the swing strength sets the hit sound's
   volume. [settled; r39_wear]
-- A miss for the player also calls FUN_005f73d0 (target health sound/UI; not traced). A projectile miss by the player plays
-  the miss sound. [open (L) for 0x5f73d0; r10, r39_ranged]
+- A miss for the player also calls FUN_005f73d0 (shows the enemy health bar). A projectile miss by the player plays
+  the miss sound. [settled; r124 §7, r10, r39_ranged]
 - `playItemUpDownSound` 0x411050 by weapon type: 0 `Item Weapon Shortblade`, 1-2 `Longblade`, 6 `Spear`, 7-9 `Bow` (the
   axes share the bow's case), 10 `Crossbow`, the rest `Blunt`; a lockpick `Item Lockpick`, a probe `Item Probe`.
   [settled; r55_weapon_sounds]
@@ -313,7 +312,11 @@ Sources: [r43_script](archive/r43_script.md), [r37](archive/r37.md), [r32](archi
 - A swinging door (`updateDoorMovement` 0x4e7210): the open sound when it starts opening from closed or turns back, the
   close sound when it starts closing; the other sound is stopped first. A door jammed by someone in its way goes back one
   frame's turn and its sounds stop. [settled; r52_misc §9, §14, r67_teleports §3]
-- Inventory: taking a worn item off the paper doll plays its Down sound (0x5cb740). [settled; r63_paper_doll]
+- `playItemUpDownSound` 0x411050 (item, 0 Up / 1 Down, reference or none) plays `Item <kind> Up|Down`. Up: taken in the world, a stack
+  onto the cursor (inventory, container, barter), worn or readied, a worn item off the figure; Take All once, for the first item. Down:
+  dropped (at the dropper), a stack back into the inventory or a container, a thing chosen in a pick list. A potion is always
+  `Item Potion Up`; gold is a gold record or an id beginning with `Gold`; lights and the rest `Misc`. App (as of r129): only weapons and
+  tools drawn and put away. [corrected; r129 §1 over r63_paper_doll (Down off the figure)]
 - Books and the journal play `book open`, `book page`, `scroll`. [settled; r66_books]
 - A skill raise plays `skillraise` with no owner reference (0x56bbe0); the Code Patch's change there is
   fix 113's and 110's. [settled; r52_rest_level, Play 2026-12-28 over r40_mcp_c]
@@ -339,6 +342,10 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_misc](archive/r52
 - Thunder (0x44c760): a strike needs w >= Thunder Threshold and rand01 <= 0.2 x w x Thunder Frequency x dt; it plays one of
   up to four thunder sounds at full effects volume; picking sound i (from 0) of n adds (n - i) / n to the flash level (set
   to 1 with none loaded). [settled; r52_sky §4, §5, r43_sky §4]
+- The near-water loop (0x48a560), flat: outdoors 2 x (points of a NearWaterPoints square grid, +-NearWaterRadius round the player, whose
+  land is under the water) / points^2, x (T - d) / T, d the player's height from the water and T NearWaterOutdoorTolerance; indoors
+  (T - d) / T with the indoor one; eye under water, NearWaterUnderwaterVolume at the speed NearWaterUnderwaterFreq; at most 1. The rain,
+  ambient and thunder loops take that speed under water too (0x44a840, 0x44c360). App (as of r129): none. [settled; r129 §2]
 - A near-water ambient sound (0x48a560) follows the same "behave like exterior" cell flag 0x80 as weather. [settled;
   r44_cells]
 - Code Patch (fixes 183/116, sea water sound): unpatched, 0x48a560 takes a linear volume from two byte volumes and the INI's
@@ -359,6 +366,7 @@ Sources: [r43_sky](archive/r43_sky.md), [r52_sky](archive/r52_sky.md), [r44_cell
   or the old one ends, with a 1 s fade: a file at random (rand % the count, 0x410ea0) from `Data Files/Music/Explore` or
   `Battle`, each draw on its own, so a track can repeat. [settled; r69_open_rows §6]
 - App (as of r69): `63_wg_sound.js` `musicPick` draws the same way; Play's Options have "Shuffled music" (off at first), not the game's rule.
+- The player's death (0x56a120) starts `Special/MW_Death.mp3` with the 1 s fade. App (as of r129): not done. [settled; r129 §3]
 - Level-up: after the last hour of a rest (0x634d40) with enough progress, the music `Data Files/Music/Special/
   MW_Triumph.MP3` plays (call to the music change 0x410fa0 at 0x634e92) with the level-up menu. [settled; r52_rest_level]
 - Title music: while a movie plays without pause-music, `decodeFrame` 0x4252e0 gives the music system a turn each frame

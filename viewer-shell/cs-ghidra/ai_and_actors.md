@@ -8,7 +8,7 @@ Each fact ends with [status; sources]. Status: settled (read in the program, hig
 
 ### 1.1 How the AI code reads GMSTs
 - The exe holds a defaults table of 20-byte entries {name pointer, "NONE" pointer, int value, float value, type}, ending at 0x79ac28 (fFleeDistance, the last, index 0x502). Code reads a GMST by its index: float through FUN_0040f950(idx), int through FUN_0040f930(idx); the GMST object pointer global (the "this" of FUN_0040f950) is 0x7c67dc. Index = 0x502 - (0x79ac28 - entry) / 0x14 (anchored: fFatigueBase = 0x3ee, as the game's fatigue code uses it). [settled; r8 intro, r9 intro, r16 intro]
-- The values given in this file are the exe defaults; Morrowind.esm overrides many of them (for example fAIFleeHealthMult / fAIFleeFleeMult may differ in the ESM; not verified). [open (M); r8 intro]
+- The values given in this file are the exe defaults; Morrowind.esm overrides many of them (fAIFleeHealthMult 7 and fAIFleeFleeMult 0.3 there). [settled; r124 §6, r8 intro]
 
 ### 1.2 The actor object (MACT) offsets the AI uses
 - +0x228 `actorType`: 2 player, 1 NPC, 0 creature (r8 read it as +0x8a*4). [settled; r8 intro, r16 intro, r42_fight intro, r47_mwse_ida §8]
@@ -101,6 +101,15 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
 
 Sources: [r8](archive/r8.md), [r44_anim](archive/r44_anim.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r47_review](archive/r47_review.md), [r52_dialogue](archive/r52_dialogue.md), [r58_open](archive/r58_open.md),
 [r69_open_rows](archive/r69_open_rows.md)
+
+### 3.4 Follow, Escort and how long a package lasts
+- "Body distance" is `game_getEffectiveMeleeDistance` 0x53add0 (3D, less half of each bound along Y).
+- Follow (start 0x5357f0, step 0x536030, movement 0x535b30): begins once the leader is within D + 384 and in sight. D is 0 with two or fewer in the leader's group, else the follower's index there x 128. The leader's way is kept as points D + 128 apart and walked in order. It stops and faces the leader at D + 128 or less, runs over D + 384 (on until 0.8 x that), else walks. With a destination and no cell it goes to that itself once within 384 and is then done; with a cell only when the trail brings it there. [settled; r132 §1]
+- Escort (start 0x534da0, step 0x535330, movement 0x534b40): begins within 384 and in sight; done at once when a named cell is not its own, or no grid path is found. The one it leads over 384 behind: it stops and plays Idle3 (offset 2); on again under 192 (M). It never runs. [settled; r132 §2]
+- Duration (Wander 0x5340f0, Escort, Follow): done when GameHour now - GameHour at the start >= the hours (a byte, 0 for ever). The day is not counted, so one that passes midnight does not end by time. [settled; r132 §3]
+- App (as of r132): runs over 600, stops at 180, no trail or line; an escort runs ahead; hours by a fixed 30 to 1. [settled; r132]
+
+Sources: [r132](archive/r132_follow_and_escort.md)
 
 ## 4. Greeting (the Hello voice line)
 - Functions: FUN_00530750 (the reaction chooser, section 5.2), `aiActionGreetWeighting` 0x530df0 (greet score), 0x52eaa0 (state machine; state 0 = greeting), 0x528f80 `MACT::sayDialogueVoice` (say a Voice line), 0x4b2c00 (fetch the Voice topic by table), 0x5268f0 (turn toward a point). [settled; r8 §1, r9 §"For Wraithguard's Preview", r58_open §9]

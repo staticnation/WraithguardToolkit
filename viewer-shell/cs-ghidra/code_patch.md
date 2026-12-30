@@ -322,7 +322,7 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
   r52_followups §5]
 - **AIActivate (fix 165)**: the second argument is a repeat flag; the patch makes it a swap flag. [settled; r37 §1]
 - **GetWaterLevel (fix 83)**: an interior's stored water height, 0 otherwise; the patch calls 0x51d760 instead of
-  0x4e28b0 at 0x507986. [settled (unpatched), open (M) for the patch's call; r37 §1, r40_mcp_a A]
+  0x4e28b0 at 0x507986. An interior without water then gives about -3.4e38, not its stored height; the rest is as before. [settled; r124 §8, r37 §1]
 - **GetWeaponType (fix 158)**: the byte at record +0x5c for weapons, lockpicks and probes alike; a lockpick or probe
   has the 25th character of its name there, so 0 for any vanilla one. [settled; r39_settle §9c, r37 §1]
 - **GetLevel (fix 120)**: the actor's level only; the patch adds a lock level. [settled; r37 §1]
@@ -351,9 +351,9 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
 ### 3.7 Console and the frame
 - The Code Patch's own console command: in `ExecuteScriptStatements` 0x5028a0 (6 ranges, the console's part) one
   debug toggle (flag 0x400 of a world word) is replaced by a new command that flips bit 0 of byte 0x78a450 and prints
-  On / Off: the Keep Replaced Refs switch. The ToggleWater case is rewritten to flip a byte of its own object (read,
-  intent not checked). r37 found the 0x5028a0 changes only in the console's ToggleWater and ToggleCollisionBoxes.
-  [open (M); r40_mcp_a A, r37 §2]
+  On / Off: the Keep Replaced Refs switch. The toggle replaced is ToggleCollisionGrid. ToggleWater
+  flips the water object's own hidden bit and a byte of the water instead of calling show or hide. [settled; r124 §8 over r40_mcp_a A,
+  r37 §2 (ToggleCollisionBoxes)]
 - In the unpatched game there is no Keep Replaced Refs behaviour: the bytes at 0x78a448-0x78a45f are the strings
   "s' list!" / "Invalid REFR..."; a replacement reference overwrites in place and is never kept as a second copy.
   [settled; r44_cells]

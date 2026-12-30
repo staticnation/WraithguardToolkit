@@ -87,7 +87,8 @@ Sources: [r50_ui](archive/r50_ui.md), [r58_menus](archive/r58_menus.md)
 
 - Tile backgrounds (`Textures\menu_icon_*.tga`, drawn unscaled from the top left): `none`, `equip`, `barter`, `magic`,
   `magic_equip`, `magic_barter`. Worn: `equip`; enchanted: `magic`; both: `magic_equip`; else `none` (0x5cc910; Contents 0x5b67e0 the same).
-  [settled; r75_play_plan_and_open_rows §1] `barter` and `magic_barter` are for tile flags 5, taken to mean laid out for barter. [open (M); r75_play_plan_and_open_rows §1]
+  [settled; r75_play_plan_and_open_rows §1] `barter` and `magic_barter` are for tile flags 5, laid out for barter: set and
+  cleared as a tile is taken up or dropped in that window (0x5a4310, 0x5a4820). [settled; r122 §4]
 - Order of the tiles (0x6319f0): flag 4 (barter), worn, then weapons, ammunition, armor, clothing, potions, ingredients, apparatus, then books and
   scrolls, lockpicks, lights, miscellaneous, probes, repair items, then the name byte by byte. The item picker (0x5d4420) uses the same without the
   barter step. [settled; r75_play_plan_and_open_rows §1]
@@ -130,8 +131,8 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   the last space that fits. [settled; r58_menus §1.4]
 - Bytes above 127 go through a table first (0x775a3c + byte) that turns Windows-1252 into DOS code page 437, which is how
   the glyphs are numbered (é is 130); a letter with no glyph falls back to its plain form (À to A). The stock fonts carry
-  the 437 page's western accented letters and little else above 127. r58_menus §7 still lists this table as not read in
-  full. [open (M); r58_menus §1.4, §7]
+  the 437 page's western accented letters and little else above 127. The whole table is
+  in r122 §3: signs with no place there become plain ones (™ is T, † is +), the rest _. [settled; r122 §3]
 
 ### 3.3 Other UI sections of Morrowind.ini
 
@@ -172,7 +173,7 @@ Sources: [r58_menus](archive/r58_menus.md), [r50_ui](archive/r50_ui.md), [r52_mi
   `MenuMulti_npc_health_bar` for the target, and one each in the weapon's and the magic's box. None is for breath. [corrected; r104_held_actors_dead_saves_placed_items §4 over r50_ui §2] Colors are the
   `[FontColor]` entries by id (3.1). [settled; r50_ui §2, with ids corrected by r58_menus §1.3]
 - The three bars sit in one block (`MenuMulti_fillbars_layout`), stacked top to bottom as health, magicka, fatigue in the
-  build order (nesting M). Their place comes from their rows' layout; players know them as the bottom-left cluster.
+  build order (0x5f3180, r122 §8). Their place comes from their rows' layout; players know them as the bottom-left cluster.
   [settled; r50_ui §2, r58_open §21]
 - The breath bar is a window of its own (0x62fdb0, 0x630190 `MenuSwimFillBar`): centered at half the screen's width and 0.05 down, sBreath over a
   200 x 10 bar, border 5, no numbers, color 0, 0.8, 0.8 at alpha 0.8; empty it is full and red, its alpha 0.6666 + 0.3333 x a sine
@@ -291,7 +292,7 @@ Sizes "W x H" are what the builder sets before the saved place (section 4) repla
   weapon, else the item that put the armor part, or the clothing part, there. Blending is off for them.
   [settled; r63_paper_doll §7]
 - `ui_MenuInventory_clickCharacterImage` 0x5cb740: with something on the cursor, it is equipped (a weapon while an attack
-  plays is refused with `sCantEquipWeapWarning`). With nothing on the cursor and a worn item under it: its Down sound, and
+  plays is refused with `sCantEquipWeapWarning`). With nothing on the cursor and a worn item under it: its Up sound (r129 §1), and
   one of it comes off onto the cursor; the armor rating, the weight and the window's title follow. Hovering shows the
   item's tooltip. [settled; r63_paper_doll §7]
 
@@ -373,7 +374,7 @@ Sources: [r58_menus](archive/r58_menus.md)
 - Up on the picture is north; in an interior the NorthMarker's z turn `n` gives up = (sin n, cos n),
   right = (cos n, -sin n). [settled; r64_maps §1]
 - Light (`setupTarget` 0x42db00): ambient 0.3, one directional light of 0.7 turned -45 degrees about Y [settled], so from
-  the west, 45 degrees up [open (M, the sign)]. Fog off, cleared to black. The water is hidden for a cell with the
+  the west, 45 degrees up [settled; r122 §8]. Fog off, cleared to black. The water is hidden for a cell with the
   has-water flag (0x2). [settled; r64_maps §1]
 - Interiors: the box of every reference's bounding sphere, along the turned axes, is cut into 8192-unit squares from its
   corner; one square and no turn: centered on the box. [settled; r64_maps §1]
@@ -457,8 +458,8 @@ Sources: [r66_books](archive/r66_books.md)
 
 - `LoadScreenManager::initLoadScreens` 0x459a10 (from the manager's ctor) lists `Data Files\Splash\*.tga` with
   FindFirstFile: loose files only (the archives are not searched). It builds two copies of the list, tagged pass 0 and
-  pass 1 (the same files twice). [settled; r50_play_research §2.1] That the second search pattern is the same string is
-  M: all four FindFirstFile calls use the one pattern at 0x787938. [open (M); r50_play_research §2.1]
+  pass 1 (the same files twice). [settled; r50_play_research §2.1] All four FindFirstFile
+  calls use the one pattern at 0x787938. [settled; r122 §8]
 - `getRandomSplashScreen` 0x459830 (flags 1 and 2; callers pass 3): alternates between the two pass tags on successive
   calls; picks a random index (game RNG times the time value, modulo the total), tries up to twice the list size for an
   entry with the wanted pass tag that is not the last one shown for that tag, else takes the one after the last. Result
@@ -485,7 +486,8 @@ Sources: [r66_books](archive/r66_books.md)
   with the fill bar's "current" property); `ui_updateLoadingBar(percent)` 0x5def50 sets the fill from 0 to 100 and
   relayouts. The cursor is hidden while it shows. [settled; r50_play_research §2.3]
 - Position: bottom-right (x 0.87, y 0.91 of the screen) normally, centered (0.5, 0.5) when the `MenuNotify3` help-layer
-  menu is up. [settled for bottom-right; the centered case open (M, read once); r50_play_research §2.3]
+  menu is up. Bottom-right needs the HUD with its info button; without
+  it the bar is where it is built, at 0.5, 0.99. [settled; r122 §8]
 - Label: GMST `sLoadingMessage2` for an interior change, `sLoadingMessage3` for an exterior grid load; the new game uses
   a literal "Loading..." string. [settled; r50_play_research §2.3] `sLoadingMessage1` is the program's own start (0x41a001).
   A save loaded in game: "Loading...", `sLoadingMessage9` (the reset), "Loading...", `sLoadingMessage4` (its cells). A save being written:
@@ -811,8 +813,9 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
 - ToggleCollision turns collision off for everyone and zeroes their speeds (0x118): no gravity and no jumps
   for anyone, the player moving along the look's pitch at the usual speed (0x55eeac, 0x543a40), and all put back on the ground when it is on
   again [settled; r73_reading_list §5]. App (5.0.11): every actor, `95_wg_play_options.js` `collision`, `73_wg_scripts.js`
-  `collideOff`, `groundAll`, `06_gl.js` `_walkStep`; how the ground is found and whether fliers and swimmers are put down are
-  guesses (TODO.md "Play's console"). ToggleAI (0x113), ToggleSky (0x115),
+  `collideOff`, `groundAll`, `06_gl.js` `_walkStep`; the game tries for about three updates, by the walker's
+  ground step; fliers other than the player stay up, swimmers keep their depth, and outdoors anyone under the land goes to it + 2
+  [settled; r122 §2]. ToggleAI (0x113), ToggleSky (0x115),
   ToggleWorld (TW, 0x116: objects, pick objects and land), ToggleWater (TWA, 0x129) and the rest say `Name -> On` or
   `Off`. TCB is the collision boxes, TCS the combat stats. [settled; Play 2026-12-28]
 - ResetActors (0x13c, `ProcessManager::resetActor` 0x570f40): each actor in the simulation goes to the position its plugin

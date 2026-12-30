@@ -388,7 +388,8 @@ Sources: [r12](archive/r12.md), [r43_script](archive/r43_script.md)
 - **OnActivate** (op 0x1018, case 0x5072af): needs a ref (else 0). Returns event bit 2 of the ref's kind-9 node, then clears bits 1 and 2. It is
   not "once per frame": the bit stays set until some script reads it, so a script that returns before reaching
   OnActivate (for example `if ( MenuMode ) return`) gets the activation later. [settled; r12 row 29, r43_script
-  §2.1] What the engine sets the bit from: [open (M); r12 row 29]
+  §2.1] The activation routine 0x4e9610 sets it, for any activator,
+  when bit 1 is off (as OnActivate leaves it); a dead, dying or paralyzed activator does nothing. [settled; r124 §4]
 - **Activate** (op 0x1017, case 0x507268): needs a ref. Sets event bits 1 and 2 on it, runs the object's real activation routine (0x4e9610, 6.8
   KB) with the activator taken from the same node (0x4e5650; the player unless something else was recorded), then
   clears bit 2. So `Activate` opens the door, takes the item, opens the container or starts the dialogue, and the same
@@ -563,7 +564,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   ref modified. **GetLocked** (op 0x1161, case 0x50cdbb): ref with a lock attachment: 1 when the locked bit is set. [settled; r43_script §3]
 - **GetScale** (op 0x118D, case 0x5078f4) / **SetScale** (op 0x118E, case 0x507929) / **ModScale** (op 0x118F, case 0x50794a): ref required; through ref vfunc +0x120 (get) and +0x124 (set, with a
   second argument 0); Set and Mod end in the shared "mark modified" tails (0x507218, 0x50c5fb). [settled; r43_script
-  §2.2] Whether the setter clamps: not decoded. [open (M); r43_script §2.2]
+  §2.2] The setter's clamp (0.5 to 2.0) is off for scripts: the second
+  argument is its switch (0x4f0ea0). [settled; r124 §5]
 - **SetAtStart** (op 0x1010, case 0x506f3b): puts the ref back at its starting data: rebuilds the node from the stored position and rotation
   vectors and refreshes the scene graph (copies 0x4e59f0 / 0x4e59a0). [settled; r43_script §3]
 
@@ -983,8 +985,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   shows whoever cast it. DisableLevitation also ends the PLAYER's running Levitate at once: removes the player's
   Levitate sources (effect id 10), zeroes the Levitate / Flying slot (0x11), clears the flying state and, when not flying or
   swimming otherwise, starts a fall; an NPC already levitating keeps flying. The world controller's constructor
-  (0x40dc7a) starts both bytes at 0 (enabled). [settled; r52_misc §6, r43_script §3] Whether +0xe0 and +0xe1 are saved
-  in the .ess and reset by a new game (`resetStateOnLoadGame` 0x40e8a0): [open (L); r52_misc §6]
+  (0x40dc7a) starts both bytes at 0 (enabled). [settled; r52_misc §6, r43_script §3] Both are saved
+  and are cleared by `resetStateOnLoadGame` 0x40e8a0. [settled; r124 §5]
 - **GetPCVisionBonus** (op 0x11B0, case 0x50756d): the player's night-eye / vision bonus (0x56b8a0). **ModPCVisionBonus** (op 0x11B2, case 0x50818c): adds to it.
   **SetPCVisionBonus** (op 0x11B1, case 0x508183): sets it (writes through 0x56b830, the Mod form's setter). [settled; r43_script §3] (The Set
   path: [open (M); r43_script §3])

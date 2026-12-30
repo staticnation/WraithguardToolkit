@@ -143,6 +143,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
 - No valid enemy: fallback 0x54a7a0: if the player is in combat, alive, and the actor is in the player's enemy list,
   the target becomes the player and the mode is forced to 7 (flee); else the fight ends (forced). [settled; r39_settle §1] App: `73_wg_scripts.js` `retarget` (no enemy left) and `actorStep` (the hidden player unnoticed, `hiddenPick`; Ghidra
   findings 2026-12-28).
+- App (as of r127): with no enemy within 4000 the first in the list stays the target, and validity is asked only for a hidden
+  player. [settled; r127 §2]
 - List order matters only when the target slot is empty: AddEnemy, and `PickFirstValidEnemyAsTarget` 0x558b40 (first
   valid entry in insertion order), whose only caller is the end-of-combat routine called unforced (0x568794 in
   0x568780 when actor flag bit 15 is set; 0x557cbc, the player's kill branch after his list emptied; 0x54e04d in the
@@ -167,7 +169,7 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   item's effects, without an "equipped" test. They are on from load (`equipItem` 0x4958b0 calls `activateMagic`
   0x454a60 at 0x4964ce for any equipped constant-effect item; the clone code 0x49ef60 / 0x4d9a20 equips the best items)
   and come back at the next AddEnemy. [settled; r39_backlog S8, r39_settle §8, r52_followups §1]
-- Whether 0x454a60's own filter makes non-equipped items matter in that walk was not read. [open (M); r39_settle §8]
+- The removal finds the effects by the item's own data (0x454df0), so an item never put on has none. [settled; r124 §7]
 
 ### 2.7 StopCombat
 - StopCombat (opcode 0x101a, case 0x5073c6, call at 0x5073df) needs the script's actor to be in combat (0x50f710 test at
@@ -209,10 +211,12 @@ Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_sett
   [settled; r10 §"Hit chance", r38 §3, r39_ranged §1]
 - Attack angle (0x554f20): the test compares the |cross product| of two unit vectors (a sine) with fCombatAngleXY
   (1205, 60) and needs dot > 0; at 60 the sideways test never rejects, so only the front half-plane counts;
-  fCombatAngleZ (1206, 60) is used the same way vertically. [settled; r10 §"Hit chance", r39_settle §6]
+  fCombatAngleZ (1206, 60) is used the same way vertically (never a miss at 60; not asked of one that swims or flies). App
+  (as of r132): the player's blow takes it as degrees (r132 §4). [settled; r10 §"Hit chance", r39_settle §6]
 - Movement (melee): out of reach it runs at the target (flags 0x201) when more than fCombatDistance 128 away across the
-  ground, else walks (0x101) (generic approach 0x549940); in reach it stands and faces it. Melee never backs off.
-  [settled; r38 §3, r39_wear §3.4]
+  ground, else walks (0x101) (generic approach 0x549940), but one already running keeps running; in reach, one that was
+  moving forward runs on until the bodies are 64 apart (0x549a12), then stands and faces it. Melee never backs off.
+  [settled; r131 §3, r38 §3, r39_wear §3.4]
 - App (as of r38): each actor's body is a cylinder 30 units in half-width for the reach test. [settled; r38 §4]
 - Facing: the turn step (0x549c70, via 0x53efa0) runs every update before the strafe and keeps the actor facing the
   target; a turn is 15 degrees a frame and the last step snaps (0x5266d0). [corrected; r58_open §17 over r39_wear §2
@@ -222,7 +226,9 @@ Sources: [r38](archive/r38.md), [r39_backlog](archive/r39_backlog.md), [r39_sett
   NPC draws at once while running at its target. [settled; r39_wear §3.4]
 - Cadence: a timer runs while ready (+0x40 += frame time); past its threshold (+0x44) a new one is drawn,
   fCombatDelayNPC (1214) or fCombatDelayCreature (1213) (both 0.1) + min(rand%100 x 0.01, 0.9), and the swing comes once
-  the timer is past it too (about 0.8 s of readiness on average). [settled; r38 §3, r39_spells §1.5]
+  the timer is past it too (about 0.8 s of readiness on average). The timer runs out of reach too, so one that ran up
+  swings in its first update in reach. App (as of r126): the timer is reset out of reach. [settled; r126 §2, r38 §3,
+  r39_spells §1.5]
 
 Sources: [r38](archive/r38.md), [r39_ranged](archive/r39_ranged.md), [r39_settle](archive/r39_settle.md), [r39_spells](archive/r39_spells.md), [r39_wear](archive/r39_wear.md), [r40_combat](archive/r40_combat.md), [r10](archive/r10.md), [r52_anim](archive/r52_anim.md), [r52_misc](archive/r52_misc.md), [r58_open](archive/r58_open.md)
 
@@ -376,6 +382,8 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
   for a projectile the ammo must pass the same two tests. No weapon (natural attacks, fists): never reduced. When the
   player strikes a victim at exactly 100, sMagicTargetResistsWeapons (1452) is shown. [settled; r40_combat §1.5,
   r10 §"Damage", r39_ranged §4]
+- 127 unenchanted weapons of the three masters have that flag (silver, dwarven, glass, ebony, daedric). App (as of r126): the
+  flag is not read, and arrows skip the step. [settled; r126 §1]
 - Then a werewolf victim (+0x10 bit 10) hit by a silver weapon (flag +0x70 bit 1): x fWereWolfSilverWeaponDamageMult
   (1238, 0x4d6, 1.5). [settled; r40_combat §1.5, r10 §"Damage"]
 
@@ -384,8 +392,8 @@ Sources: [r10](archive/r10.md), [r39_settle](archive/r39_settle.md), [r39_wear](
   and a third word, the "wear" flag (below). The knockdown test uses the pre-armor d. r40_combat §1.5 placed armor before the resist step on r38's
   word, without a re-read. [settled; r39_wear §1.3, r39_ranged §4]
 - If no piece is worn in any of the 11 slots, d is returned unchanged: no 0.25 floor, no minimum of 1, no Unarmored or
-  Shield-effect protection, no wear. [open (M-H); r39_wear §1.3 (contradicts r10 / r38 "empty slot = Unarmored" only for
-  the all-naked case)]
+  Shield-effect protection, no wear; the player still trains Unarmored. The rating (0x54d3b0) keeps the bare skin's share for the AI's
+  weapon score and the inventory. App: the rating is the Shield effect alone. [settled; r124 §2, r39_wear §1.3]
 - Rating (0x54d3b0) = sum over slots of slot weight x piece rating, plus the Shield effect (+0x338). Slot weights:
   cuirass 0.3 (0x749940); helmet, greaves, boots, each pauldron, shield 0.1 (0x74993c); each gauntlet or bracer 0.05
   (0x746bf4); total 1.0. Piece rating = record rating x armor skill / iBaseArmorSkill (1000, 0x3e8, 30) x condition / max
@@ -452,6 +460,8 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_down](archive/r39_do
   slot with KnockDown (0x22; SwimKnockDown 0x2a when swimming), clears the pending reaction and drops a held spell
   effect object; when the once-group ends (the animation code writes group -1) the state returns to 0 and the AI
   resumes. Time down = the KnockDown group's length in the model's animation file. [settled; r39_down §1b]
+- A fist's fatigue damage (0x5581b0) staggers under the same tests and never rolls the knockdown; a creature in its own
+  swing, cast or pick is not staggered. [settled; r126 §3]
 - App (as of r38): a knockdown lies 3 seconds. [settled; r38 §4]
 
 ### 8.3 Knockout
@@ -556,7 +566,10 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_backlog](archive/r39
   the player's screen refreshed. The mode check (0x539410) then sees the empty slot (or condition < 1) and the chooser
   re-picks another weapon or hand to hand. [settled; r39_wear §1.1]
 - A weapon at 0 condition would deal 0 damage; the equip path 0x4958b0 has no condition test, so it can be equipped
-  [settled; r70_open_rows §8]. A creature carrying a weapon entry would wear it (not seen). [open (L); r39_wear §1.1]
+  [settled; r70_open_rows §8]. A creature with FLAG 0x4 (Weapon and Shield) chooses, wears and
+  fights with a carried weapon as an NPC does (chosen by its combat or, for short blades and
+  marksman weapons, stealth skill); without the flag never; an unarmed Biped one fights hand to
+  hand. App: creatures have no weapon. [settled; r123 §1]
 
 ### 11.2 Armor wear
 - On an unblocked hit that reaches the armor routine: the hit slot (7.5) loses trunc(absorbed) (the part of d the
@@ -580,10 +593,13 @@ Sources: [r10](archive/r10.md), [r38](archive/r38.md), [r39_ranged](archive/r39_
 ## 12. Strafing (0x549b80)
 - A step of the combat loop for modes 1, 2, 3, 4, 5, 6 and 8 (not flee 7, not 9 / 10), after the approach step, once
   per AI update (every frame). Creatures strafe only when biped (record flags +0x34 bit 0, via 0x5217e0); NPCs and the
-  player-as-AI always; only when the target is in reach. [settled; r39_wear §2, r52_anim §4]
+  player-as-AI always; only when the target can reach it (r131 §2). [settled; r39_wear §2, r52_anim §4]
 - Sides: 0x4 left, 0x8 right of the actor's own facing (WalkLeft group 55 / WalkRight 56, Run 61/62, Sneak 65/66 with
   the stance suffix; the player's SlideLeft / SlideRight actions, table 0x775b6c; the integrator 0x53e270). [settled;
   r39_wear §2]
+- The in-reach test before the roll is the target's reach to the fighter (0x549bac: the target is the first argument), so a fighter
+  weaves on its way to an archer and an archer far from a swordsman stands still. App (as of r131): the fighter's own reach.
+  [settled; r131 §2]
 - Per update, r = rand%100: stop flag +0x226 set -> clear a side flag, no strafe; r <= 20 (21%) -> nothing (a strafe in
   progress ends); r > 20 and last update had left / right -> keep going (flags |= 0x104 / 0x108); else r > 96 -> start
   with the walk flag 0x100: r 99 left (1%), r 97-98 right (2%). So 3% to start, right twice as likely. A run lasts while
@@ -645,7 +661,8 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - A mode goes stale (0x539410): 1 no weapon in the slot or its count < 1; 2 the ammo test fails, the weapon's stack
   condition is under 1 or the slot is empty (a thrown weapon no longer equipped); 4, 8 (and 5, 6 by fall-through)
   magicka exactly 0 or the readied spell cleared; 5 and 6 also run the active-effect cleanup; 5 also when 0x5293b0(50.0)
-  is true (the caster is submerged by at least its swim height + 50; r69_open_rows §5); 7 not while paralyzed, ends when
+  is true for the target (under water by its swim height + 64); 5 and 6 end while an effect of the actor is a summon, and the
+  choice is made again in the same step [corrected; r131 §4 over r39_spells, r69 (the caster, 50; "cleanup")]; 7 not while paralyzed, ends when
   the target is valid again; 9 and 10 at once. There is no check that magicka >= cost once in mode 4/5: a caster short
   of magicka stays and its casts fail at the start. [settled; r39_spells §1.4, r39_ranged §1]
 - Controller scan bytes: +0x48 has potions, +0x49 has usable spells, +0x4a has enchanted items (0xff unknown, 1 / 0
@@ -689,9 +706,10 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   the first test but are not scored); at least one harmful effect (ids 7, 14-38, 45-48, 58, 85-89, 101: Burden, the
   elemental damages, Drain / Damage, Poison, Weaknesses, Disintegrate, Paralyze, Silence, Blind, Sound, Soultrap, Absorb,
   Turn Undead); no effect with 0x10000 (12, 13, 49-56, 58, 101: Lock, Open, Calm, Frenzy, Demoralize, Rally, Soultrap,
-  Turn Undead) - one drops the whole spell; not already in force on the actor (0x52d0e0); cost <= current magicka (read
+  Turn Undead) - one drops the whole spell; not already in force on the target (0x52d0e0); cost <= current magicka (read
   once). Buffs and cures never enter this scan. [settled; r39_spells §1.2]
-- That the in-force test 0x52d0e0 is called on the caster (ECX not shown). [open (M-H); r39_spells §1.2]
+- The in-force test 0x52d0e0 (0x538c9d) is made on the TARGET: a spell it already has on it, from anyone, is left out. The buff and
+  cure searches test the actor itself. App: tests the caster. [corrected; r124 §1 over r39_spells §1.2]
 - Score = mult x stored cost x castChance (0x4aa950 with the magicka check; 0 when silenced or short; unclamped). mult =
   fAIMagicSpellMult (1218, 3.0); fAIRangeMagicSpellMult (1219, 5.0) when the spell has a Target-range effect and the
   target is not swimming (target +8 bit 11); a Target spell against a swimming target scores 0. Best kept in controller
@@ -711,7 +729,8 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 6. Bound items: effects 120-125 and 127-131 (126 skipped) via 0x537d40: mode 8. [settled; r40_combat §2.1]
 7. The attack scan S (14.3), then the comparison: spell when S > W and S > F (strict); weapon when W > S and W > F
    (mode 1 if the best type <= 8, mode 2 for bow, crossbow or thrown); flee when F > both and > 100 (plus the 0x56dd20
-   checks); otherwise unarmed / natural (mode 3). Ties give neither. A spell with a Target-range effect is mode 5, else
+   checks); otherwise unarmed / natural (mode 3), but flee (7) instead when a summon of its own is running (0x5393b1;
+   r123 §2; not in the app). Ties give neither. A spell with a Target-range effect is mode 5, else
    4. F (the flee score) is 0 unless >= 100. [settled; r39_spells §1.4, r39_ranged §1, r38 §3]
 - Scale: a weapon rating is about 20-120 plus the armor term; a spell is 3 x cost x chance (cost 10 x chance 60 x 3 =
   1800), so casters use any affordable attack spell until magicka runs out. [settled; r39_spells §1.4]
@@ -736,8 +755,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   Fortify, Absorb of that stat; Poison 27: 72, 97, 57; Weakness 28-30: shield, resist, 57; 31-36: their Resist, 57;
   Disintegrate 37/38: 57, 3, 4, 5, 6; Paralyze 45: 73, 57; Burden 7: 57, 8. The candidate's slot max magnitude must be >=
   the active magnitude (when non-zero). [settled; r40_combat §2.3]
-- Which effects set node byte +0x10 (probably the effect-table bit 0x20: 14-16, 18, 23, 27, the visible damage over
-  time). [open (M); r40_combat §2.3]
+- Node byte +0x10 is the effect table's Harmful bit 0x10, +0x11 its summon bit 0x8000 (0x516d90). [settled; r124 §7]
 - e. Situational buffs (`selectSpellDefensive` 0x538240) switch on the current mode: 1, 3, 4: Levitate (10) when the
   base record's predicate "flies" (vfunc +0x170) is false and either own z + 128 < target z or the target flies (flag bit 13),
   then Sanctuary (42), then Shield (3); 2, 5: Chameleon (40); 7: Invisibility (39), Chameleon (40). The switch's tail
@@ -781,8 +799,7 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
 - Target-spell reach (0x5584c0 in mode 5; tested by 0x554e50): R = max(fTargetSpellMaxSpeed (1123, 0x463, 1000), 1000) x
   the MGEF speed (+0x108) of the first Target-range effect with a non-zero speed (1.0 when none), floored at 1.0; in range
   = |dz| < R and body-adjusted distance < R. Outside R it approaches (run beyond 128 across the ground, else walk);
-  with R < 1000 and the target inside R (0.8 R with actor bit 9) it backs off running backward (flags 0x202); at R >= 1000
-  never. [settled; r39_spells §1.5, r39_settle §9a]
+  it backs off by the target's own reach (15.2, 0x549a40). [corrected; r131 §1 over r39_spells §1.5, r39_settle §9a]
 - Touch (mode 4): reach is the weapon's when one is in +0x388, else 1.0 -> 128; the cast starts only in reach. At the
   release the effect lands on the nearest actor the melee test (0x554f20) accepts (`WouldHitActor` 0x554c30, 0x554ba0:
   reach x fCombatDistance, body to body, front half circle; line of sight checked from the player), then only if the two
@@ -798,8 +815,8 @@ Sources: [r39_wear](archive/r39_wear.md), [r39_spells](archive/r39_spells.md), [
   0x538f39 and the chooser), so the actor re-casts the same buff, heal or summon every cadence (the in-force test is only
   at the choice) until magicka is 0, the fight ends or a new decision comes (the 3 s pulse). [settled; r40_combat §2.5,
   r58_open §17]
-- The "re-cast until magicka 0" consequence rests on a byte-pattern search for other writers over 0x537000-0x55d000.
-  [open (M-H); r40_combat §6]
+- Two more writers of the mode: 0x5591a5 (flee, only the player left as target) and 0x52eeec (undecided, a flight over); neither ends
+  mode 6 or 8, so the repeated casts stand. [settled; r123 §3]
 - The health-damage reaction 0x5577f0: nothing for the dead, the dying or a player in god mode; else the health loss, then
   the knockdown test and the crime report. [settled; r69_open_rows §5]
 
@@ -837,11 +854,12 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md),
   0x549a40; then the strafe roll 0x549b80. [settled; r39_ranged §1]
 - Reach R (0x5584c0) = max(fProjectileMaxSpeed, 1000) x the equipped ammo record's speed (+0x60; a thrown weapon's ammo
   is itself); normal arrows have speed 1.0, so R = 1000; R is 1.0 if the product is not positive. [settled; r39_ranged §1]
-- Thrown reach (1000 x the weapon's speed) rests on one read. [open (H-M); r39_ranged §7]
+- A thrown weapon's reach is the same sum, with its own speed. [settled; r124, 0x5584c0 re-read]
 - 0x549a40: out of reach -> the generic approach. In reach, not under water: stand still, except back away at run speed
-  (flags 0x202) when R < 1000 and the distance < R (< 0.8 x R with movement bit 9); with ammo speed >= 1 an NPC archer
-  never backs off. Under water: the controller's blocked flag is set and movement stops. The same function serves spell
-  mode 5. [settled; r39_ranged §1]
+  (flags 0x202) when the TARGET's attack reach (0x5584c0 of the target, x fCombatDistance under 128) is < 1000 and the
+  distance is under it: archers and casters retreat from a melee foe who can hit them, not from another archer. Blocked
+  (+0x24, +0x226), it stops and does not back off again until it chooses anew or loses sight. Under water: nothing here.
+  The same function serves spell mode 5. App (as of r131): by the shooter's own reach. [corrected; r131 §1 over r39_ranged §1]
 
 ### 15.3 Firing sequence
 - Attack kind: an NPC with a BowAndArrow (139), Crossbow (138) or ThrowWeapon (140) group = kind 3 in table 0x78b0a8 ->
@@ -913,7 +931,8 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r38](archive/r38.md),
   fighting, the fight starts (0x556320); the alert bookkeeping (0x556e50 x2). [settled; r39_ranged §3, r39_settle §7]
 - World objects, terrain and items lying around (0x573820, 0x5737f0, 0x573670): the arrow ends; a cast-on-strike
   enchantment (type byte +0x2c = 1, with an effect) is cast at the contact point (0x5175c0); otherwise nothing, not
-  recoverable. [settled; r39_ranged §3]
+  recoverable. App (as of r127): arrows are not stopped by objects or interior floors. An object with an AvoidNode collision
+  is flown through (0x573820). [settled; r127 §1, r39_ranged §3]
 - Water (`onWaterCollision` 0x573790): an arrow, bolt or thrown weapon stops with a ripple and is gone; an on-strike
   enchantment goes off there, area and all (0x573670); a spell bolt goes off where it meets the water (0x574da0). App (as
   of r58_open): neither the arrows nor `launchBolt` looked at the water. [corrected; r58_open §16 over r39_ranged §3

@@ -238,7 +238,7 @@ Sources: [r45_classes](archive/r45_classes.md), [r44_anim](archive/r44_anim.md)
 - The loader wrapper 0x4d2440 / 0x4f0400 makes a new empty NiNode (0x6c81e0) only when the file's root is not a NiNode
   (a bare shape root); a NiNode root is used as is. [settled; r26 §1]
 - No code in the general mesh loader strips NiStencilProperty or rewrites property flags for ordinary meshes (in the
-  functions read). [open (M: absence); r44_anim §3b]
+  functions read, 0x4f0400 and 0x4f1850 too). [settled; r123 §5]
 - `LoadNifMeshRoot` 0x4083d0 is the cursor loader ("Failed to load cursor"), not the general path: it forces an
   alpha-less property set on the root (0x405960(prop,0,0) and (prop,1,9)), sets flag bits (&0xf3ff | 0x1000) and a byte
   0xfa (250) on a created property. [settled; r44_anim §3b]
@@ -412,8 +412,8 @@ Sources: [r26](archive/r26.md), [r27](archive/r27.md), [r28](archive/r28.md), [r
   [settled; r92_scripts_items_keys §4]
 - NPCs wear their body parts on the Bip01 skeleton of base_anim; the skeleton per race / sex comes from BODY records,
   not the animation file. Not re-read. [open (M); r44_anim §3b]
-- The NiSkinInstance / NiSkinData loaders and the bone-name lookup (0x410b00 `GUESS_FindAnimationNodeInList`) were not
-  read. [open (unread); r44_anim §3b]
+- NiSkinData 0x6d0c90 and NiSkinInstance 0x6d19a0 / 0x6d1a20: bones are linked by number in the file, never by name; the partition
+  link is read from version 4.0.0.1 on. 0x410b00 is the enchantment shine. [settled; r123 §5]
 
 Sources: [r10](archive/r10.md), [r19](archive/r19.md), [r26](archive/r26.md), [r27](archive/r27.md), [r28](archive/r28.md), [r44_anim](archive/r44_anim.md), [r46_classes](archive/r46_classes.md), [r62_first_person](archive/r62_first_person.md), [r40_mcp_a](archive/r40_mcp_a.md)
 
@@ -633,8 +633,8 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [
 ### 8.1 Movement group (`SelectMovementGroup` 0x53f2d0 -> state +0x98)
 
 - Reads the actor's movement word (actor+8, ushort): bit 0 forward, 1 back, 2 left, 3 right, 4 turn left, 5 turn right,
-  9 run, 10 sneak, 14 airborne / jump [settled; r44_anim §1b]; bit 8 and 13 walk-only fallback, 11 swimming / in water,
-  12 airborne (picks Jump) [open (M); r44_anim §1b].
+  9 run, 10 sneak, 14 airborne / jump [settled; r44_anim §1b]; bit 8 walk, 13 flying (walk groups), 11 swimming / in water,
+  12 a jump (picks Jump) [settled; r123 §4].
 - Order (first match wins; each stance variant falls back to the plain group when the model lacks it, `ActorHasAnimGroup`
   0x470a50): (1) dead (actor+0xdd == 0x12): the stored death group (0x1b-0x21, 0x24-0x28), else PickDeathAnimation;
   (2) jump flag (bit 14) then bit 12: Jump (0x43 + stance), fallback 0x43; (3) swimming (virtual +0xac and bit 11):
@@ -644,7 +644,8 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [
   sneaking). No match -> 0xff and the idle is used. [settled; r44_anim §1b]
 - The stance offset comes from the drawn weapon's group (HandToHand 0x89 -> hh; Crossbow / Bow / Throw / OneHand
   0x8a-0x8d -> 1h; TwoHand -> 2c; TwoWide -> 2w); moves and the stance idle take the suffix (hh, 1h, 2c, 2w), the plain
-  group otherwise. [settled; r38 §2] (`GetMovementGroupStanceOffset` itself not re-read [open (M); r44_anim §1b].)
+  group otherwise. [settled; r38 §2] (0x527ac0: 15, 30, 45, 60 on the plain group, 0 with nothing drawn; lockpick and
+  probe count as one-handed. [settled; r123 §4])
 
 ### 8.2 Idle group (`GUESS_ChooseIdleGroup` / `selectActorAnimIdle` 0x53ded0 -> state +0x99)
 
@@ -792,6 +793,7 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r72_guesses_and_rows]
 - Written by `startAttackAnimation` 0x541346 and at the swing's release from `MACT::getWeaponSpeed` 0x556580: the readied
   weapon record's Speed, 1.0 with none. `startCastAnimation` sets it to 1.0. A rate of 0 is refilled from the weapon.
   r44 / r47 had not found the writer. [settled; r52_anim §3]
+- App (as of r130): `leadOf` gives no rate for the player as leader, and no caller passes `werewolfRun`. [settled; r130 §2, §3]
 - App: `77_wg_ai.js` `gameRate` and `playRate` have the 0.75 strafe factor, the clamp at 10, the follower ramp
   (`followRate`), the 0.7-1.0 near-target scale and the weapon rate (`weaponRate`). [settled; r44_anim §"Differences", r52_anim §"What to change"; App line checked 2026-12-28]
 
@@ -878,6 +880,10 @@ Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r8](archive/r
   +0x2ec applied by 0x470700" were wrong: +0x2ec is the lip-sync level. [corrected; r48_harmful §3, r47_mwse_ida §3 over r44_anim §1g, r46_classes §2.3]
 - App (as of r48): `WgBlink` (18_cellpreview.js) matches the pause and the cycle; it has no talk morph and takes the
   controller's own start and stop for the blink times; nothing sets the lip-sync level. [settled; r48_harmful §3, r44_anim §"Differences"]
+- At death (0x523c22 calls 0x470700; the death group is over) the head's clock is set once: r = rand % 100; odd: Talk Stop - r / 100 x
+  Talk Start, even: Blink Stop - r / 100 x Blink Start. The retail heads (Talk 0 to 1.333, Blink 1.4 to 2.0) so end with the talk morph
+  at its end, or anywhere from 0.63 to 2.0. No blink follows, the actor being out of the mobile manager (M). App (as of r130): corpses
+  blink. [settled; r130 §1]
 - App (Play 2026-12-26, stack 76): `WgBlink` takes the head mesh's four text keys (the engine sends them), sets the clock
   to (Talk Stop - Talk Start) x the voice's level while it is above 0 and holds a due blink 0.1 s at a time; the level
   is `WgTalk.lipLevel` (the voice's peak per MP3 frame). [settled for what the App does; whether Talk Start is added: open]

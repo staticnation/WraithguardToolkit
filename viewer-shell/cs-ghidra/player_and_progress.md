@@ -17,8 +17,8 @@ Set.exe. Open questions are gathered in OPEN.md.
   animations); bit 8 (0x100) walk; bit 9 (0x200) run; bit 10 (0x400) sneak; bit 11 (0x800) swimming; bit 12 (0x1000)
   jumping / airborne; bit 13 (0x2000) flying (Levitate); bit 14 (0x4000) falling; bit 15 (0x8000) tested with the actor's
   velocity by the jump. [settled; r45_magic §4, r45_magic §5.2, r16 §5a, r47_review (bits 11 and 13 confirmed by MWSE)]
-- The names of 0x1000 (jumping) and 0x4000 (falling) come from Astra's names; the code only shows both as airborne bits
-  the jump refuses. [open (M); OPEN.md "Player" row r45_magic 4, r39_backlog §S1]
+- 0x1000 is set by a jump, together with 0x4000 (0x562000); 0x4000 alone is a fall (0x561ee0); 0x8000 is sliding down a slope
+  (0x561f50). [settled; r123 §4]
 - Actor flag word (+0x10): bit 2 active (the tick returns early when clear), bits 4 and 5 the gravity pair tested by the
   physics update, bit 10 werewolf, bit 18 Stunted Magicka. [settled; r28 §3, r45_magic §5.1, r52_rest_level §3, r47_review]
 - Effect magnitudes read by movement code: Water Breathing +0x324, Water Walking +0x328, Swift Swim +0x32c, Jump +0x330,
@@ -62,8 +62,8 @@ Sources: [r16](archive/r16.md), [r28](archive/r28.md), [r39_backlog](archive/r39
    not 0 (default 0; `InputController` 0x4061e0, the Controls menu's switch 0x5bce70) and DirectInput finds one: +0x18f0 is
    the count of pads. [settled; Play 2026-12-28 over r45_magic §4 (M)] Button N is DirectInput's own, 0 to 31 (0x4067f0); a code of 0x20 or more is a
    direction of the hat in steps of 45 degrees, a diagonal counting for both neighbors (0x406dc0). [settled; r73_reading_list §4] The code is 0x20 + angle / 45 clockwise from up; its high 16 bits name the hat; `Use Joystick` 0 finds no pad. [settled; r115 §4]
-   Which code is which direction (Play takes 0x20 as up, then clockwise), the X Turns turn's rate and what the look axes'
-   numbers index: [open (M); r73_reading_list §4]
+   Axis numbers: 1 X, 2 Y, 3 Z, 4 Rx, 5 Ry, 6 Rz. With X Turns, X turns at the look's fifth and no longer counts for the
+   pace or Run; the Slide keys turn by frame time x (+0xe8) x 50000 counts, with no joystick needed. [settled; r122 §1]
 3. Run state: action 10 (pressed) toggles the always-run byte +0x5b7; action 9 (held) inverts it while held (always-run on
    + Run = walk; off + Run = run). When any direction bit is set and the actor is not flying, walk 0x100 (not running) or
    run 0x200 (running) is OR'd into the movement word. Always Run starts from `Morrowind.ini` `[General] Always Run`, 0
@@ -450,6 +450,7 @@ armor-or-Block at 0x556ca8, and left the jump site as Athletics or Acrobatics)]
 ### 8.5 The increase (0x56bbe0)
 - When int(experience) >= int(requirement) and base skill < 100: one point; experience set to 0 (no overflow kept).
   [settled; r52_rest_level §4.4]
+- A skill listed twice: the last pair sets its type (0x54ccc0), the first counts at level-up. [settled; r122 §5]
 - A class's skills are five pairs (minor, major). Major (second of a pair): level progress + iLevelupMajorMult, the
   governing attribute's counter + iLevelupMajorMultAttribute. Minor (first): iLevelupMinorMult and
   iLevelupMinorMultAttribute. Misc: attribute counter + iLevelupMiscMultAttriubte (sic), no progress. The specialization
@@ -468,9 +469,9 @@ armor-or-Block at 0x556ca8, and left the jump site as Athletics or Acrobatics)]
   count rise by the class settings swapped as in training (iLevelupMajorMult for a minor skill, iLevelupMinorMult for a major;
   a misc skill iLevelupMiscMultAttriubte, attribute only), at 100 too; no specialization count, and practice is kept. Message
   sBookSkillMessage then sNotifyMessage39; sound `Fx\inter\levelUp.wav`; sLevelUpMsg as usual. Then the book record's skill becomes -1 and the
-  record is marked changed, so every copy is spent. [settled; r72_guesses_and_rows §10] That it stays so in a save: [open (M); r72_guesses_and_rows §10]
+  record is marked changed, so every copy is spent. [settled; r72_guesses_and_rows §10] It stays so in a save (a real one read). [settled; r124 §5]
 - App (as of r72): `95_wg_play_books.js` `point`; the ids read are in Play's save.
-- A save stores level progress in one byte (UESP). [open (M); r52_rest_level §4.4]
+- A save stores level progress in one byte (0x566770). [settled; r124 §5]
 
 Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r40_mcp_a](archive/r40_mcp_a.md), [r52_rest_level](archive/r52_rest_level.md), [r53_review](archive/r53_review.md), [r54_play_skills](archive/r54_play_skills.md)
 

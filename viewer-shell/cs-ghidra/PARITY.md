@@ -10,40 +10,40 @@ Open guesses in `TODO.md`: each leaf bullet in a block whose column-0 bullet sta
 
 | Status | Rows |
 |---|---:|
-| matches | 39 |
-| differs | 81 |
-| guess | 5 |
-| not_ported | 10 |
-| unread | 4020 |
+| matches | 129 |
+| differs | 154 |
+| guess | 13 |
+| not_ported | 11 |
+| unread | 3864 |
 | out_of_scope | 9 |
-| **all** | 4164 |
+| **all** | 4180 |
 
-In scope: 4155. Matched: 39 (0.9%).
+In scope: 4171. Matched: 129 (3.1%).
 
 ## By topic
 
 | Topic | matches | differs | guess | not_ported | unread | out_of_scope | in scope | % matched |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 4 | 2 | 0 | 0 | 2696 | 0 | 2702 | 0.1% |
-| ai_and_actors.md | 1 | 2 | 0 | 1 | 68 | 0 | 72 | 1.4% |
-| animation_and_nif.md | 4 | 3 | 0 | 0 | 177 | 1 | 184 | 2.2% |
-| code_patch.md | 2 | 3 | 0 | 0 | 147 | 0 | 152 | 1.3% |
-| combat.md | 2 | 4 | 0 | 1 | 90 | 0 | 97 | 2.1% |
+| (none) | 4 | 2 | 0 | 0 | 2690 | 0 | 2696 | 0.1% |
+| ai_and_actors.md | 1 | 11 | 0 | 1 | 66 | 0 | 79 | 1.3% |
+| animation_and_nif.md | 9 | 6 | 2 | 0 | 170 | 1 | 187 | 4.8% |
+| code_patch.md | 2 | 3 | 0 | 0 | 143 | 0 | 148 | 1.4% |
+| combat.md | 35 | 33 | 0 | 1 | 33 | 0 | 102 | 34.3% |
 | crime_and_stealth.md | 3 | 7 | 0 | 0 | 11 | 0 | 21 | 14.3% |
 | cs_editor.md | 0 | 0 | 2 | 0 | 3 | 0 | 5 | 0.0% |
 | dialogue_and_journal.md | 2 | 4 | 0 | 0 | 3 | 0 | 9 | 22.2% |
-| ghidra_project_names.md | 2 | 4 | 0 | 0 | 215 | 1 | 221 | 0.9% |
+| ghidra_project_names.md | 2 | 4 | 0 | 0 | 213 | 1 | 219 | 0.9% |
 | items_services_and_lists.md | 0 | 4 | 0 | 2 | 27 | 0 | 33 | 0.0% |
-| magic.md | 0 | 6 | 0 | 0 | 173 | 2 | 179 | 0.0% |
-| player_and_progress.md | 2 | 5 | 0 | 0 | 31 | 0 | 38 | 5.3% |
-| records_and_files.md | 1 | 3 | 1 | 0 | 188 | 4 | 193 | 0.5% |
-| script_runtime.md | 4 | 10 | 0 | 4 | 79 | 0 | 97 | 4.1% |
+| magic.md | 46 | 28 | 2 | 0 | 108 | 2 | 184 | 25.0% |
+| player_and_progress.md | 4 | 7 | 0 | 0 | 31 | 0 | 42 | 9.5% |
+| records_and_files.md | 1 | 3 | 2 | 0 | 186 | 4 | 192 | 0.5% |
+| script_runtime.md | 4 | 10 | 1 | 4 | 79 | 0 | 98 | 4.1% |
 | sky_weather_and_render.md | 8 | 8 | 2 | 0 | 29 | 1 | 47 | 17.0% |
-| sound.md | 0 | 9 | 0 | 2 | 23 | 0 | 34 | 0.0% |
-| ui_menus_and_video.md | 4 | 5 | 0 | 0 | 27 | 0 | 36 | 11.1% |
+| sound.md | 4 | 14 | 0 | 3 | 13 | 0 | 34 | 11.8% |
+| ui_menus_and_video.md | 4 | 8 | 2 | 0 | 26 | 0 | 40 | 10.0% |
 | world_and_cells.md | 0 | 2 | 0 | 0 | 33 | 0 | 35 | 0.0% |
 
 ## Open elsewhere
 
 - Open guesses in TODO.md: 164
-- Open rows in OPEN.md: 114
+- Open rows in OPEN.md: 129
