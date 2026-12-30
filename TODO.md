@@ -345,13 +345,19 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     id is (world.rs `in_cell`). Read 0x4dd80b to 0x4dd9a5 for which branch that hit takes.
   - A ring cell put into a full list with no cell of the 5x5 to unload: the last one falls off the end (`WgCellCache.put`).
     Read what 0x48fa00 does when it finds none.
-  - The overflow loot bag (r106 §5, H, low) is not in Play yet.
+  - The overflow loot bag (`95_wg_play_spawn.js` `WgLootBag`): a plugin's item counts as changed when a script or the physics
+    moved it (`WgScripts.moved`), and the temporary list's order is the cell's references' order. Read 0x4ddde0 for what
+    sets record flag bit 1 on an item, and the list's order.
 - **Guesses to confirm or correct in Ghidra (r107's changes)** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`): globals are
   stored as 32-bit floats and cut toward zero where a script reads them, and Fall on the player is in. Left (M):
   - The dialogue's Global filter and a text's %global get a short or long global cut toward zero, as a script's read does
     (`95_wg_play_talk.js`). Read how the INFO condition test for a Global filter and the text macro read the global's float.
   - Fall on an NPC or creature does nothing in Play, which has no fall for them (`73_wg_scripts.js` `fall`). The game drops
     it through its air physics (0x5295d0).
+  - **Save Check's script outcomes** (`toolscore/src/save_ess.rs` `script_report`): r107 1 rates the outcome M (not run): a
+    script changed since the save runs cut at the old code size or reads past its end, and a new local gives "only %d local".
+    Load a save whose script header differs from its plugin's (`MWsave2003.ess`, tribunalmain 99 bytes vs 170) and watch
+    what 0x4ffb10's copy does to the running script; correct the report's words if it differs.
 - **Guesses to confirm or correct in Ghidra (r105's changes)** (`cs-ghidra/archive/r105_blight_heights_placeatme.md`): AddSpell,
   body heights (133, a creature's box, no scale), PlaceAtMe's ground ray and landing on earlier copies are in. Left (M):
   - A creature's box is its drawn model's; the game takes the mesh's "Bounding Box" node when it has one (0x4eefc0).

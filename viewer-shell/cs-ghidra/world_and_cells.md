@@ -154,7 +154,8 @@ Sources: [r106](archive/r106_replaced_refs_cell_cache_loot_bag.md), [r44_cells](
 - Overflow loot bag: past 2048 (0x800) kept loose items in the cell, the next changed one makes the container `LootBag` on its
   spot and goes into it; once there is a bag, every changed loose item of the temporary list goes in at each unload.
   [settled; r106 §5]
-  - App (as of r106): none in Play.
+  - App (5.0.11): `WgLootBag` (`95_wg_play_spawn.js`) as `WgCellCache` lets a cell go; changed means moved by a script or the
+    physics (TODO.md "r106's changes").
 
 Sources: [r44_cells](archive/r44_cells.md), [r58_open](archive/r58_open.md), [r50_play_research](archive/r50_play_research.md), [r47_review](archive/r47_review.md), [r67_teleports](archive/r67_teleports.md)
 

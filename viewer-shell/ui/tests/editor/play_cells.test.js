@@ -11,6 +11,7 @@ const path = require('path');
 
 module.exports = async (t) => {
   const SRC = path.join(__dirname, '..', '..', 'src');
+  const setImmediate = globalThis.setImmediate;
   const load = (ctx, f) => vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8').replace(/^const (\w+)=/mg, 'var $1='), ctx);
   const ctx = { console, Math, JSON, Map, Set, Object, Array, String, Number, Infinity, isFinite, Error, parseInt, Promise,
     performance: { now: () => 0 }, localStorage: { getItem: () => null, setItem() {} }, $: () => null, setTimeout: () => 0,
@@ -118,6 +119,27 @@ module.exports = async (t) => {
   C.enter({ cells: [{ kind: 'int', name: 'B' }] });
   t.ok(C.int.join() === 'i:b,i:c', 'a room entered again moves to the front: ' + C.int.join());
   t.ok(C.ext.length === 16, 'and the exterior grid is kept while in a room');
+
+  // ---- r106 5: the overflow loot bag as a cell unloads (2 here for 2048)
+  {
+    const L = ctx.WgLootBag, keepMax = L.MAX, items = new Set(['iron_dagger', 'gold_001']);
+    ctx.WgMenus = { rec: (t, id) => (t === 'items' && items.has(id) ? {} : null), stack: id => (/^gold_/.test(id) ? ['gold_001', 1] : [id, 1]) };
+    L.MAX = 2; C.clear(); S.placed = []; S.moved.clear();
+    const refs = [1, 2, 3, 4].map(i => ({ id: i === 4 ? 'gold_001' : 'iron_dagger', key: 'd' + i, pos: [i * 10, 0, 5], count: i === 4 ? 7 : 1 }));
+    refs.push({ id: 'chest_small', key: 'box', pos: [0, 0, 0] });
+    for (const r of refs) S.moved.set(r.key, { pos: r.pos.map((v, k) => v + (k === 2 ? 1 : 0)) });
+    S.placed.push({ id: 'iron_dagger', key: 'scr:900', cell: '7,7', pos: [0, 0, 0] });   // dropped: counted, never put in
+    S.moved.delete('d2');                                                              // not changed: read again from the file
+    t.ok(L.unload('7,7', { refs }) === 2, 'past the count: two go in');
+    const bag = S.placed.find(p => p.id === 'LootBag');
+    t.ok(bag && bag.cell === '7,7' && bag.pos.join() === '30,0,6', 'the bag on the overflowing one\'s spot: ' + JSON.stringify(bag && bag.pos));
+    await new Promise(r => setImmediate(r));
+    const B = S.actorOf({ key: bag.key, id: 'LootBag' }, true);
+    t.ok(B.items.get('iron_dagger') === 1 && B.items.get('gold_001') === 7 && S.disabled.has('d3') && S.disabled.has('d4') && !S.disabled.has('d1') && !S.disabled.has('box'), 'in it with their counts, gone from the world: ' + JSON.stringify([...B.items]));
+    S.moved.set('d1', { pos: [10, 0, 5] }); S.disabled.delete('d1');
+    t.ok(L.unload('7,7', { refs }) === 1 && S.placed.filter(p => p.id === 'LootBag').length === 1, 'once there is a bag, every changed loose item goes in at each unload, into the same bag');
+    L.MAX = keepMax; S.placed = []; S.moved.clear(); for (const k of ['d1', 'd3', 'd4']) { S.disabled.delete(k); S.deleted.delete(k); } C.clear(); delete ctx.WgMenus;
+  }
 
   // ---- whose dead are looked at as a scene stands
   const P = ctx.WgPlaySpawn, scanned = [];

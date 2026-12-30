@@ -592,6 +592,7 @@ const WgCellCache={
   drop(key){
     this.fresh.delete(key); this.dropped++;
     const C=typeof CellData==='object' && CellData.cache; if(!C) return;
+    if(typeof WgLootBag==='object') WgLootBag.unload(key, C.get(key));
     for(const k of [...C.keys()]) if(k===key || k.startsWith(key+'|')) C.delete(k);
   },
   /** A Play scene stands: its cells are loaded (the 3x3, or the room; the exterior grid is kept while in a room). */
@@ -610,5 +611,59 @@ const WgCellCache={
   take(key){ const had=this.fresh.has(key); this.fresh.delete(key); return had; },
   has(key){ return this.ext.includes(key) || this.int.includes(key); },
   /** Play left: the lists start empty next time; the records already read stay. */
-  clear(){ this.ext=[]; this.int=[]; this.fresh.clear(); this._ringKey=''; this.dropped=0; },
+  clear(){ this.ext=[]; this.int=[]; this.fresh.clear(); this._ringKey=''; this.dropped=0; if(typeof WgLootBag==='object') WgLootBag.bags.clear(); },
+};
+
+/* The overflow loot bag (`Cell::unloadTempRefs` 0x4ddde0, `Cell_getOrCreateLootBag` 0x4ddc70;
+   cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md 5). As a cell is unloaded the game keeps what changed in its
+   temporary list and counts the loose items among what it keeps: items alone (no static, door, activator, container,
+   body part or creature list), none deleted, and those already in its persistent list (what was dropped or placed) too.
+   Up to 2048 stay as they are; the next one makes the container LootBag on its spot, standing on the same ground, and goes
+   into it with its count and its data, and from then on every changed loose item of the cell's temporary list goes into
+   that bag at each unload, whatever the count. What lies in the persistent list is counted, never put in. In Play a
+   plugin's item is changed when a script or the physics moved it (`WgScripts.moved`); what was dropped or placed is
+   `WgScripts.placed`. TODO(r106 guess): the temporary list's order is the cell's references' order. */
+const WgLootBag={
+  MAX:2048,
+  ID:'LootBag',
+  bags:new Map(),        // cell key -> the bag's placed reference key
+  S(){ return typeof WgScripts==='object'? WgScripts : null; },
+  loose(id){ const M=typeof WgMenus==='object'? WgMenus : null; return !!(M && M.rec && M.rec('items', String(id||'').toLowerCase())); },
+  gone(S, k){ return !!k && ((S.deleted && S.deleted.has(k)) || (S.disabled && S.disabled.has(k))); },
+  /** The cell `key` (WgCellCache's: "gx,gy", "i:name") unloaded with its record `rec`: its changed loose items past the
+   *  2048th, or all of them once it has a bag, go into the bag. Answers how many went in. */
+  unload(key, rec){
+    const S=this.S(); if(!S || !S.moved || !rec || !Array.isArray(rec.refs)) return 0;
+    const cell=key.startsWith('i:')? key.slice(2) : key;
+    let n=(S.placed||[]).filter(p=>String(p.cell).toLowerCase()===cell && !this.gone(S, p.key) && this.loose(p.id)).length;
+    let bag=this.bagOf(S, key), put=0;
+    for(const r of rec.refs){
+      if(!r.key || !S.moved.has(r.key) || this.gone(S, r.key) || !this.loose(r.id)) continue;
+      if(!bag && n<this.MAX){ n++; continue; }
+      if(!bag) bag=this.make(S, key, cell, r);
+      this.into(S, bag, r); put++;
+    }
+    return put;
+  },
+  bagOf(S, key){ const k=this.bags.get(key); return k? (S.placed||[]).find(p=>p.key===k && !this.gone(S, k))||null : null; },
+  /** The bag, on the spot of the item that overflows, at its height (the same ground). */
+  make(S, key, cell, r){
+    const m=S.moved.get(r.key)||{}, pos=(m.pos||r.pos||[0, 0, 0]).slice(0, 3);
+    const bag={id:this.ID, pos, rot:[0, 0, 0], scale:1, key:'scr:'+(++S._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+    (S.placed=S.placed||[]).push(bag); S._dirtyScene=true;
+    this.bags.set(key, bag.key);
+    return bag;
+  },
+  /** One item into the bag with its count and data, and gone from the world as a take makes it. */
+  into(S, bag, r){
+    const C=S.actorOf({key:bag.key, id:this.ID}, true); if(!C) return;
+    const M=typeof WgMenus==='object'? WgMenus : null, [id, k]=M && M.stack? M.stack(String(r.id).toLowerCase()) : [String(r.id).toLowerCase(), 1];
+    const n=k*Math.max(1, (r.count|0)||1);
+    S.disabled.add(r.key); if(S.deleted) S.deleted.add(r.key); S._dirtyScene=true;
+    const give=data=>{
+      if(typeof WgCopies==='object' && WgCopies.give) WgCopies.give(C, id, n, data);
+      else{ if(!C.items) C.items=new Map(); C.items.set(id, (C.items.get(id)||0)+n); }
+    };
+    if(M && M.placedData) Promise.resolve(M.placedData(r, id, n)).then(give, ()=>give(null)); else give(null);
+  },
 };

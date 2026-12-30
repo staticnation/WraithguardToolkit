@@ -359,12 +359,13 @@ pub fn scripts(save: &SaveFile) -> Vec<SavedScript> {
 }
 
 /// The load order's script headers by lower-cased id, `plugins` in load order (name, path): the last definition wins, a
-/// deletion takes it out. A plugin that cannot be read is skipped and named in the second list.
-pub fn plugin_scripts(plugins: &[(String, std::path::PathBuf)]) -> (BTreeMap<String, PluginScript>, Vec<String>) {
+/// deletion takes it out. A plugin that is not found (no path) or cannot be read is skipped and named in the second list,
+/// so a script only it defines is not reported as gone without a word.
+pub fn plugin_scripts(plugins: &[(String, Option<std::path::PathBuf>)]) -> (BTreeMap<String, PluginScript>, Vec<String>) {
     let mut out: BTreeMap<String, PluginScript> = BTreeMap::new();
     let mut unread = Vec::new();
     for (name, path) in plugins {
-        let Ok(plugin) = tes3::esp::Plugin::from_path_filtered(path, |tag| &tag == b"SCPT") else {
+        let Some(Ok(plugin)) = path.as_ref().map(|path| tes3::esp::Plugin::from_path_filtered(path, |tag| &tag == b"SCPT")) else {
             unread.push(name.clone());
             continue;
         };
@@ -432,7 +433,7 @@ pub fn script_report(saved: &[SavedScript], plugins: &BTreeMap<String, PluginScr
         let _ = writeln!(o, "{l}");
     }
     if !unread.is_empty() {
-        let _ = writeln!(o, "\nNot read (their scripts are not compared): {}", unread.join(", "));
+        let _ = writeln!(o, "\nNot found or not read (their scripts are not compared, so a script only they define shows as gone): {}", unread.join(", "));
     }
     o
 }
@@ -481,6 +482,8 @@ mod tests {
         assert!(r.contains("**DeadOne** (stopped script): its code size is 0"), "{r}");
         assert!(r.contains("**Gone**: no plugin"), "{r}");
         assert!(!r.contains("**Same**"), "{r}");
+        let r = script_report(&saved, &plugins, &["Missing.esp".into()]);
+        assert!(r.contains("Not found or not read (their scripts are not compared, so a script only they define shows as gone): Missing.esp"), "{r}");
     }
 
     /// The load order's last definition wins and a deletion takes it out; a file that cannot be read is named.
@@ -494,7 +497,7 @@ mod tests {
             objects.extend(scripts.into_iter().map(TES3Object::Script));
             let path = dir.join(name);
             Plugin { objects }.save_path(&path).unwrap();
-            (name.to_string(), path)
+            (name.to_string(), Some(path))
         };
         let sc = |id: &str, code: u32, deleted: bool| Script {
             id: id.into(),
@@ -504,10 +507,10 @@ mod tests {
         };
         let a = write("A.esm", vec![sc("Main", 10, false), sc("Old", 5, false)]);
         let b = write("B.esp", vec![sc("main", 20, false), sc("Old", 5, true)]);
-        let (got, unread) = plugin_scripts(&[a, b, ("C.esp".into(), dir.join("C.esp"))]);
+        let (got, unread) = plugin_scripts(&[a, b, ("C.esp".into(), Some(dir.join("C.esp"))), ("D.esp".into(), None)]);
         assert_eq!(got.len(), 1);
         assert_eq!(got["main"], PluginScript { counts: [1, 0, 0], code: 20, plugin: "B.esp".into() });
-        assert_eq!(unread, vec!["C.esp".to_string()]);
+        assert_eq!(unread, vec!["C.esp".to_string(), "D.esp".to_string()]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

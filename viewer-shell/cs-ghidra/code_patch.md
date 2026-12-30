@@ -883,11 +883,13 @@ Sources: [r30](archive/r30.md), [r33](archive/r33.md), [r34](archive/r34.md), [r
   for the tie and the change; open (M) for the sight; Play 2026-12-28]
 - **Fix 38, gameplay sounds from the load screen on** (`applyAR` 0x54d820 at 0x54d906 / 0x54d96a, the blocked blow
   0x556f40, `DuplicateSoundBuffer` 0x402730): unpatched, an armor hit plays at full volume (250) when the armor took
-  more than twice what was left, whatever the sliders, and at (200 + a part of the swing's strength) / 250 of the
+  at least twice what was left (corrected from "more than"; r73_reading_list §6.2, r111), whatever the sliders, and at
+  (200 + the whole part of 50 x the swing's strength) / 250 of the
   sliders otherwise; a blocked blow's volume (the sliders' less a part by the swing, less 10) wraps round to loud when
   it falls under 0; and a copied sound buffer keeps the last volume set; patched, the sliders always count, 0 is the
   least, and a copy starts at the buffer's own. 0x56bbe0 is fixes 110 and 113, 0x60ee80 fix 91. [settled for the tie
-  and the change; open (M) for the effect in words; Play 2026-12-28]
+  and the change; corrected for the armor hit's compare, r73_reading_list §6.2, r111; open (M) for the rest of the effect
+  in words; Play 2026-12-28, the armor hit 5.0.11 `92_wg_combat.js` `armorHitVolume`]
 - **Fix 32, water walking** (`waterImpact` 0x5620d0, 0x562125, cave 0x736cb0; first read as a volume): as an actor
   that was falling comes into water, the fall's start height (+0x22c) is left as it was; the patch sets it to the
   actor's height then. The fall damage at `MACT`'s landing (0x5295d0) takes that field less the height now and clears

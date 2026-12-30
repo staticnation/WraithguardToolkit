@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Play: the overflow loot bag** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 5). As a cell is let go, Play counts its
+  loose items the game keeps: those dropped or placed there and the plugin's items a script or the physics moved. Past 2048
+  the next one makes the Overflow Loot Bag (LootBag) on its spot and goes into it with its count and data; from then on
+  every such item of that cell goes into the bag each time the cell is let go (`95_wg_play_spawn.js` `WgLootBag`, from
+  `WgCellCache.drop`). Tests: `play_cells` (new cases).
 - **Save Check: a Morrowind save's scripts against the load order** (`cs-ghidra/archive/r107_script_runtime_leftovers.md` 1). A load
   copies the save's script header (SCHD: the local counts and the code size) over the plugin's script, so the report now
   lists each saved script that the game will run wrong: one saved with code size 0, stopped for good with an error in that
@@ -11,6 +16,8 @@
   end, and gives "only %d local" errors when it now has more locals; and one no plugin of the order has, which the game
   skips (`toolscore/src/save_ess.rs` `scripts`, `plugin_scripts`, `script_report`; the program's Save Check and the MCP
   server's). Neither the game nor the Construction Set says any of this. Tests: toolscore `save_ess` (two new).
+  A plugin of the order that is not found in Data Files is named with those that cannot be read, so a script only it
+  defines is not listed as gone without a word (review of 143).
 - **Play: Options' Help Delay, Menu Transparency and AI Distance** (`95_wg_play_options.js`; `cs-ghidra/archive/r73_reading_list.md`
   5.1). The game's Preferences page now has its three sliders under Difficulty, always shown, at the game's defaults and kept
   in the browser (the game keeps them in the registry, not Morrowind.ini). Help Delay waits 0 to 2 seconds (the slider x 0.02;
@@ -143,7 +150,8 @@
   blow, it plays at full volume whatever the Master and Effects sliders say, as the unpatched game does; otherwise at
   (200 + the whole part of 50 x the swing's strength) / 250 of the sliders, 80 to 100 percent of them. An arrow or thrown
   weapon's hit uses the shot's strength. New Code Patch switch for fix 38 (Load interface gameplay sounds): the sliders
-  count in the first case too. Tests: `play_fight`.
+  count in the first case too. Tests: `play_fight`. `cs-ghidra/code_patch.md`'s fix 38 now says "at least twice" as r73 6.2
+  and r111 do, not "more than twice" (review of 144).
 
 - **Play and the Preview: snow as the game's** (`44_wg_precip.js` `_snowStep`, `_drawSnow`; `25_sky.js` `snowNow`;
   `cs-ghidra/archive/r73_reading_list.md` 6.3). A frame adds flakes with a chance of (wanted - falling) / wanted, then at
