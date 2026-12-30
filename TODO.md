@@ -73,6 +73,29 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   (r50 1).
 
 **Items**
+- **Guesses to confirm or correct in Ghidra (A drop onto the world)** (`viewer-shell/ui/src/95_wg_play_menus.js` `drop`,
+  `landing`, `nearestHit`, `settle`, `lift`, `boundItem`; `06_gl.js` `pickRay` `noSkin`; `73_wg_scripts.js` `pcDrop`;
+  `cs-ghidra/archive/r73_reading_list.md` 2.4): r73 (H) is in: a ray from the camera through the cursor, iMaxActivateDist
+  long, against the objects and the land; the nearest hit with a normal's z of 0.5 or more takes it, else the player's own
+  position; turned as the player is; bound items refused with sBarterDialog12; OnPCDrop set; nothing while bartering.
+  - Guess: "skinned meshes ignored" is taken as every shape with skin data left out of the ray (so an NPC's body and a
+    skinned creature's), while a creature's rigid parts still count. Read 0x590560's pick flags.
+  - Guess: the normal is the met triangle's, turned to face the ray (a two-sided shape seen from below then counts as
+    facing down); the land's comes from its heights 16 round the point, as the walk's. Read what 0x590560 reads as the
+    normal and whether it is turned.
+  - Guess: "straight down from half height" is 0x590560 asked with half the body box's height (race height x 133, 71_wg_walk.js
+    `headHeight`): a ray from half that over the feet to as far under them, the nearest hit with a normal's z of 0.5 or more
+    giving the height, else the feet's own. Read 0x58f810's call and what height it passes.
+  - Guess: "raised by its bounding box's depth" is the part of the mesh's drawn box under its origin (-min z), when over 0
+    and under 128; read before the mesh is loaded, it is added once the mesh is read. Read 0x49b090 for which field of the
+    box and whether it is the collision or the drawn one.
+  - Guess: "turned as the player is" is the player's heading alone (z). Read whether 0x49b090 copies the x and y turn too.
+  - Guess: a bound item is one a Bound effect's setting names (sMagicBound*ID, 93_wg_magic.js `ids`); the word without a
+    load order is "You cannot sell or drop bound items." Read the test 0x58f810 makes (an item flag or the ids).
+  - Guess (kept from before): a stack is dropped as one reference a copy, 4 apart along x, and at most 20 are placed (the
+    rest of a larger stack leaves the pack and is not placed: a bug of Play's own to fix with this). Read whether
+    0x58f810 drops a stack as one reference with its count.
+  - Open: the player's flag bit 21, which skips the fall-back to the player's position (not coded: read what sets it).
 - Which copy the game's RemoveItem and a sale of part of a stack take (not read); a light's time left and a filled soul
   gem's soul (barter values lights and gems as new); a save's own conditions; a copy a Lua mod splits off or puts in
   the world comes as new.
@@ -173,9 +196,43 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Options lacks the game's Help Delay, Menu Transparency and AI Distance sliders (registry `Help Delay`, `Menu Alpha`,
     `AIDistance`; `95_wg_play_options.js` `show`): Play has nothing they would set yet. Controls and Video neither.
   - Play's .ess export (`toolscore/src/save_ess_write.rs`, `95_wg_play_save.js` `essSnapshot`): the layouts are read
-    (cs-ghidra/records_and_files.md 11); not yet loaded in Morrowind. Left: `ACSC` (112 bytes) field by field for the dead,
-    `SPLM` for the abilities and worn enchantments (without it they start again only when the thing is put on again), and
-    each copy's own condition and charge.
+    (cs-ghidra/records_and_files.md 11); not yet loaded in Morrowind. Left: `ACSC` (112 bytes) field by field for the dead.
+    The spells in force (`save_ess_write.rs` `splm`, `95_wg_play_save.js` `essActive`; read 0x4544e0, 0x4545b0, 0x513560
+    and 0x513c00 for each):
+    - Field types: SPDT +36 cast chance (100, a float), +40 Corprus hours (0, a float), +44 cast time (a float: DaysPassed x 24
+      + the hour, less the time the spell has run at the timescale; a constant one's the hour now), +48 the spell's state (5),
+      +116 the item's charge (the worn copy's, else 0, a float), +156 ignore resistances (0, an int); NPDT +36 resisted (a
+      float percent, Play's share for a running health one, else 0), +44 time (seconds run, a float; 0 for a constant one),
+      +48 the sum so far (a float: Play's applied value for a Fortify, Drain, Resist or counter, else 0), +40 the magnitude (an int;
+      for a timed Fortify or Drain the one left after resistance, its resisted share then 0, as Play keeps no other). Read what each
+      field is and counts in.
+    - Ids taken as 32 bytes (the gaps between the offsets) and the player as `PlayerSaveGame` at the caster (+52), in TNAM
+      and as the target (NPDT +0). Read what TNAM names and what id the game writes for the player.
+    - NAME counts the spells from 0 in the order written: abilities, diseases and curses by the spell list, then worn
+      things, then running ones in the order Play holds them. Read what NAME numbers and the order 0x4544e0 walks.
+    - NAM0, XNAM and VNAM written as 4 bytes of 0, XNAM after each spell; no SPLM when nothing is in force. Read their
+      sizes and contents, and whether the game writes an empty SPLM.
+    - State 8 for Fortify Attribute, Health, Magicka, Fatigue, Skill, Maximum Magicka and Attack, 5 for the rest; whether
+      the load starts a working effect again (which would put its change on the numbers twice: the export keeps it on).
+    - A disease, blight and curse written as kind 1, as an ability. Read the source kind 0x513560 gives them.
+    - The effect's index: its place in the source's effect list, the first not taken (Self first) for a running one.
+    - A running enchantment's item: the first carried thing with that enchantment (Play does not keep which cast it).
+    - A worn thing as new (no data of its own) gets -1 at SPDT +120, as for none. Read whether 0x513c00 then still finds the
+      worn one, or drops the spell.
+    - Left out: another's spell on the player (its caster is a clone the export does not write), INAM (Disintegrate,
+      Bound) and CNAM (summons) effects, an eaten ingredient (read what source it is in the game).
+    Each copy's own data (`save_ess_write.rs` `copy_data`, `95_wg_play_save.js` `essCopies`; read 0x4998e0 for each):
+    - `XIDX` is written as 4 bytes counting the stack's copies from 0, and `WIDX`'s second number is that same place. Read
+      what 0x4998e0 writes for XIDX (the place in the stack's data list, its size) and what `WIDX` +4 counts at the load.
+    - The copies' order: the worn (active) one first, then the others as Play holds them. Read in what order the stack's
+      data list is walked, and whether the load needs the worn one at a given place.
+    - `XCHG` is written for every copy of an enchanted thing (any cast type), Play's charge left or else the
+      enchantment's whole; "when used" in r73 5.3 is read as the data's charge slot being in use. Read 0x4998e0's test for
+      XCHG (a -1 sentinel, the object having an enchantment, or its cast type), and what a copy loaded without one holds.
+    - `XHLT` 0 for a copy of a thing with no condition (a soul gem, clothing): read what the item data's condition holds
+      for such a thing when it is made (0x4998e0 writes it always).
+    - `XSOL` written as the creature's id with its NUL, as a plugin reference's (records_and_files.md 6.2); read its form
+      in 0x4998e0.
   - Play's console (`95_wg_play_options.js`): FixMe picks a free side by whether the body can stand there, not by the game's ray
     at the eye's height (0x45d7a0); tcl's speed and whether it stops falling for the others too is not read (0x118 only
     turns collision off and stops everyone); tm hides the HUD, not the windows as the game's does.
@@ -189,9 +246,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Code Patch switches** (`19_wg_codepatch.js`; which fix changes what: `cs-ghidra/code_patch.md` 10), left: 134's NPC
   light pick and enchantment recharge (not modeled); in Preview fights a voice line is not held back by fatigue below 0, a
   knock-down or a head under water (`cs-ghidra/code_patch.md` 5.2).
-- **Unpatched behaviour read with the single-fix exes and not in Play yet** (`cs-ghidra/code_patch.md`): a blight storm can give
-  the player a blight disease (0x44efb0: Disease Chance x transition x frame time, while the transition is at or under the
-  disease's threshold; 5.2); an armor hit at full volume when the armor took twice what was left (0x54d906; 8.3); a
+- **Unpatched behaviour read with the single-fix exes and not in Play yet** (`cs-ghidra/code_patch.md`): an armor hit at full volume when the armor took twice what was left (0x54d906; 8.3); a
   merchant dressing again after a sale (0x5a720e; 7).
 - **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
   (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
@@ -267,6 +322,22 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     actor no longer faces so. Read whether 0x53fba0 takes IdleStorm off then, or leaves it until another group replaces it.
   - Where the test stands among the idles (the code: after the crossbow, sneak, swim and spell tests), and the werewolf
     and submerged tests r74 lists (the Preview has no werewolf actors; its swim test comes first).
+- **Guesses to confirm or correct in Ghidra (Blight storm disease)** (`viewer-shell/ui/src/95_wg_play_fight.js` `blightStep`,
+  `idle`, `startIll`; `cs-ghidra/archive/r73_reading_list.md` 6.1, `r75_play_plan_and_open_rows.md` 6.1). The roll, the chance
+  and the list are read (H); a storm's blight sits in the player's list with nothing started. Still to read:
+  - M (r75 §6.4): whether such a blight ever starts its effects (the code: never, until AddSpell or a Lua mod gives the same
+    spell; r75 found 0x52c9b0 runs for the player only at the starting cell, the birthsign window and a quick start). Read
+    the save's own spell and active-magic records for one (r75: not checked) and any other caller of 0x52c9b0's work. No Code
+    Patch fix is known for it, so no switch.
+  - That the add at 0x44efb0 refuses a spell already in the list (the code: one already carried, started or not, stays as
+    it is). Read the spell list's add it calls.
+  - That AddSpell of a blight already in the list starts it (the code: the mark goes and its effects go on). Read AddSpell's
+    handler on a spell the actor already has.
+  - That 0x44efb0 runs only where the cell has weather (the code: outdoors or a room that behaves so, as the per-frame
+    step 0x440c80 tests, `sky_weather_and_render.md` 2.1), and for Blight as the coming weather too (the code: its weight
+    in the transition either way). Read 0x440c80's call of the weathers' simulate.
+  - The pick (the code: rand x the list's length, the list in the order the menus' records hold them, not the load
+    order's); read 0x44efb0's index and 0x4415e0's order.
 - **Guesses to confirm or correct in Ghidra (Storm walk)** (`viewer-shell/ui/src/77_wg_ai.js` `stormWalk`;
   `73_wg_scripts.js` `go`, `byControls`; `06_gl.js` `_walkStep`; `cs-ghidra/archive/r74_todo_guesses.md` 4.4). r74 (H): outdoors in
   wind over fStromWindSpeed, moving and not submerged, the speed x (1 + fStromWalkMult x the dot of the way and the wind's);
@@ -686,7 +757,7 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   turns progress x 180 about X, then Axis Offset about Z; the moon node's start is not read, so the Preview keeps its
   arc from the east), which angle key is which field (M), and the moon-phase script functions.
 - Rain and storms (r52_sky 3-6): the rain's tilt is taken as downwind (the note's sign depends on the matrix convention). Blight's disease roll
-  lands on the player, whom the Preview does not simulate.
+  lands on the player: Play has it (`95_wg_play_fight.js` `blightStep`); the Preview outside Play has no player to give it to.
 - The glare occlusion's ray does not test the land.
 - An ini without a pre/post window line or a [Water] underwater line gets the retail ini's value from Gardenfell's reader
   (`gardenfell-install` weather.rs `ini_json_with`, `water_json`), not the exe's code default (`sky_weather_and_render.md`

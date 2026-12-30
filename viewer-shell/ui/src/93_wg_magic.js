@@ -472,10 +472,25 @@ const WgMagic={
     }
     const gone=[];
     if(type>=2 && type<=4){
-      const ill=this.afflictions(S, D);
+      const ill=this.afflictions(S, D), had=new Set(ill.map(a=>a[0]));
       for(const a of ill.slice()) if(a[1]===type && !(type===2 && a[2]) && C.r100()<=chance){ ill.splice(ill.indexOf(a), 1); gone.push(a[0]); }
+      // The player's own list is Play's (`A.spells`, 95_wg_play_fight.js), a storm's blight with nothing started among them:
+      // each of its spells of the type is rolled the same way and taken out of it.
+      if(D.key==='player' && D.spells) for(const k of [...D.spells]){
+        if(had.has(k)) continue;
+        const t=this.spellType(S, k); if(!t || t.type!==type || (type===2 && t.corprus)) continue;
+        if(C.r100()<=chance){ D.spells.delete(k); gone.push(k); }
+      }
     }
     if(n || gone.length) S.say(D.id, 'do', this.label(e)+': '+(n? n+' spell'+(n>1? 's' : '')+' ended' : '')+(n && gone.length? ', ' : '')+(gone.length? gone.join(', ')+' cured' : '')+' on '+this.name(D));
+  },
+  /** A spell's SPEL type and whether it holds Corprus (132), from the Scripts' definitions or the menus' records; null for
+   *  neither. */
+  spellType(S, k){
+    const d=S && S.spellDefs && S.spellDefs.get(k);
+    if(d) return {type:d.kind, corprus:(d.effects||[]).some(x=>+x[0]===132)};
+    const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null, r=M && M.rec('spells', k);
+    return r? {type:r.type, corprus:(r.fx||[]).some(e=>+e[0]===132)} : null;
   },
   /** Cure Poison and Cure Paralyzation (0x455880): every running effect `id` on `D` ends. */
   removeEffect(S, D, id, e){

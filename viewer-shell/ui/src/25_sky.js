@@ -678,7 +678,8 @@ const Sky={
   /* ---- Ash, blight and blizzard storms (0x44ddb0, 0x44efb0, r43 4; 0x451380, r52_sky 9) -------
      Shown when the weather's weight reaches its Storm Threshold, with alpha (w - T) / (1 - T).
      The threshold's code defaults: 0.7 for ash and blight, 0.5 for the blizzard (r52 6). The
-     blight's disease roll lands on the player's own spells, which the Preview has none of. */
+     blight's disease roll lands on the player's own spells: Play's (95_wg_play_fight.js `blightStep`,
+     with Blight's `diseaseChance` record key). */
   STORM_KINDS:['Ashstorm','Blight','Blizzard'],
   STORM_THRESHOLD:{Ashstorm:0.7, Blight:0.7, Blizzard:0.5},
   stormAlpha(name){

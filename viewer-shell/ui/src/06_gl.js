@@ -6972,7 +6972,10 @@ class Renderer{
    *  Broad phase: which objects the ray could possibly reach, nearest first. The box is a
    *  filter, never an answer — see below.
    */
-  pickRay(eye,d,max){
+  /* Wraithguard: `opt`, given, asks more of the same ray: `noSkin` leaves skinned shapes out (an actor's body), and the
+     answer carries `n`, the unit normal of the triangle met, in the world and turned to face the ray (Play's drop onto
+     the world, 95_wg_play_menus.js `landing`; cs-ghidra/archive/r73_reading_list.md 2.4). */
+  pickRay(eye,d,max,opt){
     const list=this.pickables;
     if(!list||!list.length) return null;
     /* Wraithguard: nothing made per object here (a town is fourteen thousand of them, and Play asks what is under the
@@ -7011,14 +7014,16 @@ class Renderer{
      * first and the walk stops once no remaining box can start closer than the best
      * confirmed hit, so a click normally tests one object.
      */
-    let best=null, bestT=far;
+    let best=null, bestT=far, bestN=null;
     for(const cand of near){
       if(cand.t0>=bestT) break;             // nothing left can be nearer
-      const t=this._hitParts(cand.o,eye,d,bestT);
-      if(t!=null && t<bestT){ best=cand.o; bestT=t; }
+      const t=this._hitParts(cand.o,eye,d,bestT,opt);
+      if(t!=null && t<bestT){ best=cand.o; bestT=t; if(opt) bestN=opt._n; }
     }
-    return best? {obj:best, t:bestT,
-                  p:[eye[0]+d[0]*bestT, eye[1]+d[1]*bestT, eye[2]+d[2]*bestT]} : null;
+    if(!best) return null;
+    const hit={obj:best, t:bestT, p:[eye[0]+d[0]*bestT, eye[1]+d[1]*bestT, eye[2]+d[2]*bestT]};
+    if(opt) hit.n=bestN;
+    return hit;
   }
 
   /** Where the ray meets an object's drawn triangles, or null.
@@ -7029,7 +7034,7 @@ class Renderer{
    *  hundreds of times the arithmetic for the same answer, and would mean holding a
    *  transformed copy of every mesh per instance.
    */
-  _hitParts(o,eye,d,limit){
+  _hitParts(o,eye,d,limit,opt){
     // Wraithguard: an actor drawn from its animation pool (18_cellpreview.js `WgAnimPool`) is met where its body is now,
     // lying or swinging, not in the pose its mesh was built in.
     const live=o.live && o.live.pool? o.live : null;
@@ -7058,8 +7063,10 @@ class Renderer{
        the `t` that comes out is in *world* units already — it multiplies a direction that
        was scaled by exactly the same factor the object was. That is what makes the
        distances comparable between a shrub at scale 1 and one at scale 3. */
-    let bestT=null;
+    let bestT=null, bnx=0, bny=0, bnz=0;
+    const wantN=!!opt, noSkin=!!(opt && opt.noSkin);
     for(const part of parts){
+      if(noSkin && part.skin) continue;
       let V=part.pos;
       const I=part.idx;
       /* Round 17y: an animated shape's vertices are baked under its moving node; put them
@@ -7119,7 +7126,10 @@ class Renderer{
         if(v<0||u+v>1) return;
         const t=(e2x*qx+e2y*qy+e2z*qz)*iv;
         if(t<=1e-4) return;
-        if(t<(bestT==null?limit:bestT)) bestT=t;
+        if(t<(bestT==null?limit:bestT)){
+          bestT=t;
+          if(wantN){ bnx=e1y*e2z-e1z*e2y; bny=e1z*e2x-e1x*e2z; bnz=e1x*e2y-e1y*e2x; }
+        }
       };
       /* Round 18hq: through the part's grid when it has one — a still part of some size,
          gridded the first time it is picked (`_pickGrid`), the same shape as the engine's
@@ -7132,6 +7142,15 @@ class Renderer{
         continue;
       }
       this._pickGridWalk(G, px,py,pz, dx,dy,dz, limit, tri, ()=>bestT);
+    }
+    if(wantN){
+      // The object-space normal into the world by the inverse's transpose, then turned to face the ray.
+      opt._n=null;
+      if(bestT!=null){
+        let wx=n00*bnx+n10*bny+n20*bnz, wy=n01*bnx+n11*bny+n21*bnz, wz=n02*bnx+n12*bny+n22*bnz;
+        const l=Math.hypot(wx,wy,wz);
+        if(l>0){ wx/=l; wy/=l; wz/=l; if(wx*d[0]+wy*d[1]+wz*d[2]>0){ wx=-wx; wy=-wy; wz=-wz; } opt._n=[wx,wy,wz]; }
+      }
     }
     return bestT;
   }
@@ -8507,7 +8526,7 @@ class Renderer{
       let wx=(fwd[0]*go+right[0]*side)*top, wy=(fwd[1]*go+right[1]*side)*top;
       // Storm wind (77_wg_ai.js `stormWalk`, `movementPhysics` 0x53e270, cs-ghidra/archive/r74_todo_guesses.md 4.4): outdoors in
       // wind over fStromWindSpeed the move x (1 + fStromWalkMult x the dot of its way and the wind's); a swimmer is not walking here.
-      if((wx || wy) && typeof WgAI==='object' && WgAI && WgAI.stormWalk){ const m=WgAI.stormWalk(null, [wx, wy], [e[0], e[1]], false); wx*=m; wy*=m; }
+      if((wx || wy) && typeof WgAI==='object' && WgAI && WgAI.stormWalk){ const o=(typeof App==='object' && App._scene && App._scene.origin)||[0, 0], m=WgAI.stormWalk(null, [wx, wy], [e[0]+o[0], e[1]+o[1]], false); wx*=m; wy*=m; }   // the wind's way is asked in world units (25_sky.js `windNow`: ash and blight blow away from Red Mountain)
       // On the ground the legs answer at once. In the air the game adds the keys' move (scaled above) to the momentum
       // the body left the ground with, which the keys cannot brake or turn (`movementPhysics`, `jumpActor`,
       // cs-ghidra/archive/r53_review.md): a jump's forward part, or nothing after walking off an edge.

@@ -709,6 +709,16 @@ const WgScripts={
   /** Whether an effect is in force on an actor (GetEffect walks the actor's active effects, any source: cs-ghidra/archive/r10.md 2): its
    *  abilities, blights, diseases and curses (SPEL types 1-4, in force from the start: cs-ghidra/archive/r40_combat.md 1.2), a spell cast on
    *  it while that effect's duration runs (a script's Cast, a fight's: `inForceAdd`), a fight's effect running on it. */
+  /** Whether a spell of SPEL type `type` is in the actor's own list: its record's afflictions less what a cure took
+   *  (93_wg_magic.js `afflictions`), what AddSpell gave it, and for the player Play's list (95_wg_play_fight.js `spellIds`). */
+  hasSpellType(A, type){
+    const G=typeof WgMagic==='object' && WgMagic.afflictions? WgMagic : null;
+    if(G && G.afflictions(this, A).some(a=>a[1]===type)) return true;
+    const P=A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.spellIds? WgPlayFight : null;
+    const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null;
+    const kind=k=>{ const d=this.spellDefs.get(k); if(d) return d.kind; const r=M && M.rec('spells', k); return r? r.type : -1; };
+    return [...(A.spells||[]), ...(P? P.spellIds(A) : [])].some(k=>kind(String(k).toLowerCase())===type);
+  },
   effectOn(A, e){
     // The magic effects running on it and the fight's damage over time (93_wg_magic.js, when the page has it).
     if(typeof WgMagic!=='undefined' && WgMagic.has && WgMagic.has(A, e)) return true;
@@ -876,6 +886,9 @@ const WgScripts={
       case 'gethealth': { const A=this.actorOf(t); return A? A.hp : 0; }
       // What scripts gave it, or its record, race or the game's pick for an auto-calculated NPC did.
       case 'getspell': { const A=this.actorOf(t), k=String(a[0]).toLowerCase(), f=A && A.fight; return A && ((A.spells && A.spells.has(k)) || (f && (f.spells||[]).includes(k)) || (A.abil && A.abil.has(k)) || (A.cspells && A.cspells.has(k)))? 1 : 0; }
+      // GetCommonDisease and GetBlightDisease (0x50c87c, 0x50c905; cs-ghidra/script_runtime.md): 1 when a spell of type 3 or 2
+      // is in its own list, its effects started or not (a blight storm's: 95_wg_play_fight.js `blightStep`).
+      case 'getcommondisease': case 'getblightdisease': { const A=this.actorOf(t); return A && this.hasSpellType(A, name==='getblightdisease'? 2 : 3)? 1 : 0; }
       // Effects in force (cs-ghidra/archive/r10.md 2, cs-ghidra/archive/r37.md 1): GetEffect, any of that effect on the actor whatever its source;
       // GetSpellEffects, any effect whose source is that spell. A spell the actor merely knows is not in force. Actors only.
       case 'geteffect': { const A=this.actorOnly(t), e=this.effectId(a[0]); return A && e>=0 && this.effectOn(A, e)? 1 : 0; }
@@ -1158,6 +1171,8 @@ const WgScripts={
         A.spells=A.spells||new Set();
         const k=String(a[0]).toLowerCase();
         if(fn==='addspell') A.spells.add(k); else A.spells.delete(k);
+        // A storm's blight it carried with nothing started is started now (95_wg_play_fight.js `startIll`).
+        if(fn==='addspell' && A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.startIll) WgPlayFight.startIll(A, k);
         // What it can cast in a fight, its own list (the record's stays as it is).
         if(A.fight && A.key!=='player'){
           const l=(A.fight.spells||[]).filter(x=>x!==k), d=this.spellDefs.get(k);
@@ -1811,6 +1826,21 @@ const WgScripts={
     if(!it.locals){ const sc=this.script(it.script); if(!sc || sc.error) return false; it.locals=new Map(); for(const l of sc.locals) it.locals.set(l.name, {kind:l.kind, v:0}); }
     const l=it.locals.get('onpchitme'); if(!l || l.kind!=='short') return false;
     l.v=1; this.say(M.id, 'do', M.id+': OnPCHitMe set (its script decides, it does not fight)'); return true;
+  },
+  /** OnPCDrop (0x58f810, cs-ghidra/archive/r73_reading_list.md 2.4): the reference the player just dropped (`ref`, one of
+   *  `placed`), when its object's script declares a local of that name, has it set to 1 (the script clears it). Its
+   *  instance is made now, as `bindScene` would make it, so the scene's next gathering keeps it. */
+  pcDrop(ref){
+    const id=String((ref && ref.id)||'').toLowerCase(), s=id && this.objScript.get(id); if(!s || !ref.key) return false;
+    let it=this.inst.get(ref.key);
+    if(!it){
+      const p=ref.pos||[0, 0, 0], cell=ref.cell? String(ref.cell).toLowerCase() : Math.floor(p[0]/8192)+','+Math.floor(p[1]/8192);
+      it={key:ref.key, id, script:s, locals:null, cell, base:{pos:p.slice(), rot:(ref.rot||[0, 0, 0]).slice()}, _ref:ref};
+      this.inst.set(ref.key, it); this._instV++;
+    }
+    if(!it.locals){ const sc=this.script(it.script); if(!sc || sc.error) return false; it.locals=new Map(); for(const l of sc.locals) it.locals.set(l.name, {kind:l.kind, v:0}); }
+    const l=it.locals.get('onpcdrop'); if(!l) return false;
+    l.v=1; return true;
   },
   /** `foe` in the player's enemy list (no target, no fight: the Preview's player has no AI). What reads it: whether the
    *  player is in combat (`pcFighting`), and an actor with no foe of its own that the player hunts (`huntedBy`). */

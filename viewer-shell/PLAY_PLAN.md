@@ -36,9 +36,11 @@ reads it, is the Fidelity card (`FIDELITY` in `ui/src/95_wg_play.js`). What Open
   session in Wraithguard's own format (`wraithguard-play-save`, JSON in the browser's IndexedDB; Export and Import to a
   `.wgsave` file). New Game, Load and the death panel's buttons end the game in hand cleanly first (`wipe`). Play
   can also export a save as a Morrowind `.ess` (the load list's "Export as Morrowind save", stack 79, step 1 of the
-  plan Static said go to on 2026-12-26: the player and the globals, loading you where you stand; `toolscore/src/save_ess_write.rs`).
+  plan Static said go to on 2026-12-26: the player and the globals, loading you where you stand; `toolscore/src/save_ess_write.rs`),
+  with each carried copy's own condition, charge or soul after its stack (r73 5.3, 0x4998e0; 5.0.11), and the spells in force
+  on the player in `SPLM` (its abilities and diseases, worn constant enchantments, and what it cast on itself or drank; r73 5.3; 5.0.11).
   Step 2 is the world's changes (changed and disabled references, containers, the dead), step 3 the rest (the journal's
-  info ids, kills, stolen items, active spells, script locals, made potions and spells, the map). Its layouts are read in the
+  info ids, kills, stolen items, others' active spells, script locals, made potions and spells, the map). Its layouts are read in the
   game (cs-ghidra/records_and_files.md 11, with what the next step needs in 11.5); the real test is loading one in Morrowind.
 
 **Which rules.** The app serves both games' data. Play keeps this split:
@@ -195,12 +197,15 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
     Attack in Options, as the game's, player_and_progress 2.4.)
   - (Done 2026-12-29: a Drain has no floor, a negative attribute or skill read as 0, negative fatigue knocks out; r73,
     correcting stack 84's Drain Fatigue. Switch 18 is Damage Fatigue only. Guesses: TODO.md "Drain below 0".)
+  - (Done 2026-12-29: blight storms give a blight disease, r73 change 6 with r75 §6.1: `95_wg_play_fight.js` `blightStep`, added
+    to the player's spells with nothing started, so GetSpell, GetBlightDisease and the cures see it and the numbers do not;
+    kept so over Play's save and load; Code Patch switch 72. Open (M): whether it ever starts, TODO.md "Blight storm disease".)
   - Which prison's chest holds confiscated goods; werewolf and harmful-spell crimes (r48_crimes 1.3).
 
 ### P4: Menus
 
 - **In** (`95_wg_play_menus.js`, `95_wg_play_look.js`, r58_menus): Menu Mode on the right mouse button, holding the world.
-  The inventory (the game's four filters, equip by slot, drop, tooltips, weight against encumbrance, the player's
+  The inventory (the game's four filters, equip by slot, drop (under the cursor, as the game's 0x58f810: r73 2.4; 5.0.11), tooltips, weight against encumbrance, the player's
   figure with what it wears, a first version), stats, magic, the map (local and world, fog of war, notes, door marks;
   `95_wg_play_map.js`, r64; its picture without people, doors, items and lights, r70), the container, the message box with buttons, the journal, books and scrolls (skill books
   teach once). Windows can be moved. Each item copy keeps its own condition, uses and charge (`WgCopies`). No menu opens

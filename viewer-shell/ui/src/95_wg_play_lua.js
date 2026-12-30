@@ -210,7 +210,9 @@ const WgPlayLua={
     const constant=(fx, src, kind)=>{ for(const e of fx||[]) row(e[0], this.SKILL_OF.has(e[0])? e[1] : this.ATTR_OF.has(e[0])? e[2] : -1, this.r(((+e[6]||0)+(+e[7]||0))/2)||1, src, -1, 0, +e[6]||0, +e[7]||0, kind); };
     if(M && M.D){
       for(const id of A.equipped||[]){ const it=M.item(id), en=it.ench && M.rec('ench', it.ench); if(en && en.type===3) constant(en.fx, id, 1); }
-      for(const k of A.key==='player'? A.spells||[] : A.cspells||[]){ const sp=M.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) constant(sp.fx, k, 2); }
+      const F=typeof WgPlayFight==='object' && WgPlayFight.started? WgPlayFight : null, mine=[...((A.key==='player'? A.spells : A.cspells)||[])];
+      // A storm's blight with nothing started has no effect in force (95_wg_play_fight.js `blightStep`).
+      for(const k of A.key==='player' && F? F.started(A, mine) : mine){ const sp=M.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) constant(sp.fx, k, 2); }
     }
     for(const [k, v] of Object.entries(A._luaFx||{})) if(v){ const [e, a]=k.split('|'); row(+e, +a, this.r(v), '', -1, 0, this.r(v), this.r(v), 2); }
     return out;
@@ -643,7 +645,7 @@ const WgPlayLua={
     plStance(e){ const A=this.player(), F=WgPlayFight; if(!A) return; const st=F.state(A), now=st.magic? 2 : st.drawn || st.draw? 1 : 0; if(now===e.v) return;
       this._mine=true; try{ if(e.v===2 || (e.v===0 && now===2)) F.toggleMagic(); else F.toggle(); }finally{ this._mine=false; } },
     plReady(e){ WgMenus.selectMagic(e.kind, e.id); if(WgMenus.open) WgMenus.draw(); },
-    plSpell(e){ const A=this.player(); if(!A) return; const L=A.spells||(A.spells=new Set()); if(e.on) L.add(e.id); else L.delete(e.id); if(WgMenus.open) WgMenus.draw(); },
+    plSpell(e){ const A=this.player(); if(!A) return; const L=A.spells||(A.spells=new Set()); if(e.on){ L.add(e.id); if(typeof WgPlayFight==='object' && WgPlayFight.startIll) WgPlayFight.startIll(A, e.id); } else L.delete(e.id); if(WgMenus.open) WgMenus.draw(); },
     plEffect(e){ const A=this.A(e.key); if(!A) return; if(e.op==='remove') this.effectEnd(A, e.e, e.arg); else this.effectAdd(A, e.e, e.arg, +e.v||0); },
     plUnspell(e){ const S=this.S(), A=this.A(e.key); if(!A) return;
       for(const x of (A._mg||[]).slice()) if(x.k===e.id) WgMagic.end(S, A, x, 'a script');

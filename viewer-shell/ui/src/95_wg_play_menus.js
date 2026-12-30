@@ -369,18 +369,118 @@ const WgMenus={
     if(typeof WgWalk==='object') WgWalk.st.feet=['bare','light','medium','heavy'][A.boots];
     this.encumber(A);
   },
-  /** Drops `n` of an item at the player's feet (unequipped first when none would be left). */
-  drop(id, n){
-    const A=this.player(), [k, at]=WgCopies.split(id); if(!A) return false;
-    const got=WgCopies.take(A, k, Math.max(1, n|0||1), at), count=got.n; if(!count) return false;
+  /** Drops `n` of an item onto the world (unequipped first when none would be left): as the game's (0x58f810, 0x590560,
+   *  0x49b090; cs-ghidra/archive/r73_reading_list.md 2.4), where `landing` puts it under the cursor `at` ({x, y}, the
+   *  pointer's client position), turned as the player is, and its OnPCDrop set (73_wg_scripts.js `pcDrop`). Nothing is
+   *  dropped while bartering, and a bound item is refused with sBarterDialog12. */
+  drop(id, n, at){
+    const A=this.player(), [k, at0]=WgCopies.split(id); if(!A) return false;
+    if(this.bartering()) return false;
+    if(this.boundItem(k)){ this.say(this.word('sBarterDialog12', 'You cannot sell or drop bound items.')); return false; }
+    const got=WgCopies.take(A, k, Math.max(1, n|0||1), at0), count=got.n; if(!count) return false;
     this.applyGear(A);
-    const S=WgScripts, p=S.posOf? S.posOf({player:true}) : null;
-    if(S.placed && p){
-      for(let i=0;i<Math.min(count, 20);i++) S.placed.push({id:this.item(k).id||k, pos:[p[0]+40+i*4, p[1], p[2]], rot:[0,0,0], scale:1, key:'scr:'+(++S._placeN),
-        data:got.ds[i]||null, cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
+    const S=WgScripts, L=this.landing(at);
+    if(S.placed && L){
+      const refs=[];
+      for(let i=0;i<Math.min(count, 20);i++){
+        const ref={id:this.item(k).id||k, pos:[L.pos[0]+i*4, L.pos[1], L.pos[2]], rot:L.rot.slice(), scale:1, key:'scr:'+(++S._placeN),
+          data:got.ds[i]||null, cell:S.cellOf({player:true}), from:-1, door:null, gc:false, mark:'', hist:null, moved:0};
+        S.placed.push(ref); refs.push(ref);
+        if(S.pcDrop) S.pcDrop(ref);
+      }
+      this.lift(k, refs);
       S._dirtyScene=true;
     }
     return true;
+  },
+  /** Whether the barter window is up: nothing is dropped then (0x58f810). */
+  bartering(){ const V=typeof WgPlaySvc==='object'? WgPlaySvc : null; return !!(V && V.open && V.kind==='barter'); },
+  /** Whether `id` is a bound item: one a Bound effect gives (93_wg_magic.js `ids`, the sMagicBound*ID settings). */
+  boundItem(id){
+    const G=typeof WgMagic==='object'? WgMagic : null; if(!G || !G.ids) return false;
+    const low=String(id||'').toLowerCase();
+    for(const e of [120, 121, 122, 123, 124, 125, 127, 128, 129, 130, 131]) if((G.ids.get(e)||[]).some(x=>String(x).toLowerCase()===low)) return true;
+    return false;
+  },
+  /** Where a drop lands (0x590560, 0x49b090): `{pos, rot}` in the world. A ray from the camera through the cursor `at`,
+   *  iMaxActivateDist long (95_wg_play.js `reach`), against the drawn objects (skinned shapes left out) and the land: the
+   *  nearest hit takes it when its normal's z is 0.5 or more. Otherwise (or with no cursor) the player's own position, set
+   *  down by a ray straight down from half the body's height to as far below the feet (`settle`). Turned as the player is. */
+  landing(at){
+    const S=WgScripts, p=S.posOf? S.posOf({player:true}) : null; if(!p) return null;
+    const R=typeof App==='object'? App.R : null, o=(typeof App==='object' && App._scene && App._scene.origin)||[0, 0];
+    const r=S.rotOf? S.rotOf({player:true}) : [0, 0, 0], rot=[0, 0, (r && +r[2])||0];
+    const reach=typeof WgPlay==='object' && +WgPlay.reach>0? +WgPlay.reach : 192;
+    if(at && R && R.rayAt){
+      const {eye, dir}=R.rayAt(at.x, at.y);
+      const h=this.nearestHit(R, eye, dir, reach);
+      if(h && h.n && h.n[2]>=0.5) return {pos:[h.p[0]+o[0], h.p[1]+o[1], h.p[2]], rot};
+    }
+    return {pos:this.settle(R, p, o), rot};
+  },
+  /** The nearest of the drawn objects (skinned shapes left out) and the land along a ray, within `max`: {p, t, n} (renderer
+   *  units), or null. The land's normal is its slope there (`landNz`). */
+  nearestHit(R, eye, dir, max){
+    let best=null;
+    if(R.pickRay){ const h=R.pickRay(eye, dir, max, {noSkin:true}); if(h && h.t<=max) best={p:h.p, t:h.t, n:h.n||null}; }
+    if(R.groundZ){
+      let g=null;
+      // Straight down needs no march: the land's height under the start.
+      if(Math.abs(dir[0])<1e-9 && Math.abs(dir[1])<1e-9){ const z=R.groundZ(eye[0], eye[1]); if(z!=null && isFinite(z) && dir[2]<0 && z<=eye[2]) g=[eye[0], eye[1], z]; }
+      else g=this.landAlong(R, eye, dir, max);
+      if(g){ const t=Math.hypot(g[0]-eye[0], g[1]-eye[1], g[2]-eye[2]); if(t<=max && (!best || t<best.t)) best={p:g, t, n:this.landNz(R, g[0], g[1])}; }
+    }
+    return best;
+  },
+  /** Where a ray first goes under the land within `max` (renderer units), bisected to a fraction of a unit, or null. */
+  landAlong(R, eye, dir, max){
+    const at=t=>[eye[0]+dir[0]*t, eye[1]+dir[1]*t, eye[2]+dir[2]*t];
+    const under=q=>{ const z=R.groundZ(q[0], q[1]); return z==null || !isFinite(z)? null : q[2]<=z; };
+    if(under(at(0))===true) return at(0);
+    const step=8;
+    let prev=under(at(0));
+    for(let t=step;t<max+step;t+=step){
+      const tt=Math.min(t, max), b=under(at(tt));
+      if(b===true && prev!==true){
+        let lo=Math.max(0, tt-step), hi=tt;
+        for(let i=0;i<20;i++){ const mid=(lo+hi)/2; if(under(at(mid))===true) hi=mid; else lo=mid; }
+        return at(hi);
+      }
+      prev=b;
+      if(tt>=max) break;
+    }
+    return null;
+  },
+  /** The land's unit normal at (x, y) from its heights 16 round it (71_wg_walk.js `landNormal`), or null. */
+  landNz(R, x, y){
+    if(typeof WgWalk==='object' && WgWalk.landNormal){ const n=WgWalk.landNormal(x, y); if(n) return n; }
+    const e=16, h=[R.groundZ(x-e, y), R.groundZ(x+e, y), R.groundZ(x, y-e), R.groundZ(x, y+e)];
+    if(!h.every(v=>v!=null && isFinite(v))) return null;
+    const gx=(h[1]-h[0])/(2*e), gy=(h[3]-h[2])/(2*e), l=Math.sqrt(1+gx*gx+gy*gy);
+    return [-gx/l, -gy/l, 1/l];
+  },
+  /** The player's own position for a drop (0x590560 asked with half the body's height): a ray straight down from half the
+   *  height over the feet, twice that long, against the objects and the land; the nearest hit with a normal's z of 0.5 or
+   *  more gives the height, else the feet's own. `p` is the world position of the feet, `o` the scene's origin. */
+  settle(R, p, o){
+    const W=typeof WgWalk==='object' && WgWalk.headHeight? WgWalk : null, half=(W? +W.headHeight() : 133)/2;
+    if(!R || !(half>0)) return p.slice();
+    const eye=[p[0]-o[0], p[1]-o[1], p[2]+half], h=this.nearestHit(R, eye, [0, 0, -1], 2*half);
+    return h && h.n && h.n[2]>=0.5? [p[0], p[1], h.p[2]] : p.slice();
+  },
+  /** A dropped item raised by its box's depth under its origin, when that is under 128 (0x49b090): its mesh's drawn box,
+   *  read now if the mesh is at hand, else once it is (`loadMesh`). */
+  lift(id, refs){
+    const m=String(this.item(id).model||'').trim(); if(!m || !refs.length || typeof meshKey!=='function') return;
+    const path='Meshes\\'+m, raise=info=>{
+      const a=info && info.visAabb, dz=a? -a.z0 : 0;
+      if(!(dz>0 && dz<128)) return;
+      for(const r of refs) r.pos[2]+=dz;
+      WgScripts._dirtyScene=true;
+    };
+    const have=typeof App==='object' && App.meshCache? App.meshCache.get(meshKey(path)) : null;
+    if(have) raise(have);
+    else if(typeof loadMesh==='function') loadMesh(path).then(raise, ()=>{});
   },
 
   /* ---- weight (cs-ghidra/archive/r16.md 4) ------------------------------------------------------------------ */
@@ -689,7 +789,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       c.onclick=e=>{
         if(this.justDragged()) return;
         this.hideTip();
-        if(e.ctrlKey){ this.drop(it.key, e.shiftKey? it.count : 1); }
+        if(e.ctrlKey){ this.drop(it.key, e.shiftKey? it.count : 1, {x:e.clientX, y:e.clientY}); }
         else if(it.equipped) this.unequip(it.id);
         else if(it.slot) this.equip(it.key);
         else if(it.r.t==='REPA' && typeof WgPlaySvc==='object') WgPlaySvc.openRepair(it.key);
@@ -821,7 +921,9 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   /** The magic effects in force on the player, by effect id: what was cast on it, and its abilities'. */
   inForce(A){
     const ids=new Set([...((A && A._mg)||[]), ...((A && A.dots)||[])].map(x=>+x.e).filter(e=>e>=0));
-    for(const k of (A && A.spells)||[]){ const sp=this.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) for(const e of sp.fx||[]) ids.add(e[0]); }
+    // Not a blight a storm gave with nothing started (95_wg_play_fight.js `blightStep`): it is in the list with no effect.
+    const own=[...((A && A.spells)||[])], F=typeof WgPlayFight==='object' && WgPlayFight.started? WgPlayFight : null;
+    for(const k of F? F.started(A, own) : own){ const sp=this.rec('spells', k); if(sp && sp.type>=1 && sp.type<=4) for(const e of sp.fx||[]) ids.add(e[0]); }
     // What is worn with a constant effect is in force too: its enchantment is one of the active magics (0x5e2480).
     for(const id of (A && A.equipped)||[]){ const it=this.item(id), en=it && it.ench && this.rec('ench', it.ench); if(en && en.type===3) for(const e of en.fx||[]) ids.add(e[0]); }
     return [...ids].filter(e=>this.rec('effects', e));
@@ -1176,7 +1278,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
         if(!this._drag) return;
         const under=document.elementFromPoint? document.elementFromPoint(ev.clientX, ev.clientY) : null;
         if(drop){ const d=this._drag; this._drag=null; this._dragEnd=performance.now(); if(d && d.ghost) d.ghost.remove(); drop(under, ev.shiftKey); return; }
-        this.letGo(this.targetOf(under), ev.shiftKey, ev.ctrlKey);
+        this.letGo(this.targetOf(under), ev.shiftKey, ev.ctrlKey, {x:ev.clientX, y:ev.clientY});
       };
       window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
     });
@@ -1200,15 +1302,16 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
   },
   /** The dragged item let go over `to` (`targetOf`): to the world it drops, into the container it goes in, out of it
    *  into the pack, onto the figure it is worn (or used, as a click would). A stack asks how many first (`askCount`),
-   *  unless Shift is held, which moves it all, or Ctrl, which moves one. Nothing happens over another window, or dropped where it came from. */
-  async letGo(to, all, one){
+   *  unless Shift is held, which moves it all, or Ctrl, which moves one. Nothing happens over another window, or dropped where it came from.
+   *  `at`: where the pointer was let go ({x, y}), under which a drop to the world lands (`drop`). */
+  async letGo(to, all, one, at){
     const d=this._drag; this._drag=null; this._dragEnd=performance.now();
     if(d && d.ghost) d.ghost.remove();
     if(!d || !to) return false;
     const it=d.it, c=this._cont;
     let act=null;
     if(d.from==='pack'){
-      if(to==='world' && !(c && c.pick)){ act=n=>this.drop(it.key, n); }
+      if(to==='world' && !(c && c.pick)){ act=n=>this.drop(it.key, n, at); }
       else if(to==='cont' && c){ act=n=>this.move(it.key, n, false); }
       else if(to==='figure'){
         // Worn, or used, one at a time: no count is asked.
@@ -1221,10 +1324,10 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
       }
     }else if(d.from==='cont' && c && (to==='pack' || to==='figure')){ act=n=>this.move(it.key, n, true); }
     else if(d.from==='cont' && c && !c.pick && to==='world'){
-      // Out of a container straight to the ground: taken (a theft, if it is owned, as any take) and dropped at the feet.
+      // Out of a container straight to the ground: taken (a theft, if it is owned, as any take) and dropped under the pointer.
       // As the game's: what is picked up is the player's from then on, then the world takes it (0x5b4d70, 0x58f810).
       act=n=>{ const before=this.player().items.get(this.stack(WgCopies.split(it.key)[0])[0])|0; if(!this.move(it.key, n, true)) return false;
-        const [id]=this.stack(WgCopies.split(it.key)[0]), got=(this.player().items.get(id)|0)-before; return got>0? this.drop(id, got) : false; };
+        const [id]=this.stack(WgCopies.split(it.key)[0]), got=(this.player().items.get(id)|0)-before; return got>0? this.drop(id, got, at) : false; };
     }
     if(!act) return false;
     const n=it.count>1 && !all? (one? 1 : await this.askCount(it)) : it.count;

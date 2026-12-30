@@ -3,12 +3,15 @@
 //!
 //! Step 1 is the player and the globals, so the game can load you where you stand: the header
 //! (the save's name, the masters, `GMDT`), the globals (`GLOB`), a class made in Play (`CLAS`), the
-//! player's base record (`NPC_` named `player`), what the player carries and wears (`NPCC`), the
+//! player's base record (`NPC_` named `player`), what the player carries and wears (`NPCC`, with each
+//! copy's own condition, charge or soul after its stack, 0x4998e0), the
 //! player's reference (`REFR` `PlayerSaveGame`: stats, skills, position), the player record (`PCDT`:
 //! the switches, skill and level progress, bounty, birthsign, factions, topics, Mark, quick keys) and
-//! the current cell with the weather (`GAME`). World changes (changed references, containers, dead
+//! the current cell with the weather (`GAME`), and the spells in force on the player (`SPLM`: its
+//! abilities, diseases, blights and curses, what it wears with a constant enchantment, and what it
+//! cast on itself or drank that still runs). World changes (changed references, containers, dead
 //! actors), the journal (`JOUR`, `QUES`, which name info ids that Play does not keep), kills, stolen
-//! items, active spells, script locals, made potions and spells, the map and the screenshot are later
+//! items, others' spells, script locals, made potions and spells, the map and the screenshot are later
 //! steps (PLAY_PLAN.md).
 //!
 //! Every layout and the order are read in the unpatched Morrowind.exe, its save writer and its loader
@@ -22,7 +25,8 @@
 //! spec, major: [5], minor: [5], desc}, sign, head, hair, female, level, reputation, attributes: [8],
 //! skills: [27], health: [cur, max], magicka: [..], fatigue: [..], magickaMult, resist: [24],
 //! progress: [27], levelProgress, attrCount: [8], specCount: [3], spells: [id], items: [[id, n,
-//! name]], equipped: [id], factions: [[id, rank, reputation, flags]], topics: [id], quick: [[kind,
+//! name, copies: [{health, time, charge, soul, worn}]]], equipped: [id], now: {attributes: [8], skills: [27]}, active: [{kind, id,
+//! item, cast, effects: [{index, effect, magnitude, time, resisted, sum, state}]}], factions: [[id, rank, reputation, flags]], topics: [id], quick: [[kind,
 //! id]], mark: {cell, grid, pos, rot}, off: [switch], bounty, suspended, third}, place: {cell,
 //! interior, grid: [2], known, pos: [3], rot: [3]}, weather: {now, next, blend}, globals: [[name,
 //! kind, value]], hour, day, month, year, days}`. Every part may be missing.
@@ -133,11 +137,46 @@ const SWITCHES: [(&str, u32); 9] = [
     ("levitation", 0x8_0000),
 ];
 
+/// One copy of a stack with data of its own (Play's `WgCopies`: condition or uses, charge, a soul).
+struct Copy {
+    /// `XHLT`: the condition or the uses left, an int.
+    health: i32,
+    /// `XHLT` as a light's time left, a float, in place of `health`.
+    time: Option<f32>,
+    /// `XCHG`: the enchantment's charge.
+    charge: Option<f32>,
+    /// `XSOL`: the creature whose soul a gem holds.
+    soul: Option<String>,
+    /// The copy worn: the one `WIDX` names.
+    worn: bool,
+}
+
+fn copies(it: &Value) -> Vec<Copy> {
+    let Some(list) = it.get(3).and_then(Value::as_array) else { return vec![] };
+    list.iter()
+        .filter(|c| c.is_object())
+        .map(|c| Copy {
+            health: c.get("health").and_then(Value::as_f64).filter(|x| x.is_finite()).map_or(0, |x| x.round().clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32),
+            time: f(c, "time"),
+            charge: f(c, "charge"),
+            soul: Some(s(c, "soul")).filter(|x| !x.is_empty()).map(str::to_string),
+            worn: yes(c, "worn"),
+        })
+        .collect()
+}
+
+/// A stack of the player's: the id, the count, and the copies with data of their own (no more than the count).
+struct Stack {
+    id: String,
+    n: i32,
+    copies: Vec<Copy>,
+}
+
 /// The carried things in the order the game keeps the player's: by name, then by id, compared with no
 /// case (`game_inventorySort` 0x5dfc40). The game sorts them as it loads and a `WIDX` counts in that
 /// order, so an order of our own would dress the player in the wrong things. A thing given twice is one.
-fn carried(p: &Value) -> Vec<(String, i32)> {
-    let mut out: Vec<(Vec<u8>, Vec<u8>, String, i32)> = Vec::new();
+fn carried(p: &Value) -> Vec<Stack> {
+    let mut out: Vec<(Vec<u8>, Vec<u8>, Stack)> = Vec::new();
     for it in list(p, "items") {
         let (Some(id), n) = (it.get(0).and_then(Value::as_str), it.get(1).and_then(Value::as_i64).unwrap_or(0)) else { continue };
         if id.is_empty() || n <= 0 {
@@ -146,14 +185,113 @@ fn carried(p: &Value) -> Vec<(String, i32)> {
         let n = n.min(i64::from(i32::MAX)) as i32;
         let key = latin(id).to_ascii_lowercase();
         if let Some(e) = out.iter_mut().find(|e| e.1 == key) {
-            e.3 = e.3.saturating_add(n);
+            e.2.n = e.2.n.saturating_add(n);
+            e.2.copies.extend(copies(it));
             continue;
         }
         let name = it.get(2).and_then(Value::as_str).unwrap_or(id);
-        out.push((latin(name).to_ascii_lowercase(), key, id.to_string(), n));
+        out.push((latin(name).to_ascii_lowercase(), key, Stack { id: id.to_string(), n, copies: copies(it) }));
     }
-    out.sort();
-    out.into_iter().map(|(_, _, id, n)| (id, n)).collect()
+    out.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    out.into_iter()
+        .map(|(_, _, mut st)| {
+            st.copies.truncate(usize::try_from(st.n).unwrap_or(0));
+            st
+        })
+        .collect()
+}
+
+/// Each copy's own data after its stack's `NPCO` (0x4998e0), as the game writes a clone's things: `XIDX` the
+/// copy's place in the stack, the owner (`XNPC` with `XGLB`, or `XFAC` with `XRNK`) and `SCRI` with its locals
+/// (Play keeps neither on a copy, so none), `XCHG` the charge or `XSOL` the soul (one slot in the game's data),
+/// then always `XHLT`: the condition or uses as an int, a light's time left as a float.
+// TODO.md "Play's .ess export": XIDX's size and count from 0, the copies' order, XSOL as a plain string.
+fn copy_data(b: &mut Vec<u8>, copies: &[Copy]) {
+    for (i, c) in copies.iter().enumerate() {
+        sub(b, b"XIDX", &(i as u32).to_le_bytes());
+        match (&c.soul, c.charge) {
+            (Some(soul), _) => sub(b, b"XSOL", &zstr(soul)),
+            (None, Some(q)) => sub(b, b"XCHG", &q.to_le_bytes()),
+            (None, None) => {}
+        }
+        match c.time {
+            Some(t) => sub(b, b"XHLT", &t.to_le_bytes()),
+            None => sub(b, b"XHLT", &c.health.to_le_bytes()),
+        }
+    }
+}
+
+/// The player's reference id in a save: the target and caster of what it has in force.
+const PLAYER_REF: &str = "PlayerSaveGame";
+
+/// The magic effect Vampirism, which carries a `VNAM` in a spell in force.
+const VAMPIRISM: i64 = 133;
+
+/// The spells in force on the player (`SPLM`, written by 0x4544e0, read by 0x4545b0; each spell 0x513560 and 0x513c00;
+/// cs-ghidra/records_and_files.md 11.5). Each: `NAME` a number; `SPDT`, 160 bytes: the source's kind +0 (1 a spell, 2 an
+/// enchantment, 3 a potion), its id +4, the cast chance +36, Corprus hours +40, the cast time +44, the state +48, the
+/// caster's id +52, the item's id +84, its charge +116, the place of the item's data +120 (-1 none), the item's id again
+/// +124, ignore resistances +156; `TNAM` a reference. Then for each effect on each target `NPDT`, 56 bytes: the target's id
+/// +0, the effect's index +32, the share resisted +36, the magnitude +40, the time +44, the sum so far +48, the state +52;
+/// `VNAM` (4) for Vampirism; `NAM0` after each; `XNAM` after the spell. The ids are 32 bytes each, as the offsets leave
+/// them (+4 to +36, +52 to +84, +84 to +116, +124 to +156; the target's +0 to +32). The player is the caster and the only
+/// target. A worn thing's data is its worn copy's place in its stack (`copy_data`). None with nothing in force.
+// TODO.md "Play's .ess export": the numbering, the order, the cast chance, cast time and spell state, TNAM's contents, the
+// payloads of NAM0, XNAM and VNAM, and whether an empty SPLM is written are guesses (read 0x4544e0, 0x4545b0, 0x513560, 0x513c00).
+fn splm(p: &Value, items: &[Stack]) -> Option<Vec<u8>> {
+    let mut b = Vec::new();
+    let mut n = 0u32;
+    for sp in list(p, "active") {
+        let kind = sp.get("kind").and_then(Value::as_i64).unwrap_or(0);
+        let id = s(sp, "id");
+        let effects: Vec<&Value> = list(sp, "effects").iter().filter(|e| e.is_object()).collect();
+        if !(1..=3).contains(&kind) || id.is_empty() || effects.is_empty() {
+            continue;
+        }
+        let item = s(sp, "item");
+        // The item's data: its worn copy's place in its stack, else none (and the game gives it new data).
+        let stack = (!item.is_empty()).then(|| items.iter().find(|st| st.id.eq_ignore_ascii_case(item))).flatten();
+        if kind == 2 && stack.is_none() {
+            continue; // a worn thing the save does not carry: the game would drop the spell
+        }
+        let copy = stack.and_then(|st| st.copies.iter().position(|c| c.worn).map(|i| (i, &st.copies[i])));
+        let mut spdt = vec![0u8; 160];
+        let mut at = |o: usize, v: &[u8]| spdt[o..o + v.len()].copy_from_slice(v);
+        at(0, &(kind as i32).to_le_bytes());
+        at(4, &fixed(id, 32));
+        at(36, &f(sp, "chance").unwrap_or(100.0).to_le_bytes());
+        at(40, &0f32.to_le_bytes()); // Corprus hours: Play keeps none
+        at(44, &f(sp, "cast").unwrap_or(0.0).to_le_bytes());
+        at(48, &5i32.to_le_bytes()); // working
+        at(52, &fixed(PLAYER_REF, 32));
+        if let Some(st) = stack {
+            at(84, &fixed(&st.id, 32));
+            at(124, &fixed(&st.id, 32));
+        }
+        at(116, &copy.and_then(|(_, c)| c.charge).unwrap_or(0.0).to_le_bytes());
+        at(120, &copy.map_or(-1i32, |(i, _)| i as i32).to_le_bytes());
+        sub(&mut b, b"NAME", &n.to_le_bytes());
+        sub(&mut b, b"SPDT", &spdt);
+        sub(&mut b, b"TNAM", &zstr(PLAYER_REF));
+        for e in effects {
+            let num = |k: &str| e.get(k).and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(0.0);
+            let mut npdt = fixed(PLAYER_REF, 32);
+            npdt.extend((num("index").max(0.0) as i32).to_le_bytes());
+            npdt.extend((num("resisted") as f32).to_le_bytes());
+            npdt.extend((num("magnitude").round() as i32).to_le_bytes());
+            npdt.extend((num("time") as f32).to_le_bytes());
+            npdt.extend((num("sum") as f32).to_le_bytes());
+            npdt.extend((e.get("state").and_then(Value::as_i64).unwrap_or(5) as i32).to_le_bytes());
+            sub(&mut b, b"NPDT", &npdt);
+            if e.get("effect").and_then(Value::as_i64) == Some(VAMPIRISM) {
+                sub(&mut b, b"VNAM", &[0; 4]);
+            }
+            sub(&mut b, b"NAM0", &[0; 4]);
+        }
+        sub(&mut b, b"XNAM", &[0; 4]);
+        n += 1;
+    }
+    (n > 0).then_some(b)
 }
 
 /// The save's bytes. Errors only for a snapshot that names no player.
@@ -176,6 +314,11 @@ pub fn write(snap: &Value) -> Result<Vec<u8>, String> {
     let fatigue = pair(p, "fatigue");
     let attributes = some(p, "attributes", 8);
     let skills = some(p, "skills", 27);
+    // The current numbers, with what the spells in force put on them (SPLM takes it back as each ends); else the base.
+    let now = p.get("now").filter(|x| x.is_object());
+    let attr_now = now.map_or_else(|| attributes.clone(), |x| if list(x, "attributes").is_empty() { attributes.clone() } else { some(x, "attributes", 8) });
+    let skills_now = now.map_or_else(|| skills.clone(), |x| if list(x, "skills").is_empty() { skills.clone() } else { some(x, "skills", 27) });
+    let items = carried(p);
     let name = s(p, "name");
     let made = p.get("classDef").filter(|c| c.is_object());
     let class = if made.is_some() { MADE_CLASS } else { s(p, "class") };
@@ -270,19 +413,21 @@ pub fn write(snap: &Value) -> Result<Vec<u8>, String> {
         put(b"NPC_", &b);
     }
 
-    // What the player carries (one NPCO a kind) and wears (WIDX: the item's place, no data of its own:
-    // the game gives a worn thing new data). NPDT: disposition, reputation, the clone's number.
+    // What the player carries (one NPCO a kind, each followed by its copies' own data) and wears (WIDX: the
+    // item's place and the place of the worn copy's data; -1 for a copy as new, and the game gives a worn thing
+    // new data, 0x495110). NPDT: disposition, reputation, the clone's number.
     {
         let mut b = Vec::new();
         sub(&mut b, b"NAME", b"PlayerSaveGame\0");
         sub(&mut b, b"NPDT", &[50, 0, byte(f(p, "reputation").unwrap_or(0.0)), 0, 0, 0, 0, 0]);
-        let items = carried(p);
-        for (id, n) in &items {
-            sub(&mut b, b"NPCO", &[&n.to_le_bytes()[..], &fixed(id, 32)].concat());
+        for st in &items {
+            sub(&mut b, b"NPCO", &[&st.n.to_le_bytes()[..], &fixed(&st.id, 32)].concat());
+            copy_data(&mut b, &st.copies);
         }
         for e in list(p, "equipped").iter().filter_map(Value::as_str) {
-            if let Some(i) = items.iter().position(|(k, _)| k.eq_ignore_ascii_case(e)) {
-                sub(&mut b, b"WIDX", &[(i as u32).to_le_bytes(), u32::MAX.to_le_bytes()].concat());
+            if let Some(i) = items.iter().position(|st| st.id.eq_ignore_ascii_case(e)) {
+                let data = items[i].copies.iter().position(|c| c.worn).map_or(u32::MAX, |d| d as u32);
+                sub(&mut b, b"WIDX", &[(i as u32).to_le_bytes(), data.to_le_bytes()].concat());
             }
         }
         put(b"NPCC", &b);
@@ -312,14 +457,14 @@ pub fn write(snap: &Value) -> Result<Vec<u8>, String> {
         let mult = f(p, "magickaMult").filter(|m| *m > 0.0).unwrap_or_else(|| if attributes[1] > 0.0 && magicka[1] > 0.0 { magicka[1] / attributes[1] } else { 1.0 });
         at(64, &floats(&[mult, mult]));
         at(72, &floats(&[f(p, "carried").unwrap_or(0.0), attributes[0] * 5.0]));
-        for (i, a) in attributes.iter().enumerate() {
-            at(80 + i * 8, &floats(&[*a, *a]));
+        for (i, (a, base)) in attr_now.iter().zip(&attributes).enumerate() {
+            at(80 + i * 8, &floats(&[*a, *base]));
         }
         // The 24 effect slots (resistances and the rest), then fight, flee, hello and alarm.
         let mut effects: Vec<i32> = some(p, "resist", 24).iter().map(|v| v.round() as i32).collect();
         effects.extend([30, 30, 30, 0]);
         at(144, &ints(&effects));
-        let chrd: Vec<i32> = skills.iter().flat_map(|k| [k.round() as i32; 2]).collect();
+        let chrd: Vec<i32> = skills_now.iter().zip(&skills).flat_map(|(k, base)| [k.round() as i32, base.round() as i32]).collect();
         let mut b = Vec::new();
         sub(&mut b, b"FRMR", &[0; 4]); // read and not used
         sub(&mut b, b"NAME", b"PlayerSaveGame\0");
@@ -424,6 +569,11 @@ pub fn write(snap: &Value) -> Result<Vec<u8>, String> {
         let mut b = Vec::new();
         sub(&mut b, b"GMDT", &gmdt);
         put(b"GAME", &b);
+    }
+
+    // The spells in force, after GAME as the game writes them (`saveGame2` 0x4bbc30).
+    if let Some(b) = splm(p, &items) {
+        put(b"SPLM", &b);
     }
 
     // The header (`TES3File::writeSaveHeader` 0x4b54a0): HEDR (version 1.3, file type 32, the name the load
@@ -621,6 +771,101 @@ mod tests {
         assert_eq!((st.level, st.skills.len(), st.health), (Some(1), 27, Some((1.0, 1.0))));
         assert!(crate::save::game_state(&bare).unwrap().inventory.is_empty());
         assert!(write(&json!({})).is_err());
+    }
+
+    #[test]
+    fn each_copy_s_own_data_follows_its_stack() {
+        let mut snap = snapshot();
+        snap["player"]["items"] = json!([
+            ["iron dagger", 3, "Iron Dagger", [{"health": 150, "charge": 12.5, "worn": true}, {"health": 80}]],
+            ["Misc_SoulGem_Petty", 2, "Petty Soul Gem", [{"soul": "mudcrab", "health": 0}]],
+            ["light_torch", 1, "Torch", [{"time": 299.5, "health": 7}]],
+            ["pick_apprentice_01", 1, "Apprentice's Lockpick", [{"health": 20}, {"health": 3}]],
+            ["Gold_001", 27, "Gold"]
+        ]);
+        snap["player"]["equipped"] = json!(["iron dagger", "light_torch", "gold_001"]);
+        let data = write(&snap).unwrap();
+        let save = open(&data);
+        let npcc = save.player_changes().expect("the player's things");
+        let tags = |i: usize| npcc.items[i].data.iter().map(|s| String::from_utf8_lossy(&s.tag).into_owned()).collect::<Vec<_>>();
+        let ids: Vec<String> = npcc.items.iter().map(|i| i.id()).collect();
+        assert_eq!(ids, ["pick_apprentice_01", "Gold_001", "iron dagger", "Misc_SoulGem_Petty", "light_torch"]);
+        // A copy each: XIDX its place, the charge or the soul, then XHLT; the lockpick's second copy is cut (one in the stack).
+        assert_eq!(tags(0), ["XIDX", "XHLT"]);
+        assert!(tags(1).is_empty());
+        assert_eq!(tags(2), ["XIDX", "XCHG", "XHLT", "XIDX", "XHLT"]);
+        assert_eq!(tags(3), ["XIDX", "XSOL", "XHLT"]);
+        assert_eq!(tags(4), ["XIDX", "XHLT"]);
+        let d = &npcc.items[2].data;
+        assert_eq!((int(&d[0].data, 0), fl(&d[1].data, 0), int(&d[2].data, 0), int(&d[3].data, 0), int(&d[4].data, 0)), (0, 12.5, 150, 1, 80));
+        assert!(d.iter().all(|s| s.data.len() == 4));
+        assert_eq!((npcc.items[2].health(), npcc.items[2].charge(), npcc.items[3].soul().as_deref()), (Some(150), Some(12.5), Some("mudcrab")));
+        assert_eq!((npcc.items[0].health(), int(&npcc.items[3].data[2].data, 0), fl(&npcc.items[4].data[1].data, 0)), (Some(20), 0, 299.5));
+        // WIDX names the worn copy's data, and -1 for a thing worn as new.
+        let worn: Vec<(u32, u32)> = npcc.equipped.iter().map(|e| (e.item, e.data)).collect();
+        assert_eq!(worn, [(2, 0), (4, u32::MAX), (1, u32::MAX)]);
+        let g = crate::save::game_state(&data).unwrap();
+        assert_eq!(g.charges, [("iron dagger".to_string(), 12.5)]);
+        assert_eq!(g.inventory.iter().map(|(_, n)| *n).sum::<i32>(), 34);
+        assert_eq!(save.to_bytes().unwrap(), data);
+    }
+
+    #[test]
+    fn the_spells_in_force_go_in_splm_after_game() {
+        let mut snap = snapshot();
+        snap["player"]["items"] = json!([["iron dagger", 1, "Iron Dagger", [{"health": 150, "charge": 12.5, "worn": true}]], ["ring_x", 1, "Ring"], ["Gold_001", 27, "Gold"]]);
+        snap["player"]["equipped"] = json!(["iron dagger", "ring_x"]);
+        snap["player"]["now"] = json!({"attributes": [54, 50, 40, 60, 55, 45, 35, 30], "skills": (0..27).map(|i| if i == 8 { 20 } else { 5 + i }).collect::<Vec<_>>()});
+        snap["player"]["active"] = json!([
+            {"kind": 1, "id": "Argonian Breathing", "cast": 300.0, "effects": [{"index": 0, "effect": 0, "magnitude": 1, "state": 5}, {"index": 1, "effect": 79, "magnitude": 10, "state": 8}]},
+            {"kind": 2, "id": "dagger_en", "item": "Iron Dagger", "cast": 300.0, "effects": [{"index": 0, "effect": 90, "magnitude": 20, "state": 5}]},
+            {"kind": 2, "id": "ring_en", "item": "ring_x", "effects": [{"index": 2, "effect": 133, "magnitude": 0, "state": 5}]},
+            {"kind": 3, "id": "p_fortify_strength_s", "cast": 299.5, "effects": [{"index": 0, "effect": 79, "magnitude": 10, "time": 12.5, "resisted": 25, "sum": 10, "state": 8}]},
+            {"kind": 2, "id": "lost_en", "item": "not carried", "effects": [{"index": 0, "effect": 3}]},
+            {"kind": 0, "id": "nothing", "effects": [{"index": 0}]},
+            {"kind": 1, "id": "no effects", "effects": []}
+        ]);
+        let data = write(&snap).unwrap();
+        let save = open(&data);
+        let tags: Vec<String> = save.records.iter().map(|r| String::from_utf8_lossy(&r.tag()).into_owned()).filter(|t| t != "GLOB").collect();
+        assert_eq!(tags, ["TES3", "NPC_", "NPCC", "REFR", "PCDT", "GAME", "SPLM"]);
+        // The fork reads it back: one spell each, numbered from 0, the player casting, the thing's id, the player the target.
+        let splm = save.active_spells().expect("SPLM");
+        assert_eq!(splm.spells.iter().map(|s| s.index).collect::<Vec<_>>(), [0, 1, 2, 3]);
+        assert_eq!(splm.spells.iter().map(|s| s.id().unwrap()).collect::<Vec<_>>(), ["Argonian Breathing", "dagger_en", "ring_en", "p_fortify_strength_s"]);
+        assert!(splm.spells.iter().all(|s| s.caster().as_deref() == Some("PlayerSaveGame")));
+        assert_eq!(splm.spells.iter().map(|s| s.source_item()).collect::<Vec<_>>(), [None, Some("iron dagger".into()), Some("ring_x".into()), None]);
+        assert_eq!(splm.spells[0].affected().collect::<Vec<_>>(), [("PlayerSaveGame".to_string(), 1), ("PlayerSaveGame".to_string(), 10)]);
+        let tag = |i: usize| splm.spells[i].subrecords.iter().map(|s| String::from_utf8_lossy(&s.tag).into_owned()).collect::<Vec<_>>();
+        assert_eq!(tag(0), ["SPDT", "TNAM", "NPDT", "NAM0", "NPDT", "NAM0", "XNAM"]);
+        assert_eq!(tag(2), ["SPDT", "TNAM", "NPDT", "VNAM", "NAM0", "XNAM"]);
+        let part_of = |i: usize, t: &[u8; 4]| splm.spells[i].subrecords.iter().find(|s| &s.tag == t).unwrap().data.clone();
+        // SPDT: kind, id, chance, Corprus hours, cast time, state, caster, item, charge, the item's data, the item again, ignore resistances.
+        let a = part_of(0, b"SPDT");
+        assert_eq!((a.len(), int(&a, 0), &a[4..23], [36, 40, 44].map(|o| fl(&a, o)), int(&a, 48), &a[52..67]), (160, 1, &b"Argonian Breathing\0"[..], [100.0, 0.0, 300.0], 5, &b"PlayerSaveGame\0"[..]));
+        assert_eq!((a[84], int(&a, 120), a[124], int(&a, 156)), (0, -1, 0, 0));
+        let d = part_of(1, b"SPDT");
+        assert_eq!((int(&d, 0), &d[84..96], fl(&d, 116), int(&d, 120), &d[124..136]), (2, &b"iron dagger\0"[..], 12.5, 0, &b"iron dagger\0"[..]));
+        // The ring has no data of its own: none, and no charge.
+        let r = part_of(2, b"SPDT");
+        assert_eq!((fl(&r, 116), int(&r, 120), &r[84..91]), (0.0, -1, &b"ring_x\0"[..]));
+        // NPDT: the target, the effect's index, resisted, magnitude, time, the sum, the state.
+        let e = part_of(3, b"NPDT");
+        assert_eq!((e.len(), &e[0..15], int(&e, 32), fl(&e, 36), int(&e, 40), fl(&e, 44), fl(&e, 48), int(&e, 52)), (56, &b"PlayerSaveGame\0"[..], 0, 25.0, 10, 12.5, 10.0, 8));
+        assert_eq!((fl(&part_of(3, b"SPDT"), 44), part_of(0, b"TNAM"), part_of(0, b"NAM0").len(), part_of(0, b"XNAM").len()), (299.5, b"PlayerSaveGame\0".to_vec(), 4, 4));
+        assert_eq!(int(&splm.spells[1].subrecords.iter().find(|s| &s.tag == b"NPDT").unwrap().data, 32), 0);
+        assert_eq!(int(&part_of(2, b"NPDT"), 32), 2);
+        // The current numbers keep what those put on; the base is the record's.
+        let refr = subs(&save, b"REFR");
+        let acdt = part(&refr, b"ACDT");
+        assert_eq!((fl(acdt, 80), fl(acdt, 84), fl(acdt, 88)), (54.0, 44.0, 50.0));
+        let chrd = part(&refr, b"CHRD");
+        assert_eq!((int(chrd, 64), int(chrd, 68), int(chrd, 72)), (20, 13, 14));
+        let st = crate::save::player_stats(&data).unwrap();
+        assert_eq!(st.skills.len(), 27);
+        assert_eq!(save.to_bytes().unwrap(), data);
+        // Nothing in force: no SPLM.
+        assert!(open(&write(&snapshot()).unwrap()).active_spells().is_none());
     }
 
     #[test]

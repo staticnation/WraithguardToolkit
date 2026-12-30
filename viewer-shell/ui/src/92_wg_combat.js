@@ -1583,6 +1583,9 @@ const WgCombat={
     const f=D && D.fight, run=D && D._rs, ss=D && D._ss;
     return ((f && f.resist && +f.resist[slot])||0)+((D && D._enchOn && f && f.resistEn && +f.resistEn[slot])||0)+((run && +run[slot])||0)+((ss && +ss[slot])||0)+this.counterIn(D, slot);
   },
+  /** The other effects a constant source puts in a slot (95_wg_play_fight.js `constants`; 95_wg_play_save.js `essSlot`): Fortify
+   *  Attack 0, Sanctuary 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23 and Water Breathing 13. */
+  SLOT_OTHER:{117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23, 0:13},
   /** The effect slots 93_wg_magic.js keeps as counters (cs-ghidra/archive/r45_magic.md 2: the actor's +0x2f0 + 4 x slot): Sanctuary (1),
    *  Chameleon (11), Water Breathing (13), Water Walking (14), Swift Swim (15), Jump (16), Levitate (17), Silence (20), Paralysis (22),
    *  Invisibility (23). The hit roll, `GetEffect`-style reads and a script's Get<Effect> take them through `resist`. */
@@ -1742,7 +1745,8 @@ const WgCombat={
     // The player's too once Play has read its constant effects (95_wg_play_fight.js `constants`), worn ones included.
     if(D.key==='player' && !(D.fight && D.fight.shields)){
       const P=typeof WgPlayFight==='object'? WgPlayFight : null;
-      for(const k of P? P.spellIds(D) : D.spells||[]){
+      // A blight a storm gave with nothing started is no source (95_wg_play_fight.js `blightStep`).
+      for(const k of P? P.started(D, P.spellIds(D)) : D.spells||[]){
         const sp=S.spellDefs.get(k);
         if(sp && sp.kind>=1 && sp.kind<=4) for(const x of sp.effects) if(x[0]===67 || x[0]===68) out.push([x[0], x[5]]);
       }

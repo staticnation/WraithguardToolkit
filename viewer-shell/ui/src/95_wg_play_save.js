@@ -574,21 +574,184 @@ const WgPlaySave={
 
   /** The quick keys' kinds in a Morrowind save: a thing, or magic (a spell or an enchanted thing). */
   ESS_QUICK:{item:1, magic:2},
-  /** What constant effects and timed ones have put on the player's numbers: {attr: [8], skill: [27], hp, mp, fp}. The export takes
-   *  it off: no effect goes with it, so in the game nothing would ever take it back. */
-  essMods(A, actors){
+  /** What constant effects and timed ones have put on the player's numbers: {attr: [8], skill: [27], hp, mp, fp}: its worn
+   *  constant enchantments' Fortify and Drain (`_enchDid`), its diseases' and blights' (`_illDid`), the Absorb Attribute and
+   *  Skill it is under or gained, and its timed Fortify and Drain of an attribute, a skill, health, magicka or fatigue. The
+   *  export takes it off the base numbers, and off the current ones all but what goes with the save in SPLM (`kept`, from
+   *  `essActive`: those the game takes back when they end); without an effect in force, in the game nothing would ever take
+   *  it back. */
+  essMods(A, actors, kept){
     const out={attr:new Array(8).fill(0), skill:new Array(27).fill(0), hp:0, mp:0, fp:0};
     const put=(k, i, v)=>{ if((k==='attr' || k==='skill') && i in out[k]) out[k][i]+=+v||0; else if(k==='hp' || k==='mp' || k==='fp') out[k]+=+v||0; };
-    for(const [k, i, v] of Array.isArray(A._enchDid)? A._enchDid : []) put(k, i, v);
-    for(const B of actors) for(const x of (B && Array.isArray(B.dots) && B.dots)||[]) if(x && x.fam){
-      if(B===A) put(x.fam.kind, x.fam.i, -x.v);
-      if(x.gain===A) put(x.fam.kind, x.fam.i, x.v);
+    const did={attr:new Array(8).fill(0), skill:new Array(27).fill(0), hp:0, mp:0, fp:0};
+    for(const [k, i, v] of [...(Array.isArray(A._enchDid)? A._enchDid : []), ...(Array.isArray(A._illDid)? A._illDid : [])]){
+      put(k, i, v);
+      if(Array.isArray(did[k])){ if(i in did[k]) did[k][i]+=+v||0; }else if(k in did) did[k]+=+v||0;
+    }
+    // A worn thing, disease or blight that goes with the save keeps its share on the current numbers (no more than those hold).
+    const keep=(d, v)=>!v || !d || Math.sign(v)!==Math.sign(d)? 0 : Math.sign(d)*Math.min(Math.abs(v), Math.abs(d));
+    if(kept){
+      for(const k of ['attr', 'skill']) for(const [i, v] of (kept[k]||[]).entries()) out[k][i]-=keep(did[k][i], v);
+      for(const k of ['hp', 'mp', 'fp']) out[k]-=keep(did[k], +kept[k]||0);
+    }
+    const stays=kept && kept.dots instanceof Set? kept.dots : null;
+    for(const B of actors) for(const x of (B && Array.isArray(B.dots) && B.dots)||[]){
+      if(!x || (stays && stays.has(x))) continue;
+      if(x.fam){
+        if(B===A) put(x.fam.kind, x.fam.i, -x.v);
+        if(x.gain===A) put(x.fam.kind, x.fam.i, x.v);
+      }else if(B===A && x.once) put(x.once.kind==='stat'? x.once.k : x.once.kind, x.once.i, x.v);
     }
     return out;
   },
+  /** The effects whose NPDT state is the game's "Fortify working" (8) rather than "working" (5): Fortify Attribute, Health,
+   *  Magicka, Fatigue, Skill, Maximum Magicka and Attack (r73_reading_list 5.3; which ones is a guess, TODO.md "Play's .ess export"). */
+  ESS_FORTIFY:new Set([79, 80, 81, 82, 83, 84, 117]),
+  /** The effects SPLM carries more for (INAM for Disintegrate and the bound things, CNAM for a summons): what they would name
+   *  is not kept, so they are left out (TODO.md "Play's .ess export"). Vampirism's VNAM the writer gives. */
+  essExtra(e){ return e===37 || e===38 || (e>=120 && e<=125) || (e>=127 && e<=131) || (e>=102 && e<=116) || e===134 || (e>=137 && e<=142); },
+  /** What effect `e` at magnitude `m` adds to the actor's 24 effect slots, as `constants` counts a constant source's
+   *  (95_wg_play_fight.js; 92_wg_combat.js `SLOT_OTHER`, `resistOf`), and a counter's slot (`SLOT_COUNTER`, 93_wg_magic.js
+   *  `COUNTER`, NoMagnitude ones 1): [slot, value], or null. */
+  essSlot(e, m){
+    const C=typeof WgCombat==='object' && WgCombat? WgCombat : null, G=typeof WgMagic==='object' && WgMagic? WgMagic : null; if(!C) return null;
+    if(C.SLOT_OTHER && C.SLOT_OTHER[e]!=null) return [C.SLOT_OTHER[e], e===0? 1 : m];
+    const r=C.resistOf? C.resistOf(e) : null; if(r) return [r[0], r[1]*m];
+    const name=G && G.COUNTER? G.COUNTER[e] : null, slot=name && C.SLOT_COUNTER? Object.keys(C.SLOT_COUNTER).find(k=>C.SLOT_COUNTER[k]===name) : null;
+    return slot!=null? [+slot, G.NOMAG && G.NOMAG.has(e)? 1 : m] : null;
+  },
+  /** The spells in force on the player, as SPLM carries them (0x4544e0, 0x4545b0; r73_reading_list 5.3): its abilities,
+   *  diseases, blights and curses (kind 1; a storm's blight that nothing started is not in force, 95_wg_play_fight.js
+   *  `blightStep`), what it wears with a constant enchantment (kind 2, with the thing), and what it cast on itself or drank that
+   *  still runs (a spell 1, a thing's enchantment 2, a potion 3), each effect with its magnitude, the time it has run, the
+   *  share resisted and its state. Only what the player cast on itself: another's spell names a caster the export does not
+   *  write, and the game drops a spell whose caster or target it does not know. Left out: a source the load order has not
+   *  (made in Play, a Lua mod's), an eaten ingredient, and the effects that need more than Play keeps (`essExtra`).
+   *  Answers {list, kept, slots}: `kept` what of the numbers stays with it (`essMods`), `slots` what it adds to the effect
+   *  slots beyond the abilities'. `carried` the ids written (lower case), `made(id)` one made in Play, `stamp` the hours
+   *  passed now (DaysPassed x 24 + the hour), `scale` the timescale. */
+  essActive(A, row, carried, made, stamp, scale){
+    const list=[], kept={dots:new Set(), attr:new Array(8).fill(0), skill:new Array(27).fill(0), hp:0, mp:0, fp:0}, slots=new Array(24).fill(0);
+    const lc=x=>String(x).toLowerCase(), held=A._held1 instanceof Map? A._held1 : new Map(), fxOf=r=>Array.isArray(r && r.fx)? r.fx : [];
+    const mag1=(src, i, e)=>{ const k=src+'#'+i; return Math.round(held.has(k)? +held.get(k)||0 : +e[6]||0); };
+    const state=e=>this.ESS_FORTIFY.has(e)? 8 : 5;
+    const slot=(e, m)=>{ const x=this.essSlot(e, m); if(x && x[0]>=0 && x[0]<24) slots[x[0]]+=x[1]; };
+    const each=v=>v instanceof Set || Array.isArray(v)? [...v] : [];
+    // What a constant effect puts on the numbers, which stays with it (`essMods`): Fortify and Drain of an attribute or a skill,
+    // and (`vitals`) of health, magicka and fatigue.
+    const share=(e, f, m, vitals)=>{
+      if(e===79 || e===17){ const a=+f[2]; if(a>=0 && a<8) kept.attr[a]+=e===79? m : -m; }
+      else if(e===83 || e===21){ const a=+f[1]; if(a>=0 && a<27) kept.skill[a]+=e===83? m : -m; }
+      else if(vitals && ((e>=80 && e<=82) || (e>=18 && e<=20))){ const k=['hp', 'mp', 'fp'][e>=80? e-80 : e-18]; kept[k]+=e>=80? m : -m; }
+    };
+    // Its own spells of type 1 to 4 (TODO.md "Play's .ess export": a disease, blight and curse as kind 1, as an ability).
+    const idle=new Set(each(A._blightIdle).map(lc)), seen=new Set();
+    for(const k of [...each(A.spells), ...each(A.fight && A.fight.spells)].map(lc)){
+      if(seen.has(k) || idle.has(k) || made(k)) continue; seen.add(k);
+      const sp=row('spells', k); if(!sp || !(sp.type>=1 && sp.type<=4)) continue;
+      const effects=fxOf(sp).map((e, i)=>[i, +e[0], e]).filter(([, e])=>!this.essExtra(e))
+        .map(([i, e, f])=>({index:i, effect:e, magnitude:mag1(k, i, f), time:0, resisted:0, sum:0, state:state(e), f}));
+      // A disease's and a blight's Fortify and Drain are on the current numbers (95_wg_play_fight.js `illApply`, `_illDid`).
+      for(const x of effects){ if(sp.type===2 || sp.type===3) share(x.effect, x.f, x.magnitude, false); delete x.f; }
+      if(effects.length) list.push({kind:1, id:k, cast:stamp, effects});
+    }
+    // What it wears with a constant enchantment, carried and written: its share of the numbers and the slots stays.
+    const worn=[...new Set(each(A.equipped).map(e=>String(e).split('\u0001')[0]))];
+    for(const id of worn){
+      const r=row('items', id), en=r && r.ench? row('ench', r.ench) : null;
+      if(!en || en.type!==3 || !carried.has(lc(id))) continue;
+      const effects=[];
+      for(const [i, f] of fxOf(en).entries()){
+        const e=+f[0], m=mag1('en:'+id, i, f); if(this.essExtra(e)) continue;
+        share(e, f, m, true);
+        slot(e, m);
+        effects.push({index:i, effect:e, magnitude:m, time:0, resisted:0, sum:0, state:state(e)});
+      }
+      if(effects.length) list.push({kind:2, id:lc(r.ench), item:String(id), cast:stamp, effects});
+    }
+    // What it cast on itself or drank that still runs: one spell in force a cast (`src` and `cast`, 92_wg_combat.js `effects`).
+    const groups=new Map();
+    for(const x of [...(Array.isArray(A.dots)? A.dots : []), ...(Array.isArray(A._mg)? A._mg : [])]){
+      if(!x || x.by!==A || x.src==null || !(+x.left>0)) continue;
+      const g=String(x.src)+'|'+String(x.cast);
+      (groups.get(g)||groups.set(g, []).get(g)).push(x);
+    }
+    for(const xs of groups.values()){
+      const src=String(xs[0].src);
+      let kind=0, id='', item=null, rec=null;
+      if(/^potion:/i.test(src)){ id=lc(src.slice(7)); rec=row('items', id); kind=rec && !made(id)? 3 : 0; }
+      else if(/^ench:/i.test(src)){
+        id=lc(src.slice(5)); rec=row('ench', id);
+        // The thing that cast it: the first one written with that enchantment (TODO.md "Play's .ess export").
+        item=[...carried].find(c=>{ const r=row('items', c); return r && r.ench && lc(r.ench)===id; })||null;
+        kind=rec && item? 2 : 0;
+      }else if(!/^ingredient:/i.test(src)){ id=lc(src); rec=row('spells', id); kind=rec && !made(id)? 1 : 0; }
+      if(!kind) continue;
+      const fx=fxOf(rec), used=new Set(), effects=[];
+      let ran=0;
+      for(const x of xs){
+        const e=+x.e;
+        if(this.essExtra(e) || x.dis || x.fam || (e>=85 && e<=89)) continue;
+        // Its place in the source's effects: the first of that effect not yet taken, Self first (TODO.md "Play's .ess export").
+        const at=[...fx.keys()].filter(i=>+fx[i][0]===e && !used.has(i)).sort((a, b)=>(+fx[a][3]===0? 0 : 1)-(+fx[b][3]===0? 0 : 1));
+        let i=at.length? at[0] : 0; if(!at.length) while(used.has(i)) i++;
+        used.add(i);
+        const t=Math.max(0, (+x.dur||0)-(+x.left||0)); ran=Math.max(ran, t);
+        const m=x.mag!=null? +x.mag : x.v!=null? +x.v : +x.lo||0;
+        const sum=x.once || x.slot!=null || x.name? +x.v||0 : 0;
+        effects.push({index:i, effect:e, magnitude:Math.round(m)||0, time:t, resisted:x.keep!=null? Math.max(0, Math.min(100, (1-x.keep)*100)) : 0, sum, state:state(e)});
+        kept.dots.add(x);
+        if(x.slot!=null && x.slot>=0 && x.slot<24) slots[x.slot]+=+x.v||0;
+        else if(x.name && typeof WgCombat==='object' && WgCombat && WgCombat.SLOT_COUNTER){ const s=Object.keys(WgCombat.SLOT_COUNTER).find(k=>WgCombat.SLOT_COUNTER[k]===x.name); if(s!=null) slots[+s]+=+x.v||0; }
+      }
+      if(!effects.length) continue;
+      const out={kind, id, cast:stamp-ran*scale/3600, effects};
+      if(item) out.item=String(item);
+      list.push(out);
+    }
+    return {list, kept, slots};
+  },
+  /** The copies of `id` that have data of their own, as the .ess writes them after the stack's NPCO (0x4998e0): {health,
+   *  charge, soul, worn}. Play's copies (`WgCopies`, 95_wg_play_menus.js): the active one (the fight's reading first) and the
+   *  others in `_spare`; a copy as new has none, nor do ammunition and thrown weapons (worn as the whole stack). XHLT is the
+   *  condition or the uses left, else the record's best, else 0; XCHG the charge of an enchanted thing, else its enchantment's
+   *  whole; XSOL a gem's soul in its place (when XCHG goes and XHLT 0: guesses, TODO.md "Play's .ess export"). Play keeps no
+   *  owner, script or light time on a copy. `row`: a load order's record. */
+  essCopies(A, id, n, row){
+    const r=row('items', id)||{}, en=r.ench? row('ench', r.ench) : null, k=String(id).toLowerCase(), f=A.fight||{};
+    if(r.t==='WEAP' && (r.st|0)>=11) return [];
+    const best=+r.health>0? +r.health : 0, full=en && +en.charge>0? +en.charge : null;
+    // What is not as new (`WgCopies.norm`).
+    const norm=d=>{
+      if(!d) return null;
+      const o={};
+      if(d.c!=null && Number.isFinite(+d.c) && !(best && +d.c>=best)) o.c=Math.max(0, +d.c);
+      if(d.u!=null && Number.isFinite(+d.u) && !(best && +d.u>=best)) o.u=+d.u;
+      if(d.q!=null && Number.isFinite(+d.q) && !(full!=null && +d.q>=full)) o.q=+d.q;
+      if(d.s) o.s=String(d.s).toLowerCase();
+      return Object.keys(o).length? o : null;
+    };
+    const got=(m, key)=>A[m] instanceof Map && A[m].has(k)? A[m].get(k) : undefined;
+    const d0={c:got('_cond'), u:got('_tools'), q:got('_charge'), s:got('_soul')};
+    const p=(f.armor||[]).find(x=>x && x.id===k);
+    if(p && p.cond!=null) d0.c=p.cond; else if(f.gear && f.gear.weapon===k && f.gear.cond!=null) d0.c=f.gear.cond;
+    const worn=[...(A.equipped instanceof Set || Array.isArray(A.equipped)? A.equipped : [])].some(e=>String(e).split('\u0001')[0].toLowerCase()===k);
+    const act=norm(d0), spare=(A._spare instanceof Map && A._spare.get(k))||[];
+    // TODO.md "Play's .ess export": the worn (active) copy first, then the others as Play holds them.
+    const list=(act? [[act, worn]] : []).concat(spare.map(d=>[norm(d), false]).filter(x=>x[0]));
+    return list.slice(0, Math.max(0, n)).map(([d, w])=>{
+      const out={health:d.c!=null? Math.trunc(d.c) : d.u!=null? Math.trunc(d.u) : best};
+      if(d.s) out.soul=d.s;
+      else if(full!=null) out.charge=d.q!=null? d.q : full;
+      if(w) out.worn=true;
+      return out;
+    });
+  },
   /** What `play_write_ess` (toolscore::save_ess_write) writes from a save of ours: the save's name, the masters (the load order's
    *  .esm and .esp), the player (name, race, head and hair, class, birthsign, sex, level, reputation, attributes, skills, the
-   *  progress in each and toward the level, health, magicka, fatigue, its abilities' resistances, spells, what it carries and wears,
+   *  progress in each and toward the level, health, magicka, fatigue, its effect slots, spells, the spells in force on it (SPLM,
+   *  `essActive`; the current numbers then keep what those put on), what it carries (with each copy's own condition, charge or
+   *  soul, `essCopies`) and wears,
    *  factions with their reputations and expulsions, topics, the Mark, quick keys, what a script has turned off, bounty), where it
    *  stands and in what weather, the globals (GameHour, Day, Month and Year as Play's clock has them) and the date for the header.
    *  World changes, the journal, kills and the rest are later steps (PLAY_PLAN.md). Null for a record that is not a save. */
@@ -599,7 +762,7 @@ const WgPlaySave={
     const arr=v=>v instanceof Set? [...v] : Array.isArray(v)? v : v instanceof Map? [...v.keys()] : [];
     const n=(v, d)=>Number.isFinite(+v)? +v : d;
     const row=(table, id)=>M && M.rec? M.rec(table, id) : null;
-    const max=Array.isArray(A.max)? A.max : [], mods=this.essMods(A, sc.actors instanceof Map? sc.actors.values() : []);
+    const max=Array.isArray(A.max)? A.max : [], actors=sc.actors instanceof Map? [...sc.actors.values()] : [], mods=this.essMods(A, actors);
     const vital=(cur, i, mod)=>[Math.max(0, n(cur, n(max[i], 0))-mod), n(max[i], n(cur, 0))];
     // The name the game knows a cell by: a room's own; outside the square's, else its region's, else the word for neither
     // (`WgPlayMap.outName`, as the game's 0x4e2590). A name it has no cell for would put the player somewhere else.
@@ -615,13 +778,23 @@ const WgPlaySave={
     const w=rec.where||{}, plugins=(typeof GameData==='object' && GameData.plugins)||[], pos=(w.pos||[0, 0, 0]).map(x=>n(x, 0));
     // Potions, spells and enchanted things made in Play have no record in the load order: left out until the save carries them.
     const own=id=>{ const k=String(id).toLowerCase(); return Object.values(g.made||{}).some(t=>t && typeof t==='object' && k in t); };
-    const items=A.items instanceof Map? [...A.items].filter(([id, c])=>+c>0 && !own(id)).map(([id, c])=>{ const r=row('items', id); return [String(id), Math.round(+c), r? String(r.n||'') : String(id)]; }) : [];
+    const items=A.items instanceof Map? [...A.items].filter(([id, c])=>+c>0 && !own(id)).map(([id, c])=>{
+      const r=row('items', id), out=[String(id), Math.round(+c), r? String(r.n||'') : String(id)], copies=this.essCopies(A, id, Math.round(+c), row);
+      if(copies.length) out.push(copies);
+      return out;
+    }) : [];
     // Every faction that knows the player: joined (0x1), expelled (0x2), or a reputation alone.
     const ranks=A.factions instanceof Map? A.factions : new Map(A.factions && typeof A.factions==='object'? Object.entries(A.factions) : []), out=new Set(arr(A.facOut)), rep=A.facRep instanceof Map? A.facRep : new Map();
     const factions=[...new Set([...ranks.keys(), ...out, ...rep.keys()])].map(id=>[String(id), n(ranks.get(id), 0), Math.trunc(n(rep.get(id), 0)), (ranks.has(id)? 1 : 0)|(out.has(id)? 2 : 0)]);
     // A class of the load order goes by its id; one made in Play goes with the save.
     const C=A.classDef, cls=String((C && C.id)||A.cls||form.cls||''), made=C && !row('classes', C.id)? {name:String(C.n||C.id||''), attributes:(C.fav||[]).map(x=>n(x, 0)), spec:n(C.spec, 0), major:(C.major||[]).map(x=>n(x, 0)), minor:(C.minor||[]).map(x=>n(x, 0)), desc:String(C.desc||'')} : null;
     const attr=(Array.isArray(A.attr)? A.attr : plan.attr||[]).slice(0, 8).map(x=>n(x, 0)), skills=(Array.isArray(A.pcSkills)? A.pcSkills : plan.pcSkills||[]).slice(0, 27).map(x=>n(x, 0));
+    // The spells in force (SPLM): what goes with them stays on the current numbers and in the effect slots, the game taking it
+    // back as each ends; the rest comes off (`essMods`).
+    const active=this.essActive(A, row, new Set(items.map(x=>String(x[0]).toLowerCase())), own, val('dayspassed')*24+n(hour, 0), n(val('timescale'), 0)||30);
+    const now=this.essMods(A, actors, active.kept);
+    let resist=arr(A.fight && A.fight.resist).map(x=>n(x, 0));
+    if(active.slots.some(v=>v)){ resist=resist.concat(new Array(Math.max(0, 24-resist.length)).fill(0)).map((v, i)=>v+(active.slots[i]||0)); }
     const off=arr(g.chargen && g.chargen.off).map(String); if(sc.controlsOff) off.push('controls');
     const mark=sess.mark && Array.isArray(sess.mark.pos)? sess.mark : null, sky=(g.time && g.time.sky)||{};
     const weather=name=>{ const i=typeof Sky==='object' && Sky.WEATHERS? Sky.WEATHERS.indexOf(name) : -1; return i<0? null : i; };
@@ -632,11 +805,12 @@ const WgPlaySave={
         name:String(A.name||form.name||''), race:String(A.race||form.race||''), head:String(A.head||''), hair:String(A.hair||''), class:cls, classDef:made,
         sign:String(A.sign||''), female:(A.sex||form.sex)==='f', level:n(A.level, 0)||n(st.pcLevel, 0)||1, reputation:n(A.reputation, 0),
         attributes:attr.map((v, i)=>Math.max(0, v-mods.attr[i])), skills:skills.map((v, i)=>Math.max(0, v-mods.skill[i])),
+        now:{attributes:attr.map((v, i)=>Math.max(0, v-now.attr[i])), skills:skills.map((v, i)=>Math.max(0, v-now.skill[i]))}, active:active.list,
         progress:arr(A.skillXp).map(x=>n(x, 0)), levelProgress:n(A.levelProgress, 0), attrCount:arr(A.attrCount).map(x=>n(x, 0)), specCount:arr(A.specCount).map(x=>n(x, 0)),
-        health:vital(A.hp, 0, mods.hp), magicka:vital(A.mp, 1, mods.mp), fatigue:vital(A.fp, 2, mods.fp),
+        health:vital(A.hp, 0, now.hp), magicka:vital(A.mp, 1, now.mp), fatigue:vital(A.fp, 2, now.fp),
         // The game works the most magicka out again as it loads: intelligence x this.
         magickaMult:attr[1]>0 && +max[1]>0? max[1]/attr[1] : null,
-        resist:arr(A.fight && A.fight.resist).map(x=>n(x, 0)),
+        resist,
         spells:arr(A.spells).map(String).filter(id=>!own(id)), items, carried:items.reduce((t, [id, c])=>t+c*n((row('items', id)||{}).w, 0), 0),
         equipped:arr(A.equipped).map(k=>String(k).split('\u0001')[0]), factions, topics:arr(g.topics).map(String),
         quick:arr(sess.quick).map(q=>q && this.ESS_QUICK[q.type] && q.id && !own(q.id)? [this.ESS_QUICK[q.type], String(q.id)] : null),

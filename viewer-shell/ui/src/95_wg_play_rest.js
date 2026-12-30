@@ -292,7 +292,9 @@ const WgPlayRest={
   stunted(A){
     if(typeof WgMagic==='object' && WgMagic.mag && WgMagic.mag(A, 'stuntedmagicka')>0) return true;
     const M=this.M(), names=(M && M.D && M.D.effectNames)||[];
-    return [...((A && A.spells)||[])].some(k=>{ const sp=M && M.rec('spells', k); return !!sp && sp.type>=1 && sp.type<=4 && (sp.fx||[]).some(e=>names[e[0]]==='seffectstuntedmagicka'); });
+    const own=[...((A && A.spells)||[])], F=typeof WgPlayFight==='object' && WgPlayFight.started? WgPlayFight : null;
+    // Not a storm's blight with nothing started (95_wg_play_fight.js `blightStep`).
+    return (F? F.started(A, own) : own).some(k=>{ const sp=M && M.rec('spells', k); return !!sp && sp.type>=1 && sp.type<=4 && (sp.fx||[]).some(e=>names[e[0]]==='seffectstuntedmagicka'); });
   },
   /** An actor's recovery an hour (`restRecoverStats` 0x52b610): health and magicka (none when stunted) asleep only,
    *  fatigue always, by its Endurance and encumbrance. */

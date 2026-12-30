@@ -41,7 +41,7 @@ const EXTRA_TIMING: [(&str, &str); 5] = [
 
 /// The weather records' keys the game reads per weather that Gardenfell's reader does not
 /// send (cs-ghidra/archive/r43_sky.md 1 and 4): (JSON name, the key after `Weather_<name>_`).
-const WEATHER_KEYS: [(&str, &str); 12] = [
+const WEATHER_KEYS: [(&str, &str); 13] = [
     ("transitionDelta", "Transition_Delta"),
     ("windSpeed", "Wind_Speed"),
     ("rainThreshold", "Rain_Threshold"),
@@ -54,6 +54,9 @@ const WEATHER_KEYS: [(&str, &str); 12] = [
     ("thunderThreshold", "Thunder_Threshold"),
     ("flashDecrement", "Flash_Decrement"),
     ("stormThreshold", "Storm_Threshold"),
+    // Blight's alone in the game (`[Weather Blight] Disease Chance`, read at 0x44ee14; code default
+    // .05, the retail ini .10): the storm's disease roll (cs-ghidra/archive/r73_reading_list.md 6.1).
+    ("diseaseChance", "Disease_Chance"),
 ];
 
 /// The snow's keys (cs-ghidra/archive/r52_sky.md 8, `WeatherSnow::simulate` 0x4502a0), read for
@@ -313,6 +316,18 @@ mod tests {
         assert!((r.get("weathers").unwrap().get("Blizzard").unwrap().get("transitionDelta").unwrap().as_f64().unwrap() - 0.03).abs() < 1e-6);
         assert!(r.get("weathers").unwrap().get("Rain").unwrap().get("maxRaindrops").is_none(), "not a number");
         assert!((r.get("moons").unwrap().get("secunda").unwrap().get("speed").unwrap().as_f64().unwrap() - 1.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn blight_disease_chance_comes_from_the_ini_or_openmw_cfg() {
+        let ini = "[Weather Blight]\r\nStorm Threshold=.70\r\nDisease Chance=0.10\r\n";
+        let r = crate::json::parse(&super::records_json(ini, &super::ALL_WEATHERS)).unwrap();
+        let w = |n: &str| r.get("weathers").unwrap().get(n).unwrap().get("diseaseChance").and_then(|v| v.as_f64());
+        assert!((w("Blight").unwrap() - 0.1).abs() < 1e-6);
+        assert_eq!(w("Ashstorm"), None, "Blight's own line");
+        let cfg = "fallback=Weather_Blight_Disease_Chance,0.25\n";
+        let r = crate::json::parse(&super::records_json(cfg, &super::ALL_WEATHERS)).unwrap();
+        assert!((r.get("weathers").unwrap().get("Blight").unwrap().get("diseaseChance").unwrap().as_f64().unwrap() - 0.25).abs() < 1e-6);
     }
 
     #[test]

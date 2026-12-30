@@ -1269,6 +1269,15 @@ const WgAI={
     if(list && list.length){ const have=new Set(list.map(x=>String(x[0]).toLowerCase())); st.has=g=>have.has(String(g).toLowerCase()); }
     return st;
   },
+  /** Whether the cell the camera is in has weather: an exterior or a room that behaves like one (cell flag 0x80,
+   *  cs-ghidra/sky_weather_and_render.md 2.1); a plain interior has none. */
+  weatherHere(){
+    const R=typeof App==='object' && App? App.R : null, room=R && R.opts && R.opts.room;
+    if(room && !room.quasi) return false;
+    // A room that behaves as outdoors has no `opts.room` (18_cellpreview.js lights it as an exterior), so the cell itself is asked.
+    const sc=typeof App==='object' && App? App._scene : null;
+    return !(sc && sc.centre && sc.centre.kind==='int' && !sc.centre.quasi);
+  },
   /** The wind the storm idle answers (0x5404f6 to 0x540762, cs-ghidra/archive/r74_todo_guesses.md 5.1), or null: only the
    *  wind's speed counts, not the kind of weather. It must be over fStromWindSpeed (`gs.ai`; 0.7 in the exe). The speed
    *  taken is the blend's own Wind Speed (each weather's record value x its weight, 0 to 1 as the ini has them), not the
@@ -1279,11 +1288,7 @@ const WgAI={
   stormNow(pos){
     const K=typeof Sky==='object' && Sky? Sky : null;
     if(!K || typeof K.mix!=='function') return null;
-    const R=typeof App==='object' && App? App.R : null, room=R && R.opts && R.opts.room;
-    if(room && !room.quasi) return null;
-    // A room that behaves as outdoors has no `opts.room` (18_cellpreview.js lights it as an exterior), so the cell itself is asked.
-    const sc=typeof App==='object' && App? App._scene : null;
-    if(sc && sc.centre && sc.centre.kind==='int' && !sc.centre.quasi) return null;
+    if(!this.weatherHere()) return null;
     let speed=0;
     for(const [n, w] of K.mix()) speed+=(typeof K.rec==='function'? Math.max(0, K.rec(n, 'windSpeed', 0)) : 0)*w;
     const lim=+((this.gs && this.gs.ai && this.gs.ai.fStromWindSpeed)!=null? this.gs.ai.fStromWindSpeed : AI_GMSTS.fStromWindSpeed);

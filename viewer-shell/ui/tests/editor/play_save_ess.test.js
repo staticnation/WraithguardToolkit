@@ -93,6 +93,59 @@ module.exports = async (t) => {
   const sb = V.essSnapshot(Object.assign({}, rec, { state: V.encode(bare) }));
   t.ok(sb.player.name === 'Form' && sb.player.race === 'Nord' && sb.player.female === false && sb.player.level === 1 && sb.player.attributes[7] === 8, 'from the start form and its plan: ' + JSON.stringify(sb.player));
 
+  // Each copy's own data (0x4998e0): the worn one first, then the others; as new, ammunition and Play's own make none.
+  D.items['iron dagger'].health = 300; D.items['iron dagger'].ench = 'dagger_en';
+  D.items['iron cuirass'] = { n: 'Iron Cuirass', t: 'ARMO', health: 400 };
+  D.items['misc_soulgem_petty'] = { n: 'Petty Soul Gem', t: 'MISC' };
+  D.items['pick_apprentice_01'] = { n: 'Apprentice\'s Lockpick', t: 'LOCK', health: 25 };
+  D.items['iron arrow'] = { n: 'Iron Arrow', t: 'WEAP', st: 12, health: 1 };
+  D.ench = { dagger_en: { type: 1, charge: 40 } };
+  const kit = { items: new Map([['iron dagger', 3], ['iron cuirass', 1], ['misc_soulgem_petty', 2], ['pick_apprentice_01', 2], ['iron arrow', 20], ['gold_001', 5]]),
+    equipped: new Set(['iron dagger', 'iron cuirass', 'iron arrow']), _charge: new Map([['iron dagger', 12.5]]), _cond: new Map([['iron dagger', 300]]),
+    _tools: new Map([['pick_apprentice_01', 7]]), _soul: new Map(), _spare: new Map([['iron dagger', [{ c: 120 }, { c: 300, q: 40 }]], ['misc_soulgem_petty', [{ s: 'Mudcrab' }]]]),
+    fight: { armor: [{ id: 'iron cuirass', cond: 250, health: 400 }], gear: { weapon: 'iron dagger', cond: 290 } } };
+  const ks = V.essSnapshot(Object.assign({}, rec, { state: V.encode({ scripts: { state: { globals: new Map() }, actors: new Map([['player', kit]]) }, play: { session: {} } }) }));
+  const by = new Map(ks.player.items.map(x => [x[0], x[3]]));
+  t.ok(JSON.stringify(by.get('iron dagger')) === '[{"health":290,"charge":12.5,"worn":true},{"health":120,"charge":40}]', 'the worn dagger (the fight\'s condition, its charge) then a worn-down one with the whole charge; one as new makes none: ' + JSON.stringify(by.get('iron dagger')));
+  t.ok(JSON.stringify(by.get('iron cuirass')) === '[{"health":250,"worn":true}]' && JSON.stringify(by.get('pick_apprentice_01')) === '[{"health":7}]', 'the worn armor\'s condition and a lockpick\'s uses: ' + JSON.stringify([by.get('iron cuirass'), by.get('pick_apprentice_01')]));
+  t.ok(JSON.stringify(by.get('misc_soulgem_petty')) === '[{"health":0,"soul":"mudcrab"}]', 'a gem\'s soul, with XHLT 0 where the thing has no condition: ' + JSON.stringify(by.get('misc_soulgem_petty')));
+  t.ok(by.get('iron arrow') === undefined && by.get('gold_001') === undefined, 'ammunition and things all as new bring no copies');
+
+  // The spells in force (SPLM, r73_reading_list 5.3): its abilities and diseases (not a storm's blight nothing started), what it
+  // wears with a constant enchantment, and what it cast on itself or drank that still runs; another's spell is left out.
+  vm.runInContext(src('92_wg_combat.js') + '\n' + src('93_wg_magic.js'), ctx);
+  D.spells = {
+    'argonian breathing': { type: 1, fx: [[0, -1, -1, 0, 0, 0, 1, 1]] }, 'rust chancre': { type: 3, fx: [[17, -1, 3, 0, 0, 0, 5, 9]] },
+    'ash woe blight': { type: 2, fx: [[17, -1, 2, 0, 0, 0, 10, 10]] }, 'fire shield': { type: 0, fx: [[4, -1, -1, 0, 0, 30, 10, 10], [90, -1, -1, 0, 0, 30, 30, 30], [10, -1, -1, 0, 0, 30, 1, 1]] },
+    drain: { type: 0, fx: [[17, -1, 1, 2, 0, 20, 4, 4]] } };
+  D.items.ring_w = { n: 'Ring of Walking', t: 'CLOT', ench: 'ring_en' };
+  D.items.p_fortify_strength_s = { n: 'Potion of Strength', t: 'ALCH', fx: [[79, -1, 0, 0, 0, 60, 5, 5]] };
+  D.ench.ring_en = { type: 3, fx: [[79, -1, 0, 0, 0, 0, 10, 15], [90, -1, -1, 0, 0, 0, 20, 20], [2, -1, -1, 0, 0, 0, 1, 1], [80, -1, -1, 0, 0, 0, 10, 10]] };
+  const npc = { key: 'fargoth', items: new Map() };
+  const me = { key: 'player', items: new Map([['ring_w', 1], ['p_fortify_strength_s', 1]]), equipped: new Set(['ring_w']), attr: [60, 50, 40, 40, 40, 40, 40, 40],
+    spells: new Set(['argonian breathing', 'rust chancre', 'ash woe blight', 'fire shield']), _blightIdle: new Set(['ash woe blight']),
+    _held1: new Map([['en:ring_w#0', 12], ['rust chancre#0', 7]]), _enchDid: [['attr', 0, 12], ['mg', 'waterWalking', 1], ['hp', 0, 10]], _illDid: [['attr', 3, -7]],
+    hp: 60, max: [70, 50, 80], fight: { resist: [0, 0, 0, 75] } };
+  me.dots = [
+    { once: { kind: 'attr', i: 0 }, v: 5, mag: 5, left: 30, dur: 60, by: me, e: 79, spell: false, src: 'potion:p_fortify_strength_s', cast: -3 },
+    { slot: 3, v: 30, mag: 30, left: 10, dur: 30, by: me, e: 90, spell: true, k: 'fire shield', src: 'fire shield', cast: -4 },
+    { once: { kind: 'attr', i: 1 }, v: -4, mag: 4, left: 15, dur: 20, by: npc, e: 17, spell: true, k: 'drain', src: 'drain', cast: -5 },
+    { once: { kind: 'stat', k: 'hp' }, v: -5, mag: 5, left: 15, dur: 20, by: npc, e: 18, spell: true, k: 'drain', src: 'drain', cast: -5 }];
+  me._mg = [{ e: 10, k: 'fire shield', by: me, left: 10, dur: 30, v: 1, name: 'levitate', src: 'fire shield', cast: -4 }];
+  const ms = V.essSnapshot(Object.assign({}, rec, { state: V.encode({ scripts: { state: { globals: new Map([['dayspassed', { name: 'DaysPassed', kind: 's', v: 2 }]]) }, actors: new Map([['player', me], ['fargoth', npc]]) }, play: { session: {} }, time: { hour: 6 } }) }));
+  const act = ms.player.active;
+  t.ok(JSON.stringify(act.map(a => [a.kind, a.id, a.item || null])) === '[[1,"argonian breathing",null],[1,"rust chancre",null],[2,"ring_en","ring_w"],[3,"p_fortify_strength_s",null],[1,"fire shield",null]]', 'abilities and diseases, the worn ring, the potion and its own Fire Shield, nothing of the drain or the idle blight: ' + JSON.stringify(act.map(a => [a.kind, a.id, a.item])));
+  t.ok(JSON.stringify(act[1].effects) === '[{"index":0,"effect":17,"magnitude":7,"time":0,"resisted":0,"sum":0,"state":5}]' && act[0].cast === 54, 'a disease\'s effect at the magnitude it holds, the hours passed as its time: ' + JSON.stringify([act[1].effects, act[0].cast]));
+  t.ok(JSON.stringify(act[2].effects.map(e => [e.index, e.effect, e.magnitude, e.state])) === '[[0,79,12,8],[1,90,20,5],[2,2,1,5],[3,80,10,8]]', 'the worn ring\'s effects, its Fortify in state 8: ' + JSON.stringify(act[2].effects));
+  t.ok(JSON.stringify(act[3].effects) === '[{"index":0,"effect":79,"magnitude":5,"time":30,"resisted":0,"sum":5,"state":8}]' && act[3].cast === 54 - 30 * 30 / 3600, 'the potion: half run, cast that long ago at timescale 30: ' + JSON.stringify(act[3]));
+  t.ok(JSON.stringify(act[4].effects.map(e => [e.index, e.effect, e.magnitude, e.time, e.sum])) === '[[1,90,30,20,30],[2,10,1,20,1]]', 'Fire Shield\'s Resist Fire and Levitate at their places in the spell: ' + JSON.stringify(act[4].effects));
+  // The numbers: the base without any of them; the current keeps the ring's and the potion's (the game takes those back), not the drain's.
+  t.ok(JSON.stringify([ms.player.attributes.slice(0, 4), ms.player.now.attributes.slice(0, 4)]) === '[[43,54,40,47],[60,54,40,40]]', 'base and current Strength, Intelligence and Agility (the disease\'s drain): ' + JSON.stringify([ms.player.attributes, ms.player.now.attributes]));
+  t.ok(JSON.stringify(ms.player.health) === '[65,70]', 'health keeps the ring\'s Fortify Health, not the drain of another: ' + JSON.stringify(ms.player.health));
+  const rs = ms.player.resist;
+  t.ok(rs.length === 24 && rs[3] === 125 && rs[14] === 1 && rs[17] === 1, 'the slots: the ring\'s and the shield\'s Resist Fire, Water Walking and Levitate join the abilities\': ' + JSON.stringify(rs));
+  t.ok(JSON.stringify(V.essSnapshot(rec).player.active) === '[]', 'nothing in force, nothing written');
+
   // The load list's export: a path picked, then the command with the setup and the snapshot.
   V.get = async slot => (slot === 's1' ? JSON.parse(JSON.stringify(rec)) : null);
   const at = await V.exportEss('s1');

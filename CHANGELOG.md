@@ -4,11 +4,22 @@
 
 ### Added
 
+- **Play: blight storms give a blight disease** (`95_wg_play_fight.js` `blightStep`; `cs-ghidra/archive/r73_reading_list.md`
+  6.1, `r75_play_plan_and_open_rows.md` 6.1). Out of doors (or in a room that behaves so), each frame Blight is one of the
+  weathers a roll of 0 to 1 at or under its weight x `[Weather Blight] Disease Chance` (now read from the ini or
+  openmw.cfg; code default 0.05, the retail ini's 0.10) x the frame's seconds adds a random blight without Corprus to
+  your spells, with no resistance, message or cast, as `WeatherBlight::simulate` does. As in the game nothing starts it:
+  it is in your list (GetSpell, the new GetBlightDisease and GetCommonDisease, the cures) with no effect on your numbers,
+  also after a save and load; the same blight given by AddSpell or a Lua mod starts as usual. Cure Blight Disease,
+  Cure Common Disease and Remove Curse now also take your own diseases, blights and curses out of your spell list. Code
+  Patch switch for fix 72 (Blight storm disease fix) turns the roll off. Whether such a blight should ever start is open
+  (TODO.md "Blight storm disease"). Tests: `play_blight_storm_r73`, `viewcore` weather.
 - **Play and the Preview: storm wind on the walk** (`77_wg_ai.js` `stormWalk`; `73_wg_scripts.js` `go`, `byControls`;
   `06_gl.js` `_walkStep`; `cs-ghidra/archive/r74_todo_guesses.md` 4.4). Out of doors (or in a room that behaves so) in wind
   over fStromWindSpeed, an NPC, a creature and the player who move and are not swimming go at their speed x (1 +
   fStromWalkMult x the dot of their way and the wind's), as the game's `movementPhysics` does: with an ash storm at your
-  back 1.2 x as fast, walking into it 0.8 x, across it unchanged. fStromWalkMult (0.2) is read from the load order. That
+  back 1.2 x as fast, walking into it 0.8 x, across it unchanged; the player's way of the wind is taken where it stands in
+  the world, as the sky's is, so an ash or blight storm blows away from Red Mountain there too. fStromWalkMult (0.2) is read from the load order. That
   the two ways are unit ones, what counts as submerged, and the drift at the water's surface (not coded) are guesses or
   open (TODO.md "Storm walk"). Tests: `storm_walk`, `walk_body`, `speed`.
 - **Play: the game's View Distance slider** (`95_wg_play_options.js` `viewDist`; `25_sky.js` `farView`; `73_wg_scripts.js`
@@ -103,6 +114,35 @@
 
 ### Changed
 
+- **Play: a drop lands under the cursor** (`95_wg_play_menus.js` `drop`, `landing`; `06_gl.js` `pickRay`;
+  `73_wg_scripts.js` `pcDrop`; `cs-ghidra/archive/r73_reading_list.md` 2.4). An item dropped from the inventory (Ctrl+click,
+  or dragged out of the inventory or a container onto the world) now goes where a ray from the camera through the cursor,
+  iMaxActivateDist long, meets the objects (skinned bodies left out) or the land, as the game's 0x58f810 does, when what it
+  meets faces up (a normal's z of 0.5 or more); otherwise it goes to your own position, set down on the floor within half
+  your height. It is turned as you are and raised by its mesh's depth under its origin when that is under 128, instead of
+  always 40 units beside you, unturned. A bound item is refused with sBarterDialog12, nothing is dropped while bartering,
+  and a dropped item whose script declares OnPCDrop has it set to 1. Guesses and the open flag bit 21: TODO.md "A drop onto
+  the world". Tests: `play_drop`, `play_menus`.
+- **Play: Export as Morrowind save carries the spells in force on you** (`save_ess_write.rs` `splm`,
+  `95_wg_play_save.js` `essActive`; `cs-ghidra/archive/r73_reading_list.md` 5.3, `cs-ghidra/records_and_files.md` 11.5).
+  The save now has an `SPLM` record after `GAME`, as the game writes it: your abilities, diseases and curses (a blight a
+  storm gave that nothing started is not in force, so it stays out), each worn thing's constant enchantment (pointing at
+  the worn copy's own data), and the spells you cast on yourself and the potions you drank that are still running, each
+  effect with its magnitude, the time it has run, the share resisted and its state. Before this, the game started none
+  of your abilities or worn enchantments at the load. What those spells put on your attributes, skills, health, magicka and
+  fatigue now stays on the current numbers (the base ones are without them, a disease's drain too), and their resistances and other effect slots are counted in,
+  since the game takes each back as it ends; what goes with no spell (another's spell on you, a potion made in Play)
+  still comes off. Spells others cast on you, summons, bound items, Disintegrate and eaten ingredients are not written.
+  Tests: `save_ess_write` `the_spells_in_force_go_in_splm_after_game`, page `play_save_ess`.
+- **Play: Export as Morrowind save carries each item copy's own condition, charge and soul**
+  (`save_ess_write.rs` `copy_data`, `95_wg_play_save.js` `essCopies`; `cs-ghidra/archive/r73_reading_list.md` 5.3,
+  `cs-ghidra/records_and_files.md` 11.3). After each stack of what the player carries, every copy that is not as new now
+  gets its own data as the game writes it (0x4998e0): `XIDX` (its place in the stack), then `XCHG` (an enchanted
+  thing's charge left, its enchantment's whole when only its condition changed) or `XSOL` (a filled soul gem's soul),
+  then `XHLT` (the condition, or a lockpick's, probe's or repair hammer's uses). What is worn points at its own copy's
+  data in `WIDX`, so a worn-down weapon or armor piece comes into the game worn down, not as new, and a drained
+  enchanted thing keeps its charge. Play keeps no owner, script or light time on a copy, so none of those is written.
+  Tests: `save_ess_write` `each_copy_s_own_data_follows_its_stack`, page `play_save_ess`.
 - **Play and the Preview: actors meeting head on, the edge stop, and the weapon's water, ThrowWeapon and ammunition
   tests** (`77_wg_ai.js` `room`; `71_wg_walk.js` `bodyFloor`, `edgeStop`; `73_wg_scripts.js` `stepTo`, `edgeFree`;
   `92_wg_combat.js` `weaponPick`, `tooWet`; `cs-ghidra/archive/r74_todo_guesses.md` 4.2, 4.3, 7.1-7.3). An actor meeting

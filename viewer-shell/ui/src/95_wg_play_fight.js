@@ -120,8 +120,8 @@ const WgPlayFight={
    *  skills (as the game rates a piece: rating x its class's skill / iBaseArmorSkill; a bare slot Unarmored squared x the
    *  two fUnarmoredBase). A weapon's and a piece's condition is kept while it is put away. */
   gear(S, A){
-    const eq=[...(A.equipped||[])].sort(), sk=A.pcSkills;
-    const sig=eq.join('|')+'/'+[2, 3, 17, 21].map(i=>sk[i]).join(',')+'/'+A._defs.size+'/'+S.weapons.size+'/'+(A.spells? A.spells.size : 0)+(typeof WgMenus==='object' && WgMenus.D? '+' : '');
+    const eq=[...(A.equipped||[])].sort(), sk=A.pcSkills, idle=this.idle(A);
+    const sig=eq.join('|')+'/'+[2, 3, 17, 21].map(i=>sk[i]).join(',')+'/'+A._defs.size+'/'+S.weapons.size+'/'+(A.spells? A.spells.size : 0)+'/'+(idle? idle.size : 0)+(typeof WgMenus==='object' && WgMenus.D? '+' : '');
     if(sig===A._gearSig) return A.fight.gear;
     A._gearSig=sig;
     this.constants(S, A);
@@ -164,11 +164,12 @@ const WgPlayFight={
    *  Spell Absorption of its abilities, afflictions and curses (an ability's and a curse's attribute and skill effects are
    *  in its numbers already; a disease's and a blight's go on with `illApply`), and every effect of what it
    *  wears with a constant enchantment, off and on again as that changes (92_wg_combat.js `enchApply`). A save's numbers
-   *  hold what was worn then: that is only counted, to be taken back. */
+   *  hold what was worn then: that is only counted, to be taken back. A blight a storm gave that nothing started
+   *  (`idle`) is left out: it is in the list with no effect. */
   constants(S, A){
     const M=typeof WgMenus==='object'? WgMenus : null, C=WgCombat, f=A.fight; if(!M || !M.D || !f) return;
     const worn=[...(A.equipped||[])].map(id=>{ const r=this.itemRec(id), en=r && r.ench && M.rec('ench', r.ench); return en && en.type===3? id : null; }).filter(Boolean).sort();
-    const own=this.spellIds(A).filter(k=>{ const sp=M.rec('spells', k); return sp && sp.type>=1 && sp.type<=4; }).sort();
+    const own=this.started(A, this.spellIds(A).filter(k=>{ const sp=M.rec('spells', k); return sp && sp.type>=1 && sp.type<=4; })).sort();
     const sig=worn.join('|')+'/'+own.join('|');
     if(A._constSig===sig) return;
     A._constSig=sig;
@@ -181,7 +182,7 @@ const WgPlayFight={
     // 1, Chameleon 11, Levitate 17, Blind 21, Paralyze 22, Invisibility 23; and Water Breathing 13 (an Argonian's ability,
     // a worn ring's: the breath under water, 71_wg_walk.js `breathe`), 1 whatever its magnitude, as a NoMagnitude
     // effect's counter takes (93_wg_magic.js `NOMAG`).
-    const OTHER={117:0, 42:1, 40:11, 10:17, 47:21, 45:22, 39:23, 0:13};
+    const OTHER=C.SLOT_OTHER;
     const slots=(list)=>{ const out=new Array(24).fill(0); for(const e of list){ const r=OTHER[e[0]]!=null? [OTHER[e[0]], 1] : C.resistOf(e[0]); if(r) out[r[0]]+=r[1]*(e[0]===0? 1 : (+e[6]||0)); } return out; };
     // [effect, skill, attribute, range, area, duration, least, most]; the magnitude in force (`held`) stands in the least's place.
     const inForce=(src, fx)=>fx.map((e, i)=>{ const x=e.slice(); x[6]=this.held1(A, src, i, e); x.lo=+e[6]||0; x.hi=+e[7]||0; return x; });
@@ -224,6 +225,53 @@ const WgPlayFight={
       did.push([f[0], i, (+arr[i]||0)-was]);
     }
   },
+  /* ---- a blight storm's disease (`WeatherBlight::simulate` 0x44efb0, cs-ghidra/sky_weather_and_render.md 12.6) ---- */
+
+  DISEASE_CHANCE:0.05,  // `[Weather Blight] Disease Chance`'s code default (read at 0x44ee14; the retail ini has .10)
+  /** Each frame of Play outdoors while Blight is one of the weathers (its weight w, current or coming): a roll of 0 to 1 at
+   *  or under w x Disease Chance x the frame's seconds adds a random one of the load order's blights (`blightList`) to the
+   *  player's own spells, with no resistance asked, no message and no cast (r73_reading_list §6.1). Nothing starts its
+   *  effects (r75_play_plan_and_open_rows §6.1: the one starter, 0x52c9b0, runs for the player only at the starting cell,
+   *  the birthsign window and a quick start, never at a load), so it is marked (`_blightIdle`, kept in Play's saves with
+   *  the actor) and `constants` leaves it out: GetSpell and GetBlightDisease see it, a cure takes it, the numbers do not
+   *  change. The Code Patch's fix 72 jumps over the roll. */
+  blightStep(S, A, dt){
+    if(!(dt>0) || !A || A.dead || (typeof WgCodePatch==='object' && WgCodePatch.on(72))) return;
+    const K=typeof Sky==='object' && Sky? Sky : null; if(!K || typeof K.mix!=='function') return;
+    // Outdoors, or a room that behaves like it: the weather's per-frame step tests the cell (sky_weather_and_render.md 2.1).
+    if(typeof WgAI==='object' && WgAI.weatherHere && !WgAI.weatherHere()) return;
+    const w=(K.mix().find(x=>x[0]==='Blight')||[0, 0])[1]; if(!(w>0)) return;
+    const chance=typeof K.rec==='function'? K.rec('Blight', 'diseaseChance', this.DISEASE_CHANCE) : this.DISEASE_CHANCE;
+    if(!(WgCombat.rng()<=w*chance*dt)) return;
+    const list=this.blightList(); if(!list.length) return;
+    const k=list[Math.min(list.length-1, Math.floor(WgCombat.rng()*list.length))];
+    // One it has already stays as it is (TODO.md "Blight storm disease": a guess that the add refuses a spell in the list).
+    if(this.spellIds(A).includes(k)) return;
+    (A.spells||(A.spells=new Set())).add(k);
+    (A._blightIdle||(A._blightIdle=new Set())).add(k);
+  },
+  /** The storm's list (gathered at 0x4415e0): every SPEL of type 2 with no Corprus effect (132), in the order the menus'
+   *  records hold them. */
+  _blights:null,
+  blightList(){
+    const M=typeof WgMenus==='object'? WgMenus : null, D=M && M.D; if(!D || !D.spells) return [];
+    if(this._blights && this._blights.D===D) return this._blights.list;
+    const list=Object.entries(D.spells).filter(([, sp])=>sp && sp.type===2 && !(sp.fx||[]).some(e=>+e[0]===132)).map(([k])=>String(k).toLowerCase());
+    this._blights={D, list};
+    return list;
+  },
+  /** The storm's blights the player still carries with nothing started, or null: a cure (93_wg_magic.js `removeType`) or
+   *  RemoveSpell takes one out of `A.spells`, and its mark goes with it. */
+  idle(A){
+    const s=A && A._blightIdle; if(!s || !s.size) return null;
+    for(const k of [...s]) if(!(A.spells && A.spells.has(k))) s.delete(k);
+    return s.size? s : null;
+  },
+  /** `ids` less the storm's blights with nothing started: the spells whose effects are in force. */
+  started(A, ids){ const s=this.idle(A); return s? ids.filter(k=>!s.has(String(k).toLowerCase())) : ids; },
+  /** The same spell given another way (AddSpell, a Lua mod's add): that path starts it as usual, so the mark goes and
+   *  `constants` puts its effects on (TODO.md "Blight storm disease"). */
+  startIll(A, k){ const s=A && A._blightIdle; if(s && s.delete(String(k).toLowerCase())) A._gearSig=null; },
   /** The magnitude of constant effect number `i` of `src` (a spell's id, or `en:` and an item's): rolled once as it starts and
    *  held while it lasts, as the game's effects with the AppliedOnce flag are (`spellEffectEvent` 0x518460, magic.md 5.2).
    *  A new start (`constants` drops the rolls of what is gone) rolls again. */
@@ -1032,6 +1080,7 @@ const WgPlayFight={
     this._hp=A.hp;
     if(A.dead){ if(A._cb) A._cb.swing=null; this.died(A); this.draw(A); return; }
     this.wearStep(S, A, dt);
+    this.blightStep(S, A, dt);
     const st=this.state(A);
     WgCombat.tick(S, A, dt);
     if(A.dead){ this.died(A); return; }

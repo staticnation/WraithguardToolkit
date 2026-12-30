@@ -75,4 +75,8 @@ module.exports = async (t) => {
   S.place = (tt, o) => { if (o.pos) tt.p = o.pos.slice(); };
   const ctl = (yaw) => { const A = { key: null, t: { p: [0, 0, 0], z: yaw }, ctl: { m: 1, s: 0, y: 0, run: false } }; S.byControls(A, 0.1, { walk: 200, run: 300 }); return Math.hypot(A.t.p[0], A.t.p[1]); };
   t.ok(near(ctl(Math.PI / 2), 24) && near(ctl(-Math.PI / 2), 16) && near(ctl(0), 20), 'Lua controls: with the wind 24, into it 16, across 20 (of 20)');
+  // The player's walk asks the wind's way where it stands in world units (the eye plus the scene's origin), as the sky does
+  // (25_sky.js `_windEye`): the ash and blight storms blow away from Red Mountain, a place in world units.
+  const gl = require('fs').readFileSync(require('path').join(__dirname, '../../src/06_gl.js'), 'utf8');
+  t.ok(/WgAI\.stormWalk\(null, \[wx, wy\], \[e\[0\]\+o\[0\], e\[1\]\+o\[1\]\], false\)/.test(gl), 'the player\'s walk passes its world position');
 };
