@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Write the patch warns of a reference the game would show twice** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2 and 5).
+  When the patch moves a master's temporary reference and that master's place in the patch's master list is not its place
+  in the load order, the unpatched game misses the move as it reads the cell and makes the reference again in its old cell,
+  so it stands twice. The build report names each such reference and says that declaring the plugins in between as
+  masters makes the places agree (`editcore/src/build.rs` `moved_twice_warnings`, beside `master_slot_warnings`). Tests:
+  editcore `a_moved_temporary_reference_of_a_master_out_of_place_is_warned_of`.
 - **Play: the overflow loot bag** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 5). As a cell is let go, Play counts its
   loose items the game keeps: those dropped or placed there and the plugin's items a script or the physics moved. Past 2048
   the next one makes the Overflow Loot Bag (LootBag) on its spot and goes into it with its count and data; from then on

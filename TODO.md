@@ -359,6 +359,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The overflow loot bag (`95_wg_play_spawn.js` `WgLootBag`): a plugin's item counts as changed when a script or the physics
     moved it (`WgScripts.moved`), and the temporary list's order is the cell's references' order. Read 0x4ddde0 for what
     sets record flag bit 1 on an item, and the list's order.
+- **Guesses to confirm or correct in the game (r106 5)**: Write the patch warns that a master's temporary reference the patch
+  moves stands twice when that master's place in the patch's list is not its load place (`editcore/src/build.rs`
+  `moved_twice_warnings`). The code is read (r106 2, H); the doubling itself was not seen in the game (M). Load such a patch
+  in the unpatched game and look in the reference's old cell.
 - **Guesses to confirm or correct in Ghidra (r107's changes)** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`): globals are
   stored as 32-bit floats and cut toward zero where a script reads them, and Fall on the player is in. Left (M):
   - The dialogue's Global filter and a text's %global get a short or long global cut toward zero, as a script's read does

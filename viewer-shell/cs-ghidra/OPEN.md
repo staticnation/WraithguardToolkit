@@ -57,7 +57,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r23 §5 | No joining of land across cell edges (mesh builder 0x4cc490 sees only its own cell's arrays) | M-H |  | L |
 | r106 §1 | How many references of a real load order the old low-number rule hid, and how many plugins with the master flag lose a temporary reference to a number taken (5.0.11 counts them: `refs_low_index`, `refs_low_kept`) | not counted | gardenfell-world world.rs `in_cell` | H |
-| r106 §2 | A master's temporary reference moved by a plugin that lists that master at another place than its load place stands twice: seen in the game? | M | editcore build.rs `master_slot_warnings` | L |
+| r106 §2 | A master's temporary reference moved by a plugin that lists that master at another place than its load place stands twice: seen in the game? (5.0.11: Write the patch warns of it) | M | editcore build.rs `moved_twice_warnings` | L |
 | r58_open §29 | Ring-mask bit 0x80 = north-east (by the pattern only) | M | none | L |
 | r44_cells Differences 1 | Do real mods omit LTEX for the land they edit (so the Preview's load-order fallback shows)? | H (code) | gardenfell-world world.rs `ltex_for` | L |
 | r67_teleports §4 | A left cell's references keep their variables and their scripts go on when it loads again | M |  | L |

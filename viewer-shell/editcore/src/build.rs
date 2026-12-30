@@ -881,6 +881,34 @@ pub fn master_slot_warnings(masters: &[String], load_order: &[String], used: &Ha
     out
 }
 
+/// The references of the patch's CELL record for `cell` (`refs`, as written: `mast_index` the master's 1-based place in
+/// `masters`) that the unpatched game makes twice: a temporary reference (after NAM0) of a master that the patch moves
+/// (`moved_cell`), where that master's place in the patch's list is not its 1-based place in the load order. As plugins
+/// load, Morrowind.exe notes each move in the home cell's list by MVRF's number as the plugin wrote it, and the lazy reader
+/// of the cell's temporary references skips one found there by its full id, compared with the load place; when the two
+/// places differ it is not found, so the reference is made again in its old cell and stands twice
+/// (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2; r106 5, M: the outcome not seen in the game). One line each.
+pub fn moved_twice_warnings(cell: &str, refs: &[Value], masters: &[String], load_order: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for r in refs {
+        let b = r.get("mast_index").and_then(Value::as_i64).unwrap_or(0);
+        if b < 1 || !r.get("temporary").is_some_and(truthy) || move_of(r).1.is_none() || r.get("deleted").is_some_and(truthy) {
+            continue;
+        }
+        let Some(m) = masters.get(b as usize - 1) else { continue };
+        let Some(at) = load_order.iter().position(|n| n.eq_ignore_ascii_case(m)) else { continue };
+        let s = at as i64 + 1;
+        if b != s {
+            let index = r.get("refr_index").and_then(Value::as_i64).unwrap_or(0);
+            let id = r.get("id").map(str_of).unwrap_or_default();
+            out.push(format!(
+                "warning: Cell {cell}: {id} ({m} #{index}) is a temporary reference the patch moves, and {m} is master {b} of the patch but plugin {s} in the load order: the unpatched game looks the move up under load place {s}, misses it, and makes the reference again in its old cell, so it stands twice. Declaring every plugin loaded before {m} as a master too makes the places agree (Write the patch: Declare the plugins in between as masters)."
+            ));
+        }
+    }
+    out
+}
+
 /// What a patch must declare (`_masters_for`): the plugins records are taken from
 /// (whole, merged, a new record's source), the plugins that created the references it
 /// changes and define what it places, and an earlier build's masters - never itself.
@@ -1240,6 +1268,9 @@ pub fn build_records(
             let built = cell_patch_record(edits, sources, load_order, &masters, own)?;
             let cell = edits[0].cell.clone();
             say(format!("  Cell {cell}: {} changed reference(s)", edits.len()), &mut lines);
+            for line in moved_twice_warnings(&cell, built["references"].as_array().map(Vec::as_slice).unwrap_or_default(), &masters, load_order) {
+                say(line, &mut lines);
+            }
             let want = cell.to_lowercase();
             let have = records.iter().position(|r| rtype(r) == "Cell" && keys_of(r).iter().any(|k| k.to_lowercase() == want));
             match have {
@@ -1874,6 +1905,26 @@ mod tests {
 #[cfg(test)]
 mod master_slot_tests {
     use super::*;
+
+    /// r106 5: a master's temporary reference the patch moves, the master at another place in the patch's list than in the
+    /// load order, stands twice in the unpatched game; at the same place, or persistent, or not moved, no warning.
+    #[test]
+    fn a_moved_temporary_reference_of_a_master_out_of_place_is_warned_of() {
+        let order: Vec<String> = ["Morrowind.esm", "Tribunal.esm", "Bloodmoon.esm", "mod.esp"].iter().map(|s| s.to_string()).collect();
+        let gap: Vec<String> = ["Morrowind.esm", "Bloodmoon.esm"].iter().map(|s| s.to_string()).collect();
+        let r = |mast: i64, temporary: bool, moved: bool| {
+            let mut v = json!({"mast_index": mast, "refr_index": 7, "id": "rock", "temporary": temporary});
+            if moved {
+                v["moved_cell"] = json!([2, 1]);
+            }
+            v
+        };
+        let w = moved_twice_warnings("(1, 1)", &[r(2, true, true)], &gap, &order);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("rock (Bloodmoon.esm #7)") && w[0].contains("master 2 of the patch but plugin 3") && w[0].contains("stands twice"), "{}", w[0]);
+        assert!(moved_twice_warnings("(1, 1)", &[r(1, true, true), r(2, false, true), r(2, true, false), r(0, true, true)], &gap, &order).is_empty());
+        assert!(moved_twice_warnings("(1, 1)", &[r(3, true, true)], &order[..3], &order).is_empty(), "the places agree");
+    }
 
     #[test]
     fn a_master_list_with_a_gap_is_warned_of() {
