@@ -658,7 +658,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
 .wg-fx img{width:16px;height:16px}
 #wgNotes{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:330;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 #wgNotes .wg-win{width:min(70vw,340px);text-align:center;white-space:pre-wrap;padding:2px 2px 4px}
-#wgTip{position:fixed;z-index:340;pointer-events:none;max-width:min(420px,60vw);min-width:50px;box-sizing:border-box;padding:4px 8px;background:#000;border:2px solid #8b7a4f;color:var(--gm-normal,#caa560);text-align:center}
+#wgTip{position:fixed;z-index:340;pointer-events:none;max-width:min(420px,60vw);min-width:50px;box-sizing:border-box;padding:4px 8px;background:var(--gm-background,#000);border:2px solid #8b7a4f;color:var(--gm-normal,#caa560);text-align:center}
 #wgTip[hidden]{display:none}
 #wgTip div:first-child{color:var(--gm-header,#dfc99f)}
 :root[data-gm~="thin"] #wgTip{border-image:var(--gm-thin) 2 repeat;padding:4px}`;
@@ -685,20 +685,40 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     if(!t){ t=wgEl('div', {id:'wgTip', hidden:''}); document.body.appendChild(t); }
     return t;
   },
+  /** It shows once the pointer has been on the element the Preferences' help delay (95_wg_play_options.js `helpDelay`, 0 to 2
+   *  seconds, 0 at first: at once), and follows the pointer from then on (`MenuMulti_help_box`, 0x595f30). TODO.md "Options
+   *  sliders": that the wait counts from the pointer's coming, and a move does not start it again, is a guess. */
   tip(el, lines){
-    el.addEventListener('pointermove', e=>{
-      if(e._tipped) return; e._tipped=true;           // the innermost one's
+    let shown=false, at=null;
+    const draw=()=>{
+      if(!at || !el.isConnected) return;
+      shown=true;
       const t=this.tipEl(), l=lines();
       if(!l || !l.length){ t.hidden=true; return; }
       wgSet(t, l.map(x=>wgEl('div', null, x)));
       t.hidden=false;
-      t.style.left=Math.max(4, Math.min(e.clientX+14, window.innerWidth-t.offsetWidth-4))+'px';
-      t.style.top=Math.max(4, Math.min(e.clientY+14, window.innerHeight-t.offsetHeight-4))+'px';
+      t.style.left=Math.max(4, Math.min(at[0]+14, window.innerWidth-t.offsetWidth-4))+'px';
+      t.style.top=Math.max(4, Math.min(at[1]+14, window.innerHeight-t.offsetHeight-4))+'px';
+    };
+    el.addEventListener('pointermove', e=>{
+      if(e._tipped) return; e._tipped=true;           // the innermost one's
+      at=[e.clientX, e.clientY];
+      if(shown) return draw();
+      if(this._tipFor===el) return;                   // waiting out the delay
+      this.hideTip();
+      const wait=typeof WgPlayOptions==='object' && WgPlayOptions.helpDelay? WgPlayOptions.helpDelay() : 0;
+      if(!(wait>0)) return draw();
+      this._tipFor=el; this._tipWait=setTimeout(()=>{ this._tipFor=null; this._tipWait=null; draw(); }, wait*1000);
     });
-    el.addEventListener('pointerleave', ()=>this.hideTip());
+    el.addEventListener('pointerleave', ()=>{ shown=false; at=null; this.hideTip(); });
     return el;
   },
-  hideTip(){ const t=$('#wgTip'); if(t) t.hidden=true; },
+  /** The tooltip hidden, and one still waiting out the help delay dropped. */
+  hideTip(){
+    if(this._tipWait){ clearTimeout(this._tipWait); this._tipWait=null; }
+    this._tipFor=null;
+    const t=$('#wgTip'); if(t) t.hidden=true;
+  },
 
   NO_MAGNITUDE:/waterbreathing|waterwalking|invisibility|paralyze|silence|cure|mark$|recall|intervention|summon|bound|stuntedmagicka|soultrap|vampirism|corprus|removecurse/,
   NO_DURATION:/dispel|cure|^seffectlock|^seffectopen|mark$|recall|intervention|removecurse/,

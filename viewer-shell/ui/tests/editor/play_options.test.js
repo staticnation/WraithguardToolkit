@@ -115,7 +115,7 @@ module.exports = async (t) => {
   t.ok(O.shown() && !O.mainShown() && M.holds(), 'Options opens from the main menu');
   const box = d.querySelector('[data-dlg=MenuPrefs]');
   t.ok(box && box.querySelector('[data-opt=difficulty]') && box.querySelector('[data-opt=bestAttack]').textContent === 'Off' && box.querySelector('[data-opt=subtitles]').textContent === 'On', 'its first page, the game\'s Preferences, shows what is set');
-  t.ok([...box.querySelectorAll('[data-opt]')].map(e => e.dataset.opt).join() === 'difficulty,restSave,bestAttack,subtitles,crosshair', 'in the game\'s order');
+  t.ok([...box.querySelectorAll('[data-opt]')].map(e => e.dataset.opt).join() === 'difficulty,helpDelay,menuAlpha,aiDistance,restSave,bestAttack,subtitles,crosshair', 'in the game\'s order (r73 5.1: the three sliders under the difficulty)');
   const df = box.querySelector('[data-opt=difficulty]');
   df.value = '135'; df.oninput();
   t.ok(w.WgPlayFight.difficulty() === 50 && df.max === '180' && /\(50\)$/.test(df.previousSibling.textContent), 'the difficulty slider runs 0 to 180 and shows the value: ' + df.previousSibling.textContent);

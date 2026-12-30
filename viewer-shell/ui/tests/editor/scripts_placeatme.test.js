@@ -158,4 +158,28 @@ module.exports = async (t) => {
   p = run('PlaceAtPC "rock" 1 100 0');
   t.ok(near3(p.pos.map(v => Math.round(v * 1000) / 1000), [2100, 2000, 0]), 'PlaceAtPC in front of the player: ' + JSON.stringify(p.pos));
   t.ok(Math.abs(p.rot[2] - Math.PI / 2) < 1e-6 && p.rot[0] === 0 && p.rot[1] === 0, 'and turned as the player: ' + JSON.stringify(p.rot));
+
+  // r105 1: an NPC's race's own spells count as carried (`race_spells`), and RemoveSpell does not take them: AddSpell does nothing.
+  {
+    const got = S.readScene({ actors: [['npc_kh', 'NPC_', 0]], races: [['khajiit', 0.9, 0.8]], race_spells: [[0, 'Eye of Night']], actor_race: [[0, 0, 1]] });
+    t.ok(got.actors.npc_kh.race === 'khajiit' && got.actors.npc_kh.raceSpells.has('eye of night') && got.actors.npc_kh.weight === 0.8, 'the race and its spells reach the actor: ' + JSON.stringify(got.actors.npc_kh));
+    S.actorDefs.set('npc_kh', got.actors.npc_kh);
+    const A = { key: 'kh1', id: 'npc_kh', spells: new Set() };
+    t.ok(S.carriesSpell(A, 'eye of night') && !S.carriesSpell(A, 'fireball'), 'an NPC carries its race\'s spell, not another');
+    S.actorDefs.delete('npc_kh');
+  }
+
+  // r105 3 (5 in its list): an earlier copy with its mesh loaded is met by its triangles (the renderer's own test), so a ray
+  // its box would stop but its mesh lets through (an arch) passes; with no mesh, the box.
+  {
+    const R = ctx.App.R, keep = R._hitParts, calls = [];
+    const box = { x0: -10, y0: -10, z0: 0, x1: 10, y1: 10, z1: 50 }, parts = [{ pos: [] }];
+    R._hitParts = (o, eye, d) => { calls.push([o.m.slice(), eye.slice(), d.slice()]); return o.parts === parts ? null : 5; };
+    const c = { pos: [100, 0, 0], rot: [0, 0, Math.PI / 2], box, parts };
+    t.ok(S.placeCopyHit(c, [0, 0, 20], [1, 0, 0]) === null && calls.length === 1, 'by its triangles: through the arch');
+    const m = calls[0][0];
+    t.ok(Math.abs(m[3] - 100) < 1e-9 && m[7] === 0 && m[11] === 0 && Math.abs(m[0]) < 1e-9 && Math.abs(Math.abs(m[1]) - 1) < 1e-9 && m[10] === 1, 'its matrix: the turn and the spot: ' + JSON.stringify(m));
+    t.ok(Math.abs(S.placeCopyHit({ pos: [100, 0, 0], rot: [0, 0, 0], box }, [0, 0, 20], [1, 0, 0]) - 90) < 1e-9, 'no mesh: its box, 90 away');
+    R._hitParts = keep;
+  }
 };

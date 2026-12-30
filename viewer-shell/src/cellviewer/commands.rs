@@ -4842,7 +4842,7 @@ fn worn_items<'a>(w: &'a World, rules: &EquipRules, npc: &'a viewcore::npc::NpcD
     }
 }
 
-/// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights`,
+/// `scene_scripts`' tables for how an actor walks: `races`, `actor_race` and `item_weights` (and `race_spells` `us`: a race's row, a spell of its own),
 /// and for what it sounds and fights like: `actor_boots` and `actor_flies` (see there). A race
 /// or item the load order has no weight for is left out, so the page divides by nothing and
 /// counts nothing for it. The boots are what the game's auto-equip pass leaves on the NPC
@@ -4893,6 +4893,17 @@ fn actor_body_tables(w: &World, actors: &[SceneActor], tb: &mut Tables) {
     tb.table("actor_race", "uuu", by_actor.len());
     for (row, at, female) in &by_actor {
         tb.u(*row as u64).u(*at as u64).u(*female as u64);
+    }
+    // Each listed race's own spells (RACE NPCS), lower case: AddSpell finds a spell there before it adds it
+    // (0x50ba40, cs-ghidra/archive/r105_blight_heights_placeatme.md 1).
+    let race_spells: Vec<(usize, String)> = races
+        .iter()
+        .enumerate()
+        .flat_map(|(i, (id, _))| w.npc.races.get(id).into_iter().flat_map(move |r| r.spells.iter().map(move |k| (i, k.to_ascii_lowercase()))))
+        .collect();
+    tb.table("race_spells", "us", race_spells.len());
+    for (at, k) in &race_spells {
+        tb.u(*at as u64).s(k);
     }
     let mut seen = std::collections::BTreeSet::new();
     let mut weights: Vec<(&str, f32)> = Vec::new();
@@ -6613,7 +6624,7 @@ mod actor_body_tests {
     fn an_actor_s_race_sex_and_what_its_items_weigh_are_sent_once_each() {
         let mut w = World::default();
         w.npc.races.insert("nord".into(), RaceDef { weight: [1.25, 1.0], ..Default::default() });
-        w.npc.races.insert("khajiit".into(), RaceDef { weight: [0.9, 0.8], ..Default::default() });
+        w.npc.races.insert("khajiit".into(), RaceDef { weight: [0.9, 0.8], spells: vec!["Eye of Night".into()], ..Default::default() });
         let npc = |race: &str, female: bool| NpcDef { race: race.into(), female, ..Default::default() };
         w.npc.npcs.insert("ulf".into(), npc("Nord", false));
         w.npc.npcs.insert("sigrid".into(), npc("Nord", true));
@@ -6654,6 +6665,9 @@ mod actor_body_tests {
         // Each NPC with a known race: (row, race row, woman). A creature, a container and an unknown race have none.
         let ar: Vec<(f64, f64, f64)> = table(&t, "actor_race").rows.iter().map(|r| (r[0].num(), r[1].num(), r[2].num())).collect();
         assert_eq!(ar, vec![(0.0, 0.0, 0.0), (1.0, 0.0, 1.0), (2.0, 1.0, 1.0)]);
+        // A race's own spells by its row, lower case, for AddSpell (r105 §1).
+        let rs: Vec<(f64, &str)> = table(&t, "race_spells").rows.iter().map(|r| (r[0].num(), r[1].str())).collect();
+        assert_eq!(rs, vec![(1.0, "eye of night")]);
         // The weights of what NPCs and creatures carry, each once; no weightless gold, nothing from a container.
         let iw: Vec<(&str, f64)> = table(&t, "item_weights").rows.iter().map(|r| (r[0].str(), r[1].num())).collect();
         assert_eq!(iw, vec![("iron_cuirass", 30.0), ("dagger", 3.0)]);

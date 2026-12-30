@@ -729,7 +729,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - The actor's active effects are a std::list at actor+0x1c4; each entry is a handle into the active-spell manager
   (world+0x70, lookup `FUN_004553b0`); `FUN_0050fc20` gives an entry's source id. [settled; r10 §2]
 - **AddSpell** (op 0x111D, case 0x50ba10): actor only; the operand must be a SPEL record. Nothing when the actor's own list already has it (so a storm's blight is not started by it; r105 §1), or when its
-  race (or, for the player, birthsign) spell list already contains it; else adds it (0x4ac880). Spell types 1..4
+  race (or, for the player, birthsign) spell list already contains it; else adds it (0x4ac880). (App 5.0.11: an NPC's race's
+  list comes from the engine's `race_spells`, so RemoveSpell does not take it away; `carriesSpell`.) Spell types 1..4
   (ability, blight, disease, curse) apply their effects at once (`CreateActiveSpell` 0x454a60; the player's Dialogue
   window gets a UI refresh); type 5 (power) and type 0 only refresh the UI. [settled; r43_script §2.4]
 - **RemoveSpell** (op 0x111E, case 0x50bc73): actor only; removes the spell from the list, cancels any active effect whose source is that spell,
@@ -848,7 +849,8 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
 - App (as of r72): `73_wg_scripts.js` `placeSpot`, `placeBlocked`, `placeGround`, `placeFloor` follow the rays above; the engine names the statics
   (`scene_scripts` `statics`). As of r74 a spot is worked out for each copy: a static's earlier copies (their model box, turned
   as placed, front faces only) block the later ones' level ray; a non-static's copies share the first spot (`placeCopyHit`).
-  Left: TODO.md "PlaceAtMe's spot".
+  As of 5.0.11 (r105 §3) an earlier copy whose mesh is loaded is met by its triangles (the renderer's own test, front faces
+  only), the box only when it is not. Left: TODO.md "PlaceAtMe's spot".
 - The level ray meets triangles, front faces only, of statics, earlier copies included; the anchor is not left out. The ground ray starts at the anchor's z + the camera's height and is fFallDamageDistanceMin long, statics only. The last ray is
   the drop's (0x590560): items, statics and land, so later copies can land on earlier ones. [settled; r105_blight_heights_placeatme §3]
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the

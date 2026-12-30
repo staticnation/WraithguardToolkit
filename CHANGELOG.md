@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Play: Options' Help Delay, Menu Transparency and AI Distance** (`95_wg_play_options.js`; `cs-ghidra/archive/r73_reading_list.md`
+  5.1). The game's Preferences page now has its three sliders under Difficulty, always shown, at the game's defaults and kept
+  in the browser (the game keeps them in the registry, not Morrowind.ini). Help Delay waits 0 to 2 seconds (the slider x 0.02;
+  0, no wait, at first) before a menu's tooltip shows. Menu Transparency sets the see-through of every window's back at once
+  (0.8 at first). AI Distance is 1000 + 6000 x the slider's fraction (2000 at first): past it, an actor that wanders or has no
+  package, and is not fighting or making an arrest, takes its AI step every other frame with the time it missed, as the game's
+  process manager runs it.
+
 - **Play: blight storms give a blight disease** (`95_wg_play_fight.js` `blightStep`; `cs-ghidra/archive/r73_reading_list.md`
   6.1, `r75_play_plan_and_open_rows.md` 6.1). Out of doors (or in a room that behaves so), each frame Blight is one of the
   weathers a roll of 0 to 1 at or under its weight x `[Weather Blight] Disease Chance` (now read from the ini or
@@ -339,6 +347,13 @@
 
 ### Fixed
 
+- **Play: AddSpell finds an NPC's race spells, and PlaceAtMe meets earlier copies by their triangles** (the review of
+  r105, `cs-ghidra/archive/r105_blight_heights_placeatme.md` §1 and §3). The engine sends each race's own spells
+  (`scene_scripts` `race_spells`), so AddSpell of a spell an NPC has by its race does nothing, also after a RemoveSpell
+  (`73_wg_scripts.js` `carriesSpell`). An earlier copy of a PlaceAtMe call whose mesh is loaded blocks the level ray and
+  takes the drop ray by its triangles, front faces only, so a ray through an arch passes; one with no mesh loaded still
+  uses its box (`placeCopyHit`, `placeParts`). Tests: `scripts_placeatme` (new cases), check-commands
+  `an_actor_s_race_sex_and_what_its_items_weigh_are_sent_once_each`.
 - **Play follows r104: a placed item keeps its own data, and an actor a script holds stands still**
   (`cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md`). Taking an item the cell placed gives it its own
   condition (INTV; a lockpick's, probe's or repair tool's uses), charge (XCHG) and soul (XSOL), not a copy as new

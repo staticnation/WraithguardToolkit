@@ -754,13 +754,17 @@ const WgScripts={
   },
   /** Whether AddSpell finds spell `k` already on the actor (0x50ba40, cs-ghidra/archive/r105_blight_heights_placeatme.md 1): its own list
    *  (AddSpell's, its record's, its abilities and afflictions in force, for the player Play's list), its race's spells and,
-   *  for the player, its birthsign's. TODO(r105 guess): an NPC's race is not known here, so its race's powers (type 5) count only
-   *  when its record lists them; a cure's or RemoveSpell's taking one is the list as it stands. */
+   *  for the player, its birthsign's (an NPC's race's from `race_spells`, which RemoveSpell does not take away). A cure's or
+   *  RemoveSpell's taking one is the list as it stands. */
   carriesSpell(A, k){
     if(!A) return false;
     if((A.spells && A.spells.has(k)) || (A.abil && A.abil.has(k)) || (A.cspells && A.cspells.has(k))) return true;
     if(((A.fight && A.fight.spells)||[]).includes(k)) return true;
-    if(A.key!=='player') return false;
+    // An NPC's race's own list (RACE NPCS), which RemoveSpell does not touch.
+    if(A.key!=='player'){
+      const def=(typeof WgPlaySpawn==='object' && WgPlaySpawn.defOf && WgPlaySpawn.defOf(A.key, A.id)) || this.actorDefs.get(A.id);
+      return !!(def && def.raceSpells && def.raceSpells.has(k));
+    }
     if(typeof WgPlayFight==='object' && WgPlayFight.spellIds && WgPlayFight.spellIds(A).includes(k)) return true;
     const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null, me=M && M.player? M.player() : null;
     const has=r=>!!(r && (r.spells||[]).some(x=>String(x).toLowerCase()===k));
@@ -1130,7 +1134,7 @@ const WgScripts={
           if(!pos || box) pos=this.placeSpot(at, dist, dir, id, earlier);
           // The anchor's whole rotation, all three axes (the player's is its heading): cs-ghidra/archive/r69_open_rows.md.
           this.placed.push({id, pos:pos.slice(), rot:rot.slice(), scale:1, key:'scr:'+(++this._placeN), cell, from:-1, door:null, gc:false, mark:'', hist:null, moved:0});
-          if(box) earlier.push({pos:pos.slice(), rot, box});
+          if(box) earlier.push({pos:pos.slice(), rot, box, parts:this.placeParts(id)});
         }
         this._dirtyScene=true; did(fn==='placeatpc'? 'PlaceAtPC '+id : 'PlaceAtMe '+id); return;
       }
@@ -1627,11 +1631,13 @@ const WgScripts={
    *  Routes over the pathgrid and the walk while it moves are 77_wg_ai.js's (`go`). */
   actorsFrame(dt){
     const walk=150, run=300, W=typeof WgAI==='object'? WgAI : null;
+    const turns=this.aiTurns(); let nth=0;
     for(const A of this.actors.values()){
       // The player has no AI: Play's fight takes its step (its tick, swing and death, 95_wg_play_fight.js).
       if(A.key==='player'){ if(typeof WgPlayFight==='object') WgPlayFight.frame(this, A, dt); if(this.god) this.godHold(A); continue; }
       // A container's or an activator's state (a PlayGroup, an item count): no AI, no settling, no walk or idle (`isBody`).
       if(!this.isBody(A)) continue;
+      const moved=A._moved, running=A._running;    // kept through a frame that is not its turn (`aiTurns`)
       A._moved=false; A._running=false;
       // Its own pace, from its record (77_wg_ai.js `speeds`).
       let pace=W? W.speeds(A) : {walk, run};
@@ -1652,7 +1658,12 @@ const WgScripts={
           else if(this.aiOff){ /* held */ }
           // Running out of an opening door's way (95_wg_play.js `asideStep` moves it): its own walk waits.
           else if(typeof WgPlay==='object' && WgPlay.on && WgPlay.asideNow && WgPlay.asideNow(A)) A._moved=A._running=true;
-          else this.actorStep(A, dt, pace.walk, pace.run, W);
+          else if(turns && this.byTurns(A, turns.far)){
+            // Past the AI distance: its turn every other frame, with the time it missed (`aiTurns`).
+            if((nth++ + turns.frame)%2){ A._owed=(+A._owed||0)+dt; A._moved=moved; A._running=running; }
+            else{ const t=dt+(+A._owed||0); A._owed=0; this.actorStep(A, t, pace.walk, pace.run, W); }
+          }
+          else{ A._owed=0; this.actorStep(A, dt, pace.walk, pace.run, W); }
         }
         catch(e){ const k='aierr|'+A.key; if(!this._logged.has(k)){ this._logged.add(k); this.say(A.id, 'error', 'AI: '+String(e && e.message || e)); } }
       }
@@ -1670,6 +1681,23 @@ const WgScripts={
       const fights=A.dead || (typeof WgCombat==='object' && (A.combat || A.down>0 || A.out) && WgCombat.animates(A));
       if(W && A.key && W.near(A) && !fights){ if(A._moved && !A._settle && !A.dead) W.loop(A.key, A._running? 'RunForward' : 'WalkForward', A._running? pace.run : pace.walk, W.leadOf(A)); else W.still(A.key, A); }
     }
+  },
+  /** The AI distance's turns (`fillProcessLists` 0x571190; cs-ghidra/archive/r87_storm_breath_witnesses.md 2): past the distance
+   *  from the player (95_wg_play_options.js `aiDistance`: 1000 + 6000 x the Preferences slider, 2000 at first; process manager
+   *  +0x82c, 0x571510) an actor that wanders or has no package, and is neither fighting nor making an arrest, is run by turns, half
+   *  of them each frame, each with the time it missed kept for it. Nothing stops. In Play only (its Options hold the slider).
+   *  {far, frame}, or null when no actor goes by turns. TODO.md "Options sliders": which half goes first (here every other one in
+   *  the actors' order, swapping each frame) and that the distance is in 3D are guesses. */
+  aiTurns(){
+    const O=typeof WgPlayOptions==='object' && WgPlayOptions.aiDistance? WgPlayOptions : null;
+    if(!O || typeof WgPlay!=='object' || !WgPlay.on) return null;
+    this._aiFrame=((this._aiFrame|0)+1)%2;
+    return {far:O.aiDistance(), frame:this._aiFrame};
+  },
+  byTurns(A, far){
+    if(A.combat || A._arrest || (A.ai && A.ai.kind!=='wander')) return false;
+    const p=this.posOf(A.t), c=this.posOf({player:true});
+    return Math.hypot(p[0]-c[0], p[1]-c[1], (p[2]||0)-(c[2]||0))>far;
   },
   /** Whether an actor's cell is loaded: in Play, as in the game, no one walks, fights or follows in a cell the player has left. */
   here(A){
@@ -2882,10 +2910,29 @@ const WgScripts={
     }
     return v && [v.x0, v.x1, v.y0, v.y1, v.z0, v.z1].every(x=>isFinite(x))? v : null;
   },
-  /** How far along a ray (world units, from `o` along `d`) it meets the front of a placed copy's box (`c.box` at `c.pos`, turned
-   *  by `c.rot`, scale 1), or null. Front faces only: a ray that starts inside the box does not meet it (r74 2.1). */
+  /** An object's drawn triangles (the renderer's parts), from one the scene draws, else its mesh read before; or null. */
+  placeParts(id){
+    const k=String(id||'').toLowerCase(), pk=((App.R && App.R.pickables)||[]).find(o=>String(o.id||'').toLowerCase()===k && o.parts);
+    if(pk) return pk.parts;
+    if(typeof CellData==='object' && CellData.models && App.meshCache){
+      const m=CellData.models.get(k), M=m && typeof meshKey==='function'? App.meshCache.get(meshKey('Meshes\\'+m)) : null;
+      if(M && Array.isArray(M.parts) && M.parts.length) return M.parts;
+    }
+    return null;
+  },
+  /** How far along a ray (world units, from `o` along `d`) it meets a placed copy (at `c.pos`, turned by `c.rot`, scale 1), or
+   *  null. By its triangles where its mesh is loaded (`c.parts`, the renderer's own test: front faces only, so a ray through an
+   *  arch or over a low corner passes, as the game's level ray meets triangles: r105 3), else by the front of its box (`c.box`;
+   *  a ray that starts inside the box does not meet it, r74 2.1). */
   placeCopyHit(c, o, d){
     const col=[0, 1, 2].map(j=>this.local(c.rot, [0, 1, 2].map(k=>k===j? 1 : 0)));
+    const R=App.R;
+    if(c.parts && R && typeof R._hitParts==='function'){
+      // The copy's matrix, rows of three with the position last (the renderer's pickables' layout).
+      const m=[col[0][0], col[1][0], col[2][0], c.pos[0], col[0][1], col[1][1], col[2][1], c.pos[1], col[0][2], col[1][2], col[2][2], c.pos[2]];
+      const t=R._hitParts({m, parts:c.parts}, o, d, Infinity);
+      return t!=null && t>=0? t : null;
+    }
     const rel=[o[0]-c.pos[0], o[1]-c.pos[1], o[2]-c.pos[2]];
     // Into the copy's own frame (the transpose of its turn).
     const lo=col.map(v=>v[0]*rel[0]+v[1]*rel[1]+v[2]*rel[2]), ld=col.map(v=>v[0]*d[0]+v[1]*d[1]+v[2]*d[2]);
@@ -2953,7 +3000,7 @@ const WgScripts={
   /** The surface at a copy's spot `q` (world units): the first thing or land a ray meets from `dist` over the anchor's height
    *  to `dist` under it, taken when its normal's z is at least 0.5; else the anchor's height stays, as it does at a distance
    *  of 0. The normal is read from the heights a unit to each side (the renderer's ray gives none). The earlier copies of the
-   *  same call are in the world by then, so a later one lands on them (`earlier`, by their boxes; r105 3). */
+   *  same call are in the world by then, so a later one lands on them (`earlier`, by their triangles or boxes: `placeCopyHit`; r105 3). */
   placeFloor(q, dist, earlier){
     const R=App.R; if(!R || !(dist>0)) return q[2];
     const o=(App._scene && App._scene.origin)||[0,0], x=q[0]-o[0], y=q[1]-o[1], top=q[2]+dist, low=q[2]-dist;
@@ -4045,7 +4092,9 @@ const WgScripts={
     // Each race's RADT weight [male, female] once, and an NPC's row in it and its sex: its walk
     // divisor (`weight`, 0 when its race is unknown). Item weights: `itemWeights`.
     const races=(tb.races||[]).map(([id,m,f])=>({id, w:[m,f]}));
-    for(const [row,at,female] of tb.actor_race||[]) if(rows[row] && races[at]) rows[row].weight=races[at].w[female? 1 : 0];
+    // A race's own spells (RACE NPCS), which AddSpell finds before it adds (`carriesSpell`, r105 §1).
+    for(const [at, k] of tb.race_spells||[]) if(races[at]) (races[at].spells=races[at].spells||new Set()).add(String(k).toLowerCase());
+    for(const [row,at,female] of tb.actor_race||[]) if(rows[row] && races[at]){ rows[row].weight=races[at].w[female? 1 : 0]; rows[row].race=races[at].id; if(races[at].spells) rows[row].raceSpells=races[at].spells; }
     const itemWeights={};
     for(const [item,x] of tb.item_weights||[]) itemWeights[item]=x;
     // The class of an NPC's boots (1 Light, 2 Medium, 3 Heavy; none: bare) and the creatures that fly (cs-ghidra/archive/r16.md).

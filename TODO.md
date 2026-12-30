@@ -71,6 +71,16 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
   `95_wg_play_options.js` `CONSOLE_ONLY` (filljournal, the views, the stats and the test commands).
 - The credits video, and a main menu with the menu logo behind it; whether the game's volume reaches Bink's sound
   (r50 1).
+- **Options sliders, guesses to confirm or correct in Ghidra** (r73 5.1; `95_wg_play_options.js` `menuAlpha`,
+  `95_wg_play_menus.js` `tip`, `73_wg_scripts.js` `aiTurns`, `byTurns`):
+  - Menu Transparency: the slider over 100 is the alpha (sFull, clear, at 0; sNone, solid, at 100; 0.8 at first). Read
+    `ui_MenuOptions_updateMenuTransparency` 0x602030 and the slider's handler for the conversion and its direction.
+  - Whether the tooltip (`PartHelpMenu_*`, 0x63f620) is one of the `color_background` elements 0x602030 sets (Play gives it the
+    alpha too), and whether the world's aim tooltip (`95_wg_play.js`) waits out Help Delay as the menus' do (r50 3 says so, M).
+  - Help Delay: the wait counts from the pointer's coming onto an element, and a move over it does not start it again. Read
+    0x595f30's timer: what resets it.
+  - The AI distance's turns: which half of the actors past it goes on a frame (Play: every other one in the actors' order,
+    swapping each frame), and whether the distance is in 3D or on the ground. Read `fillProcessLists` 0x571190.
 
 **Items**
 - **Guesses to confirm or correct in Ghidra (Toggle POV waits)** (`viewer-shell/ui/src/95_wg_play.js` `viewHeld`, `viewStep`,
@@ -311,9 +321,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Guesses to confirm or correct in Ghidra (r105's changes)** (`cs-ghidra/archive/r105_blight_heights_placeatme.md`): AddSpell,
   body heights (133, a creature's box, no scale), PlaceAtMe's ground ray and landing on earlier copies are in. Left (M):
   - A creature's box is its drawn model's; the game takes the mesh's "Bounding Box" node when it has one (0x4eefc0).
-  - AddSpell's race test for an NPC: Play does not know an NPC's race here, so its race's powers count only when its record
-    lists them (`carriesSpell`).
-  - PlaceAtMe's level ray against an earlier copy uses its box; the game meets its triangles (r105 3, H, low; not done).
+  - PlaceAtMe's rays against an earlier copy whose mesh is not loaded use its box; the game always meets its triangles, and a
+    skinned shape by its sphere (r105 3; `placeCopyHit`).
 - **Guesses to confirm or correct in Ghidra (Music, region sounds and snow ripples)** (`viewer-shell/ui/src/63_wg_sound.js`
   `musicPick`, `worldSound`; `viewer-shell/ui/src/44_wg_precip.js` `_snowStep`; `cs-ghidra/archive/r69_open_rows.md`): r69 says the
   music is a fresh random pick each time (not a shuffle) and snow ripples form every frame a flake is under the water. Each of these is in the code until read (M):

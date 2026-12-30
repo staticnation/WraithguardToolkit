@@ -11,7 +11,10 @@
    - Options: from the main menu's Options. The game's pages Preferences, Audio and Video (0x600fd0, 0x5a10d0, 0x6372a0; the
      last one used opens first), and Wraithguard's own page. Video has the view distance alone (`viewDist`). The master, effects and music sliders are the Preview's own three, the
      difficulty is the fight's (95_wg_play_fight.js), Subtitles Morrowind.ini's [General] Subtitles for the session.
-     Controls, Video's other rows, the help delay, the menus' transparency and the AI distance are not here (cs-ghidra 14.3).
+     Preferences has the game's three sliders under the difficulty, always shown (0x600fd0): the help delay (`helpDelay`, the
+     menus' tooltips, 95_wg_play_menus.js `tip`), the menus' transparency (`menuAlpha`, every window's back at once,
+     95_wg_play_look.js `paint`) and the AI distance (`aiDistance`, 73_wg_scripts.js `actorsFrame`). Controls and Video's other
+     rows are not here (cs-ghidra 14.3).
    - Console: the key left of 1 (scan code 0x29, one of the three fixed keys, cs-ghidra/archive/r50_ui.md 5) shows or hides
      it. A line runs as a one-line script (73_wg_scripts.js), with the object clicked in the view as its reference, as the
      game's console takes the picked one (0x5b29b0); `player->` and any id work as in a script. A function that answers a value
@@ -88,6 +91,28 @@ const WgPlayOptions={
   },
   /** Where the slider stands: the distance sight ends at now. */
   viewNow(){ const v=this.viewDist(); return v!=null? v : typeof WgScripts==='object' && WgScripts.viewDistance? WgScripts.viewDistance() : this.VIEW.max; },
+  /** The three sliders under the difficulty (0x600fd0), each 0 to 100, kept in the browser as the view distance is (the game
+   *  keeps them in the registry as Help Delay, Menu Alpha and AIDistance, `writeRegistrySettings` 0x4293a0; no Morrowind.ini key
+   *  holds them). Defaults (the constructor 0x40dac0): help delay 0, menu alpha 0.8, AI distance 1/6 (kept unrounded, so 2000
+   *  exactly). cs-ghidra/archive/r73_reading_list.md 5.1. */
+  PREFS:{helpDelay:['wgPlayHelpDelay', 0], menuAlpha:['wgPlayMenuAlpha', 80], aiDistance:['wgPlayAIDistance', 100/6]},
+  pref(k){
+    const [key, dflt]=this.PREFS[k]; let v=dflt;
+    try{ const x=localStorage.getItem(key); if(x!=null && x!=='') v=+x; }catch(_){}
+    return Math.max(0, Math.min(100, isFinite(v)? v : dflt));
+  },
+  setPref(k, v){
+    try{ localStorage.setItem(this.PREFS[k][0], String(Math.max(0, Math.min(100, Math.round(+v||0))))); }catch(_){ return false; }
+    if(k==='menuAlpha' && typeof WgLook==='object' && WgLook.paint) WgLook.paint();
+    return true;
+  },
+  /** The wait before a tooltip, in seconds: the slider x 0.02, so 0 to 2 (0x595f30). */
+  helpDelay(){ return this.pref('helpDelay')*0.02; },
+  /** The alpha of every `color_background` element, 0 to 1, all at once (`ui_MenuOptions_updateMenuTransparency` 0x602030).
+   *  TODO.md "Options sliders": the slider over 100 as the alpha, sFull (clear) at 0 and sNone (solid) at 100, is a guess. */
+  menuAlpha(){ return this.pref('menuAlpha')/100; },
+  /** The AI distance in units: 1000 + 6000 x the slider's fraction, 2000 at first (0x602170, 0x571510). */
+  aiDistance(){ return 1000+6000*this.pref('aiDistance')/100; },
   /** A switch of the window's kept in the browser: Quick save (before a rest or a wait) and the crosshair, both on at first
    *  (the constructor 0x40dac0). */
   kept(k){ try{ return localStorage.getItem(k)!=='0'; }catch(_){ return true; } },
@@ -112,6 +137,7 @@ const WgPlayOptions={
     for(const [k] of this.SOUND) out[k]=this.volume(k);
     for(const k of this.OWN_SOUND) out[k]=this.ownVolume(k);
     out.difficulty=F? F.difficulty() : 0;
+    for(const k of Object.keys(this.PREFS)) out[k]=this.pref(k);
     out.alwaysRun=!!(P && P._alwaysRun);
     out.bestAttack=!!(F && F.bestAttack && F.bestAttack());
     out.restSave=this.quickSaveRest(); out.crosshair=this.crosshair();
@@ -130,6 +156,7 @@ const WgPlayOptions={
     if(this.SOUND.some(x=>x[0]===k)) return this.setVolume(k, v);
     if(this.OWN_SOUND.includes(k)) return this.setOwnVolume(k, v);
     if(k==='difficulty'){ if(!F) return false; F.setDifficulty(Math.max(-100, Math.min(100, +v||0))); return true; }
+    if(Object.prototype.hasOwnProperty.call(this.PREFS, k)) return this.setPref(k, v);
     if(k==='bestAttack'){ if(!F || !F.setBestAttack) return false; F.setBestAttack(!!v); return true; }
     if(k==='alwaysRun'){ if(!P) return false; P._alwaysRun=!!v; if(P._held) P._held.alwaysRun=!!v; return true; }
     if(k==='restSave' || k==='crosshair'){
@@ -169,6 +196,10 @@ const WgPlayOptions={
       prefs:[W('sPrefs', 'Prefs'), ()=>[
         // 0 to 180 round 90, the difficulty -1 to 1, shown out of 100 (0x602300).
         slider('difficulty', W('sDifficulty', 'Difficulty'), {max:180, at:x=>Math.round(x*0.9)+90, to:x=>Math.trunc((x-90)/0.9), head:x=>W('sDifficulty', 'Difficulty')+' ('+x+')', ends:[W('sEasy', 'Easy'), W('sHard', 'Hard')]}),
+        // Then the help delay, the menus' transparency and the AI distance, each 0 to 100, always shown (0x600fd0).
+        slider('helpDelay', W('sMenu_Help_Delay', 'Menu Help Delay'), {at:Math.round, ends:[W('sFast', 'Fast'), W('sSlow', 'Slow')]}),
+        slider('menuAlpha', W('sTransparency_Menu', 'Menu Transparency'), {at:Math.round, ends:[W('sFull', 'Full'), W('sNone', 'None')]}),
+        slider('aiDistance', W('sAIDistance', 'AI Distance'), {at:Math.round, ends:[W('sNear', 'Near'), W('sFar', 'Far')]}),
         sw('restSave', W('sQuick_Save', 'Quick save'), 'A save called Autosave is written before every rest and wait'),
         sw('bestAttack', W('sBestAttack', 'Always Use Best Attack'), 'A weapon swings its strongest attack whatever the movement held'),
         sw('subtitles', W('sSubtitles', 'Subtitles'), 'Morrowind.ini\'s [General] Subtitles, for this session (the file is only read)'),

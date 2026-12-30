@@ -742,6 +742,9 @@ All read in `/CS-Ghidra/Morrowind.Original.exe`. `CharGenState` is 0 before a ga
 - The three sliders under Difficulty always show (0x600fd0). Help delay x 0.02 is the wait in seconds, 0 to 2 (0x595f30); menu transparency is the alpha of
   every `color_background` element, at once (0x602030); AI distance is 1000 + 6000 x its fraction, 2000 at the default (0x602170, 0x571510).
   [settled; r73_reading_list §5]
+  No Morrowind.ini key holds them: the registry's Help Delay, Menu Alpha and AIDistance (13.2). App (5.0.11): `95_wg_play_options.js`
+  `helpDelay` (the menus' tooltips, `95_wg_play_menus.js` `tip`), `menuAlpha` (`--gm-background`, `95_wg_play_look.js` `paint`),
+  `aiDistance` (`73_wg_scripts.js` `aiTurns`), kept in the browser.
 - sQuick_Save writes a save named `[SaveNames]` `Autosave` before every sleep, rest until healed and wait, once
   `CharGenState` is -1 (0x610490, 0x610640, 0x6107d0). [settled; Play 2026-12-28]
 - Audio: sMaster (0 to 250), sVoice, sEffects, sFootsteps, sMusic (0 to 100), sLow and sHigh, then s3dAudio. Kept as bytes

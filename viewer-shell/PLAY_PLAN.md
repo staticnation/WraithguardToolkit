@@ -219,7 +219,7 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   over a load screen, and a load closes them; Menu Mode does not open under a video, beside the death panel, under a
   message box, the console, the main menu or Options (`blocked`). The game's main menu on Esc (`95_wg_play_options.js`
   `main`: Return, New with a question, Save and Load (the save and load lists of `95_wg_play_save.js`), Options, Exit
-  with a question; Credits only on the first menu, before a game; Shift+Esc lets the mouse go), Options from it (the game's Preferences and Audio pages, its Video page with the View Distance slider alone, and Wraithguard's own, with "Shuffled music" as the one non-game switch for the music; its OK goes back to the main menu) and
+  with a question; Credits only on the first menu, before a game; Shift+Esc lets the mouse go), Options from it (the game's Preferences page, with its Help Delay, Menu Transparency and AI Distance sliders (r73 5.1; 5.0.11), its Audio page, its Video page with the View Distance slider alone, and Wraithguard's own, with "Shuffled music" as the one non-game switch for the music; its OK goes back to the main menu) and
   the console on the key left of 1 (a line runs as a one-line script with the clicked object as its reference). The
   HUD's active-effects row and the target's health bar (fNPCHealthBarTime, its end fading over fNPCHealthBarFade). Alchemy (`95_wg_play_craft.js`): an apparatus clicked in the pack opens
   it with the best of each kind; the potion made is the player's own record, drunk from the pack, kept with the session

@@ -22,10 +22,14 @@ const WgLook={
     disabled_pressed:[243,237,221], normal_pressed:[243,237,221], link:[112,126,207], link_over:[143,155,218], answer:[150,50,30], answer_over:[223,201,159],
     positive:[223,201,159], negative:[200,60,30], count:[223,201,159]},
   colors(){ return Object.assign({}, this.COLORS, typeof WgPlay==='object' && WgPlay.colors? WgPlay.colors() : {}); },
-  /** The colors as `--gm-<name>` on the page. */
+  /** The colors as `--gm-<name>` on the page. `color_background` at the menus' alpha (95_wg_play_options.js `menuAlpha`, 0.8 at
+   *  first): every window's back takes it at once, as the Preferences slider sets it (0x602030). */
   paint(){
-    const root=document.documentElement;
-    for(const [k, c] of Object.entries(this.colors())) if(Array.isArray(c)) root.style.setProperty('--gm-'+k.replace(/_/g, '-'), 'rgb('+c.join(',')+')');
+    const root=document.documentElement, O=typeof WgPlayOptions==='object' && WgPlayOptions.menuAlpha? WgPlayOptions : null;
+    for(const [k, c] of Object.entries(this.colors())) if(Array.isArray(c)){
+      const a=k==='background' && O? O.menuAlpha() : 1;
+      root.style.setProperty('--gm-'+k.replace(/_/g, '-'), a<1? 'rgba('+c.join(',')+','+a+')' : 'rgb('+c.join(',')+')');
+    }
   },
 
   /** Reads the install's parts once and dresses the page; `forget()` for another install. */
