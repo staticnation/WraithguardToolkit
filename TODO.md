@@ -842,8 +842,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     sizing the stamp and Per Flake deepening it (by its square root, a guess); Snow Ripple Speed is not used. The game
     draws its own ring sprites for these: read where 0x4502a0's ripple fields are used (the flake's water test in
     0x4525d0) for the ring's texture, size, life and how Per Flake and Speed act, and draw those instead.
-- Clouds: where the game's incoming layer starts its scroll when a change begins was not read; the Preview starts it
-  where the current layer stands (M).
 
 ## Scripts in the scene (`73_wg_scripts.js`)
 

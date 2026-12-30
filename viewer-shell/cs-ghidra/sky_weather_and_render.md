@@ -310,7 +310,7 @@ Sources: [r72_guesses_and_rows](archive/r72_guesses_and_rows.md), [r43_sky](arch
 - Outside a change the next layer is hidden. During one its opacity is min(t / its Clouds Maximum Percent, 1) and the
   current layer's is 1 minus that. [settled; r52_sky §7]
 - A change swaps the next layer's texture only (0x441a10); its scroll goes on from where the last change left it, and as a change ends it is copied to
-  the current layer (0x440c80). [settled; r73_reading_list §6]
+  the current layer (0x440c80). App matches (`25_sky.js` `cloudStep`, 5.0.11). [settled; r73_reading_list §6.4]
 
 Sources: [r73_reading_list](archive/r73_reading_list.md), [r42_game](archive/r42_game.md), [r43_sky](archive/r43_sky.md), [r47_mwse_ida](archive/r47_mwse_ida.md), [r52_sky](archive/r52_sky.md)
 

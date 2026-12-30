@@ -859,7 +859,8 @@ const Sky={
    *  `dt` real seconds, `hour` the game hour, `pace` the Time slider's (1 at the game's own pace). Each second a layer's
    *  V grows by 0.005 x its weather's Cloud Speed x 0.5; with the ini's Timescale Clouds, by game hours passed x
    *  0.005 x Cloud Speed x 30 instead. When any V reaches 4, 4 is taken from all. When a change ends the incoming
-   *  layer is the current one, and so is its V. Wraithguard: with Timescale Clouds off the Time slider still hurries
+   *  layer is the current one, and so is its V (0x440c80 copies it); the incoming layer keeps its own V for the next
+   *  change, moving only during one. Wraithguard: with Timescale Clouds off the Time slider still hurries
    *  the clouds (a request); with it on the game hours already do. A held clock gives dt 0 and no hours: no jump. */
   cloudStep(st, now, dt, hour, pace){
     dt=Math.max(0, Math.min(0.5, +dt||0));
@@ -868,9 +869,9 @@ const Sky={
     if(st.v1==null) st.v1=0;
     // The change ended (or was cut short past halfway): the incoming layer goes on as the current one.
     if(st.w1 && cur===st.w1 && st.w0!==cur) st.v0=st.v1;
-    /* A change starting: the incoming layer starts where the current one stands (M: where the game's next layer
-       starts was not read; it is hidden until then). */
-    if(nx && st.w1!==nx) st.v1=st.v0;
+    /* A change starting sets nothing: 0x441a10 swaps only the incoming layer's texture, so its V goes on from where
+       the last change left it (the mesh's own, 0, at first); it scrolls only during a change (0x43ec20)
+       (cs-ghidra/archive/r73_reading_list.md 6.4). */
     st.w0=cur; st.w1=nx;
     // Game hours passed since the last frame: forward only, and a jump of an hour or more (the slider) counts nothing.
     let hours=0;

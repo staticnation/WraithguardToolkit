@@ -1,6 +1,6 @@
 /* The clouds at the game's speed (cs-ghidra/archive/r52_sky.md 7; 25_sky.js cloudOpacity and cloudStep, 06_gl.js's two timers):
    each layer's V by its own weather's Cloud Speed, by real time or with Timescale Clouds by the game hours, the wrap at 4,
-   the incoming layer's opacity by its Clouds Maximum Percent, and the hand-over when a change ends. */
+   the incoming layer's opacity by its Clouds Maximum Percent, and the hand-over when a change ends, and the incoming layer keeping its V between changes (r73 6.4). */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -44,10 +44,12 @@ module.exports = async (t) => {
   t.ok(near(st.v0, 0.5 * 0.0025 * 1.25), 'a real half second at the game\'s pace: 0.5 x 0.005 x 1.25 x 0.5');
   Sky.cloudStep(st, Sky.at(12), 0.5, 12, 3);
   t.ok(near(st.v0, 0.5 * 0.0025 * 1.25 * 4), 'the Time slider at three times the pace triples the step (Timescale Clouds off)');
+  t.ok(st.v1 === 0, 'no change: the incoming layer does not scroll');
   st.v0 = 0.25;
   Sky.next = 'Thunderstorm'; Sky.blend = 0.2;
   Sky.cloudStep(st, Sky.at(12), 0, 12, 1);
-  t.ok(st.v1 === 0.25 && st.w1 === 'Thunderstorm', 'a change starting: the incoming layer starts where the current one is');
+  t.ok(st.v1 === 0 && st.w1 === 'Thunderstorm', 'the first change: the incoming layer starts at the mesh\'s own scroll (0), not the current one\'s (r73 6.4)');
+  st.v1 = 0.25;
   Sky.cloudStep(st, Sky.at(12), 0.5, 12, 1);
   t.ok(near(st.v0 - 0.25, 0.5 * 0.0025 * 1.25) && near(st.v1 - 0.25, 0.5 * 0.0025 * 3), 'each layer at its own weather\'s speed');
   const held = [st.v0, st.v1];
@@ -69,6 +71,20 @@ module.exports = async (t) => {
   t.ok(st.v0 === 0.7 && st.w0 === 'Thunderstorm' && st.w1 === null, 'the change ended: the incoming layer goes on as the current');
   Sky.cloudStep(st, Sky.at(12), 0.5, 12, 1);
   t.ok(near(st.v0, 0.7 + 0.5 * 0.0025 * 3), 'and at its own speed');
+  // The incoming layer keeps its V between changes: the next change starts it where the last one left it (r73 6.4).
+  const left = st.v1;
+  Sky.cloudStep(st, Sky.at(12), 0.5, 12, 1);
+  t.ok(st.v1 === left && st.v0 > left, 'between changes: the incoming layer stands still while the current one scrolls on');
+  Sky.next = 'Clear'; Sky.blend = 0.05;
+  Sky.cloudStep(st, Sky.at(12), 0, 12, 1);
+  t.ok(st.v1 === left && st.v1 !== st.v0 && st.w1 === 'Clear', 'the next change starts the incoming layer where the last change left it, not at the current layer');
+  Sky.cloudStep(st, Sky.at(12), 0.5, 12, 1);
+  t.ok(near(st.v1, left + 0.5 * 0.0025 * 1.25), 'and it scrolls from there during the change');
+  Sky.next = null; Sky.blend = 0; Sky.weather = 'Clear';
+  Sky.cloudStep(st, Sky.at(12), 0, 12, 1);
+  t.ok(st.v0 === st.v1 && st.w0 === 'Clear', 'that change ends: the current layer takes the incoming one\'s V (0x440c80)');
+  Sky.weather = 'Thunderstorm';
+  Sky.cloudStep(st, Sky.at(12), 0, 12, 1);
   st.v0 = 0.3;
   Sky.next = 'Blizzard'; Sky.blend = 0.1; Sky.cloudStep(st, Sky.at(12), 0, 12, 1);
   st.v1 = 0.9;

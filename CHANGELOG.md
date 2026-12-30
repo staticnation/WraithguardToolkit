@@ -130,6 +130,11 @@
 
 ### Changed
 
+- **Play and the Preview: the incoming clouds start where the last change left them** (`25_sky.js` `cloudStep`;
+  `cs-ghidra/archive/r73_reading_list.md` 6.4). A weather change no longer starts the incoming cloud layer at the current
+  layer's scroll: as in the game (0x441a10 swaps only its texture), it goes on from where the last change left it, at 0
+  the first time, and scrolls only during a change; when the change ends the current layer takes its scroll as before
+  (0x440c80). Tests: `sky_clouds`.
 - **Play: the console's tcl and tm act as the game's** (`95_wg_play_options.js` `collision`, `toggleMenus`; `73_wg_scripts.js`
   `collideOff`, `groundAll`; `06_gl.js` `_walkStep`; `cs-ghidra/archive/r73_reading_list.md` 5.2). ToggleCollision now turns
   collision and gravity off for every actor, not just the player: NPCs and creatures walk through walls, doors and each other
