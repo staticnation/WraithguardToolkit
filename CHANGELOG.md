@@ -111,9 +111,28 @@
   starting with them off. Its switches are its own: the Preview keeps its own list, still off at first, and gets it back
   when you leave Play. The Lua mods window has an All tick box at the top that turns every mod on or off, and shows
   partly ticked when only some are on. MWSE's few calls stay off until you turn them on. Test: `play_lua`.
+- **A Play-vs-Morrowind.exe parity tracker** (`tools/parity.py`, `tools/tests/test_parity.py`; `viewer-shell/cs-ghidra/README.md`).
+  `viewer-shell/cs-ghidra/PARITY_LEDGER.tsv` (not seeded yet) holds one row per function or rule of the game: address, name,
+  topic, where Wraithguard has it, and a status (matches, differs, guess, not_ported, out_of_scope, or empty with the note
+  unread). `python3 tools/parity.py` writes `PARITY.md` from it: the rows by status, overall and per topic, the percent
+  matched of the rows in scope (unread rows count as in scope and not matched), and the open guesses in `TODO.md` and rows
+  in `OPEN.md`, by the counting rules its header states. `--check` validates the ledger with line-numbered messages, and
+  `--check-fresh` also fails on a stale report. CI runs the tests and `--check` in a job of its own (`parity`), with the
+  summary on the run's page; a ledger not seeded yet passes. Standard library only.
 
 ### Changed
 
+- **Play: Toggle POV waits for what the player is doing** (`95_wg_play.js` `viewHeld`, `viewStep`, `swingEnd`;
+  `cs-ghidra/archive/r81_open_rows.md` 4). As in the game (0x542570), first and third person change places only once a swing,
+  a cast, a weapon being drawn or put away, a block, or being knocked down or out is over; asked twice meanwhile, it
+  changes once. The held key's camera swing waits too, when it would start from or go back to the first person. A dead player's
+  view does not wait. Tests: `play_controls`.
+- **Play: the first-person arms follow the whole pitch in a cast** (`95_wg_play_body.js` `follow`;
+  `cs-ghidra/archive/r79_open_rows.md` 2), as they did in a swing, and ease back to three quarters over 2 seconds. Tests:
+  `play_body`.
+- **The moons are drawn at the game's size** (`25_sky.js` `moon`; `cs-ghidra/archive/r79_open_rows.md` 1): half the width over
+  the distance is Size / 512, read from the exe, about 8.5% larger than the OpenMW figure used before. Tests:
+  `sky_weather_r43`.
 - **Play: a drop lands under the cursor** (`95_wg_play_menus.js` `drop`, `landing`; `06_gl.js` `pickRay`;
   `73_wg_scripts.js` `pcDrop`; `cs-ghidra/archive/r73_reading_list.md` 2.4). An item dropped from the inventory (Ctrl+click,
   or dragged out of the inventory or a container onto the world) now goes where a ray from the camera through the cursor,

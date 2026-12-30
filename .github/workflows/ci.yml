@@ -149,3 +149,21 @@ jobs:
       - name: editor windows
         working-directory: viewer-shell/ui/tests
         run: node editor/run.js
+
+  parity:
+    # The Play-vs-Morrowind.exe parity ledger (tools/parity.py, standard library only, the
+    # runner's own python3), in a job of its own so a bad ledger row never holds up the
+    # crates' and the page's tests. Its tests, then the ledger checked and the summary
+    # printed (also to the run's summary page). A ledger not seeded yet prints so and
+    # passes. PARITY.md's freshness (--check-fresh) is not checked here: its TODO.md and
+    # OPEN.md counts move with most patches.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false   # nothing here pushes; the token is not left in .git
+      - name: parity tests
+        run: python3 -m unittest discover -s tools/tests
+      - name: parity ledger checked
+        shell: bash   # -o pipefail, so a failed check fails the step through tee
+        run: python3 tools/parity.py --check | tee -a "$GITHUB_STEP_SUMMARY"

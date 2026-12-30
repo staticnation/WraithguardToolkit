@@ -3,7 +3,7 @@
 Notes from reading `TES Construction Set.exe` (the CS) and `Morrowind.exe` in Ghidra. Read only; facts in our own
 words, no code taken. `METHOD.md` says how to ask Ghidra.
 
-The notes were written round by round (q1 to q7, r1 to r75, r77, r79, r81, r83, r85). On 2026-12-23 they were consolidated by subject: the
+The notes were written round by round (q1 to q7, r1 to r75, r77, r79, r81, r83, r85, r86, r87, r88, r89, r90, r91, r93, r95, r97, r99, r101). On 2026-12-23 they were consolidated by subject: the
 topic files below hold what is known now, with every later correction applied. The round notes themselves are kept
 unchanged in `archive/`, so nothing is lost and every older citation still resolves there.
 
@@ -75,6 +75,10 @@ unchanged in `archive/`, so nothing is lost and every older citation still resol
 - `PLAN.md`: where Ghidra checks Wraithguard next (written 2026-12-07; its rows cite the round notes in `archive/`).
 - `OPEN.md`: the open questions, by topic.
 - `BY_MODULE.md`: Wraithguard's code files and the topic sections each relies on.
+- `PARITY_LEDGER.tsv`: one row per function or rule of Morrowind.exe with whether Play matches it (`matches`,
+  `differs`, `guess`, `not_ported`, `out_of_scope`, or empty with the note `unread`); `PARITY.md` is the report
+  `tools/parity.py` writes from it (counts by status and topic, the share matched, and the open guesses in `TODO.md`
+  and rows in `OPEN.md`). Run `python3 tools/parity.py` after changing the ledger; `--check` validates it (CI runs it).
 - `names.tsv` and the other `.tsv` and `.txt` tables: data, unchanged in place (`ghidra_project_names.md` section 10
   says what each holds). `r1_signatures.tsv` feeds `tools/gen_cs_slots.py`.
 - `archive/`: every round note as it was written, and `archive/README.md`, the old index of the rounds (what each round

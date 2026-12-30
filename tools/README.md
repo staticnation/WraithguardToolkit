@@ -22,3 +22,6 @@ Since 5.0 (the Python app retired; `CHANGELOG.md`, 5.0.0):
   `make_pot.py` extracted the template from the Python app's source and has nothing to
   read now. Both kept for the translations (`TODO.md`).
 - `check_plugin_roundtrip.py`, `diff_roundtrip_json.py`: tes3conv round-trip checks.
+- `parity.py`: the Play-vs-Morrowind.exe parity ledger (`viewer-shell/cs-ghidra/PARITY_LEDGER.tsv`) checked
+  (`--check`, `--check-fresh`) and its report `viewer-shell/cs-ghidra/PARITY.md` written; standard library only.
+  Tests: `python3 -m unittest discover -s tools/tests` (CI runs both).

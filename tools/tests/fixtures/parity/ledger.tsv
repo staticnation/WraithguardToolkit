@@ -1,0 +1,9 @@
+address	name	topic	wg_location	status	source	note
+0x4de380	LoadZnam	records_and_files.md	places.rs	matches	r65 §7	as read
+0x460300	DamageFatigue	magic.md	92_wg_combat.js fatigueFloor	differs	r73	Code Patch fix 18
+0x0040ba10	GUESS_ConstructRenderScene	cs_editor.md		out_of_scope	names.tsv	CS only
+0x590560	PickRay	magic.md	95_wg_play_menus.js drop	guess	r73 2.4	TODO.md "A drop onto the world"
+0x513560		magic.md				unread
+
+0x460377-0x4603b0	FatigueFloor	combat.md	92_wg_combat.js	matches	code_patch.md 5	as read
+	StormWalk	player_and_progress.md	77_wg_ai.js stormWalk	not_ported	r74 4.4	Preview only
