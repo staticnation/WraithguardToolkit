@@ -398,7 +398,8 @@ fn a_mismatched_mvrf_is_dropped_under_the_game_and_applied_under_openmw() {
     assert_eq!(ids(&game, (1, 1)), vec!["rock".to_string()], "the game keeps the reference where it was");
     assert!(ids(&game, (2, 1)).is_empty());
     assert_eq!(game.stats.refs_move_dropped, 1);
-    let openmw = d.load(&[a, b], &LoadOpts { mvrf_strict: false, ..Default::default() });
+    // OpenMW's rules whole (`for_order_file`): no low-number lookup, and a cell no plugin has is made (Wraithguard r106).
+    let openmw = d.load(&[a, b], &LoadOpts { mvrf_strict: false, ref_low_index: false, ..Default::default() });
     assert!(ids(&openmw, (1, 1)).is_empty(), "OpenMW applies the move to the reference that followed");
     assert_eq!(ids(&openmw, (2, 1)), vec!["rock".to_string()]);
     assert_eq!(openmw.stats.refs_move_dropped, 0);
@@ -426,7 +427,8 @@ fn a_reference_moved_twice_stands_in_one_cell_only() {
     let a = d.plugin(
         "A.esm",
         &[],
-        &[stat("rock", "f\\rock.nif", 0), exterior(1, 1, &[nam0(1), frmr(1, "rock", x, y)])],
+        // Wraithguard (r106): the cells the moves go to are stated, as the game leaves a reference at home otherwise.
+        &[stat("rock", "f\\rock.nif", 0), exterior(1, 1, &[nam0(1), frmr(1, "rock", x, y)]), exterior(2, 1, &[]), exterior(3, 1, &[])],
     );
     let b = d.plugin(
         "B.esp",

@@ -326,6 +326,14 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (INTV on a light) is not kept.
   - What holds an actor: any slot a script's PlayGroup or LoopGroup plays that is not Idle, the upper body's alone too
     (`73_wg_scripts.js` `scriptHeld`). Mobile flag bit 9, which 0x564f70 passes over, was not read.
+- **Guesses to confirm or correct in Ghidra (r106's changes)** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`): the two
+  readers of a cell record, a move to a cell no plugin has, and the cell cache's order are in (Gardenfell patch 0047,
+  `95_wg_play_spawn.js` `WgCellCache`). Left (M):
+  - After NAM0, a master's reference found by the full id with this plugin's own place is edited, as one found by its full
+    id is (world.rs `in_cell`). Read 0x4dd80b to 0x4dd9a5 for which branch that hit takes.
+  - A ring cell put into a full list with no cell of the 5x5 to unload: the last one falls off the end (`WgCellCache.put`).
+    Read what 0x48fa00 does when it finds none.
+  - The overflow loot bag (r106 §5, H, low) is not in Play yet.
 - **Guesses to confirm or correct in Ghidra (r107's changes)** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`): globals are
   stored as 32-bit floats and cut toward zero where a script reads them, and Fall on the player is in. Left (M):
   - The dialogue's Global filter and a text's %global get a short or long global cut toward zero, as a script's read does

@@ -378,21 +378,97 @@ fn by_low_index(refs: &HashMap<RefNum, CellRef>, where_is: &HashMap<RefNum, Wher
     low
 }
 
-/// Wraithguard (0038): the reference a plugin's record edits, as Morrowind.exe finds it
-/// (0x4dcbb0 and 0x4dd6a0, `cs-ghidra/r44_cells.md` 2.2): in the cell being loaded only,
-/// by its full id, and failing that by the low 24 bits of its number alone (`low`, from
-/// [`by_low_index`]). So a plugin's own new reference (master byte 0) whose number equals a
-/// master's reference in the same cell edits that reference rather than adding one, and a
-/// record for a master's reference that is not in this cell edits the one here with the
-/// same number. Unchanged when nothing matches, or when `low` is empty (OpenMW).
-fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, num: RefNum) -> RefNum {
+/// What a plugin's record for a reference does in the cell being loaded ([`in_cell`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Found {
+    /// The record is read over this reference (its own number when nothing matched: a new one).
+    Edits(RefNum),
+    /// Found by the low 24 bits of its number after NAM0: the reference is kept as it stands and the record is skipped,
+    /// all but its DELE.
+    Keeps(RefNum),
+}
+
+/// Wraithguard (0038, r106): the reference a plugin's record edits, as Morrowind.exe finds it, in the cell being
+/// loaded only (its three lists). The two readers differ (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 1):
+/// - before NAM0 (0x4dcbb0, as the plugin loads): a plugin's own reference (master byte 0) is always new; a master's is
+///   found by its full id, then by the low 24 bits of its number (`low`, from [`by_low_index`]), and edited either way.
+/// - after NAM0 (0x4dd6a0, when the cell is first needed): its full id, then for a master's the full id with this
+///   plugin's own place, then the low 24 bits, for an own reference only when the plugin's header has the master flag
+///   (`master`). Found by its full id it is edited; found by the low 24 bits it is kept as it stands, only a DELE
+///   counting. So an ordinary plugin's new reference never takes over a master's with the same number.
+///
+/// Unchanged when nothing matches, or when `low` is empty (OpenMW, or an empty cell).
+fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, r: &CellRef, pi: i32, master: bool) -> Found {
+    let num = r.num;
     if low.is_empty() || refs.contains_key(&num) {
-        return num;
+        return Found::Edits(num);
     }
-    match low.get(&(num.index & 0x00ff_ffff)) {
-        Some(k) if refs.contains_key(k) => *k,
-        _ => num,
+    let own = num.content_file == pi;
+    let by_low = low.get(&(num.index & 0x00ff_ffff)).copied().filter(|k| refs.contains_key(k));
+    if !r.temporary {
+        return match by_low {
+            Some(k) if !own => Found::Edits(k),
+            _ => Found::Edits(num),
+        };
     }
+    if !own {
+        // TODO(r106 guess): a hit by the full id with this plugin's own place is edited, as a hit by the full id is.
+        let mine = RefNum { content_file: pi, index: num.index & 0x00ff_ffff };
+        if refs.contains_key(&mine) {
+            return Found::Edits(mine);
+        }
+    } else if !master {
+        return Found::Edits(num);
+    }
+    by_low.map_or(Found::Edits(num), Found::Keeps)
+}
+
+/// Wraithguard (r106): a reference moved to a grid that no plugin's CELL record states stays in its home cell, with its
+/// new position, as Morrowind.exe leaves it when the destination cell does not exist after every plugin is read (0x4dc610,
+/// `cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2). A cell only such moves made up goes when it is left
+/// empty. Answers how many were put back. Under the game's rules only (`LoadOpts::ref_low_index`); OpenMW makes the cell.
+fn unmove_to_missing_cells(
+    cells: &mut HashMap<(i32, i32), Cell>,
+    interiors: &mut HashMap<String, Interior>,
+    where_is: &HashMap<RefNum, Where>,
+    home_of: &HashMap<RefNum, Where>,
+    stated: &std::collections::HashSet<(i32, i32)>,
+) -> usize {
+    let mut n = 0;
+    let mut emptied: Vec<(i32, i32)> = Vec::new();
+    let mut back: Vec<(&RefNum, &(i32, i32))> =
+        where_is.iter().filter_map(|(num, at)| if let Where::Ext(g) = at { (!stated.contains(g)).then_some((num, g)) } else { None }).collect();
+    back.sort();
+    for (num, g) in back {
+        let Some(home) = home_of.get(num) else { continue };
+        let Some(r) = cells.get_mut(g).and_then(|c| c.refs.remove(num)) else { continue };
+        let put = match home {
+            Where::Ext(h) => cells.get_mut(h).map(|c| &mut c.refs),
+            Where::Int(k) => interiors.get_mut(k).map(|c| &mut c.refs),
+        };
+        match put {
+            Some(refs) => {
+                refs.insert(*num, r);
+                n += 1;
+            }
+            None => {
+                // No home to go back to (deleted since): it stays where the move put it.
+                if let Some(c) = cells.get_mut(g) {
+                    c.refs.insert(*num, r);
+                }
+                continue;
+            }
+        }
+        if cells.get(g).is_some_and(|c| c.refs.is_empty()) {
+            emptied.push(*g);
+        }
+    }
+    for g in emptied {
+        if cells.get(&g).is_some_and(|c| c.refs.is_empty()) {
+            cells.remove(&g);
+        }
+    }
+    n
 }
 
 /// Takes the collected references out of the cells a previous move left them in; answers
@@ -1353,6 +1429,12 @@ pub struct LoadStats {
     /// Wraithguard (0038): records that found the reference they edit by the low 24 bits of
     /// its number, another plugin's reference in the same cell ([`in_cell`]).
     pub refs_low_index: usize,
+    /// Wraithguard (r106): records after NAM0 that found a reference by the low 24 bits of its number and so left it as it
+    /// stands, all but a DELE ([`in_cell`]): a plugin with the master flag whose own temporary reference's number was taken.
+    pub refs_low_kept: usize,
+    /// Wraithguard (r106): references moved to a grid no plugin's CELL record states, put back in their home cell
+    /// ([`unmove_to_missing_cells`]).
+    pub refs_move_no_cell: usize,
     /// Round 18gf: references taken out of the cell a *previous* move had put them in,
     /// because a later plugin moved them again or placed them somewhere else.
     pub refs_relocated: usize,
@@ -1577,10 +1659,14 @@ impl World {
            nothing that only ever sees one of them changes. */
         let mut missing: Vec<String> = Vec::new();
         let mut master_maps: Vec<Vec<i32>> = Vec::with_capacity(bufs.len());
+        // Wraithguard (r106): each plugin's master flag (HEDR bit 0), which decides how its records find references.
+        let mut master_flag: Vec<bool> = Vec::with_capacity(bufs.len());
         for b in bufs.iter() {
             // Round 18gh: the header alone, through the typed `Header` (`esp::plugin_head`
             // reads just the first record), with the masters lower-cased as it gives them.
-            let masters = plugin_head(b).map(|h| h.masters).unwrap_or_default();
+            let head = plugin_head(b);
+            master_flag.push(head.as_ref().is_some_and(|h| h.master));
+            let masters = head.map(|h| h.masters).unwrap_or_default();
             let mut out = Vec::with_capacity(masters.len());
             for m in masters {
                 out.push(match lower.iter().position(|n| *n == m) {
@@ -1685,6 +1771,11 @@ impl World {
            where the last move put it. Only moves are tracked: a plain record for a
            reference in the cell it was written in is the ordinary override. */
         let mut where_is: HashMap<RefNum, Where> = HashMap::new();
+        /* Wraithguard (r106): the cell each moved reference's record sat in, and the grids some plugin's CELL record states.
+           Morrowind.exe carries the moves out after every plugin is read, and a move to a cell no plugin has leaves the
+           reference in its home cell's list with its new position (0x4dc610, `cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2). */
+        let mut home_of: HashMap<RefNum, Where> = HashMap::new();
+        let mut stated: std::collections::HashSet<(i32, i32)> = std::collections::HashSet::new();
 
         /* The superset's reads, started here and collected after the merge. A scoped
            thread rather than the pool directly: the pool would block this thread, and
@@ -2029,7 +2120,20 @@ impl World {
                     let low = by_low_index(&room.refs, &where_is, &here, opts.ref_low_index && !room.refs.is_empty());
                     for mut r in rc.refs {
                         r.plugin = pi as i32;
-                        let num = in_cell(&room.refs, &low, r.num);
+                        let num = match in_cell(&room.refs, &low, &r, pi as i32, master_flag[pi]) {
+                            Found::Edits(n) => n,
+                            Found::Keeps(k) => {
+                                // Kept as it stands: the record is skipped, all but its DELE.
+                                w.stats.refs_low_kept += 1;
+                                match room.refs.get(&k) {
+                                    Some(old) if r.deleted => {
+                                        r = CellRef { deleted: true, moved_to: None, moved_mismatch: false, plugin: pi as i32, ..old.clone() };
+                                        k
+                                    }
+                                    _ => continue,
+                                }
+                            }
+                        };
                         if num != r.num {
                             w.stats.refs_low_index += 1;
                             r.num = num;
@@ -2060,6 +2164,7 @@ impl World {
                             }
                             leave(&mut where_is, r.num, &here, &mut evict);
                             where_is.insert(r.num, Where::Ext(target));
+                            home_of.insert(r.num, here.clone());
                             if !r.deleted {
                                 /* Round 18bd (E7): **the flag comes off on the way.**
                                    The reference is removed from the cell it left before
@@ -2138,6 +2243,7 @@ impl World {
                     w.history.exteriors.remove(&rc.grid);
                     continue;
                 }
+                stated.insert(rc.grid);
                 let cell = w.cells.entry(rc.grid).or_insert_with(|| Cell {
                     name: rc.name.clone(),
                     grid: rc.grid,
@@ -2168,7 +2274,20 @@ impl World {
                     // because this is the only place that knows both the reference and
                     // where its plugin sits in the order.
                     r.plugin = pi as i32;
-                    let num = in_cell(&cell.refs, &low, r.num);
+                    let num = match in_cell(&cell.refs, &low, &r, pi as i32, master_flag[pi]) {
+                        Found::Edits(n) => n,
+                        Found::Keeps(k) => {
+                            // Kept as it stands: the record is skipped, all but its DELE (see the interior branch).
+                            w.stats.refs_low_kept += 1;
+                            match cell.refs.get(&k) {
+                                Some(old) if r.deleted => {
+                                    r = CellRef { deleted: true, moved_to: None, moved_mismatch: false, plugin: pi as i32, ..old.clone() };
+                                    k
+                                }
+                                _ => continue,
+                            }
+                        }
+                    };
                     if num != r.num {
                         w.stats.refs_low_index += 1;
                         r.num = num;
@@ -2204,6 +2323,7 @@ impl World {
                         }
                         leave(&mut where_is, r.num, &here, &mut evict);
                         where_is.insert(r.num, Where::Ext(target));
+                        home_of.insert(r.num, here.clone());
                         if !r.deleted {
                             // Round 18bd (E7): it has arrived; it is not "not here". See
                             // the interior branch above for the whole of it.
@@ -2264,6 +2384,9 @@ impl World {
             }
             laps.to(7);
         }
+            if opts.ref_low_index {
+                w.stats.refs_move_no_cell += unmove_to_missing_cells(&mut w.cells, &mut w.interiors, &where_is, &home_of, &stated);
+            }
             laps.to(7);
             ms_merge_loop = t2.elapsed().as_millis();
             let t_wait = std::time::Instant::now();

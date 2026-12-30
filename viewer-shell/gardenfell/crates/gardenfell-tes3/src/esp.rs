@@ -403,6 +403,10 @@ pub struct PluginHead {
     pub masters: Vec<String>,
     /// What the author wrote in the header, when there is anything there.
     pub desc: String,
+    /// Wraithguard: bit 0 of HEDR's file flags, the master flag (Morrowind.exe 0x4b6190): set in every `.esm` the CS
+    /// writes, and what decides how a plugin's records find the references they edit, not the file's extension
+    /// (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 1).
+    pub master: bool,
 }
 
 /// Reads one plugin's header out of bytes that begin at the start of the file.
@@ -423,6 +427,7 @@ pub fn plugin_head(buf: &[u8]) -> Option<PluginHead> {
     Some(PluginHead {
         masters: h.masters.iter().map(|(name, _)| name.to_ascii_lowercase()).collect(),
         desc: h.description.trim().to_string(),
+        master: h.file_type & 1 != 0,
     })
 }
 

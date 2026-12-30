@@ -732,3 +732,13 @@ Whether `taps` should follow the drawn ground is yours to decide: it would move 
 0037 kept the old fall back down the load order behind `ltex_for_with(v, plugin, true)`, for a viewer switch. The game
 never does it, and `ltex_misses` already names the plugins that left their LTEX out, so the switch and the function are
 gone: `ltex_for` is the one way to resolve a VTEX value. Test: `tests/ltex.rs`.
+
+## 0047 world: the two readers of a cell record, and a move to a cell nobody has
+
+0038 gave both of Morrowind.exe's readers one rule. They differ (read in Ghidra, Wraithguard's
+`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`): before NAM0 a plugin's own reference is always new and a master's is
+found by its full id, then by the low 24 bits, and edited; after NAM0 a hit by the low 24 bits is kept as it stands, the
+record skipped but for its DELE, and an own reference is looked up that way only in a plugin whose header has the master
+flag. So B.esp's own 5 no longer replaces A.esm's 5. A move to a grid no plugin's CELL states leaves the reference in its
+home cell, with its new position, as the game finds no destination after reading every plugin. Both only under
+`ref_low_index`. Tests: `tests/wraithguard_cells.rs`, `tests/round18gf.rs`.

@@ -1,0 +1,491 @@
+diff --git a/crates/gardenfell-tes3/src/esp.rs b/crates/gardenfell-tes3/src/esp.rs
+index edd034bb..962c4e72 100644
+--- a/crates/gardenfell-tes3/src/esp.rs
++++ b/crates/gardenfell-tes3/src/esp.rs
+@@ -403,6 +403,10 @@ pub struct PluginHead {
+     pub masters: Vec<String>,
+     /// What the author wrote in the header, when there is anything there.
+     pub desc: String,
++    /// Wraithguard: bit 0 of HEDR's file flags, the master flag (Morrowind.exe 0x4b6190): set in every `.esm` the CS
++    /// writes, and what decides how a plugin's records find the references they edit, not the file's extension
++    /// (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 1).
++    pub master: bool,
+ }
+ 
+ /// Reads one plugin's header out of bytes that begin at the start of the file.
+@@ -423,6 +427,7 @@ pub fn plugin_head(buf: &[u8]) -> Option<PluginHead> {
+     Some(PluginHead {
+         masters: h.masters.iter().map(|(name, _)| name.to_ascii_lowercase()).collect(),
+         desc: h.description.trim().to_string(),
++        master: h.file_type & 1 != 0,
+     })
+ }
+ 
+diff --git a/crates/gardenfell-world/src/world.rs b/crates/gardenfell-world/src/world.rs
+index a12d6d15..bcca3215 100644
+--- a/crates/gardenfell-world/src/world.rs
++++ b/crates/gardenfell-world/src/world.rs
+@@ -378,21 +378,97 @@ fn by_low_index(refs: &HashMap<RefNum, CellRef>, where_is: &HashMap<RefNum, Wher
+     low
+ }
+ 
+-/// Wraithguard (0038): the reference a plugin's record edits, as Morrowind.exe finds it
+-/// (0x4dcbb0 and 0x4dd6a0, `cs-ghidra/r44_cells.md` 2.2): in the cell being loaded only,
+-/// by its full id, and failing that by the low 24 bits of its number alone (`low`, from
+-/// [`by_low_index`]). So a plugin's own new reference (master byte 0) whose number equals a
+-/// master's reference in the same cell edits that reference rather than adding one, and a
+-/// record for a master's reference that is not in this cell edits the one here with the
+-/// same number. Unchanged when nothing matches, or when `low` is empty (OpenMW).
+-fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, num: RefNum) -> RefNum {
++/// What a plugin's record for a reference does in the cell being loaded ([`in_cell`]).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Found {
++    /// The record is read over this reference (its own number when nothing matched: a new one).
++    Edits(RefNum),
++    /// Found by the low 24 bits of its number after NAM0: the reference is kept as it stands and the record is skipped,
++    /// all but its DELE.
++    Keeps(RefNum),
++}
++
++/// Wraithguard (0038, r106): the reference a plugin's record edits, as Morrowind.exe finds it, in the cell being
++/// loaded only (its three lists). The two readers differ (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 1):
++/// - before NAM0 (0x4dcbb0, as the plugin loads): a plugin's own reference (master byte 0) is always new; a master's is
++///   found by its full id, then by the low 24 bits of its number (`low`, from [`by_low_index`]), and edited either way.
++/// - after NAM0 (0x4dd6a0, when the cell is first needed): its full id, then for a master's the full id with this
++///   plugin's own place, then the low 24 bits, for an own reference only when the plugin's header has the master flag
++///   (`master`). Found by its full id it is edited; found by the low 24 bits it is kept as it stands, only a DELE
++///   counting. So an ordinary plugin's new reference never takes over a master's with the same number.
++///
++/// Unchanged when nothing matches, or when `low` is empty (OpenMW, or an empty cell).
++fn in_cell(refs: &HashMap<RefNum, CellRef>, low: &HashMap<u32, RefNum>, r: &CellRef, pi: i32, master: bool) -> Found {
++    let num = r.num;
+     if low.is_empty() || refs.contains_key(&num) {
+-        return num;
++        return Found::Edits(num);
++    }
++    let own = num.content_file == pi;
++    let by_low = low.get(&(num.index & 0x00ff_ffff)).copied().filter(|k| refs.contains_key(k));
++    if !r.temporary {
++        return match by_low {
++            Some(k) if !own => Found::Edits(k),
++            _ => Found::Edits(num),
++        };
+     }
+-    match low.get(&(num.index & 0x00ff_ffff)) {
+-        Some(k) if refs.contains_key(k) => *k,
+-        _ => num,
++    if !own {
++        // TODO(r106 guess): a hit by the full id with this plugin's own place is edited, as a hit by the full id is.
++        let mine = RefNum { content_file: pi, index: num.index & 0x00ff_ffff };
++        if refs.contains_key(&mine) {
++            return Found::Edits(mine);
++        }
++    } else if !master {
++        return Found::Edits(num);
+     }
++    by_low.map_or(Found::Edits(num), Found::Keeps)
++}
++
++/// Wraithguard (r106): a reference moved to a grid that no plugin's CELL record states stays in its home cell, with its
++/// new position, as Morrowind.exe leaves it when the destination cell does not exist after every plugin is read (0x4dc610,
++/// `cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2). A cell only such moves made up goes when it is left
++/// empty. Answers how many were put back. Under the game's rules only (`LoadOpts::ref_low_index`); OpenMW makes the cell.
++fn unmove_to_missing_cells(
++    cells: &mut HashMap<(i32, i32), Cell>,
++    interiors: &mut HashMap<String, Interior>,
++    where_is: &HashMap<RefNum, Where>,
++    home_of: &HashMap<RefNum, Where>,
++    stated: &std::collections::HashSet<(i32, i32)>,
++) -> usize {
++    let mut n = 0;
++    let mut emptied: Vec<(i32, i32)> = Vec::new();
++    let mut back: Vec<(&RefNum, &(i32, i32))> =
++        where_is.iter().filter_map(|(num, at)| if let Where::Ext(g) = at { (!stated.contains(g)).then_some((num, g)) } else { None }).collect();
++    back.sort();
++    for (num, g) in back {
++        let Some(home) = home_of.get(num) else { continue };
++        let Some(r) = cells.get_mut(g).and_then(|c| c.refs.remove(num)) else { continue };
++        let put = match home {
++            Where::Ext(h) => cells.get_mut(h).map(|c| &mut c.refs),
++            Where::Int(k) => interiors.get_mut(k).map(|c| &mut c.refs),
++        };
++        match put {
++            Some(refs) => {
++                refs.insert(*num, r);
++                n += 1;
++            }
++            None => {
++                // No home to go back to (deleted since): it stays where the move put it.
++                if let Some(c) = cells.get_mut(g) {
++                    c.refs.insert(*num, r);
++                }
++                continue;
++            }
++        }
++        if cells.get(g).is_some_and(|c| c.refs.is_empty()) {
++            emptied.push(*g);
++        }
++    }
++    for g in emptied {
++        if cells.get(&g).is_some_and(|c| c.refs.is_empty()) {
++            cells.remove(&g);
++        }
++    }
++    n
+ }
+ 
+ /// Takes the collected references out of the cells a previous move left them in; answers
+@@ -1353,6 +1429,12 @@ pub struct LoadStats {
+     /// Wraithguard (0038): records that found the reference they edit by the low 24 bits of
+     /// its number, another plugin's reference in the same cell ([`in_cell`]).
+     pub refs_low_index: usize,
++    /// Wraithguard (r106): records after NAM0 that found a reference by the low 24 bits of its number and so left it as it
++    /// stands, all but a DELE ([`in_cell`]): a plugin with the master flag whose own temporary reference's number was taken.
++    pub refs_low_kept: usize,
++    /// Wraithguard (r106): references moved to a grid no plugin's CELL record states, put back in their home cell
++    /// ([`unmove_to_missing_cells`]).
++    pub refs_move_no_cell: usize,
+     /// Round 18gf: references taken out of the cell a *previous* move had put them in,
+     /// because a later plugin moved them again or placed them somewhere else.
+     pub refs_relocated: usize,
+@@ -1577,10 +1659,14 @@ impl World {
+            nothing that only ever sees one of them changes. */
+         let mut missing: Vec<String> = Vec::new();
+         let mut master_maps: Vec<Vec<i32>> = Vec::with_capacity(bufs.len());
++        // Wraithguard (r106): each plugin's master flag (HEDR bit 0), which decides how its records find references.
++        let mut master_flag: Vec<bool> = Vec::with_capacity(bufs.len());
+         for b in bufs.iter() {
+             // Round 18gh: the header alone, through the typed `Header` (`esp::plugin_head`
+             // reads just the first record), with the masters lower-cased as it gives them.
+-            let masters = plugin_head(b).map(|h| h.masters).unwrap_or_default();
++            let head = plugin_head(b);
++            master_flag.push(head.as_ref().is_some_and(|h| h.master));
++            let masters = head.map(|h| h.masters).unwrap_or_default();
+             let mut out = Vec::with_capacity(masters.len());
+             for m in masters {
+                 out.push(match lower.iter().position(|n| *n == m) {
+@@ -1685,6 +1771,11 @@ impl World {
+            where the last move put it. Only moves are tracked: a plain record for a
+            reference in the cell it was written in is the ordinary override. */
+         let mut where_is: HashMap<RefNum, Where> = HashMap::new();
++        /* Wraithguard (r106): the cell each moved reference's record sat in, and the grids some plugin's CELL record states.
++           Morrowind.exe carries the moves out after every plugin is read, and a move to a cell no plugin has leaves the
++           reference in its home cell's list with its new position (0x4dc610, `cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2). */
++        let mut home_of: HashMap<RefNum, Where> = HashMap::new();
++        let mut stated: std::collections::HashSet<(i32, i32)> = std::collections::HashSet::new();
+ 
+         /* The superset's reads, started here and collected after the merge. A scoped
+            thread rather than the pool directly: the pool would block this thread, and
+@@ -2029,7 +2120,20 @@ impl World {
+                     let low = by_low_index(&room.refs, &where_is, &here, opts.ref_low_index && !room.refs.is_empty());
+                     for mut r in rc.refs {
+                         r.plugin = pi as i32;
+-                        let num = in_cell(&room.refs, &low, r.num);
++                        let num = match in_cell(&room.refs, &low, &r, pi as i32, master_flag[pi]) {
++                            Found::Edits(n) => n,
++                            Found::Keeps(k) => {
++                                // Kept as it stands: the record is skipped, all but its DELE.
++                                w.stats.refs_low_kept += 1;
++                                match room.refs.get(&k) {
++                                    Some(old) if r.deleted => {
++                                        r = CellRef { deleted: true, moved_to: None, moved_mismatch: false, plugin: pi as i32, ..old.clone() };
++                                        k
++                                    }
++                                    _ => continue,
++                                }
++                            }
++                        };
+                         if num != r.num {
+                             w.stats.refs_low_index += 1;
+                             r.num = num;
+@@ -2060,6 +2164,7 @@ impl World {
+                             }
+                             leave(&mut where_is, r.num, &here, &mut evict);
+                             where_is.insert(r.num, Where::Ext(target));
++                            home_of.insert(r.num, here.clone());
+                             if !r.deleted {
+                                 /* Round 18bd (E7): **the flag comes off on the way.**
+                                    The reference is removed from the cell it left before
+@@ -2138,6 +2243,7 @@ impl World {
+                     w.history.exteriors.remove(&rc.grid);
+                     continue;
+                 }
++                stated.insert(rc.grid);
+                 let cell = w.cells.entry(rc.grid).or_insert_with(|| Cell {
+                     name: rc.name.clone(),
+                     grid: rc.grid,
+@@ -2168,7 +2274,20 @@ impl World {
+                     // because this is the only place that knows both the reference and
+                     // where its plugin sits in the order.
+                     r.plugin = pi as i32;
+-                    let num = in_cell(&cell.refs, &low, r.num);
++                    let num = match in_cell(&cell.refs, &low, &r, pi as i32, master_flag[pi]) {
++                        Found::Edits(n) => n,
++                        Found::Keeps(k) => {
++                            // Kept as it stands: the record is skipped, all but its DELE (see the interior branch).
++                            w.stats.refs_low_kept += 1;
++                            match cell.refs.get(&k) {
++                                Some(old) if r.deleted => {
++                                    r = CellRef { deleted: true, moved_to: None, moved_mismatch: false, plugin: pi as i32, ..old.clone() };
++                                    k
++                                }
++                                _ => continue,
++                            }
++                        }
++                    };
+                     if num != r.num {
+                         w.stats.refs_low_index += 1;
+                         r.num = num;
+@@ -2204,6 +2323,7 @@ impl World {
+                         }
+                         leave(&mut where_is, r.num, &here, &mut evict);
+                         where_is.insert(r.num, Where::Ext(target));
++                        home_of.insert(r.num, here.clone());
+                         if !r.deleted {
+                             // Round 18bd (E7): it has arrived; it is not "not here". See
+                             // the interior branch above for the whole of it.
+@@ -2264,6 +2384,9 @@ impl World {
+             }
+             laps.to(7);
+         }
++            if opts.ref_low_index {
++                w.stats.refs_move_no_cell += unmove_to_missing_cells(&mut w.cells, &mut w.interiors, &where_is, &home_of, &stated);
++            }
+             laps.to(7);
+             ms_merge_loop = t2.elapsed().as_millis();
+             let t_wait = std::time::Instant::now();
+diff --git a/crates/gardenfell-world/tests/round18gf.rs b/crates/gardenfell-world/tests/round18gf.rs
+index c3817720..cf43962a 100644
+--- a/crates/gardenfell-world/tests/round18gf.rs
++++ b/crates/gardenfell-world/tests/round18gf.rs
+@@ -398,7 +398,8 @@ fn a_mismatched_mvrf_is_dropped_under_the_game_and_applied_under_openmw() {
+     assert_eq!(ids(&game, (1, 1)), vec!["rock".to_string()], "the game keeps the reference where it was");
+     assert!(ids(&game, (2, 1)).is_empty());
+     assert_eq!(game.stats.refs_move_dropped, 1);
+-    let openmw = d.load(&[a, b], &LoadOpts { mvrf_strict: false, ..Default::default() });
++    // OpenMW's rules whole (`for_order_file`): no low-number lookup, and a cell no plugin has is made (Wraithguard r106).
++    let openmw = d.load(&[a, b], &LoadOpts { mvrf_strict: false, ref_low_index: false, ..Default::default() });
+     assert!(ids(&openmw, (1, 1)).is_empty(), "OpenMW applies the move to the reference that followed");
+     assert_eq!(ids(&openmw, (2, 1)), vec!["rock".to_string()]);
+     assert_eq!(openmw.stats.refs_move_dropped, 0);
+@@ -426,7 +427,8 @@ fn a_reference_moved_twice_stands_in_one_cell_only() {
+     let a = d.plugin(
+         "A.esm",
+         &[],
+-        &[stat("rock", "f\\rock.nif", 0), exterior(1, 1, &[nam0(1), frmr(1, "rock", x, y)])],
++        // Wraithguard (r106): the cells the moves go to are stated, as the game leaves a reference at home otherwise.
++        &[stat("rock", "f\\rock.nif", 0), exterior(1, 1, &[nam0(1), frmr(1, "rock", x, y)]), exterior(2, 1, &[]), exterior(3, 1, &[])],
+     );
+     let b = d.plugin(
+         "B.esp",
+diff --git a/crates/gardenfell-world/tests/wraithguard_cells.rs b/crates/gardenfell-world/tests/wraithguard_cells.rs
+index 8a60fce4..5e31c35f 100644
+--- a/crates/gardenfell-world/tests/wraithguard_cells.rs
++++ b/crates/gardenfell-world/tests/wraithguard_cells.rs
+@@ -1,6 +1,7 @@
+ //! Wraithguard's cell-loading rules from Morrowind.exe (`cs-ghidra/r44_cells.md`): patch 0038,
+ //! the reference a later plugin's record edits is found in the cell being loaded only, by its
+-//! full id and then by the low 24 bits of its number; patch 0039, an interior's water level.
++//! full id and then by the low 24 bits of its number, with the two readers' rules of r106
++//! (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 1); patch 0039, an interior's water level.
+ #![allow(dead_code)]
+ 
+ use gardenfell_install::vfs::Vfs;
+@@ -31,12 +32,12 @@ fn rec(tag: &[u8; 4], flags: u32, subs: &[Vec<u8>]) -> Vec<u8> {
+     v
+ }
+ 
+-/// The TES3 header: version 1.3, type 0, author, description, record count, then one
++/// The TES3 header: version 1.3, the file flags (1: the master flag), author, description, record count, then one
+ /// MAST/DATA pair per master.
+-fn header(masters: &[&str], records: u32) -> Vec<u8> {
++fn header(masters: &[&str], records: u32, file_flags: u32) -> Vec<u8> {
+     let mut hedr = Vec::with_capacity(300);
+     hedr.extend_from_slice(&1.3f32.to_le_bytes());
+-    hedr.extend_from_slice(&0u32.to_le_bytes());
++    hedr.extend_from_slice(&file_flags.to_le_bytes());
+     hedr.extend_from_slice(&[0u8; 32]);
+     hedr.extend_from_slice(&[0u8; 256]);
+     hedr.extend_from_slice(&records.to_le_bytes());
+@@ -117,8 +118,12 @@ impl Dir {
+         std::fs::create_dir_all(&d).unwrap();
+         Dir(d)
+     }
++    /// A plugin whose name ends in `.esm` has the master flag, as the CS writes it; `flagged` gives it another file.
+     fn plugin(&self, name: &str, masters: &[&str], records: &[Vec<u8>]) -> PathBuf {
+-        let mut bytes = header(masters, records.len() as u32);
++        self.flagged(name, masters, records, u32::from(name.to_ascii_lowercase().ends_with(".esm")))
++    }
++    fn flagged(&self, name: &str, masters: &[&str], records: &[Vec<u8>], file_flags: u32) -> PathBuf {
++        let mut bytes = header(masters, records.len() as u32, file_flags);
+         for r in records {
+             bytes.extend_from_slice(r);
+         }
+@@ -154,11 +159,16 @@ fn interior_flags(name: &str, flags: u32, body: &[Vec<u8>]) -> Vec<u8> {
+ 
+ // ---- patch 0038: a replaced reference is found within the cell being loaded -------------
+ 
+-/// B's own new reference 5 (master byte 0) lands in a cell where A has a reference 5: the
+-/// game looks it up by the low 24 bits and B's record edits A's rock (one object, B's tree);
+-/// OpenMW keys by the full id and keeps both. In a cell with no reference 5 it is new.
++/// A deleted reference as the CS writes it: FRMR, NAME, DELE.
++fn deleted(word: u32, id: &str) -> Vec<u8> {
++    [sub(b"FRMR", &word.to_le_bytes()), sub(b"NAME", &zstr(id)), sub(b"DELE", &0u32.to_le_bytes())].concat()
++}
++
++/// B's own new reference 5 (master byte 0) lands in a cell where A has a reference 5. An ordinary plugin's own reference
++/// is never looked up by the low 24 bits, before NAM0 or after it (r106 1, correcting r44_cells 2.2): both stand, as in
++/// OpenMW. In a cell with no reference 5 it is new as well.
+ #[test]
+-fn a_plugins_own_reference_takes_over_a_masters_with_the_same_number_in_that_cell_only() {
++fn a_plugins_own_reference_is_new_beside_a_masters_with_the_same_number() {
+     let d = Dir::new("low");
+     let a = d.plugin(
+         "A.esm",
+@@ -168,6 +178,7 @@ fn a_plugins_own_reference_takes_over_a_masters_with_the_same_number_in_that_cel
+             stat("tree", "f\\tree.nif", 0),
+             exterior(1, 1, &[nam0(1), frmr(5, "rock", 8192.0 + 10.0, 8192.0 + 10.0)]),
+             exterior(2, 1, &[nam0(1), frmr(6, "rock", 2.0 * 8192.0 + 10.0, 8192.0 + 10.0)]),
++            exterior(3, 1, &[frmr(5, "rock", 3.0 * 8192.0 + 10.0, 8192.0 + 10.0)]),
+         ],
+     );
+     let b = d.plugin(
+@@ -176,22 +187,57 @@ fn a_plugins_own_reference_takes_over_a_masters_with_the_same_number_in_that_cel
+         &[
+             exterior(1, 1, &[nam0(1), frmr(5, "tree", 8192.0 + 20.0, 8192.0 + 20.0)]),
+             exterior(2, 1, &[nam0(1), frmr(5, "tree", 2.0 * 8192.0 + 20.0, 8192.0 + 20.0)]),
++            // Before NAM0 too: no search at all.
++            exterior(3, 1, &[frmr(5, "tree", 3.0 * 8192.0 + 20.0, 8192.0 + 20.0)]),
+         ],
+     );
+     let game = d.load(&[a.clone(), b.clone()], &LoadOpts::default());
+-    assert_eq!(ids(&game, (1, 1)), vec!["tree".to_string()], "B's 5 edits A's 5 in this cell");
+-    let r = game.cells[&(1, 1)].refs.values().next().unwrap();
+-    assert_eq!((r.num.content_file, r.num.index, r.plugin), (0, 5, 1), "A's reference, B's record");
+-    assert_eq!(ids(&game, (2, 1)), vec!["rock".to_string(), "tree".to_string()], "no 5 there: a new reference");
+-    assert_eq!(game.stats.refs_low_index, 1);
++    let both = vec!["rock".to_string(), "tree".to_string()];
++    assert_eq!(ids(&game, (1, 1)), both, "after NAM0: both stand");
++    assert_eq!(ids(&game, (2, 1)), both, "no 5 there: a new reference");
++    assert_eq!(ids(&game, (3, 1)), both, "before NAM0: both stand");
++    assert_eq!((game.stats.refs_low_index, game.stats.refs_low_kept), (0, 0));
+     let openmw = d.load(&[a, b], &LoadOpts { ref_low_index: false, ..Default::default() });
+-    assert_eq!(ids(&openmw, (1, 1)), vec!["rock".to_string(), "tree".to_string()]);
++    assert_eq!(ids(&openmw, (1, 1)), both);
+     assert_eq!(openmw.stats.refs_low_index, 0);
+ }
+ 
+-/// A record for a master's reference that is not in the cell (C names A's 9, which A put in
+-/// another cell) edits the reference of this cell with the same number, as the game's second
+-/// lookup does; the A reference in the other cell stays where it is.
++/// A plugin with the master flag that adds a temporary reference whose number an earlier plugin's reference already has in
++/// that cell does not get it: the earlier reference stays as it was and the new one is never made (r106 1). Before NAM0
++/// its own reference is new as any plugin's is. The flag is the header's, not the extension's.
++#[test]
++fn a_master_flagged_plugins_own_temporary_reference_is_dropped_when_its_number_is_taken() {
++    let d = Dir::new("mflag");
++    let a = d.plugin(
++        "A.esm",
++        &[],
++        &[
++            stat("rock", "f\\rock.nif", 0),
++            stat("tree", "f\\tree.nif", 0),
++            exterior(1, 1, &[nam0(1), frmr(5, "rock", 8192.0 + 10.0, 8192.0 + 10.0)]),
++            exterior(2, 1, &[nam0(1), frmr(5, "rock", 2.0 * 8192.0 + 10.0, 8192.0 + 10.0)]),
++        ],
++    );
++    let records = [
++        exterior(1, 1, &[nam0(1), frmr(5, "tree", 8192.0 + 20.0, 8192.0 + 20.0)]),
++        exterior(2, 1, &[frmr(5, "tree", 2.0 * 8192.0 + 20.0, 8192.0 + 20.0)]),
++    ];
++    let b = d.flagged("B.esp", &["A.esm"], &records, 1);
++    let w = d.load(&[a.clone(), b], &LoadOpts::default());
++    assert_eq!(ids(&w, (1, 1)), vec!["rock".to_string()], "after NAM0: A's rock stays, B's tree is never made");
++    let r = w.cells[&(1, 1)].refs.values().next().unwrap();
++    assert_eq!((r.num.content_file, r.pos[0], r.plugin), (0, 8192.0 + 10.0, 0), "A's, as it was");
++    assert_eq!(ids(&w, (2, 1)), vec!["rock".to_string(), "tree".to_string()], "before NAM0: new");
++    assert_eq!(w.stats.refs_low_kept, 1);
++    // The same records under a plugin without the flag: both stand.
++    let c = d.flagged("C.esp", &["A.esm"], &records, 0);
++    let w = d.load(&[a, c], &LoadOpts::default());
++    assert_eq!(ids(&w, (1, 1)), vec!["rock".to_string(), "tree".to_string()]);
++}
++
++/// A record for a master's reference that is not in the cell (C names A's 9, which A put in another cell) finds the
++/// reference of this cell with the same number. Before NAM0 the record is read over it; after NAM0 it is kept as it
++/// stands, the record skipped, and only a DELE counts (r106 1). The A reference in the other cell stays where it is.
+ #[test]
+ fn a_masters_reference_not_in_the_cell_is_found_by_its_number_there() {
+     let d = Dir::new("scope");
+@@ -202,19 +248,64 @@ fn a_masters_reference_not_in_the_cell_is_found_by_its_number_there() {
+             stat("rock", "f\\rock.nif", 0),
+             exterior(1, 1, &[nam0(1), frmr(9, "rock", 8192.0 + 10.0, 8192.0 + 10.0)]),
+             interior_flags("Room", 1, &[nam0(1), frmr(3, "rock", 0.0, 0.0)]),
++            interior_flags("Hall", 1, &[frmr(3, "rock", 0.0, 0.0), frmr(4, "rock", 0.0, 0.0)]),
++        ],
++    );
++    let b = d.plugin(
++        "B.esp",
++        &["A.esm"],
++        &[interior_flags("Room", 1, &[nam0(1), frmr(9, "rock", 1.0, 0.0)]), interior_flags("Hall", 1, &[frmr(9, "rock", 1.0, 0.0)])],
++    );
++    let c = d.plugin(
++        "C.esp",
++        &["A.esm", "B.esp"],
++        &[
++            interior_flags("Room", 1, &[nam0(2), frmr(0x0100_0009, "rock", 5.0, 0.0), frmr(0x0200_0003, "rock", 7.0, 0.0)]),
++            interior_flags("Hall", 1, &[frmr(0x0100_0009, "rock", 5.0, 0.0), frmr(0x0200_0003, "rock", 7.0, 0.0), nam0(1), deleted(0x0200_0004, "rock")]),
+         ],
+     );
+-    let b = d.plugin("B.esp", &["A.esm"], &[interior_flags("Room", 1, &[nam0(1), frmr(9, "rock", 1.0, 0.0)])]);
+-    let c = d.plugin("C.esp", &["A.esm", "B.esp"], &[interior_flags("Room", 1, &[nam0(1), frmr(0x0100_0009, "rock", 5.0, 0.0), frmr(0x0200_0003, "rock", 7.0, 0.0)])]);
+     let w = d.load(&[a, b, c], &LoadOpts::default());
+-    let room = &w.interiors["room"];
+-    // B's 9 is B's own reference (no 9 in the room); C's A-9 finds it by number; C's B-3 finds A's 3.
+-    let mut got: Vec<(i32, u32, f32)> = room.refs.values().map(|r| (r.num.content_file, r.num.index, r.pos[0])).collect();
+-    got.sort_by(|x, y| x.partial_cmp(y).unwrap());
+-    assert_eq!(got, vec![(0, 3, 7.0), (1, 9, 5.0)]);
++    let got = |name: &str| {
++        let mut v: Vec<(i32, u32, f32, bool)> = w.interiors[name].refs.values().map(|r| (r.num.content_file, r.num.index, r.pos[0], r.deleted)).collect();
++        v.sort_by(|x, y| x.partial_cmp(y).unwrap());
++        v
++    };
++    // After NAM0: C's A-9 finds B's own 9 by number and C's B-3 finds A's 3; both stay as they were.
++    assert_eq!(got("room"), vec![(0, 3, 0.0, false), (1, 9, 1.0, false)]);
++    // Before NAM0 they are read over; after it C's B-4 finds A's 4 by number, and its DELE deletes it.
++    assert_eq!(got("hall"), vec![(0, 3, 7.0, false), (1, 9, 5.0, false)]);
++    assert_eq!((w.stats.refs_low_index, w.stats.refs_low_kept, w.stats.refs_deleted), (2, 3, 1), "two read over, three kept (one deleted)");
+     assert_eq!(w.cells[&(1, 1)].refs.len(), 1, "A's 9 in the exterior untouched");
+ }
+ 
++/// A move to a grid that no plugin's CELL record states leaves the reference in its home cell, with its new position
++/// (r106 2: Morrowind.exe carries moves out after every plugin is read, and finds no destination). A plugin that does state
++/// the cell takes it there; OpenMW makes the cell up.
++#[test]
++fn a_move_to_a_cell_no_plugin_has_leaves_the_reference_at_home() {
++    let d = Dir::new("nocell");
++    let a = d.plugin(
++        "A.esm",
++        &[],
++        &[stat("rock", "f\\rock.nif", 0), exterior(1, 1, &[nam0(1), frmr(5, "rock", 8192.0 + 10.0, 8192.0 + 10.0)])],
++    );
++    let b = d.plugin(
++        "B.esp",
++        &["A.esm"],
++        &[exterior(1, 1, &[nam0(1), mvrf(0x0100_0005, 7, 7), frmr(0x0100_0005, "rock", 7.0 * 8192.0 + 5.0, 7.0 * 8192.0 + 5.0)])],
++    );
++    let w = d.load(&[a.clone(), b.clone()], &LoadOpts::default());
++    assert_eq!(ids(&w, (1, 1)), vec!["rock".to_string()], "still in its home cell");
++    assert_eq!(w.cells[&(1, 1)].refs.values().next().unwrap().pos[0], 7.0 * 8192.0 + 5.0, "with its new position");
++    assert!(!w.cells.contains_key(&(7, 7)), "no cell made up");
++    assert_eq!(w.stats.refs_move_no_cell, 1);
++    let c = d.plugin("C.esp", &["A.esm"], &[exterior(7, 7, &[])]);
++    let w = d.load(&[a.clone(), b.clone(), c], &LoadOpts::default());
++    assert_eq!((ids(&w, (1, 1)).len(), ids(&w, (7, 7))), (0, vec!["rock".to_string()]), "a plugin states the cell: moved");
++    let openmw = d.load(&[a, b], &LoadOpts { ref_low_index: false, ..Default::default() });
++    assert_eq!(ids(&openmw, (7, 7)), vec!["rock".to_string()]);
++}
++
+ // ---- patch 0039: an interior's water ---------------------------------------------------
+ 
+ fn whgt(v: f32) -> Vec<u8> {

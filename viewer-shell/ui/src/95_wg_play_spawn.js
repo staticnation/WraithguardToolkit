@@ -518,15 +518,18 @@ const WgPlaySpawn={
   },
 };
 
-/* The game's cell cache (cs-ghidra/world_and_cells.md 2.1, 2.2; archive/r44_cells.md 1.1). Morrowind.ini [General]
-   "Exterior Cell Buffer" (25, at least 16) and "Interior Cell Buffer" (5, at least 1) size two lists kept in the order the
-   cells were loaded (0x489ec0). The exterior one holds the 3x3, the ring cells loaded ahead (`GameStream`) and the cells left
-   most recently; when it is full the oldest that the ring does not want goes (0x48fa00, a plain array shift) and only then is
-   the cell unloaded (0x4bab00). In Play the page's own record of a cell (17_cell.js `CellData.cache`) goes with it, so a long
-   walk no longer keeps every cell it crossed, and a cell coming back is read again as the game reads it again. Outside Play
-   the Preview's cache is unbounded, as before. */
+/* The game's cell cache (cs-ghidra/world_and_cells.md 2.1, 2.2; archive/r44_cells.md 1.1, r106_replaced_refs_cell_cache_loot_bag.md 4).
+   Morrowind.ini [General] "Exterior Cell Buffer" (25, at least 16) and "Interior Cell Buffer" (5, at least 1) size two
+   lists, newest first. A cell of the 3x3 goes in at place 0 (0x489ec0), a ring cell `GameStream` loads ahead at place 9;
+   the others move down one, to the gap the cell left when it was already in the list, else to the end, and what falls
+   off the end is unloaded (0x4bab00). A ring cell still wanted keeps its place. A room entered again moves to the front, a
+   new one goes in there and the last goes when all places are taken (0x489d20). Before the loader thread loads a ring
+   cell into a full list it unloads, from place 9 up, the first cell of the 5x5 around the player that is no longer
+   wanted, so the newest such (0x48fa00). In Play the page's own record of a cell (17_cell.js `CellData.cache`) goes with
+   it, so a long walk no longer keeps every cell it crossed, and a cell coming back is read again as the game reads it
+   again. Outside Play the Preview's cache is unbounded, as before. */
 const WgCellCache={
-  ext:[], int:[],        // cell keys ("gx,gy", "i:name"), oldest first
+  ext:[], int:[],        // cell keys ("gx,gy", "i:name"), newest first
   fresh:new Set(),       // keys put in since the scene last looked (`take`)
   size:{ext:25, int:5},
   dropped:0,             // cells let go this Play session (the stats)
@@ -563,20 +566,27 @@ const WgCellCache={
     if(G && G.last && ce && ce.kind!=='int' && String(G.last.key||'').startsWith(ce.gx+','+ce.gy+'|')) for(const t of G.last.cells||[]) w.add(t.x+','+t.y);
     return w;
   },
-  /** `key` loaded into its list (once: a cell already there keeps its place), the oldest unwanted ones let go past the size. */
-  put(key, sc){
-    const list=key.startsWith('i:')? this.int : this.ext;
-    if(list.includes(key)) return false;
-    list.push(key); this.fresh.add(key);
-    const max=key.startsWith('i:')? this.size.int : this.size.ext;
-    if(list.length>max){
+  /** `key` loaded into its list as the game puts it there (see above): a room or a cell of the 3x3 (`ring` false) at the
+   *  front, a ring cell at place 9. True when it was not in the list before. TODO(r106 guess): with a full list and no
+   *  cell of the 5x5 to unload for a ring cell, the last one falls off the end. */
+  put(key, sc, ring){
+    const room=key.startsWith('i:'), list=room? this.int : this.ext, max=room? this.size.int : this.size.ext, at=list.indexOf(key);
+    if(!room && ring){
       const keep=this.wanted(sc);
-      for(let i=0; i<list.length && list.length>max; ){
-        if(keep.has(list[i])){ i++; continue; }
-        this.drop(list.splice(i, 1)[0]);
+      if(at>=0 && keep.has(key)) return false;
+      if(at>=0) list.splice(at, 1);
+      else if(list.length>=max){
+        const ce=sc && sc.centre, in5=k=>{ if(!ce || ce.kind==='int') return false; const [x, y]=k.split(',').map(Number); return Math.abs(x-ce.gx)<=2 && Math.abs(y-ce.gy)<=2; };
+        for(let i=9; i<list.length; i++) if(in5(list[i]) && !keep.has(list[i])){ this.drop(list.splice(i, 1)[0]); break; }
       }
+      list.splice(Math.min(9, list.length), 0, key);
+    }else{
+      if(at>=0) list.splice(at, 1);
+      list.unshift(key);
     }
-    return true;
+    if(at<0) this.fresh.add(key);
+    while(list.length>max) this.drop(list.pop());
+    return at<0;
   },
   /** A cell let go: the page's record of it read again next time (any review or merged-land variant too). */
   drop(key){
@@ -594,7 +604,7 @@ const WgCellCache={
     const G=typeof GameStream==='object'? GameStream : null; if(!G || !G.last || G.last.key===this._ringKey) return;
     this._ringKey=G.last.key;
     const ce=sc && sc.centre; if(!ce || ce.kind==='int' || !String(G.last.key||'').startsWith(ce.gx+','+ce.gy+'|')) return;
-    for(const t of G.last.cells||[]) this.put(t.x+','+t.y, sc);
+    for(const t of G.last.cells||[]) this.put(t.x+','+t.y, sc, true);
   },
   /** Whether `key` came into the cache since it was last looked at (and it is looked at now). */
   take(key){ const had=this.fresh.has(key); this.fresh.delete(key); return had; },

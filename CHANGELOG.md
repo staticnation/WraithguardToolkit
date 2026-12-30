@@ -361,6 +361,16 @@
 
 ### Fixed
 
+- **The world follows r106: a plugin's own reference is new, the two readers of a cell, moves to no cell, and the cell
+  cache's order** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`; Gardenfell patch 0047). A plugin's own new
+  reference no longer takes over a master's with the same number in that cell: both stand, as in the game and OpenMW. A
+  master's reference found by the low 24 bits of its number is edited before NAM0 and kept as it stands after it, only a
+  DELE counting; a plugin with the master flag loses its own temporary reference whose number is taken there
+  (`gardenfell-world` world.rs `in_cell`, `PluginHead::master`). A move to a grid no plugin's CELL record states leaves the
+  reference in its home cell with its new position (`unmove_to_missing_cells`). Play's cell cache is newest first: a cell
+  of the 3x3 or a room at the front, a ring cell at place 9, a room entered again moved to the front, and for a ring cell
+  the newest cell of the 5x5 no longer wanted let go (`95_wg_play_spawn.js` `WgCellCache.put`). Tests: gardenfell-world
+  `wraithguard_cells` (0038's corrected, three new), `round18gf`; page `play_cells`.
 - **Play follows r107: every global is a 32-bit float, cut where it is read, and Fall** (`cs-ghidra/archive/r107_script_runtime_leftovers.md`).
   `set` on a global stores `Math.fround` of the value whatever its kind, so a long over 16777216 loses its last digits, and a
   short or long global is cut toward zero only where an expression reads it (`73_wg_scripts.js` `assign`, `read`); a greeting's

@@ -104,14 +104,19 @@ module.exports = async (t) => {
   C.enter(grid(1, 0)); C.enter(grid(2, 0));
   t.ok(C.ext.length === 15 && !C.dropped, 'cells left stay while there is room');
   const sc = grid(3, 0); C.enter(sc);
-  t.ok(C.ext.length === 16 && C.dropped === 2 && C.ext[0] === '1,-1' && !C.has('-1,-1') && !C.has('0,-1') && C.has('-1,0'), 'full: the oldest loaded go first: ' + C.ext.slice(0, 3).join(';'));
+  // Newest first (r106 4): each cell of the 3x3 goes in at the front, so the cells touched longest ago fall off the end.
+  t.ok(C.ext.length === 16 && C.dropped === 2 && C.ext[0] === '4,1' && !C.has('-1,-1') && !C.has('-1,0') && C.has('-1,1') && C.has('0,-1'), 'full: the end falls off: ' + C.ext.join(';'));
   t.ok(!ctx.CellData.cache.has('-1,-1') && !ctx.CellData.cache.has('-1,-1|rv') && ctx.CellData.cache.has('9,9'), "the page's record goes with it, its variants too");
   t.ok(sc.cells.every(x => C.has(C.keyOf(x))), 'the 3x3 is never let go');
   ctx.GameStream = { last: { key: '3,0|8', cells: [{ x: 5, y: -1 }, { x: 5, y: 0 }, { x: 5, y: 1 }] } };
   C.ring(sc);
-  t.ok(C.has('5,0') && C.fresh.has('5,0') && C.ext.length === 16, 'the ring loaded ahead is cached, the oldest let go for it');
+  // A ring cell goes in at place 9; for it the loader unloads, from place 9 up, the newest cell of the 5x5 no longer wanted.
+  t.ok(C.has('5,0') && C.fresh.has('5,0') && C.ext.length === 16 && C.ext[9] === '5,1' && !C.has('1,1') && !C.has('1,0') && !C.has('1,-1') && C.has('0,0') && C.has('-1,1'), 'the ring loaded ahead is cached at place 9, the 5x5\'s newest unwanted let go for it: ' + C.ext.join(';'));
+  t.ok(C.put('5,0', sc, true) === false && C.ext[10] === '5,0', 'a ring cell still wanted keeps its place');
   C.enter({ cells: [{ kind: 'int', name: 'A' }] }); C.enter({ cells: [{ kind: 'int', name: 'B' }] }); C.enter({ cells: [{ kind: 'int', name: 'C' }] });
-  t.ok(C.int.join() === 'i:b,i:c', 'rooms: their own list, ' + C.int.join());
+  t.ok(C.int.join() === 'i:c,i:b', 'rooms: their own list, newest first, ' + C.int.join());
+  C.enter({ cells: [{ kind: 'int', name: 'B' }] });
+  t.ok(C.int.join() === 'i:b,i:c', 'a room entered again moves to the front: ' + C.int.join());
   t.ok(C.ext.length === 16, 'and the exterior grid is kept while in a room');
 
   // ---- whose dead are looked at as a scene stands
