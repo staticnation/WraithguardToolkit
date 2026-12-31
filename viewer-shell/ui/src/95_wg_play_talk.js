@@ -109,6 +109,13 @@ const WgTalk={
     return P.pcSkills;
   },
   gold(P){ return P && P.items? (P.items.get('gold_001')||0) : 0; },
+  /** PC Clothing Modifier (0x4b105a; cs-ghidra/archive/r112_dialogue_leftovers.md 7): the record values of the armor and clothing the
+   *  player wears, summed. */
+  clothingModifier(P){
+    const M=typeof WgMenus==='object' && WgMenus.item? WgMenus : null; if(!M || !P || !P.equipped) return 0;
+    let v=0; for(const id of P.equipped){ const r=M.item(String(id).toLowerCase()); if(r && (r.t==='ARMO' || r.t==='CLOT')) v+=+r.v||0; }
+    return v;
+  },
   /** The `state` of an `editDialoguePlay` request in Play: the player, the shared game state and `game`, the running game's
    *  answers to the function conditions (r52 1.2). */
   stateFor(who){
@@ -120,6 +127,14 @@ const WgTalk={
       (P.attr||[]).forEach((v, i)=>{ if(this.PC_ATTRS[i]) values[this.PC_ATTRS[i]]=+v||0; });
       this.pcSkills(P).forEach((v, i)=>{ values[this.PC_SKILLS[i]]=v; });
       values.pcgold=this.gold(P);
+      // The conditions Play did not answer (cs-ghidra/archive/r112_dialogue_leftovers.md 7; dialogue_and_journal.md 4.4): PC Reputation;
+      // PC Common and Blight Disease, a spell of SPEL type 3 or 2 in the player's list (as GetCommonDisease reads it); PC
+      // Corprus and PC Vampire, the effect on the player; PC Clothing Modifier, the summed record value of the armor and
+      // clothing worn (0x4b105a).
+      values.pcreputation=+P.reputation||0;
+      if(S && S.hasSpellType){ values.pccommondisease=S.hasSpellType(P, 3)? 1 : 0; values.pcblightdisease=S.hasSpellType(P, 2)? 1 : 0; }
+      if(S && S.effectOn){ values.pccorprus=S.effectOn(P, 132)? 1 : 0; values.pcvampire=S.effectOn(P, 133)? 1 : 0; }   // Corprus 132, Vampirism 133
+      values.pcclothingmodifier=this.clothingModifier(P);
     }
     const bounty=S && S.bounty? S.bounty() : 0;
     values.pccrimelevel=bounty;
@@ -131,6 +146,10 @@ const WgTalk={
       values.talkedtopc=A._talked? 1 : 0;
       values.attacked=A.attacked? 1 : 0;
       ['hello','fight','flee','alarm'].forEach((k, i)=>{ values[k]=(A.rates && +A.rates[i])||0; });
+      // Creature Target (dialogue_and_journal.md 4.4): 1 when the speaker's target is a creature, 2 when it is a werewolf (the
+      // player in werewolf form), else 0. The speaker's own Reputation is its record's (editcore `play`).
+      const T=A.combat, B=T && !T.player && S && S.actorOf? S.actorOf(T, true) : null;
+      values.creaturetarget=T && T.player? (W && W.playerWerewolf? 2 : 0) : B && B.tag==='CREA'? 1 : 0;
     }
     const dead={}; if(S && S.deadCount) for(const [k, n] of S.deadCount) dead[k]=n;
     const items={}; if(P && P.items) for(const [k, n] of P.items) items[k]=n;

@@ -213,6 +213,12 @@ module.exports = async (t) => {
     const two = M.dollPath(elf(['claymore2', 'shield']));
     t.ok(/&drawn/.test(one) && /shield/.test(one) && /&drawn/.test(two) && !/shield/.test(two), 'the doll: a one-handed sword keeps the shield, a claymore clears it: ' + J([one, two]));
     delete M.D.items.claymore2;
+    // r117 3: a lockpick's or probe's "type" is the 25th character of its name: up to 24 keeps the shield, longer clears it.
+    M.D.items.pick24 = { t: 'LOCK', id: 'pick24', n: "Secret Master's Lockpick" };
+    M.D.items.probe25 = { t: 'PROB', id: 'probe25', n: "Secret Master's Probe Kit" };
+    const p24 = M.dollPath(elf(['pick24', 'shield'])), p25 = M.dollPath(elf(['probe25', 'shield']));
+    t.ok(M.slotOf(M.item('pick24')) === 'weapon' && /shield/.test(p24) && !/shield/.test(p25), 'the doll: a tool named in 24 characters keeps the shield, a longer name clears it: ' + J([p24, p25]));
+    delete M.D.items.pick24; delete M.D.items.probe25;
   }
   // The crosshair's tooltip: names, never ids once the records are read.
   M.D.names = { chest: 'Barrel', lever: 'Lever', rock: '' };

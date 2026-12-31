@@ -322,7 +322,7 @@ const WgPlaySave={
     if(P._doors) P._doors.clear(); if(P._asides) P._asides.clear(); if(P._npcAsked) P._npcAsked.clear();
     P._autoRun=false; P._playWalk=null; P._playSwitches=null; P._going=false; P.arriving=false;
     // The breath under water (71_wg_walk.js `breathe`): the head out until the first step in the loaded world finds water.
-    { const Wk=typeof WgWalk==='object'? WgWalk : null; if(Wk){ Wk.headUnder=false; Wk.breath=null; Wk._choke=0; Wk._breathOf=null; } }
+    { const Wk=typeof WgWalk==='object'? WgWalk : null; if(Wk){ Wk.headUnder=false; Wk.feetUnder=false; Wk.breath=null; Wk._choke=0; Wk._breathOf=null; } }
     call(P, 'loading', null);
     { const h=P._hud, f=h && h.querySelector && h.querySelector('.fade'); if(f){ f.style.transition=''; f.style.opacity='0'; } }
     // The fight (the death panel, arrows in flight) and the Scripts' world, then everything the Scripts' reset leaves to its parts.

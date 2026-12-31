@@ -194,11 +194,12 @@ const WgScripts={
       if(w==='begin'){ name=(toks[1]&&toks[1].v)||''; continue; }
       if(w==='end'){ break; }
       if(w==='short' || w==='long' || w==='float'){ for(const t of toks.slice(1)) if(t.t==='id') locals.push({name:t.v.toLowerCase(), kind:w}); continue; }
-      if(w==='if'){ const s={k:'if', line:ln, branches:[{cond:this.expr(toks.slice(1), ln), body:[]}], els:null}; body().push(s); stack.push(s); continue; }
-      if(w==='elseif'){ const s=cur(); if(s.k==='if'){ s.branches.push({cond:this.expr(toks.slice(1), ln), body:[]}); } continue; }
+      // `at`, `line`, `judged`: what the condition reader's second conversion of it needs (`condRead`).
+      if(w==='if'){ const c=this.expr(toks.slice(1), ln); const s={k:'if', line:ln, branches:[{cond:c, game:this.gameRead(c, true), at:'if', line:ln, judged:this.rcJudged(lines[i]), body:[]}], els:null}; body().push(s); stack.push(s); continue; }
+      if(w==='elseif'){ const s=cur(); if(s.k==='if'){ const c=this.expr(toks.slice(1), ln); s.branches.push({cond:c, game:this.gameRead(c, true), at:'elseif', line:ln, judged:this.rcJudged(lines[i]), body:[]}); } continue; }
       if(w==='else'){ const s=cur(); if(s.k==='if'){ s.els=[]; s.branches.push({cond:null, body:s.els}); } continue; }
       if(w==='endif'){ if(cur().k==='if') stack.pop(); continue; }
-      if(w==='while'){ const s={k:'while', line:ln, cond:this.expr(toks.slice(1), ln), body:[]}; body().push(s); stack.push(s); continue; }
+      if(w==='while'){ const c=this.expr(toks.slice(1), ln); const s={k:'while', line:ln, cond:c, game:this.gameRead(c, true), at:'while', judged:this.rcJudged(lines[i]), body:[]}; body().push(s); stack.push(s); continue; }
       if(w==='endwhile'){ if(cur().k==='while') stack.pop(); continue; }
       if(w==='return'){ body().push({k:'return', line:ln}); continue; }
       if(w==='set'){
@@ -209,7 +210,8 @@ const WgScripts={
         if(tgt.length===3 && tgt[1].v==='.') target={ref:tgt[0].v.toLowerCase(), name:tgt[2].v.toLowerCase()};
         else if(tgt.length===3 && tgt[1].v==='->') target={ref:tgt[0].v.toLowerCase(), name:tgt[2].v.toLowerCase()};
         else target={name:tgt[0].v.toLowerCase()};
-        body().push({k:'set', line:ln, target, expr:this.expr(toks.slice(to+1), ln)});
+        const e=this.expr(toks.slice(to+1), ln);
+        body().push({k:'set', line:ln, target, expr:e, game:this.gameRead(e, false)});
         continue;
       }
       // A call: `ref->Fn args` or `Fn args`.
@@ -265,8 +267,8 @@ const WgScripts={
     if(t.t==='str'){ p.i++; return {k:'str', v:t.v}; }
     if(t.t!=='id') { p.i++; return null; }
     p.i++;
-    let ref=null, name=t.v.toLowerCase();
-    if(p.toks[p.i] && p.toks[p.i].v==='->' && p.toks[p.i+1]){ ref=name; name=p.toks[p.i+1].v.toLowerCase(); p.i+=2; }
+    let ref=null, name=t.v.toLowerCase(), s=t.v;   // `s`: as written, for the Log (`rcText`)
+    if(p.toks[p.i] && p.toks[p.i].v==='->' && p.toks[p.i+1]){ ref=name; s=p.toks[p.i+1].v; name=s.toLowerCase(); p.i+=2; }
     else if(p.toks[p.i] && p.toks[p.i].v==='.' && p.toks[p.i+1]){ const v=p.toks[p.i+1].v.toLowerCase(); p.i+=2; return {k:'remote', ref:name, name:v}; }
     const n=this.EXPR[name];
     if(n!=null){
@@ -278,9 +280,263 @@ const WgScripts={
         if(a.t==='id' && this.WORDS[name]){ p.i++; args.push({k:'word', v:a.v}); }
         else args.push(this.unary(p));
       }
-      return {k:'fn', ref, name, args};
+      return {k:'fn', ref, name, args, s};
     }
-    return {k:'var', ref, name};
+    return {k:'var', ref, name, s};
+  },
+
+  /* Random as the unpatched game reads it back (cs-ghidra/code_patch.md 3.1, script_runtime.md 3.4; r69_open_rows §1, r74_todo_guesses
+     §2, H). The CS stores an expression operands first (`a + b * c` is `a b c * +`) and Random's maximum in two bytes; the game's
+     reader takes the low byte as a number and the high one as text:
+     - under 256 the high byte is 0 and ends the expression. In `set` the operands and operators after the Random are lost (what is
+       left must be one value: `5 + Random 10` leaves two, an error that stops the script); in `if`, `elseif` and `while` the
+       Random on the left of the comparator ends the whole condition, the comparison included, so the test is the value != 0;
+       on the right the comparison is kept (each side is evaluated apart);
+     - a low byte of A B D F G L M O R S T (65 66 68 70 71 76 77 79 82 83 84) with a high byte under 0x20 has its high byte replaced
+       by 4 (0x478e90): the roll is 0 to 1023 + the low byte, and nothing is lost. In a condition 67 (C) too (0x478620);
+     - a multiple of 256 (a low byte of 0): a maximum of 0, an integer divide fault.
+     The Code Patch's fix 141 copies the maximum whole: with its switch on Play reads the line as written (`asRead`).
+     Guesses (TODO.md "Random as the unpatched game reads it"): a letter maximum in a condition rolls wide with the rest read as
+     any condition's (`reconvert`, which takes what this leaves); a condition side whose Random is not its first value stops the script as `set` does; a multiple of 256 is a
+     divide fault; a unary minus over a Random is `-1 *`; 256 and up with no letter low byte reads as written in a condition.
+     `gameRead` answers null when the game reads the expression as written, else {e: the expression as the game reads it, why}. */
+  RANDOM_WIDE:[65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84],
+  gameRead(e, cond){
+    const lit=x=>x && x.k==='fn' && x.name==='random' && !x.ref && x.args[0] && x.args[0].k==='num' && !x.args[0].f
+      && Number.isInteger(x.args[0].v) && x.args[0].v>0 && x.args[0].v<65536;
+    const has=x=>!!x && (lit(x) || (x.k==='bin' && (has(x.a) || has(x.b))) || (x.k==='neg' && has(x.e)));
+    if(!has(e)) return null;
+    // The expression in the order the CS stores it: operands, then the operator. A unary minus is `-1 *` (r12 row 3) where a Random
+    // is under it; any other is one operand.
+    const post=(x, out)=>{
+      if(x && x.k==='bin'){ post(x.a, out); post(x.b, out); out.push({op:x.op}); }
+      else if(x && x.k==='neg' && has(x.e)){ out.push({leaf:{k:'num', v:-1}}); post(x.e, out); out.push({op:'*'}); }
+      else out.push({leaf:x});
+      return out;
+    };
+    // What the game does differently, said once in the Log (`asRead`); an error the expression ends in says itself as it stops the script.
+    const why=[];
+    let changed=false;
+    // One run of operands and operators as the reader takes it: {items, cut (it ended at a Random under 256), dropped (anything
+    // after it was lost), n (that Random's maximum)}.
+    const read=items=>{
+      for(let i=0;i<items.length;i++){
+        const x=items[i].leaf; if(!lit(x)) continue;
+        const n=x.args[0].v, lo=n&0xff, hi=n>>8;
+        if(!lo){
+          changed=true; items=items.slice();
+          items[i]={leaf:{k:'fail', why:'Random '+n+': a multiple of 256, the game reads a maximum of 0, an integer divide fault (DIVIDEBYZERO)'}};
+          return {items, cut:false};
+        }
+        if(hi<0x20 && hi!==4 && (this.RANDOM_WIDE.includes(lo) || (cond && n===67))){
+          changed=true;
+          why.push('Random '+n+': the game rolls 0 to '+(1023+lo)+' for this maximum, not 0 to '+(n-1)
+            +(cond? '; what an if or while reads after it is not known, Play reads the rest as any condition' : ''));
+          items=items.slice(); items[i]={leaf:{k:'fn', ref:null, name:'random', s:x.s, as:(x.s||'Random')+' '+n, args:[{k:'num', v:lo|0x400}]}};   // `as`: as written, for `rcText`
+          continue;
+        }
+        if(!hi){ const dropped=i+1<items.length; if(dropped) changed=true; return {items:items.slice(0, i+1), cut:true, dropped, n}; }
+      }
+      return {items, cut:false};
+    };
+    // Back to an expression. More than one value left over is the game's expression error, which stops the script.
+    const build=r=>{
+      const st=[];
+      for(const it of r.items){ if(it.leaf) st.push(it.leaf); else { const b=st.pop(), a=st.pop(); st.push({k:'bin', op:it.op, a, b}); } }
+      if(st.length===1) return st[0];
+      return {k:'fail', why:'Random '+r.n+': under 256, the game ends the expression after it and is left with '+st.length+' values, an expression error'};
+    };
+    const CMP=['==','!=','<','>','<=','>='];
+    let out;
+    if(cond && e.k==='bin' && CMP.includes(e.op)){
+      const L=read(post(e.a, []));
+      if(L.cut){
+        // The left side ends the condition: the comparator and the right side are gone.
+        changed=true; out=build(L);
+        if(out.k!=='fail') why.push('Random '+L.n+': under 256 in an if or while, the game drops everything after it, the comparison included, so the test is true whenever the roll is not 0');
+      } else {
+        const R=read(post(e.b, [])), b=build(R);
+        if(R.dropped && b.k!=='fail') why.push('Random '+R.n+': under 256 on the right of an if or while, the game drops what follows it on that side');
+        out={k:'bin', op:e.op, a:build(L), b};
+      }
+    } else {
+      const A=read(post(e, []));
+      out=build(A);
+      if(A.dropped && out.k!=='fail') why.push('Random '+A.n+': under 256 in '+(cond? 'an if or while, the game drops everything after it' : 'a set, the game drops everything after it, so the variable gets the roll alone'));
+    }
+    return changed? {e:out, why:why.join('; ')} : null;
+  },
+
+  /* A condition's arithmetic as the game works it out (cs-ghidra/archive/r110_condition_reconversion.md §1, H; script_runtime.md). The
+     CS stores each side of an `if`, `elseif` or `while` operands first (`a 1 +`); `set` evaluates those as they are, but the condition
+     reader puts each side through the infix converter once more (call at 0x4fffcc; 0x478620), as if it were written out:
+     - the operators are ordered again with no parentheses (they are gone): an operator waits behind one of the same level, so
+       `a * 2 + 1` is a + 2 * 1, `( a + 1 ) * 2` a + 1 * 2, `a - 1 - 1` a - (1 - 1), `a * 3 / 2` a * (3 / 2) with whole numbers;
+     - a minus is a sign when the last plain character before it is an operator or there is none (0x4787f3-0x478892: a variable
+       or a function leaves that character alone, a number does not), so `f - g` leaves two values;
+     - a local is written out with no space before it (0x478c95) and the reader joins it to the value before it: it is lost
+       (`f + a`, `a + b`, `1 + a`).
+     Values and operators that do not fit then are the evaluator's expression error (0x4790e0): the script stops for good. The
+     Code Patch does not cure it (fix 141 changes how wide a function's bytes are here, not these), so there is no switch: Play
+     does as the game does always, and says once a line where the game's answer differs from what is written. The same model as
+     Script Edit's warning (editcore mwscript/check.rs `condition_arithmetic`, `reconvert`, `evaluate`), which this mirrors: a
+     reordering that gives the same answer for every value (`a * 2 / 2` of a float) is not said, a side with `ref.var` is read as
+     written (not judged), and so is a line Script Edit does not judge (`rcJudged`). Random's own reading (`gameRead`) comes first:
+     its bytes are read as the stored side is copied into this second conversion (0x478e90 in 0x478620), and what is left of the
+     side is converted (TODO.md "Condition arithmetic in the Runner"). */
+  CMP:['==','!=','<','>','<=','>='],
+  /** Whether Script Edit judges a condition line's arithmetic (check.rs `condition_arithmetic`, `condition_tokens`): not with a second
+   *  `->` (read wrongly for its own reason, cs-ghidra/script_compiler.md, r108 §2), `<>`, or a minus glued to the word before it, or
+   *  between two values glued to the word after it (`a -b`: the CS reads it as part of the word). Such a line is run as written. */
+  rcJudged(line){
+    let s=String(line||'').replace(/"[^"]*"?/g, '""');
+    const semi=s.indexOf(';'); if(semi>=0) s=s.slice(0, semi);
+    s=s.replace(/^\s*[A-Za-z]+/, '');   // the keyword
+    if((s.match(/->/g)||[]).length>1 || s.includes('<>')) return false;
+    const W=/[\p{L}\p{N}_.]/u;
+    for(let i=0;i<s.length;i++){
+      if(s[i]!=='-' || s[i+1]==='>') continue;
+      if(i>0 && W.test(s[i-1])) return false;
+      let j=i-1; while(j>=0 && /[\s,]/.test(s[j])) j--;
+      if(j>=0 && (W.test(s[j]) || s[j]===')' || s[j]==='"') && W.test(s[i+1]||'')) return false;
+    }
+    return true;
+  },
+  /** The expression a condition (`h`: an if's branch or a while) evaluates: Random as the unpatched game reads it back (`gameRead`, said
+   *  once; as written with fix 141 on), then each side as the second conversion leaves it (`reconvert`), said once a line when its answer
+   *  differs from what is written. Kept on `h` while fix 141's switch and, in a dialogue result, the speaker's locals stay the same. */
+  condRead(h, ctx){
+    if(h.line) ctx.line=h.line;
+    const p=this.patched(141);
+    let e=h.cond;
+    if(h.game && !p){
+      const k='r141|'+(ctx.run && ctx.run.script)+'|'+h.game.why;
+      if(h.game.why && !this._logged.has(k)){ this._logged.add(k); this.say(ctx.run && ctx.run.script, 'warn', h.game.why+(typeof WgCodePatch==='object'? WgCodePatch.note(141) : '')); }
+      e=h.game.e;
+    }
+    const L=(ctx.run && ctx.run.locals) || new Map();
+    const key=(p? 'p' : 'u')+(ctx.dialogue? '|'+[...L].map(([n, l])=>n+':'+l.kind).join(',') : '');
+    let c=h._rc;
+    if(!c || c.key!==key){ c=h._rc={key, ...(h.judged===false? {e, why:''} : this.reconvert(e, h.at||'if', n=>{ const l=L.get(n); return l? l.kind : null; }))}; }
+    if(c.why){
+      const k='r110|'+(ctx.run && ctx.run.script)+'|'+(h.line||ctx.line);
+      if(!this._logged.has(k)){ this._logged.add(k); this.say(ctx.run && ctx.run.script, 'warn', 'line '+(h.line||ctx.line)+': '+c.why); }
+    }
+    return c.e;
+  },
+  /** A condition after the reader's second conversion of each side: {e: the expression to evaluate, why: what Play says, '' when the
+   *  answer is what is written}. A side whose values and operators no longer fit is a `stop` node: its evaluation stops the script.
+   *  `kind(name)` is a local's kind (short, long, float), null for a name that is no local. */
+  reconvert(e, at, kind){
+    const place=at==='elseif'? 'an elseif' : at==='while'? 'a while' : 'an if';
+    const isCmp=x=>x && x.k==='bin' && this.CMP.includes(x.op);
+    const sides=isCmp(e)? [e.a, e.b] : [e];
+    const arith=x=>!!x && (x.k==='neg' || (x.k==='bin' && !this.CMP.includes(x.op)));
+    const any=(x, f)=>!!x && (f(x) || (x.k==='bin' && (any(x.a, f) || any(x.b, f))) || (x.k==='neg' && any(x.e, f)));
+    // A value: {node, kind: 'num' a plain character, 'local' written out glued on, 'other' (a function, a global, `ref->`) neither}.
+    const valKind=x=>x.k==='num'? 'num' : (x.k==='var' && !x.ref && kind(x.name)!=null)? 'local' : 'other';
+    // Test values, as Script Edit's (check.rs `condition_tokens`): a number its own, the locals by first appearance then the rest,
+    // nine bases (and a half for a float); a function or a global a float (r12 row 2; TODO.md "Condition arithmetic" (2)).
+    const order=[], seen=new Set();
+    const walk=x=>{ if(!x) return; if(x.k==='bin'){ walk(x.a); walk(x.b); } else if(x.k==='neg') walk(x.e); else if(x.k!=='num') order.push(x); };
+    for(const sd of sides) walk(sd);
+    const keyOf=x=>this.rcText(x).toLowerCase();
+    const tests=new Map();
+    const BASE=[7, 3, 12, 5, 11, 2, 9, 4, 13];
+    const give=(x, whole)=>{ const k=keyOf(x); if(tests.has(k)) return; const n=tests.size, h=whole? 0 : 0.5; tests.set(k, [BASE[(n*3)%9]+h, BASE[(n*3+1)%9]+h, BASE[(n*3+2)%9]+h]); };
+    for(const x of order) if(valKind(x)==='local' && !seen.has(keyOf(x))){ seen.add(keyOf(x)); give(x, kind(x.name)!=='float'); }
+    for(const x of order) if(valKind(x)!=='local') give(x, false);
+    const leaf=x=>{
+      const vk=valKind(x);
+      if(vk==='num') return {leaf:x, kind:vk, test:[x.v, x.v, x.v], whole:!x.f, text:this.rcText(x)};
+      return {leaf:x, kind:vk, test:tests.get(keyOf(x)), whole:vk==='local' && kind(x.name)!=='float', text:this.rcText(x)};
+    };
+    // The CS's operands-first form; a unary minus is `-1 *` (r12 row 3; TODO.md "Condition arithmetic" (3)).
+    const post=(x, out)=>{
+      if(x.k==='bin'){ post(x.a, out); post(x.b, out); out.push({op:x.op}); }
+      else if(x.k==='neg'){ out.push(leaf({k:'num', v:-1})); post(x.e, out); out.push({op:'*'}); }
+      else out.push(leaf(x));
+      return out;
+    };
+    const prec=op=>op==='*' || op==='/'? 2 : 1;
+    // The second conversion (check.rs `reconvert`).
+    const again=input=>{
+      const level=t=>t.sign? 3 : t.op? prec(t.op) : 0;
+      const out=[], ops=[];
+      let plainIsOp=true;
+      for(const t of input){
+        if(t.leaf){
+          if(t.kind==='num') plainIsOp=false;
+          // TODO.md "Condition arithmetic" (1): a local written out right after an operator is taken as lost too.
+          if(t.kind!=='local' || !out.length) out.push(t);
+        } else if(t.op==='-' && plainIsOp) ops.push({sign:true});
+        else {
+          while(ops.length && level(ops[ops.length-1])>level(t)) out.push(ops.pop());
+          ops.push(t); plainIsOp=true;
+        }
+      }
+      while(ops.length) out.push(ops.pop());
+      return out;
+    };
+    // Worked out on the test values (check.rs `evaluate`): whole numbers stay whole, int / int truncates; null where it does not fit.
+    const work=list=>{
+      const st=[], wrap=(s, c)=>c? '( '+s+' )' : s;
+      for(const t of list){
+        if(t.leaf){ st.push({v:t.test, w:t.whole, s:t.text, c:false}); continue; }
+        if(t.sign){ const a=st.pop(); if(!a) return null; st.push({v:a.v.map(x=>-x), w:a.w, s:'-'+wrap(a.s, a.c), c:false}); continue; }
+        const b=st.pop(), a=st.pop(); if(!a || !b) return null;
+        const w=a.w && b.w;
+        const v=a.v.map((x, i)=>{ const y=b.v[i]; return t.op==='+'? x+y : t.op==='-'? x-y : t.op==='*'? x*y : w? Math.trunc(x/y) : x/y; });
+        st.push({v, w, s:wrap(a.s, a.c)+' '+t.op+' '+wrap(b.s, b.c), c:true});
+      }
+      return st.length===1? st[0] : null;
+    };
+    // Back to an expression for `val`; null where it does not fit.
+    const build=list=>{
+      const st=[];
+      for(const t of list){
+        if(t.leaf) st.push(t.leaf);
+        else if(t.sign){ if(!st.length) return null; st.push({k:'neg', e:st.pop()}); }
+        else { const b=st.pop(), a=st.pop(); if(!a || !b) return null; st.push({k:'bin', op:t.op, a, b}); }
+      }
+      return st.length===1? st[0] : null;
+    };
+    const tail='(the Morrowind Code Patch does not change this; work it out with a set on the line before and test that variable)';
+    const why=[];
+    const done=sides.map(sd=>{
+      // Nothing to convert, `ref.var` (not judged), a comparison inside a side, or Random's error (it stops the script itself): as written.
+      if(!arith(sd) || any(sd, x=>x.k==='remote' || x.k==='fail' || x.k==='stop' || isCmp(x))) return sd;
+      const stored=post(sd, []);
+      const meant=work(stored), list=again(stored), got=work(list), written=this.rcText(sd);
+      if(!got){
+        return {k:'stop', why:written+' in '+place+': the game converts a condition\'s arithmetic a second time, and this one is left with values and operators that do not fit, an expression error '+tail};
+      }
+      const differs=meant && got.v.some((g, i)=>{ const m=meant.v[i]; return isFinite(g) && isFinite(m)? Math.abs(g-m)>1e-9*Math.max(Math.abs(m), 1) : isFinite(g)!==isFinite(m); });
+      if(differs) why.push(written+' in '+place+': the game converts a condition\'s arithmetic a second time and works out '+got.s+' instead, a wrong answer with no error; Play does as the game does '+tail);
+      return build(list) || sd;
+    });
+    return {e:isCmp(e)? {k:'bin', op:e.op, a:done[0], b:done[1]} : done[0], why:why.join('; ')};
+  },
+  /** An expression as text, its parentheses only where they are needed (`reconvert`'s messages). */
+  rcText(x){
+    if(!x) return '';
+    const prec=op=>op==='*' || op==='/'? 2 : this.CMP.includes(op)? 0 : 1;
+    switch(x.k){
+      case 'num': return x.f && Number.isInteger(x.v)? x.v.toFixed(1) : String(x.v);
+      case 'str': return '"'+x.v+'"';
+      case 'word': return String(x.v);
+      case 'var': return (x.ref? x.ref+'->' : '')+(x.s||x.name);
+      case 'remote': return x.ref+'.'+x.name;
+      case 'fn': return x.as || [(x.ref? x.ref+'->' : '')+(x.s||x.name), ...x.args.map(a=>a && a.k==='bin'? '( '+this.rcText(a)+' )' : this.rcText(a))].join(' ');
+      case 'neg': return '-'+(x.e && x.e.k==='bin'? '( '+this.rcText(x.e)+' )' : this.rcText(x.e));
+      case 'bin': {
+        const p=prec(x.op);
+        const l=x.a && x.a.k==='bin' && prec(x.a.op)<p? '( '+this.rcText(x.a)+' )' : this.rcText(x.a);
+        const r=x.b && x.b.k==='bin' && (prec(x.b.op)<p || (prec(x.b.op)===p && (x.op==='-' || x.op==='/')))? '( '+this.rcText(x.b)+' )' : this.rcText(x.b);
+        return l+' '+x.op+' '+r;
+      }
+    }
+    return '';
   },
 
   /* ---- running ------------------------------------------------------------------------- */
@@ -418,8 +674,8 @@ const WgScripts={
       ctx.pos[depth]={i, b:-1}; ctx.depth=depth;
       if(++ctx.steps>20000) throw new Error('more than 20000 steps in one frame (a loop that never ends? the game would hang here, the Preview stops it)');
       switch(s.k){
-        case 'set': this.assign(s.target, this.val(s.expr, ctx), ctx); break;
-        case 'if': for(let b=0;b<s.branches.length;b++){ const br=s.branches[b]; if(br.cond==null || this.val(br.cond, ctx)){ ctx.pos[depth].b=b; if(this.block(br.body, ctx, depth+1)) return true; break; } } break;
+        case 'set': this.assign(s.target, this.val(this.asRead(s.expr, s.game, ctx), ctx), ctx); break;
+        case 'if': for(let b=0;b<s.branches.length;b++){ const br=s.branches[b]; if(br.cond==null || this.val(this.condRead(br, ctx), ctx)){ ctx.pos[depth].b=b; if(this.block(br.body, ctx, depth+1)) return true; break; } } break;
         case 'while': if(this.whileLoop(s, ctx, depth)) return true; break;
         case 'return': return true;
         case 'call': this.call(s, ctx); break;
@@ -430,7 +686,7 @@ const WgScripts={
   /** A `while`: its body for as long as the condition holds (true when the script returned inside it). */
   whileLoop(s, ctx, depth){
     let n=0;
-    while(this.val(s.cond, ctx)){
+    while(this.val(this.condRead(s, ctx), ctx)){
       if(++n>10000) throw new Error('a while loop ran 10000 times in one frame (line '+s.line+'): the game would hang here, the Preview stops it');
       ctx.pos[depth]={i:ctx.pos[depth].i, b:-1};
       if(this.block(s.body, ctx, depth+1)) return true;
@@ -508,6 +764,10 @@ const WgScripts={
       case 'var': return this.read(e.ref, e.name, ctx);
       case 'remote': return this.readRemote(e.ref, e.name, ctx);
       case 'fn': return this.fn(e, ctx);
+      // The unpatched game's error on reading a Random back (`gameRead`): the script stops.
+      case 'fail': throw new Error(e.why+(typeof WgCodePatch==='object'? WgCodePatch.note(141) : ''));
+      // The condition reader's second conversion left values and operators that do not fit (`reconvert`): the script stops.
+      case 'stop': throw new Error(e.why);
     }
     return 0;
   },
@@ -527,6 +787,14 @@ const WgScripts={
    *  works (`assign`). Logged once per name. */
   /** Whether the Preview's switch for the Code Patch's fix `n` is on (19_wg_codepatch.js; off: the unpatched game). */
   patched(n){ return typeof WgCodePatch==='object' && WgCodePatch.on(n); },
+  /** The expression a `set`, `if`, `elseif` or `while` evaluates: as the unpatched game reads it back (`game`, from `gameRead`), said once
+   *  in the Log, or as written with the Code Patch's fix 141 switched on (or when the game reads it as written). */
+  asRead(e, game, ctx){
+    if(!game || this.patched(141)) return e;
+    const k='r141|'+(ctx.run && ctx.run.script)+'|'+game.why;
+    if(game.why && !this._logged.has(k)){ this._logged.add(k); this.say(ctx.run && ctx.run.script, 'warn', game.why+(typeof WgCodePatch==='object'? WgCodePatch.note(141) : '')); }
+    return game.e;
+  },
   readRemote(ref, name, ctx){
     const it=this.firstOf(ref);
     if(it && it.locals && it.locals.has(name)) return it.locals.get(name).v;
@@ -2114,14 +2382,44 @@ const WgScripts={
     else if(type==='Pickpocket' && V && V.tag==='NPC_' && !V.dead){ if(wit.includes(V)) wit.splice(wit.indexOf(V), 1); wit.unshift(V); }
     else if(V && V.tag==='NPC_' && !V.dead && wit.includes(V)) wit.splice(wit.indexOf(V), 1);
     if(!wit.length) return [];
-    // An Attack's or a Killing's victim faction: an NPC victim's own, none for a creature (the four makers of the event fill it
-    // from `NPC::getFaction` 0x4daf40: cs-ghidra/archive/r85_data_rows.md 1). TODO(r85 guess): a Pickpocket's, Theft's or
-    // Trespass's event carries none (only the attack and kill makers were read).
-    const faction=(type==='Attack' || type==='Killing') && V && V.tag==='NPC_'? String(V.faction||'').toLowerCase() : '';
+    // The event's faction, which the first witness with Alarm 100 expels from (no crime type tested, 0x530fb0;
+    // cs-ghidra/archive/r85_data_rows.md 1, r114_todo_guesses.md 1): an Attack's, a Killing's or a Pickpocket's (0x5b7330) the NPC
+    // victim's own, none for a creature; a Theft's (0x52c010, 0x5b7c50) or Trespass's (0x4e9610, 0x45fb40, 0x568910) the owner's
+    // (`o.faction` for a faction's thing, an owning NPC's own faction for an NPC's, `ownerFaction`), else a person's body or
+    // pockets' own (the victim).
+    const npcFac=V && V.tag==='NPC_'? String(V.faction||'').toLowerCase() : '';
+    const faction=(type==='Attack' || type==='Killing' || type==='Pickpocket')? npcFac
+      : (type==='Theft' || type==='Trespass')? (String(o.faction||'').toLowerCase() || this.ownerFaction(o.owner) || npcFac) : '';
     const ev={type, stamp:(this._crimeStamp=(this._crimeStamp|0)+1), victim:V, value:+o.value||0, faction};
     const out=[];
     for(const B of wit) if(this.crimeSeen(B, ev)) out.push(B.id);
     return out;
+  },
+  /** The faction a thing's owner stands for in a crime (cs-ghidra/archive/r114_todo_guesses.md 1): a faction that owns it, itself; an
+   *  NPC that owns it, that NPC's own faction (NPC_ ANAM); '' for none or the player. */
+  ownerFaction(owner){
+    const k=String(owner||'').trim().toLowerCase(); if(!k || k==='player') return '';
+    const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null;
+    if(M && M.rec('factions', k)) return k;
+    const d=this.actorDefs.get(k);
+    return d && d.faction? String(d.faction).toLowerCase() : '';
+  },
+  /** Whether `ownerFaction` has to read the owning NPC first: an owner that is no faction and whose record is not among the
+   *  scene's actors (its own cell not loaded, or away from it). */
+  ownerUnread(owner){
+    const k=String(owner||'').trim().toLowerCase(); if(!k || k==='player' || this.actorDefs.has(k)) return false;
+    const M=typeof WgMenus==='object' && WgMenus.D && WgMenus.rec? WgMenus : null;
+    return !(M && M.rec('factions', k));
+  },
+  /** Reads the owning NPC's record (`scene_scripts`, its faction among the rest) into `actorDefs`, so the crime carries its
+   *  faction (r114 1); then `go`. Without an engine, or on a failed read, `go` all the same. */
+  withOwner(owner, go){
+    if(!this.ownerUnread(owner) || typeof Engine!=='object' || !Engine.bytes || typeof unpackTables!=='function') return go();
+    const k=String(owner).trim().toLowerCase();
+    Promise.resolve().then(()=>Engine.bytes('scene_scripts', {ids:[k]})).then(b=>{
+      const got=this.readScene(unpackTables(b));
+      for(const [id, d] of Object.entries(got.actors||{})) if(!this.actorDefs.has(id)) this.actorDefs.set(id, d);
+    }).catch(()=>{}).then(go);
   },
   /** Whether actor `B` is one the game's crime code looks at (cs-ghidra/crime_and_stealth.md 5.1-5.3, 11.2; cs-ghidra/archive/r71_theft_and_stairs.md):
    *  an active actor, one in a loaded cell (`here`: Play's room, or its 3x3 outdoors), and, when the player is indoors (the
@@ -3506,7 +3804,7 @@ const WgScripts={
     this.playing.set(k, performance.now()+1000);   // until its length is known
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     const d=await this.rec(id); if(!d){ this.playing.delete(k); return; }
-    this.playAt(d, d.gain*Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k, pitch, flat);
+    this.playAt(d, Math.max(0, Math.min(1, vol)), at && !at.player? at : null, k, pitch, flat);
   },
   /** Say: the voice file at the speaker; SayDone is false until it ends. */
   async voice(path, at){
@@ -3515,8 +3813,17 @@ const WgScripts={
     if(typeof WgSound!=='object' || !WgSound.place.on) return;
     // Options' Voice slider (95_wg_play_options.js `voiceVolume`) scales every spoken line.
     const vol=typeof WgPlayOptions==='object' && WgPlayOptions.voiceVolume? WgPlayOptions.voiceVolume()/100 : 1;
-    this.playAt({file:path, gain:1, min:100, max:2000, own:true}, vol, at && !at.player? at : null, k);
+    this.playAt({file:path, gain:1, own:true}, vol, at && !at.player? at : null, k);
   },
+  /** The ranges a file under `Vo\` gets, whatever its record says (0x48c2b0; cs-ghidra/archive/r113_combat_magic_sound_animation.md 2):
+   *  fAudioVoiceDefaultMin/MaxDistance x fAudioMin/MaxDistanceMult, 10 x 20 = 200 and 60 x 50 = 3000 units with the masters'. */
+  voiceRange(){
+    const F=typeof WgPlayFight==='object' && WgPlayFight.gmst? WgPlayFight : null;
+    const g=(k, d)=>{ const v=F? +F.gmst(k, d) : d; return isFinite(v) && v>0? v : d; };
+    return {min:g('fAudioVoiceDefaultMinDistance', 10)*g('fAudioMinDistanceMult', 20), max:g('fAudioVoiceDefaultMaxDistance', 60)*g('fAudioMaxDistanceMult', 50)};
+  },
+  /** Whether a sound's file is a voice's (`vo\` in its path, any case: 0x48c2b0). */
+  isVoiceFile(file){ return /(^|[\\/])vo[\\/]/i.test(String(file||'')); },
   /** StopSound's other half: every one-shot sound and voice playing on `t` (`playAt`'s), stopped, so GetSoundPlaying
    *  and SayDone see them ended. Its loops are `loopStop`'s. */
   oneShotsStop(t, only){
@@ -3525,20 +3832,33 @@ const WgScripts={
     const src=this._oneShots;
     if(src) for(const [k, list] of src) if(hit(k)){ for(const x of list){ try{ x.stop(); }catch(_){ } } src.delete(k); }
   },
-  async playAt(d, gain, at, k, pitch, flat){
+  /** `mult`: what is multiplied into the record's volume byte before the game's curve (a script's volume, a slider of its own;
+   *  63_wg_sound.js `level`, cs-ghidra/archive/r113_combat_magic_sound_animation.md 1). */
+  async playAt(d, mult, at, k, pitch, flat){
     const S=WgSound, rate=pitch>0? pitch : 1;
     try{
       const ac=S.audio(); S.placeGraph(ac);
       const buf=await S.playable(d);
       this.playing.set(k, performance.now()+buf.duration*1000/rate);
       if(!S.place.fx) return;
+      // The same sound started again on the same thing while it still plays is restarted from 0, not layered, and at the
+      // raw byte: the record's own volume is left out (0x48bd40; cs-ghidra/archive/r113_combat_magic_sound_animation.md 2). On
+      // another thing a copy plays.
+      const same=d.file? String(k).split('|')[0]+'|'+String(d.file).toLowerCase() : '', live=(this._listed=this._listed||new Map()), was=same? live.get(same) : null;
+      if(was){
+        live.delete(same); try{ was.onended=null; was.stop(); }catch(_){ }
+        for(const [kk, l] of this._oneShots||[]){ const i=l.indexOf(was); if(i>=0){ l.splice(i, 1); if(!l.length) this._oneShots.delete(kk); } }
+      }
+      const how=flat? 'flat' : d.own? 'own' : 'fx', rec=was? Object.assign({}, d, {volume:255}) : d;
       const src=ac.createBufferSource(), g=ac.createGain();
-      src.buffer=buf; g.gain.value=Math.min(1, gain);
+      src.buffer=buf; g.gain.value=S.level? S.level(rec, mult, how) : Math.min(1, (d.gain==null? 1 : d.gain)*mult);
       if(rate!==1 && src.playbackRate) src.playbackRate.value=rate;
       let out=g;
       if(at && ac.createPanner){
         const pan=ac.createPanner(), o=(App._scene && App._scene.origin)||[0,0], p=this.posOf(at);
-        pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=Math.max(1, d.min||100); pan.maxDistance=Math.max(pan.refDistance+1, d.max||2000);
+        // A file under `Vo\` takes the voice ranges, not its record's (r113 §2).
+        const rg=this.isVoiceFile(d.file)? this.voiceRange() : {min:d.min||100, max:d.max||2000};
+        pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=Math.max(1, rg.min); pan.maxDistance=Math.max(pan.refDistance+1, rg.max);
         try{ pan.positionX.value=p[0]-o[0]; pan.positionY.value=p[1]-o[1]; pan.positionZ.value=p[2]; }catch(_){ }
         g.connect(pan); out=pan;
       }
@@ -3549,7 +3869,8 @@ const WgScripts={
       const all=(this._oneShots=this._oneShots||new Map());
       if(!all.has(k)) all.set(k, []);
       all.get(k).push(src);
-      src.onended=()=>{ const l=all.get(k); if(l){ const i=l.indexOf(src); if(i>=0) l.splice(i, 1); if(!l.length) all.delete(k); } };
+      if(same) live.set(same, src);
+      src.onended=()=>{ if(live.get(same)===src) live.delete(same); const l=all.get(k); if(l){ const i=l.indexOf(src); if(i>=0) l.splice(i, 1); if(!l.length) all.delete(k); } };
     }catch(_){ this.playing.delete(k); }
   },
   soundOn(t, id){
@@ -3595,10 +3916,10 @@ const WgScripts={
       if(this.loops.get(k)!==v) return;
       const src=ac.createBufferSource(), g=ac.createGain(), pan=ac.createPanner();
       pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=Math.max(1, d.min||100); pan.maxDistance=Math.max(pan.refDistance+1, d.max||2000); pan.rolloffFactor=1;
-      src.buffer=buf; src.loop=true; g.gain.value=Math.min(1, d.gain*vol);
+      src.buffer=buf; src.loop=true; g.gain.value=S.level? S.level(d, vol, 'fx') : Math.min(1, (d.gain==null? 1 : d.gain)*vol);
       if(pitch>0 && pitch!==1 && src.playbackRate) src.playbackRate.value=pitch;
       src.connect(g).connect(pan).connect(S.place.fx); src.start();
-      Object.assign(v, {src, g, pan, pending:false, max:d.max||2000});
+      Object.assign(v, {src, g, pan, pending:false, max:d.max||2000, d, vol});
     }catch(_){ this.loops.delete(k); }
   },
   loopStop(k){

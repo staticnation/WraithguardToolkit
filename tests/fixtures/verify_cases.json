@@ -1275,7 +1275,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "speaker_id",
-        "message": "speaker_id names nobody, which no plugin defines (NPC_/CREA)"
+        "message": "speaker_id names nobody, which no plugin defines (NPC_/CREA); the game drops this condition as the response loads, so anyone the rest of it fits can say it"
        },
        {
         "level": "error",
@@ -1283,7 +1283,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "filters.0.id",
-        "message": "filters.0.id names no_global, which no plugin defines (GLOB)"
+        "message": "filters.0.id names no_global, which no plugin defines (GLOB); the game drops this condition as the response loads, so anyone the rest of it fits can say it"
        },
        {
         "level": "warning",
@@ -1552,7 +1552,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "speaker_id",
-        "message": "speaker_id names nobody, which no plugin defines (NPC_/CREA)"
+        "message": "speaker_id names nobody, which no plugin defines (NPC_/CREA); the game drops this condition as the response loads, so anyone the rest of it fits can say it"
        },
        {
         "level": "error",
@@ -1560,7 +1560,7 @@
         "tag": "INFO",
         "id": "b",
         "path": "filters.0.id",
-        "message": "filters.0.id names no_global, which no plugin defines (GLOB)"
+        "message": "filters.0.id names no_global, which no plugin defines (GLOB); the game drops this condition as the response loads, so anyone the rest of it fits can say it"
        },
        {
         "level": "warning",

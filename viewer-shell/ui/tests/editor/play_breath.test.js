@@ -149,6 +149,19 @@ module.exports = async (t) => {
   t.ok(/B\.headUnder=water!=null && isFinite\(water\) && feet\+\(B\.headHeight\? B\.headHeight\(\) : WALK\.eye\)<water;/.test(src), 'the walk tests the feet + headHeight, not the eye');
   t.ok(!/sneak/.test(String(W.headHeight)), 'a sneak does not change it');
 
+  // r115 5 (`canBreathe` 0x5299f0): knocked out with the feet under water drowns, however shallow; awake it does not.
+  {
+    const keep = { hp: A.hp, dead: A.dead, god: S.god }; S.god = false; A.dead = false; A.hp = 100; const hp0 = A.hp;
+    W.headUnder = false; W.feetUnder = true; A.out = false; run(0.1);
+    t.ok(W.breathBar(A) === null && A.hp === hp0, 'awake in shallow water: breathing');
+    A.out = true; run(0.1);
+    t.ok(W.breathBar(A) && W.breathBar(A).cur === 0 && A.hp < hp0, 'knocked out with the feet under water: no breath, drowning: ' + A.hp);
+    W.feetUnder = false; run(0.1);
+    t.ok(W.breathBar(A) === null, 'knocked out on dry ground: breathing');
+    A.out = false; A.hp = keep.hp; A.dead = keep.dead; S.god = keep.god;
+  }
+  t.ok(/B\.feetUnder=water!=null && isFinite\(water\) && feet<water;/.test(src), 'the walk sets feetUnder from the feet');
+
   // Play's frame runs it (95_wg_play_fight.js `frame`), so a menu's pause stops it with the world.
   t.ok(/WgWalk\.breathe\(S, A, dt\)/.test(String(w.WgPlayFight.frame)), 'the player\'s frame takes the breath');
 };

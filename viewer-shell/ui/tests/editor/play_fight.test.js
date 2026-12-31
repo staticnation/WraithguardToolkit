@@ -392,14 +392,23 @@ module.exports = async (t) => {
   t.ok(J(heard) === J(['Heavy Armor Hit', 'Medium Armor Hit', 'Light Armor Hit']), 'the struck pieces: ' + J(heard));
   B.fight = bf; S.sound = sound;
   // ---- the armor hit's volume (applyAR 0x54d8e0-0x54d970, r73_reading_list 6.2): taken at least twice what is left, the full
-  // 250 past the sliders; else (200 + floor(50 x swing)) / 250 of them; fix 38 has the sliders count in the first case too.
+  // 250 past the sliders; else (200 + floor(50 x swing)) / 250 of them; fix 38 takes the swing's share in every case (r113 3).
   {
     const got = [], snd = S.sound; S.sound = (id, vol, at, pitch, flat) => got.push([id, vol, pitch, !!flat]);
     const bf2 = B.fight; B.fight = { armor: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(slot => ({ slot, cond: 99, health: 99, skill: 3 })) };
     const hitWith = (h) => { rolls = [0.1]; C.armorWear(S, B, 0, h); };
     hitWith({ taken: 10, left: 5, s: 0.2 }); hitWith({ taken: 9.9, left: 5, s: 0 }); hitWith({ taken: 1, left: 5, s: 1 }); hitWith({ taken: 1, left: 5, s: 0.33 });
     const cp2 = ctx.WgCodePatch; ctx.WgCodePatch = { on: n => n === 38 }; hitWith({ taken: 10, left: 5, s: 0.2 }); ctx.WgCodePatch = cp2;
-    t.ok(J(got) === J([['Heavy Armor Hit', 1, 1, true], ['Heavy Armor Hit', 0.8, 1, false], ['Heavy Armor Hit', 1, 1, false], ['Heavy Armor Hit', 0.864, 1, false], ['Heavy Armor Hit', 1, 1, false]]), 'armor hit volumes: ' + J(got));
+    t.ok(J(got) === J([['Heavy Armor Hit', 1, 1, true], ['Heavy Armor Hit', 0.8, 1, false], ['Heavy Armor Hit', 1, 1, false], ['Heavy Armor Hit', 0.864, 1, false], ['Heavy Armor Hit', 0.84, 1, false]]), 'armor hit volumes: ' + J(got));
+    // r113 3: what the armor took is before the floor of 1, what is left after it: a blow of 2 against rating 98 at the
+    // floor mult (0.25) leaves 1 but took 1.5.
+    {
+      const keepAr = C.armorRating, keepW = C.weapon; C.armorRating = () => 98; C.weapon = () => null;
+      const dm = C.damage(P, { fight: {} }, { lo: 2, hi: 2 }, 0);
+      C.armorRating = keepAr; C.weapon = keepW;
+      const mult = C.g('fCombatArmorMinMult'), pre = 2 * Math.max(2 / 100, mult);
+      t.ok(dm.health === Math.max(1, pre) && Math.abs(dm.taken - (2 - pre)) < 1e-9 && Math.abs(dm.absorbed - (2 - Math.max(1, pre))) < 1e-9, 'taken before the floor, absorbed after it: ' + J(dm));
+    }
     // The blow's own split reaches it: a blade's hit (taken 4.5, left 5) at swing 0.5 is 0.9 of the sliders; a shot taken
     // twice what is left is full.
     got.length = 0;
@@ -415,8 +424,22 @@ module.exports = async (t) => {
     const ac = { destination: { n: 'out' }, createBufferSource: () => Object.assign(node('src'), { start() {}, stop() {} }), createGain: () => node('g') };
     ctx.WgSound = { audio: () => ac, placeGraph() {}, async playable() { return { duration: 1 }; }, place: { on: true, fx: { n: 'fx' }, master: { n: 'master' } } };
     await S.playAt({ gain: 1 }, 1, null, 'player|a', 1, true); await S.playAt({ gain: 1 }, 1, null, 'player|b', 1);
+    // r113 2: a file under Vo\ takes the voice ranges, 200 to 3000 units, whatever its record's.
+    const pans = [];
+    ac.createPanner = () => { const p = Object.assign(node('pan'), { positionX: { value: 0 }, positionY: { value: 0 }, positionZ: { value: 0 } }); pans.push(p); return p; };
+    await S.playAt({ file: 'Vo\\d\\m\\Hlo_DM001.mp3', gain: 1, min: 5, max: 10, own: true }, 1, { key: 'n1', id: 'n1' }, 'n1|#say');
+    await S.playAt({ file: 'Fx\\item\\drop.wav', gain: 1, min: 5, max: 10 }, 1, { key: 'n1', id: 'n1' }, 'n1|drop');
+    // r113 2: the same sound on the same thing again restarts it, at the raw byte (the record's volume left out); on
+    // another thing a copy plays.
+    const lv = [], stops = [];
+    ctx.WgSound.level = (d, m, how) => { lv.push(d.volume); return 1; };
+    ac.createBufferSource = () => Object.assign(node('src'), { start() {}, stop() { stops.push(1); } });
+    const rec = { file: 'Fx\\inter\\chime.wav', gain: 0.5, volume: 128 };
+    await S.playAt(rec, 1, null, 'player|chime', 1); await S.playAt(rec, 1, null, 'player|chime', 1); await S.playAt(rec, 1, { key: 'n2', id: 'n2' }, 'n2|chime', 1);
+    t.ok(J(lv) === J([128, 255, 128]) && stops.length === 1, 'restarted at the raw byte on the same thing, a copy at the record\'s on another: ' + J([lv, stops]));
     ctx.WgSound = ws;
-    t.ok(J(outs.filter(o => o[0] === 'g')) === J([['g', 'out'], ['g', 'fx']]), 'flat past the sliders, else through effects: ' + J(outs));
+    t.ok(pans.length >= 2 && pans[0].refDistance === 200 && pans[0].maxDistance === 3000 && pans[1].refDistance === 5 && pans[1].maxDistance === 10, 'a voice file: 200 to 3000; another: its record\'s: ' + J(pans.map(p => [p.refDistance, p.maxDistance])));
+    t.ok(J(outs.filter(o => o[0] === 'g').slice(0, 2)) === J([['g', 'out'], ['g', 'fx']]), 'flat past the sliders, else through effects: ' + J(outs));
   }
   P.fight = hold; F.used = was;
 

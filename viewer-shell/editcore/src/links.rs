@@ -1733,4 +1733,25 @@ mod tests {
         assert!(uses.get("twins").is_none(), "only when there are any");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Enchantments and spells share the objects' one id table (CS 0x503e70, game 0x4bd670;
+    /// cs-ghidra/archive/r112_dialogue_leftovers.md 8): one sharing an object's id is warned of too.
+    #[test]
+    fn a_spell_sharing_an_objects_id_is_warned_of() {
+        let dir = std::env::temp_dir().join(format!("wg-twins-spel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mw = dir.join("Morrowind.esm");
+        let header = json!({"type": "Header", "flags": "", "version": 1.3, "file_type": "Esm", "author": "", "description": "", "num_objects": 0, "masters": []});
+        let mut spell = crate::blank::blank("Spell").unwrap();
+        spell["id"] = json!("Fargoth");
+        std::fs::write(&mw, crate::build::patch_bytes(&[header, npc("fargoth", 2), spell]).unwrap()).unwrap();
+        let links = Links::open(vec![("Morrowind.esm".into(), mw)], None);
+        links.call("editSet", r#"{"tag": "NPC_", "id": "fargoth", "path": "data.level", "value": 9}"#).unwrap();
+        let out: Value = serde_json::from_str(&links.call("editVerify", "{}").unwrap()).unwrap();
+        let said: Vec<String> = out["findings"].as_array().unwrap().iter().filter(|f| f["message"].as_str().unwrap_or("").contains("one id table")).map(|f| f["message"].as_str().unwrap().to_string()).collect();
+        assert_eq!(said.len(), 1, "{:#?}", out["findings"]);
+        assert!(said[0].starts_with("fargoth is also a Spell (Morrowind.esm)"), "{}", said[0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

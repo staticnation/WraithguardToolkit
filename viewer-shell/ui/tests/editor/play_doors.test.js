@@ -138,6 +138,23 @@ module.exports = async (t) => {
       && J(moved) === J([[['n'], 'Arrille\'s Tradehouse', [10, 20, 30], 1.5]]), 'through the load door to its marker, its open sound heard: ' + J([heard, moved]));
     moved.length = 0;
     t.ok(!P.npcThroughDoor(N, { key: 'd1', id: 'in_door' }) && !moved.length, 'a swinging door takes no one anywhere');
+    // ---- r114 5: the lock and trap first, in the game's order (0x4e9610).
+    const sprung = [], noTrap = new Set();
+    w.WgPlayFight = { peek: () => null, _noTrap: noTrap, trapOf: o => (o.lock && o.lock.trap && !noTrap.has(o.refKey) ? o.lock.trap : ''), spring: (S2, A, k) => sprung.push([A.id, k]) };
+    const ldoor = (key, lock) => doorOf(key, { id: 'ex_door', lock, door: { pos: [1, 2, 3], rot: [0, 0, 0], cell: 'Seyda Neen' } });
+    const L1 = ldoor('ld2', { level: 40, locked: true, key: 'key_ld2' });
+    w.App.R.pickables = [L1]; heard.length = 0; moved.length = 0;
+    t.ok(!P.npcThroughDoor(N, { key: 'ld2', id: 'ex_door' }) && J(heard) === J(['LockedDoor']) && !moved.length, 'locked, no key: the LockedDoor sound, and it stays: ' + J(heard));
+    N.items = new Map([['key_ld2', 1]]); heard.length = 0;
+    t.ok(P.npcThroughDoor(N, { key: 'ld2', id: 'ex_door' }) && S.locks.get('ld2') === -40 && moved.length === 1 && heard.join() === 'Door Open', 'its own key unlocks it for good, and it goes through: ' + J(heard));
+    const L2 = ldoor('ld3', { level: 0, locked: false, key: '', trap: 'trap_fire' });
+    w.App.R.pickables = [L2]; heard.length = 0; moved.length = 0;
+    t.ok(!P.npcThroughDoor(N, { key: 'ld3', id: 'ex_door' }) && J(sprung) === J([['n', 'trap_fire']]) && noTrap.has('ld3') && !moved.length, 'a trap goes off on the NPC, and the door does not open that time: ' + J([sprung, heard]));
+    t.ok(P.npcThroughDoor(N, { key: 'ld3', id: 'ex_door' }) && moved.length === 1, 'the next time, with the trap gone, it goes');
+    const L3 = ldoor('ld4', { level: 20, locked: true, key: 'key_ld2', trap: 'trap_frost' });
+    w.App.R.pickables = [L3]; heard.length = 0; moved.length = 0; sprung.length = 0;
+    t.ok(P.npcThroughDoor(N, { key: 'ld4', id: 'ex_door' }) && !sprung.length && noTrap.has('ld4') && heard.join() === 'Disarm Trap,Door Open' && moved.length === 1, 'the key just used disarms the trap: ' + J(heard));
+    delete w.WgPlayFight; N.items = undefined;
     P.on = keep.on; w.WgPlaySvc = keep.svc; w.doorTarget = keep.target; w.App.R.pickables = [door]; S.actors.clear();
   }
 };

@@ -336,9 +336,10 @@ and r16 §1c (medium)]
     (`setExpelled`); the faction is expelled, not charged;
     for an attack or a killing it is the NPC victim's own faction (instance slot +0x68, `NPC::getFaction` 0x4daf40), none for a creature [settled; r85_data_rows §1];
     App (5.0.11, `73_wg_scripts.js` `commitCrime`, `crimeSeen`): in, through PCExpell's own `faction`, the engine sending
-    each NPC's faction (`actor_faction`); a Pickpocket, Theft or Trespass carries none there, which is wrong:
-    in the game a pickpocket's is the victim NPC's own (0x5b7330), a theft's or trespass's the owner's: the owning faction, or the owning
-    NPC's faction (0x52c010, 0x5b7c50, 0x4e9610, 0x45fb40, 0x568910); the witness code tests no type. [settled; r114 §1]
+    each NPC's faction (`actor_faction`); a pickpocket's is the victim NPC's own (0x5b7330), a theft's or trespass's the owner's: the
+    owning faction, or the owning NPC's faction, else a person's body or pockets' own (0x52c010, 0x5b7c50, 0x4e9610, 0x45fb40,
+    0x568910); the witness code tests no type. [settled; r114 §1] App (5.0.11): in (`commitCrime` `o.owner`/`o.faction`,
+    `ownerFaction`; the take, container, pickpocket, pick, Open spell and bed callers pass the owner).
   - then, unless the player is in werewolf form and not a known werewolf, the bounty is raised (section 7);
   - then, if the witness is a guard: already in behavior state 9, nothing more; else it stops its idle animation, its
     attack state := idle, greeting length 0, its target := the player, itself in the player's hostile list,

@@ -58,7 +58,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r12 row 18; r107 §1 | A global script changed in its plugin after a save runs with the save's code size and local counts (read, H): what happens in the game? Run it. (A load does clear the changed mark: r110 §2.) | M | a save check: SCHD in the `.ess` against the load order | H |
-| r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs` | L |
+| r69_open_rows §1; r74_todo_guesses §2 | A Random maximum with a letter low byte (65-84, or up to 8191 with a high byte under 0x20; r74: the roll is settled and warned on, fix 141 cures it) in a condition: what the reader takes past it (r74: it skips more of the expression, M). A multiple of 256: is the high byte left in the buffer always 0 (a division by zero)? | M | check.rs `game_bugs`, 73_wg_scripts.js `gameRead` (guessed: the rest read as written; a multiple of 256 a divide fault) | L |
 | r91_dialogue_rank_and_playgroup §3 | Does an actor's own movement (`selectMovementAnimAndUpdate` 0x540a90) take over from a script's PlayGroup, and when? (r86_r74_leftovers §1, H: while mobile flag bit 28 is set, 0x53e070 skips 0x540a90 and the movement step, so the AI never replaces a script's group; r91 still lists it as not settled) | M | TODO.md "PlayGroup and LoopGroup" | L |
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r73_reading_list §2.2; r122 §8 | RemoveItem's copy (settled, with two alike worn: the first in the worn list goes; Play keeps one worn per id). Left: where a worn copy's data stands in the stack's list (Play: the active copy first, then the others in the order they came; 0x499370, 0x4958b0); whether MWSE's tes3.removeItem goes through 0x4965d0 (TODO.md "RemoveItem copy order") | M | 95_wg_play_menus.js `WgCopies.remove`, 73_wg_scripts.js `removeitem` | L |
@@ -156,7 +156,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? | M | 44_wg_precip.js | L |
+| r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? (5.0.11 draws them so, the old look behind a switch) | M | 44_wg_precip.js `depthAsGame` | L |
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
 

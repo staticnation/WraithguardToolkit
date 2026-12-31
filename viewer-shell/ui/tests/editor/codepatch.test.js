@@ -56,7 +56,8 @@ module.exports = async (t) => {
   t.ok(/shows the unpatched game; switch fix 175 on/.test(P.annotate(note)), 'off: the note says the Preview is unpatched');
   P.forced[175] = true;
   t.ok(/shows the patched game \(fix 175 switched on\)/.test(P.annotate(note)), 'on: the note says the Preview is patched');
-  t.ok(P.annotate('Random 512: ... Code Patch (fix 141)') === 'Random 512: ... Code Patch (fix 141)', 'fix 141 has no switch: unchanged');
+  t.ok(P.annotate('Local 70: ... Code Patch (fix 103)') === 'Local 70: ... Code Patch (fix 103)', 'fix 103 has no switch: unchanged');
+  t.ok(/shows the unpatched game; switch fix 141 on/.test(P.annotate('Random 512: ... Code Patch (fix 141)')), 'fix 141 (Random) has its switch now');
   P.forced = {};
 
   // ---- scripts: MoveWorld Z, GetAngle, StopSound, PlayGroup, a global script's local.

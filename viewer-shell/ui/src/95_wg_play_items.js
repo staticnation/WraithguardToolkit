@@ -191,7 +191,8 @@ const WgPlayItems={
   close(c, roll){
     if(!c || !c.pick) return;
     if(this.caught(c.C, 0, roll)) this.busted(c);
-    if(c.worth>0) WgMenus.theft(c.worth);
+    // From a person's pockets: the faction is that person's own (73_wg_scripts.js `commitCrime`, r114 1).
+    if(c.worth>0) WgMenus.theft(c.worth, '', c.pick.victim && c.pick.victim.t);
   },
 };
 if(typeof WgPlay==='object' && Array.isArray(WgPlay.FIDELITY)) WgPlay.FIDELITY.push(

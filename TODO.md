@@ -294,16 +294,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   merchant dressing again after a sale (0x5a720e; 7). (The armor hit at full volume, 0x54d906, is in: `92_wg_combat.js` `armorHitVolume`.)
 - **Guesses to confirm or correct in Ghidra (armor hit volume)** (`viewer-shell/ui/src/92_wg_combat.js` `armorHitVolume`,
   `arrowLands`'s `armorWear` call; `73_wg_scripts.js` `playAt` `flat`; `cs-ghidra/archive/r73_reading_list.md` 6.2, `sound.md` 9):
-  - **Armor hit volume split**: Play compares what the armor took after the floor of 1 on what is left (`damage`'s
-    `absorbed`); `combat.md` 7.5 says the absorbed part is taken before that floor. Read which one 0x54d8e0's compare
-    uses (it only differs for a blow under 4).
-  - **Armor hit volume of a shot**: Play passes the shot's strength as the swing; read what the projectile hit (0x573860)
-    hands to `applyAR` 0x54d820 as its second word.
-  - **Full volume past the sliders**: Play plays the 250 case straight out, under neither the master nor the effects
-    gain, and keeps the Sound record's own volume on top; read how 0x54d906's volume byte meets the record's volume and
-    the master in the sound call (0x402730 and its caller).
-  - **Fix 38 patched**: with the switch on, the 250 case plays at the sliders' product (gain 1 through both); read
-    0x54d906 in the fix 38 exe for whether it is the product or the product x the swing's share.
+  - r113 §3 (H) answers the split (taken before the floor of 1), the shot's swing (its own) and fix 38 (the swing's share
+    always); all three are in. Left: **Full volume past the sliders**: the 250 case goes through the record's volume
+    (r113 §3, as Play has it); whether the master slider still scales it (0x402730 and its caller) is unread.
 - **Fights between actors** (`cs-ghidra/archive/r42_fight.md`, `cs-ghidra/archive/r48_guards.md`), left: the crimes the Preview has no layer for
   (`cs-ghidra/archive/r48_crimes.md` 1.3: theft, pickpocket, trespass, a werewolf's transformation, a harmful spell's own crime;
   `commitCrime` takes them once something drives them); the arrest outside Play (no window there, so it counts as
@@ -389,6 +382,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     in 0x4502a0 for that cap and what happens past it.
   - Whether the Code Patch changes either of the two (no fix is noted in `cs-ghidra/code_patch.md`); if it does, give it a
     switch (Play's Options > Wraithguard "Shuffled music" is the non-game shuffle for now).
+  - NearWaterUnderwaterFreq's value with no Morrowind.ini line or fallback is taken as 0.3 (`63_wg_sound.js` FALLBACK),
+    Morrowind.ini's own; read the game's default for a missing `[Water]` line.
+  - Under water Play plays as the game's software 3D sound: the hardware path's 0.7 speed for every listed sound (r113 §5)
+    is not taken, and Play has no 3D Sound Quality setting. Read 0x48cdb0 for whether the software path also slows them.
+  - The master slider is multiplied into the music volume v before its decibel scale (`63_wg_sound.js` `placeMusicVolume`,
+    `musicGain`; r113 §1 names the master for sounds only). Read 0x403a10's callers for whether the master enters v.
+  - A slider at its top is taken as the full byte 255 (`level`); r113 §1 has `changeVolume` 0x510c30 divide by 250 and
+    `Sound::Play` 0x510a40 by 255, and the sliders' own bytes are /250 (sound.md section 5). Read which divisor each of the
+    page's sounds takes (a one-shot, a loop, a footstep) and whether a full slider is 250 or 255.
+  - The music volume Play starts at, 0.5, is now a gain of 0.10 on the game's decibel scale (`musicGain`, r114 §2). Read
+    the default the game's settings reader (`writeRegistrySettings` and its reader, sound.md section 5) gives the music
+    volume when the registry has none, and start Play there.
 - **Lock and Open on an object, left** (`viewer-shell/ui/src/93_wg_magic.js` `lockOpen`; `cs-ghidra/archive/r72_guesses_and_rows.md` 6): one that
   works should also play "Open Lock" and tell the player sMagicLockSuccess or sMagicOpenSuccess; Play only logs it.
 - **Guesses to confirm or correct in Ghidra (r75's changes)** (`cs-ghidra/archive/r75_play_plan_and_open_rows.md`):
@@ -455,9 +460,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Guesses to confirm or correct in Ghidra (Expelled for a crime)** (`viewer-shell/ui/src/73_wg_scripts.js` `commitCrime`,
   `crimeSeen`; `cs-ghidra/archive/r85_data_rows.md` 1, `cs-ghidra/crime_and_stealth.md` step 7): r85 (H) is in: the first witness
   with Alarm 100 expels the player from the victim's faction (the NPC victim's own, for an Attack or a Killing) when joined and
-  not expelled, before the bounty and with or without one. Guesses (M):
-  - A Pickpocket, Theft or Trespass carries no victim faction (r85 read only the four makers of an attack or killing
-    event). Read whether the pickpocket's report (0x5b4d70, 0x5b7330) or the theft's (`checkTheft`) fills one.
+  not expelled, before the bounty and with or without one; r114 §1 (H) is in: a Pickpocket's is the victim's, a Theft's or
+  Trespass's the owner's. Guesses (M):
   - Play shows sExpelledMessage with the faction's name, as its PCExpell does. Read whether `setExpelled` 0x4ad2e0
     shows it or only the script function's wrapper does.
   - A hidden werewolf's Attack or Killing never reaches a witness in Play (`crimeSeen`'s processCrimes gate, r48), so the
@@ -470,15 +474,19 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     two script functions behind `detectPresence` is GetDetected (r97 §4 left it open) and its loop.
   - The Preview (not Play) loads several cells: an actor of an interior other than the scene's centre now neither walks nor
     blocks there. That is the game's one interior, not an editor need; if it gets in the way, it wants a switch.
+- **Guesses to confirm or correct in the game (rain and snow over walls, r77 7)**: rain and snow are drawn with no depth test,
+  over walls, roofs and ground nearer than a drop (`44_wg_precip.js` `depthAsGame`; the old look is Options' "Rain and snow
+  behind walls"). The depth property and the draw order are read (H); the look is inferred (M). Stand under a roof in the
+  rain in the unpatched game and look up.
 - **Guesses to confirm or correct in Ghidra (r77's changes)** (`cs-ghidra/archive/r77_open_rows.md`): the crosshair, Touch's
   reach, the map's fog, the doll's shield and the Activate package on a load door are in. Guesses (M):
   - The map's blob on its square's south-west corner: H for x, H/M for y (`95_wg_play_map.js` `blobs`). Read 0x420710 and
     0x420520's row once more if the fog looks shifted north or south.
-  - The paper doll: lockpicks and probes are taken as leaving the off hand free (`95_wg_play_menus.js` `dollPath`). Read
-    0x5cd560's test for them.
-  - Load doors (`95_wg_play.js` `npcThroughDoor`): a locked one keeps the NPC out, and once through it stands on the far side
-    with its package not done (`73_wg_scripts.js` activate, `through`). Read 0x4e9610's lock test for a non-player and what the
-    package does with a target in another cell. A script's Activate with an actor (r77 5) is not in yet.
+  - Load doors (`95_wg_play.js` `npcThroughDoor`): r114 §5 (H) is in: the NPC's own key, the LockedDoor sound at the door,
+    the trap first. Once through it stands on the far side with its package not done (`73_wg_scripts.js` activate,
+    `through`): read what the package does with a target in another cell. The trap's Disarm Trap and Open Lock Fail sounds
+    are played at the door (`npcBlocked`): read where 0x4e9610 plays them for a non-player. A script's Activate with an
+    actor (r77 5) is not in yet.
   - Touch's reach (`92_wg_combat.js` `touchReach`): Code Patch fix 96 is taken to change it as it changes a blow's (one
     function, 0x5584c0).
 - **Guesses to confirm or correct in Ghidra (Idle lines)** (`viewer-shell/ui/src/95_wg_play_talk.js` `idleTick`, `idleBody`;
@@ -673,6 +681,22 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   in the speaker's faction's list, and a member of the speaker's own faction takes that faction's entry for itself, 0
   without one (r73 1.5); all are in, for the disposition and for Reaction Low and High. Guesses (M):
   - A list with two entries for the same faction: here each counts. Read whether the loop stops at the first match.
+- **Dropped dialogue conditions** (`viewer-shell/editcore/src/dialogue_graph.rs` `KnownIds`, `speaker_ok`;
+  `cs-ghidra/archive/r112_dialogue_leftovers.md` 5): r112 (H) is in for the speaker's id, race, class and faction, the PC
+  faction and the Global, Journal, Item, Dead and Not ID / Faction / Class / Race conditions. Not yet: a speaker cell or
+  Cell / Not Cell that is no cell's whole name (an unnamed exterior's is its region's name, sDefaultCellname with none),
+  and a Local or Not Local that no script declares. Both are dropped by the game too; the cells need the load order's
+  cell and region names, the locals every script's declarations.
+- **Dialogue conditions Play does not answer** (`viewer-shell/ui/src/95_wg_play_talk.js` `stateFor`;
+  `cs-ghidra/archive/r112_dialogue_leftovers.md` 7, `cs-ghidra/dialogue_and_journal.md` 4.4): Alarmed (the speaker's AI state 9),
+  Friend Hit (the friendly-fire hit count), Should Attack (the fight weight toward the player at least 100) and Werewolf
+  are sent as 0; Play keeps none of the four as the game does. PC Common and Blight Disease are taken as GetCommonDisease
+  reads them (a spell of that type in the player's list); read whether the condition (0x4b0190's cases 40 and 41) asks
+  the same.
+- **Not Local's array** (`viewer-shell/editcore/src/dialogue_graph.rs` `speaker_ok`; `cs-ghidra/archive/r112_dialogue_leftovers.md`
+  2): r112 (H) is in: no such local passes, and with one the comparison must be false. The game picks the short, long or
+  float array by the condition's own kind letter, not the variable's; the rehearsal compares the local's value as the
+  page sends it. Read what a short local named in a float condition (or the other way) reads in 0x4b04c8.
 - **Guesses to confirm or correct in Ghidra (PC rank with no PC faction)** (`viewer-shell/editcore/src/dialogue_graph.rs`
   `speaker_ok`, `viewer-shell/editcore/src/dialogue.rs` `new_response`; `cs-ghidra/archive/r73_reading_list.md`,
   `cs-ghidra/dialogue_and_journal.md` 4.2): r73 (H) says a response with a PC rank (byte not -1) and no PC faction tests
@@ -814,6 +838,34 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   that frame, `cs-ghidra/archive/r52_anim.md` 6).
 - Attributes and skills of the player outside a save, and creatures' 27 skills: the Preview has no values for them
   (stand-ins and 0, logged). Auto-calculated NPCs have theirs.
+- Condition arithmetic (Script Edit's warning, `editcore` `mwscript/check.rs` `condition_arithmetic` and `reconvert`;
+  r110_condition_reconversion §1). Guesses to read in Ghidra: (1) a local that the second conversion writes out right
+  after an operator (`( a * 2 + 1 ) * b`) is taken as lost like one after a value; read what 0x478c95 glues it to and
+  how the condition reader (0x4ffcc0) reads an operator with a name stuck to it. (2) A global is taken as a float on the
+  evaluator's stack, so a reorder of a whole-number division with a global (`g * 3 / 2`) is not warned of; read the
+  'F', 'L', 'S' read cases of 0x4790e0 for the tag they push. (3) A unary minus in a condition side is taken as compiled
+  to `-1 *` (r12 row 3, which reads the game's own compiler; it fits the table's `-a` and `-f` rows), and a minus glued
+  to the word after it in front of a value (`-a`) as a sign, not as part of the word; read the CS's word reader and converter on
+  `if ( -a > 1 )` (r15 §4 said '-' is a word character there; r108_compiler_leftovers §2 corrects that: a '-' ends a word,
+  and one glued to the value after it, with a value before it, is that value's sign).
+- A minus glued to a value (Script Edit's warning, `editcore` `mwscript/check.rs` `glued_sign`, in `quirks`;
+  r108_compiler_leftovers §2, which read `a-1`, `a -1`, `(a)-1` and `1-a`). Guesses to read in Ghidra (CS 0x486b60 and its
+  tokenizer 0x401221; the game's error 5): (1) the same two values and no operator are taken where both are names
+  (`a-b`, `a -b`) or a name follows a spaced number (`1 -a`); (2) a number's exponent (`1e-3`) is not warned of: read how
+  the tokenizer splits it; (3) a minus glued to a `(` after a value (`a-(b)`, `a -(b)`) is not warned of: read whether the
+  converter takes it for a sign.
+- A bare name that is only another script's local (Script Edit's warning, `editcore` `mwscript/check.rs` `advice`;
+  r108_compiler_leftovers §1, which read a condition and a `set`'s target). Guess to read in Ghidra: such a name in a
+  `set`'s value (`set a to state + 1`, compiled `V 01 00`) is taken to stop the script for good, as in a condition; read
+  the `set` case's evaluation of its value (0x50554c, the evaluator 0x4790e0 on a 'V' operand) for error 5.
+- Condition arithmetic in the Runner (`73_wg_scripts.js` `condRead`, `reconvert`; r110_condition_reconversion §1; the same
+  model as Script Edit's, so its three guesses above hold here too). Guesses to read in Ghidra: (1) Random's own reading
+  (`gameRead`: a maximum under 256 ending the side, a letter low byte rolling wide) is taken to happen first, as 0x478e90
+  copies the stored side into the second conversion (0x478620 called at 0x4fffcc), and the second conversion then works on
+  what is left; read the order in 0x4ffcc0 / 0x478620. (2) A Random (its maximum included) is taken as a function to the
+  sign rule, leaving the remembered character alone; read 0x4787f3-0x478892 on Random's argument byte. (3) A side with
+  `ref.var`, and a line Script Edit does not judge (a second `->`, `<>`, a minus glued to a word: `rcJudged`), are run as
+  written; read what 0x478c95 writes out for a remote variable, and the converter on those lines.
 
 ## Animation against the game (`cs-ghidra/archive/r44_anim.md`, ranked at its end)
 
@@ -930,6 +982,20 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   as doing nothing because the player's record has no faction; a mod could give the `player` NPC_ record one. Read in the
   cases 0x5089f3 / 0x50b30b which faction field of the executing reference is read (the base record's ANAM, or none for the
   player), and whether a player reference is let through there at all.
+- Random as the unpatched game reads it (`73_wg_scripts.js` `gameRead`; switch: Code Patch fix 141). Guesses to read in
+  Ghidra: (1) a letter maximum in an `if`, `elseif` or `while` (65-84, 67 included, up to 8191 with a high byte under 0x20) is
+  taken as rolling 0 to 1023 + the low byte with the rest of the condition read as written, and 67 only at 67 itself; read
+  what 0x478620 and 0x4ffcc0 take past such a maximum (r69 §1 and r110 "Not settled": unpredictable, M). The same in a `set`: Play
+  reads the rest of a `set` after a letter maximum as written (`gameRead`, editcore `check.rs` warns of the roll only), but
+  r74 §5 says the reader skips more of the expression there too (M); read what 0x478e90's copy leaves after the maximum. (2) A condition
+  side whose Random under 256 is not its first value (`if ( a + Random 10 > 3 )`, `if ( 3 < 5 + Random 10 )`) is taken as
+  leaving two values, an error that stops the script, as `set` does (r69 §1, H) and as r110 §1's two-value shapes do; read
+  0x4ffcc0 with the converter's second pass (0x4fffcc) on such a side. (3) A multiple of 256 is taken as a maximum of 0, a
+  divide fault that stops the script, in `set` and conditions alike (r69 §1, M: the high byte is what the buffer held);
+  read 0x478e90's copy of a zero low byte and the buffer at 0x4ffcc0. (4) A unary minus over a Random (`-Random 10`) is
+  taken as `-1 *` before it (r12 row 3), so it leaves two values; read the converter 0x478620 on a leading minus. (5) A
+  maximum of 256 or more with no letter low byte is read as written in a condition, though code_patch.md 3.1 says the
+  unpatched reader gives Random a one-byte argument; read 0x4ffcc0 on `if ( Random 300 > 200 )`.
 
 ## MWScript compiler
 

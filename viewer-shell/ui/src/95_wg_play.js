@@ -512,18 +512,37 @@ const WgPlay={
   },
   /** An NPC's Activate package (or a script's Activate with it) on a load door takes it through (the plain activation 0x4e9610's
    *  load door branch: the door's open sound at the player, then `cellChangeNonPlayerMobile` to the door's marker;
-   *  cs-ghidra/archive/r77_open_rows.md 5). Walking into one does nothing (`npcDoor`). True when it went. TODO(r77 guess): a locked
-   *  load door keeps it out, and a follower of the player is moved as one the player leads (`moveFollowers`). */
+   *  cs-ghidra/archive/r77_open_rows.md 5). Walking into one does nothing (`npcDoor`). True when it went. The lock and trap come
+   *  first, in the order anyone's activation takes them (0x4e9610; cs-ghidra/archive/r114_todo_guesses.md 5): the door's key in
+   *  the NPC's own inventory unlocks it for good; still locked, the LockedDoor sound at the door and nothing more; then a trap
+   *  goes off on the NPC and the door does not open that time, unless the key was just used, which disarms it. TODO(r77
+   *  guess): a follower of the player is moved as one the player leads (`moveFollowers`). TODO(r114 guess): the trap's sounds
+   *  (Disarm Trap, Open Lock Fail: the player's, `blocked`) are played at the door. */
   npcThroughDoor(A, t){
     const S=typeof WgScripts==='object'? WgScripts : null, V=typeof WgPlaySvc==='object'? WgPlaySvc : null;
     if(!this.on || !S || !V || !V.moveFollowers || !A || !t || !t.key) return false;
     const o=((App.R && App.R.pickables)||[]).find(x=>x && x.refKey===t.key && x.door), at=!o && S.sceneCellOf? S.sceneCellOf(t.key) : null;
     const door=(o && o.door) || (at && at.r && at.r.door), plan=door? this.doorPlan(door) : null;
     if(!plan || !this.leads(door)) return false;
-    if(o && this.isLocked(o)) return false;
+    if(o && this.npcBlocked(S, A, o, t)) return false;
     this.sound(o && o.doorDef && o.doorDef.open);   // at the player, as the game plays it
     V.moveFollowers([A], plan.kind==='int'? plan.name : '', plan.pos, +plan.rot||0);
     if(S.say) S.say(A.id, 'do', A.id+' goes through '+(t.id||'a door')+' to '+(plan.kind==='int'? plan.name : plan.cell));
+    return true;
+  },
+  /** An NPC's activation of a locked or trapped door (`npcThroughDoor`): true when it stops there. */
+  npcBlocked(S, A, o, t){
+    const F=typeof WgPlayFight==='object'? WgPlayFight : null, ref={key:o.refKey, _ref:{lock:o.lock}};
+    const id=String((o.lock && o.lock.key)||'').toLowerCase();
+    let used=false;
+    if(this.isLocked(o) && id && A.items && (A.items.get(id)|0)>0){ S.unlockRef(ref); used=true; }
+    if(this.isLocked(o)){ if(S.sound) S.sound('LockedDoor', 1, t); return true; }
+    const trap=F && F.trapOf? F.trapOf(o) : '';
+    if(!trap) return false;
+    F._noTrap.add(o.refKey);
+    if(used){ if(S.sound) S.sound('Disarm Trap', 1, t); return false; }
+    if(S.sound) S.sound('Open Lock Fail', 1, t);
+    if(F.spring) F.spring(S, A, trap);
     return true;
   },
   /** A door's script's `Activate` on itself after an NPC walked into it: the door swings. False when no NPC asked it. */

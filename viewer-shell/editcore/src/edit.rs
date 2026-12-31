@@ -252,6 +252,9 @@ pub struct Editor {
     /// The records Play's conversations asked for (`play_find`), as of the session's and the queue's state beside them.
     #[allow(clippy::type_complexity)]
     pub(crate) play_found: std::sync::Mutex<((u64, u64), std::collections::HashMap<(&'static str, String), Option<std::sync::Arc<Found>>>)>,
+    /// Play's ids for dropping a condition that names a missing one (`dialogue_graph::KnownIds`), by the session's
+    /// generation and the queue's revision.
+    pub(crate) play_known: std::sync::Mutex<Option<((u64, u64), std::sync::Arc<crate::dialogue_graph::KnownIds>)>>,
     /// The script compiler, read once for the patch's own records as they are.
     pub(crate) compiler: std::sync::Mutex<Option<(String, std::sync::Arc<crate::mwscript::ScriptCompiler>)>>,
     /// The patch last written (`crate::build`), where the Build patch panel suggests.
@@ -266,7 +269,7 @@ impl Editor {
         let session = session.into();
         let history = History::new(&queue);
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as u32).unwrap_or_default();
-        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), play_found: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None, rand_state: std::sync::Mutex::new(seed) }
+        Editor { session, queue, history, journal, batching: false, dial_index: std::sync::Mutex::default(), play_found: std::sync::Mutex::default(), play_known: std::sync::Mutex::default(), compiler: std::sync::Mutex::default(), last_patch: None, rand_state: std::sync::Mutex::new(seed) }
     }
 
     /// Seeds the Construction Set's `rand` (`srand`), as a test does to get one draw.

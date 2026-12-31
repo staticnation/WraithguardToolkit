@@ -257,6 +257,14 @@ module.exports = async (t) => {
     t.ok(uni.uLit && uni.uLit[0] === 2 && JSON.stringify(uni.uEmissive[0]) === '[1,1,1]' && near(uni.uMatAlpha[0], 0.5), 'unlit: uLit 2, white emissive, the node\'s alpha');
     t.ok(uni.uTilt && uni.uTilt[0] === false && uni.uTilt[1].length === 9 && uni.uPartLight === undefined && uni.uRight === undefined, 'the tilt given, no light kind or billboard axes');
     t.ok(calls.some(c => c[0] === 'blendFunc' && c[1][0] === 'SRC_ALPHA' && c[1][1] === 'ONE'), 'the flake\'s own blend');
+    // r77 7: no depth test while it draws (the game's "always pass"), no write; the test back on after. The switch tests depth.
+    const at = calls.findIndex(c => c[0] === 'drawElementsInstanced'), before = calls.slice(0, at).filter(c => c[1][0] === 'DEPTH_TEST').pop();
+    t.ok(before && before[0] === 'disable' && calls.slice(at).some(c => c[0] === 'enable' && c[1][0] === 'DEPTH_TEST'), 'drawn over what is nearer, as the game: ' + JSON.stringify(before));
+    ctx.WgPlayOptions = { precipDepth: () => true }; calls.length = 0;
+    rg._drawSnow(new Float32Array(16), eye, () => {}, [0, 0, 1], null, 0);
+    const at2 = calls.findIndex(c => c[0] === 'drawElementsInstanced'), before2 = calls.slice(0, at2).filter(c => c[1][0] === 'DEPTH_TEST').pop();
+    t.ok(before2 && before2[0] === 'enable', 'the switch on: behind walls');
+    delete ctx.WgPlayOptions;
     Sky.weather = 'Snow'; Sky.next = null; Sky.blend = 0;
     delete ctx.FS_PART;
   }

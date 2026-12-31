@@ -66,11 +66,12 @@ const WgAnimSound={
   feet(boots, wading){
     return wading? this.FEET.water : this.FEET[['bare','light','medium','heavy'][boots|0]||'bare'];
   },
-  /** What a key plays for an actor: `{id, vol, foot}` (the sound's id, the key's volume, a
-   *  step), or null for a key that plays nothing. `gens`: a creature's SNDG sound ids by type.
+  /** What a key plays for an actor: `{id, vol, pitch, foot}` (the sound's id, 1: the key's own volume is stored but not
+   *  used, 0x492b20; the key's pitch, which is; a step), or null for a key that plays nothing
+   *  (cs-ghidra/archive/r113_combat_magic_sound_animation.md 4). `gens`: a creature's SNDG sound ids by type.
    *  `o` (an NPC's): `{boots, wading}` for `feet`. */
   sound(key, npc, gens, o){
-    if(key[1]==='sound') return {id:String(key[2]), vol:key[3]==null? 1 : +key[3], foot:false};
+    if(key[1]==='sound') return {id:String(key[2]), vol:1, pitch:+key[4]>0? +key[4] : 1, foot:false};
     if(key[1]!=='gen') return null;
     const type=key[2]|0;
     if(npc){
@@ -127,6 +128,9 @@ const WgAnimSound={
     const me=S.posOf({player:true}), pos=S.posOf(at);
     if(Math.hypot(pos[0]-me[0], pos[1]-me[1], pos[2]-me[2])>Math.max(500, d.max||0)) return;   // out of earshot
     const foot=s.foot && typeof WgWalk==='object'? (WgWalk.footLevel? WgWalk.footLevel() : Math.max(0, WgWalk.st.footVol)/100) : 1;
-    S.playAt(s.foot && typeof WgPlay==='object' && WgPlay.on? Object.assign({}, d, {own:true}) : d, d.gain*s.vol*foot, at, key+'|#step');
+    // With the eye under the water of a cell that has some, the pitch x NearWaterUnderwaterFreq (Morrowind.ini [Water]; r113 §4).
+    const Wd=typeof WgSound==='object'? WgSound : null, under=!!(Wd && Wd.place && Wd.place.under);
+    const pitch=(s.pitch||1)*(under && Wd.fbNum? Wd.fbNum('Water_NearWaterUnderwaterFreq', 0.3) : 1);
+    S.playAt(s.foot && typeof WgPlay==='object' && WgPlay.on? Object.assign({}, d, {own:true}) : d, s.vol*foot, at, key+'|#step', pitch);   // into the byte (r113 1)
   },
 };

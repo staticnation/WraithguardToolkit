@@ -104,8 +104,10 @@ pub(super) fn sound_emitters(ids: Vec<String>, state: State) -> Result<tauri::ip
             continue;
         };
         let Some(d) = w.sounds.get(snd).filter(|d| !d.file.is_empty()) else { continue };
-        let (gain, min, max) = sound_played(&w, d);
-        rows.push((k, snd, &d.file, gain * vol.clamp(0.0, 1.0) as f64, min, max, via));
+        // The script's volume is multiplied into the record's byte before the game's curve (r113 1).
+        let (_, min, max) = sound_played(&w, d);
+        let gain = viewcore::soundlist::loud(d.volume as f64 * vol.clamp(0.0, 1.0) as f64);
+        rows.push((k, snd, &d.file, gain, min, max, via));
     }
     let mut tb = Tables::new();
     tb.table("emitters", "sssddds", rows.len());

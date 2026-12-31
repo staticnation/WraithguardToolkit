@@ -213,6 +213,7 @@ const WgWalk={
   /** Whether the head is under water: the feet + `headHeight` below the water's surface, set at each step of the walk (06_gl.js
    *  `_walkStep`). A swimmer floats with its feet fSwimHeightScale x 128 under the surface, so swimming along the top is not under. */
   headUnder:false,
+  feetUnder:false,   // the feet under the water's surface (06_gl.js), for one knocked out (`underWater`)
   /** The body box's height, the same for every race (the box is counter-scaled; r74 3.4). */
   BODY_TALL:133,
   /** How far over the feet the game tests for water over the head: +0x366, the body box's height x the race's height for
@@ -249,11 +250,14 @@ const WgWalk={
    *  Out of the water, or under Water Breathing, the breath is full again at once (r74 6.3). Guess (TODO.md "Breath under
    *  water"): the Drowning Damage sound and the log line once a second out of breath, the first as it
    *  runs out. The player only (NPCs do not swim in Play). */
+  /** Whether `A` cannot breathe for the water (`canBreathe` 0x5299f0; cs-ghidra/archive/r115_todo_guesses_2.md 5): the head under
+   *  the surface, or knocked out with the feet under it, however shallow. */
+  underWater(A){ return !!this.headUnder || (!!this.feetUnder && !!(A && A.out)); },
   breathe(S, A, dt){
     if(!A) return;
     if(this._breathOf!==A){ this._breathOf=A; this.breath=null; this._choke=0; }
     if(!(dt>0)) return;
-    if(A.dead || !this.headUnder || this.waterBreathing(A)){ this.breath=null; this._choke=0; return; }
+    if(A.dead || !this.underWater(A) || this.waterBreathing(A)){ this.breath=null; this._choke=0; return; }
     const max=this.holdMax();
     if(this.breath==null || this.breath>max) this.breath=max;
     if(A.out || +A.down>0 || (+A.fp||0)<0) this.breath=0;
@@ -277,7 +281,7 @@ const WgWalk={
   /** The breath bar (`MenuSwimFillBar`, cs-ghidra/ui_menus_and_video.md 5): {cur, max, frac} while the head is under
    *  water and the breath runs, else null (none shows). */
   breathBar(A){
-    if(!A || A.dead || !this.headUnder || this.waterBreathing(A)) return null;
+    if(!A || A.dead || !this.underWater(A) || this.waterBreathing(A)) return null;
     const max=this.holdMax(), cur=this.breath==null || this._breathOf!==A? max : Math.min(max, this.breath);
     return {cur, max, frac:max>0? Math.max(0, Math.min(1, cur/max)) : 0};
   },
@@ -791,7 +795,8 @@ const WgWalk={
     }
     if(!d) return;
     const P=typeof WgPlay==='object' && WgPlay.on? WgPlay : null;
-    WgSound.oneShot(Object.assign({}, d, {own:!!P, gain:d.gain*gain*this.footLevel()*(P && P._pcFoot!=null? P._pcFoot : 1)}));
+    // The footsteps slider and the step's own share go into the record's byte before the game's curve (r113 1).
+    WgSound.oneShot(Object.assign({}, d, {own:!!P, mult:gain*this.footLevel()*(P && P._pcFoot!=null? P._pcFoot : 1)}));
   },
   /** How loud footsteps are, 0 to 1: this panel's own in the Preview, Options' Footsteps in Play (95_wg_play_options.js). */
   footLevel(){

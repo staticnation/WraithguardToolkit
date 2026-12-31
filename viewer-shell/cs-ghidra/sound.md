@@ -64,18 +64,20 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r45_classes](archive/
   footsteps)/250, voices (master x voice)/250. [settled; r43_script §2.3, r44_anim §1f (M there), r9 §2, r45_magic]
 - Loudness (`SetSoundBufferVolume` 0x4029f0): a volume is one byte to the end: record, sliders, a weather's share and
   sneaking are multiplied into it, and only then hundredths of a dB = 13.0706 x byte - 3333, limited to -9999..0; byte 0 is
-  silence. `Sound::Play` 0x510a40 takes record x byte / 255, `changeVolume` 0x510c30 record x byte / 250. App: sliders
-  and shares are plain gains after the record's curve, so too loud below full. [settled; r113 §1]
+  silence. `Sound::Play` 0x510a40 takes record x byte / 255, `changeVolume` 0x510c30 record x byte / 250. App (5.0.11): in,
+  `63_wg_sound.js` `loud`, `level` (the record's byte from `sound_records`' `volume`, x a share or script volume, x the
+  sliders, then the curve; the buses at 1, the loops made again on a slider change, `regain`) and viewcore `soundlist::loud`
+  (a record's gain, a script loop's emitter). [settled; r113 §1]
 - 3D Sound Quality: the menu sets 2 (hardware) or 0 (software), 0x5a2170. Hardware: a DirectSound 3D buffer at the object, flags with
   0x20000 (mute at the maximum distance; its effect on every card is open). Software (0x402b50): the drop is distance x r /
   100 dB, r by the record's maximum byte: under 10: 6, under 50: 4, up to 99: 3, up to 200: 0.5, above: none; a volume byte of 253
   or more skips it. [settled; r113 §2]
 - A file with `vo\` in its path has the voice ranges, fAudioVoiceDefaultMin / MaxDistance x the two multipliers: 200 and
-  3000 units (0x48c2b0). App: 100 and 2000. [settled; r113 §2]
+  3000 units (0x48c2b0). [settled; r113 §2] App (5.0.11): in, `73_wg_scripts.js` `voiceRange`, `isVoiceFile` (Say and any sound whose file is under `Vo\`).
 - Lips and blinks (0x470780): after a voice the mouth keeps its last pose until the next blink, and a blink ends at Talk Start. App: Blink Start both times. [settled; r115 §3]
 - Getters 0x50e410, 0x50e450, 0x50e490 return the effects, footsteps and voice-class bytes; the music volume is a float.
 - Music volume v (0 to 1) is -40 x (1 - v) dB, silent under 0.001 (0x403a10); the fade before the next track moves v down that same line
-  (0x403650). So 0.5 is a gain of 0.10. App: a plain gain (`63_wg_sound.js:248, :264`). [settled; r114 §2]
+  (0x403650). So 0.5 is a gain of 0.10. App (5.0.11): in, `63_wg_sound.js` `musicGain` for the music bus and `musicFade` as a decibel ramp. [settled; r114 §2]
   [settled; r50_play_research §1.2]
 - They are saved in the registry key `HKEY_LOCAL_MACHINE\Software\Bethesda Softworks\<name>` by `writeRegistrySettings`
   0x4293a0 as Master / Voice / Effect / Footsteps / Media Volume, with 3D Sound Quality and Subtitles. [settled; r50_ui]
@@ -96,7 +98,7 @@ Sources: [r43_script](archive/r43_script.md), [r44_anim](archive/r44_anim.md), [
 - There are three lists: lights' sounds, loops and record sounds, voices and one-shots (temporary sounds). The active
   sound list is at world+0xb4d4. [settled; r58_open §25, r37, r9 §2]
 - The same sound started again on the same reference while still in the loops/record list restarts from 0 at the raw volume
-  byte, without the record's volume; on another reference a copy plays at record x byte / 255 (0x48bd40). App: layers.
+  byte, without the record's volume; on another reference a copy plays at record x byte / 255 (0x48bd40). App (5.0.11): in, `73_wg_scripts.js` `playAt` (by the thing and the file).
   [settled; r113 §2]
 - `DataHandler_getSoundPlaying` 0x48bbd0 answers whether the lists hold a given sound on a given reference.
   [settled; r43_script §2.3, r46_mwse]
@@ -136,7 +138,7 @@ Sources: [r43_script](archive/r43_script.md), [r46_mwse](archive/r46_mwse.md), [
   [corrected; r58_open §27 over r44_anim §1f, which had the creature's sound-gen list looked up at play time with a base
   creature fallback]
 - A key's volume is stored (0x492b20) but not used when the key plays; its pitch is, x NearWaterUnderwaterFreq (Morrowind.ini
-  `[Water]`) when the cell has water and the eye is under it. App: uses the volume, drops the pitch. [corrected; r113 §4
+  `[Water]`) when the cell has water and the eye is under it. App (5.0.11): in, `91_wg_animsound.js` `sound`, `play` and `95_wg_play_fight.js` `hear` (the setting read through `sound_fallbacks`, 0.3 without one). [corrected; r113 §4
   over r44_anim §1f, which had an "interior volume mult"]
 - Code Patch (fix 163, bow sound glitch): unpatched, on a group change the "last sound played" index in
   `PlayAnimationSoundEvent` 0x46f4e0 is compared with a byte, so a sound plays again after the movement animation ends;
@@ -322,7 +324,7 @@ Sources: [r43_script](archive/r43_script.md), [r37](archive/r37.md), [r32](archi
   fix 113's and 110's. [settled; r52_rest_level, Play 2026-12-28 over r40_mcp_c]
 - An armor hit's volume (`applyAR` 0x54d8e0-0x54d970): 250 (full, whatever the sliders) when what the armor took is at
   least twice what was left, else the sliders' product x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of it [settled; r73_reading_list §6.2, r111]
-  (Play: `92_wg_combat.js` `armorHitVolume`, the full case played past both sliders). "Took" is the damage less what was left before the floor of 1, compared with what is left after it; a projectile hands over its own swing; the byte then goes through the record's volume; with fix 38 the swing's share is used in every case [settled; r113 §3]. A blocked blow's
+  (Play: `92_wg_combat.js` `armorHitVolume`, the full case played past both sliders). "Took" is the damage less what was left before the floor of 1, compared with what is left after it; a projectile hands over its own swing; the byte then goes through the record's volume; with fix 38 the swing's share is used in every case [settled; r113 §3] (App 5.0.11: in, `armorHitVolume`). A blocked blow's
   (0x557502): the sliders' product less a part by the swing, less 10, as a byte that wraps round under 0. The Code
   Patch's fix 38 changes the three. [settled; Play 2026-12-28]
 
@@ -338,7 +340,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_misc](archive/r52
   rain loop from w >= threshold]
 - Under water (0x440af0, 0x48cdb0): with the eye below the water of a cell that has some, the record `Underwater` loops at
   the effects volume until it comes up; on hardware 3D sound every listed sound plays at 0.7 of its speed meanwhile, but files under
-  `Vo\` and Say lines, and all go to 1.0 on coming up. App: neither. [settled; r113 §5]
+  `Vo\` and Say lines, and all go to 1.0 on coming up. [settled; r113 §5] App (5.0.11): the loop is in (`63_wg_sound.js` `underwaterStep`); the 0.7 speed is not, as Play plays as the software path (TODO.md "Music, region sounds and snow ripples").
 - Thunder (0x44c760): a strike needs w >= Thunder Threshold and rand01 <= 0.2 x w x Thunder Frequency x dt; it plays one of
   up to four thunder sounds at full effects volume; picking sound i (from 0) of n adds (n - i) / n to the flash level (set
   to 1 with none loaded). [settled; r52_sky §4, §5, r43_sky §4]

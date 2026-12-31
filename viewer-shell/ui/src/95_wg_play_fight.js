@@ -329,7 +329,8 @@ const WgPlayFight={
     const l=S.groupsKnown && S.groupsKnown(this.ANIM), want=String(group||'').toLowerCase();
     const g=l && l.find(x=>String(x[0]).toLowerCase()===want); if(!g) return;
     const from=o.heard==null? -1 : o.heard;
-    for(const k of g[4]||[]) if(k[1]==='sound' && k[0]>from && k[0]<=to+1e-9) S.sound(k[2], k[3]==null? 1 : k[3], null, k[4]);
+    // A key's own volume is stored but not used; its pitch is (0x46f4e0, 0x492b20; cs-ghidra/archive/r113_combat_magic_sound_animation.md 4).
+    for(const k of g[4]||[]) if(k[1]==='sound' && k[0]>from && k[0]<=to+1e-9) S.sound(k[2], 1, null, k[4]);
     if(to>from) o.heard=to;
   },
   /** Ready Weapon: draws (the weapon group's Equip Start to Stop) or puts away. */
@@ -696,6 +697,9 @@ const WgPlayFight={
     const mine=A && A.factions;
     return !mine || !mine.has(f) || (mine.get? +mine.get(f)||0 : 0)<(+d.rank||0)? 'faction' : '';
   },
+  /** Whose a thing is, for the crime's faction (73_wg_scripts.js `commitCrime`, cs-ghidra/archive/r114_todo_guesses.md 1): an owning NPC
+   *  (whose own faction counts), else the owning faction. */
+  crimeOwner(d){ const owner=String((d && d.owner)||'').trim(); return owner && owner.toLowerCase()!=='player'? {owner} : {faction:String((d && d.faction)||'')}; },
   /** The owner a thing is taken from, as its mark: 'n:' + an NPC's id or 'f:' + a faction's, '' when taking it is no theft. */
   ownerMark(A, d){
     const o=this.owned(A, d); if(!o) return '';
@@ -752,7 +756,12 @@ const WgPlayFight={
   /** PayFine and PayFineThief to someone a stolen thing was offered to: nothing is marked as theirs any more (0x56b3a0). */
   forgive(A, mark){ if(A && A._stolen && mark) for(const s of A._stolen.values()) s.delete(mark); },
   /** A crime by the player, every placed actor able to witness it. */
-  crime(type, o){ const S=this.S(); if(!S || !S.commitCrime) return; this.everyone(S); S.commitCrime(type, o||{}); },
+  crime(type, o){
+    const S=this.S(); if(!S || !S.commitCrime) return;
+    const go=()=>{ this.everyone(S); S.commitCrime(type, o||{}); };
+    // An owner NPC whose record the scene has not read yet is read first, for its faction (73_wg_scripts.js `withOwner`).
+    if(o && o.owner && S.withOwner) S.withOwner(o.owner, go); else go();
+  },
   gmst(name, dflt){ const g=typeof WgMenus==='object' && WgMenus.D && WgMenus.D.gmst, v=g? g[name.toLowerCase()] : null; return v==null || v===''? dflt : v; },
   itemRec(id){ return typeof WgMenus==='object' && WgMenus.rec? WgMenus.rec('items', id) : null; },
   sound(id){ const S=this.S(); if(S && S.sound) S.sound(id, 1, null, 1); },
@@ -1034,7 +1043,7 @@ const WgPlayFight={
       }
     }
     // Done to an NPC's: trespass (the Invisibility ended before the attempt).
-    if(this.owned(A, d)==='npc') this.crime('Trespass');
+    if(this.owned(A, d)==='npc') this.crime('Trespass', this.crimeOwner(d));
     return true;
   },
   /** A pick's or probe's attempt ends the player's Invisibility (cancelInvis 0x52d200). */
@@ -1053,7 +1062,7 @@ const WgPlayFight={
     // The trespass (0x45fb40): only on a door or container with lock or trap data (after a Lock of the same spell has made
     // some), whether or not the lock is too high for the spell.
     const open=fx.list.some(([e, rg])=>e===13 && rg>0), lands=WgMagic.lockable(S, ref) && S.lockState(ref).data;
-    if(open && lands && this.owned(A, data)) this.crime('Trespass');
+    if(open && lands && this.owned(A, data)) this.crime('Trespass', this.crimeOwner(data));
     return !!txt;
   },
 

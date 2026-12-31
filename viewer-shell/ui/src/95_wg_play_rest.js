@@ -109,7 +109,7 @@ const WgPlayRest={
         if(WgPlayFight.everyone && this.S()) WgPlayFight.everyone(this.S());
         if(this.seen()){
           // The witnesses are those within fAlarmRadius; with none of them no crime is filed.
-          if(WgPlayFight.crime) WgPlayFight.crime('Trespass', {known:true});
+          if(WgPlayFight.crime) WgPlayFight.crime('Trespass', Object.assign({known:true}, WgPlayFight.crimeOwner? WgPlayFight.crimeOwner(data) : {}));
           this.say(this.word('sNotifyMessage64', 'You cannot sleep in another\'s bed.')); return false;
         }
       }

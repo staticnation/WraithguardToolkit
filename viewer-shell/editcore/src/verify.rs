@@ -169,6 +169,15 @@ pub fn object_tags() -> Vec<&'static str> {
     v
 }
 
+/// The types that share the Construction Set's and the game's one id table (CS 0x503e70, game 0x4bd670;
+/// cs-ghidra/archive/r112_dialogue_leftovers.md 8): every object, and enchantments and spells. Only for the Matching IDs
+/// warning; what can be placed is `object_tags`.
+pub fn matching_tags() -> Vec<&'static str> {
+    let mut v = object_tags();
+    v.extend(["ENCH", "SPEL"]);
+    v
+}
+
 /// Globals Morrowind.exe creates at startup when no plugin defines them, with the value it gives each
 /// (`FUN_0040e920`, `cs-ghidra/archive/r18.md` 2): name, type, default. The Construction Set checks none of them.
 /// `PCRace` is not one (nothing creates or requires it). The game makes four more (Year 427, TimeScale 30.0,
@@ -176,7 +185,7 @@ pub fn object_tags() -> Vec<&'static str> {
 pub const REQUIRED_GLOBALS: [(&str, &str, &str); 4] = [("Day", "short", "17"), ("DaysPassed", "short", "1"), ("GameHour", "float", "12.0"), ("Month", "short", "7")];
 
 /// What a dialogue filter's `id` names, by its type.
-fn filter_tags(kind: &str) -> Option<Vec<&'static str>> {
+pub(crate) fn filter_tags(kind: &str) -> Option<Vec<&'static str>> {
     Some(match kind {
         "Global" => vec!["GLOB"],
         "Journal" => vec!["DIAL"],
@@ -332,7 +341,16 @@ pub fn missing_ids(tag: &str, key: &str, record_type: &str, record: &Value, exis
     references(record_type, record)
         .into_iter()
         .filter(|(_, name, tags)| !exists(tags, name))
-        .map(|(path, name, tags)| finding("error", "Missing ID", tag, key, &path, format!("{path} names {name}, which no plugin defines ({})", tags.join("/"))))
+        .map(|(path, name, tags)| {
+            // A response's condition on a missing name is dropped by the game as the response loads (0x4af490, 0x4aed30;
+            // cs-ghidra/archive/r112_dialogue_leftovers.md 5): the response is then open to anyone the rest fits.
+            let what = if record_type == "DialogueInfo" && (path.starts_with("speaker_") || path == "player_faction" || path.starts_with("filters.")) {
+                "; the game drops this condition as the response loads, so anyone the rest of it fits can say it"
+            } else {
+                ""
+            };
+            finding("error", "Missing ID", tag, key, &path, format!("{path} names {name}, which no plugin defines ({}){what}", tags.join("/")))
+        })
         .collect()
 }
 
@@ -1339,8 +1357,8 @@ impl Editor {
         let mut out = Vec::new();
         // Which plugins have the id as each object type: the key index, or the files' framing,
         // on threads (`Links::warm_for` has done it before the Editor's lock).
-        self.session.warm_ids(&object_tags().into_iter().filter(|t| *t != tag).collect::<Vec<_>>());
-        for t in object_tags() {
+        self.session.warm_ids(&matching_tags().into_iter().filter(|t| *t != tag).collect::<Vec<_>>());
+        for t in matching_tags() {
             if t == tag {
                 continue;
             }
@@ -1818,17 +1836,17 @@ impl Editor {
                     skins.insert(slot, key.to_string());
                 }
             }
-            if object_tags().contains(&tag) {
+            if matching_tags().contains(&tag) {
                 for (other, place) in self.other_types(tag, key) {
                     let name = crate::key::type_of(&other).unwrap_or(&other);
-                    findings.push(finding(
-                        "warning",
-                        rtype,
-                        tag,
-                        key,
-                        "id",
-                        format!("{key} is also a {name} ({place}): the Construction Set's Matching IDs - Morrowind.exe will not load the two; OpenMW keeps both and places only one"),
-                    ));
+                    // A spell or enchantment shares the objects' one id table (r112 §8): a spell loaded onto another
+                    // kind's id is copied into that object, in the game too.
+                    let msg = if [tag, other.as_str()].iter().any(|t| *t == "ENCH" || *t == "SPEL") {
+                        format!("{key} is also a {name} ({place}): the Construction Set and the game keep enchantments and spells in the objects' one id table, so the two clash (a spell loaded onto another kind's id is copied into it)")
+                    } else {
+                        format!("{key} is also a {name} ({place}): the Construction Set's Matching IDs - Morrowind.exe will not load the two; OpenMW keeps both and places only one")
+                    };
+                    findings.push(finding("warning", rtype, tag, key, "id", msg));
                 }
             }
             if !text(record.get("enchanting")).trim().is_empty() {

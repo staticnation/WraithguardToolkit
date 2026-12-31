@@ -607,11 +607,377 @@ fn cs_remote_var(code: &str, scope: Scope<'_>, kinds: KindOf, has_script: HasScr
     out
 }
 
+/// What a value of a condition's side is to the game's second conversion of it (cs-ghidra/archive/r110_condition_reconversion.md §1):
+/// a number is a plain character for the sign rule, a local is written out glued to the value before it, and a function,
+/// a global or `ref->Function` is neither.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Number,
+    Local,
+    Other,
+}
+
+/// A value of a side: its text as written, its kind, three test values and whether it is a whole number on the
+/// evaluator's stack.
+#[derive(Clone)]
+struct Value {
+    text: String,
+    kind: Kind,
+    test: [f64; 3],
+    whole: bool,
+}
+
+/// A token of a condition as written.
+#[derive(Clone)]
+enum Tok {
+    Value(Value),
+    Op(char),
+    Open,
+    Close,
+    Compare,
+}
+
+/// A side as written.
+enum Expr {
+    Value(Value),
+    Neg(Box<Expr>),
+    Bin(char, Box<Expr>, Box<Expr>),
+}
+
+/// A token of a side operands first (the CS's form), or of the game's second conversion of it.
+#[derive(Clone)]
+enum Post {
+    Value(Value),
+    Op(char),
+    Sign,
+}
+
+fn precedence(op: char) -> u8 {
+    if matches!(op, '*' | '/') { 2 } else { 1 }
+}
+
+/// One side's infix tokens as an expression: `*` and `/` before `+` and `-`, left to right, parentheses, a unary minus.
+/// `None` where they do not read as one.
+fn parse_side(tokens: &[Tok]) -> Option<Expr> {
+    fn binary(t: &[Tok], at: &mut usize, min: u8) -> Option<Expr> {
+        let mut left = unary(t, at)?;
+        while let Some(Tok::Op(op)) = t.get(*at) {
+            let p = precedence(*op);
+            if p < min {
+                break;
+            }
+            *at += 1;
+            let right = binary(t, at, p + 1)?;
+            left = Expr::Bin(*op, Box::new(left), Box::new(right));
+        }
+        Some(left)
+    }
+    fn unary(t: &[Tok], at: &mut usize) -> Option<Expr> {
+        let tok = t.get(*at)?;
+        *at += 1;
+        match tok {
+            Tok::Op('-') => Some(Expr::Neg(Box::new(unary(t, at)?))),
+            Tok::Open => {
+                let inner = binary(t, at, 1)?;
+                if !matches!(t.get(*at), Some(Tok::Close)) {
+                    return None;
+                }
+                *at += 1;
+                Some(inner)
+            }
+            Tok::Value(v) => Some(Expr::Value(v.clone())),
+            _ => None,
+        }
+    }
+    let mut at = 0;
+    let e = binary(tokens, &mut at, 1)?;
+    (at == tokens.len()).then_some(e)
+}
+
+/// The CS's operands-first form of a side; a unary minus is `-1 *` (cs-ghidra/script_runtime.md, r12 row 3).
+/// TODO.md "Condition arithmetic": that the CS compiles a condition's unary minus so too is a guess.
+fn postfix(e: &Expr, out: &mut Vec<Post>) {
+    match e {
+        Expr::Value(v) => out.push(Post::Value(v.clone())),
+        Expr::Neg(x) => {
+            out.push(Post::Value(Value { text: "-1".into(), kind: Kind::Number, test: [-1.0; 3], whole: true }));
+            postfix(x, out);
+            out.push(Post::Op('*'));
+        }
+        Expr::Bin(op, l, r) => {
+            postfix(l, out);
+            postfix(r, out);
+            out.push(Post::Op(*op));
+        }
+    }
+}
+
+/// The condition reader's second pass of the infix converter over the operands-first side (call at 0x4fffcc; 0x478620,
+/// r110 §1): the operators are ordered again with no parentheses (an operator waits behind one of the same level), a minus
+/// is a sign when the last plain character before it is an operator or there is none (0x4787f3-0x478892: a variable or
+/// a function leaves that character alone), and a local is written out with no space before it (0x478c95), so the
+/// reader joins it to what was written before it and it is lost.
+fn reconvert(input: &[Post]) -> Vec<Post> {
+    fn level(p: &Post) -> u8 {
+        match p {
+            Post::Sign => 3,
+            Post::Op(op) => precedence(*op),
+            Post::Value(_) => 0,
+        }
+    }
+    let mut out: Vec<Post> = Vec::new();
+    let mut ops: Vec<Post> = Vec::new();
+    let mut plain_is_op = true;
+    for t in input {
+        match t {
+            Post::Value(v) => {
+                if v.kind == Kind::Number {
+                    plain_is_op = false;
+                }
+                // TODO.md "Condition arithmetic": a local written after an operator is taken as lost too.
+                if v.kind != Kind::Local || out.is_empty() {
+                    out.push(t.clone());
+                }
+            }
+            Post::Op('-') if plain_is_op => {
+                ops.push(Post::Sign);
+            }
+            _ => {
+                while ops.last().is_some_and(|top| level(top) > level(t)) {
+                    out.extend(ops.pop());
+                }
+                ops.push(t.clone());
+                plain_is_op = true;
+            }
+        }
+    }
+    while let Some(op) = ops.pop() {
+        out.push(op);
+    }
+    out
+}
+
+/// Works out an operands-first side under the three sets of test values, whole numbers staying whole (int / int
+/// truncates; a function or anything with a float is a float: cs-ghidra/script_runtime.md, r12 rows 1 and 2), with how it
+/// reads. `None` where its values and operators do not fit: an expression error, which stops the script.
+fn evaluate(post: &[Post]) -> Option<([f64; 3], String)> {
+    // (values, whole, text, compound)
+    let mut stack: Vec<([f64; 3], bool, String, bool)> = Vec::new();
+    let wrap = |s: String, compound: bool| if compound { format!("( {s} )") } else { s };
+    for t in post {
+        match t {
+            Post::Value(v) => stack.push((v.test, v.whole, v.text.clone(), false)),
+            Post::Sign => {
+                let (v, w, s, c) = stack.pop()?;
+                stack.push((v.map(|x| -x), w, format!("-{}", wrap(s, c)), false));
+            }
+            Post::Op(op) => {
+                let (rv, rw, rs, rc) = stack.pop()?;
+                let (lv, lw, ls, lc) = stack.pop()?;
+                let whole = lw && rw;
+                let mut v = [0.0; 3];
+                for (i, x) in v.iter_mut().enumerate() {
+                    *x = match op {
+                        '+' => lv[i] + rv[i],
+                        '-' => lv[i] - rv[i],
+                        '*' => lv[i] * rv[i],
+                        _ if whole => (lv[i] / rv[i]).trunc(),
+                        _ => lv[i] / rv[i],
+                    };
+                }
+                stack.push((v, whole, format!("{} {op} {}", wrap(ls, lc), wrap(rs, rc)), true));
+            }
+        }
+    }
+    if stack.len() != 1 {
+        return None;
+    }
+    stack.pop().map(|(v, _, s, _)| (v, s))
+}
+
+/// A condition's tokens, or `None` where the line has what this check does not judge: a minus glued to a word (a sign
+/// between two values is `quirks`' warning, `glued_sign`), `<>`, a character outside an expression.
+fn condition_tokens(body: &str, types: &HashMap<String, &'static str>) -> Option<Vec<Tok>> {
+    let c: Vec<char> = body.chars().collect();
+    let word_char = |ch: char| ch.is_alphanumeric() || ch == '_' || ch == '.';
+    let mut toks: Vec<Tok> = Vec::new();
+    let mut tests: HashMap<String, [f64; 3]> = HashMap::new();
+    let mut test_of = |key: String, whole: bool| -> [f64; 3] {
+        const BASE: [f64; 9] = [7.0, 3.0, 12.0, 5.0, 11.0, 2.0, 9.0, 4.0, 13.0];
+        let n = tests.len();
+        let half = if whole { 0.0 } else { 0.5 };
+        *tests.entry(key).or_insert([BASE[(n * 3) % 9] + half, BASE[(n * 3 + 1) % 9] + half, BASE[(n * 3 + 2) % 9] + half])
+    };
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        let next = c.get(i + 1).copied();
+        // The value a word or a quoted id joins: `ref->` waiting for its function, or a function's arguments.
+        let joins = |toks: &[Tok]| match toks.last() {
+            Some(Tok::Value(v)) if v.kind == Kind::Other => {
+                let head = v.text.rsplit("->").next().unwrap_or("").split(' ').next().unwrap_or("").to_lowercase();
+                v.text.ends_with("->") || known().contains(&head)
+            }
+            _ => false,
+        };
+        if ch.is_whitespace() || ch == ',' {
+            i += 1;
+        } else if ch == '"' {
+            let end = c[i + 1..].iter().position(|&q| q == '"').map_or(c.len(), |p| i + 1 + p);
+            let text: String = c[i..(end + 1).min(c.len())].iter().collect();
+            if joins(&toks) {
+                if let Some(Tok::Value(v)) = toks.last_mut() {
+                    v.text = if v.text.ends_with("->") { format!("{}{text}", v.text) } else { format!("{} {text}", v.text) };
+                }
+            } else {
+                toks.push(Tok::Value(Value { text, kind: Kind::Other, test: [0.0; 3], whole: false }));
+            }
+            i = end + 1;
+        } else if ch == '-' && next == Some('>') {
+            match toks.last_mut() {
+                Some(Tok::Value(v)) => {
+                    v.text.push_str("->");
+                    v.kind = Kind::Other;
+                }
+                _ => return None,
+            }
+            i += 2;
+        } else if matches!(ch, '=' | '!' | '<' | '>') {
+            if ch == '<' && next == Some('>') {
+                return None;
+            }
+            i += if next == Some('=') { 2 } else { 1 };
+            toks.push(Tok::Compare);
+        } else if ch == '(' || ch == ')' {
+            toks.push(if ch == '(' { Tok::Open } else { Tok::Close });
+            i += 1;
+        } else if matches!(ch, '+' | '-' | '*' | '/') {
+            // A minus glued to the value after it where it would be an operator between two values (`a-1`, `a -1`,
+            // `(a)-1`, `1-a`) is that value's sign to the CS, two values and no operator, which stops the script: `quirks`
+            // warns of it (`glued_sign`; cs-ghidra/script_compiler.md §7.2, r108 §2), so not judged here. One glued to the
+            // word before it alone (`a- 1`) is an operator (r108 §2) but is not judged either, as Play's `rcJudged` does
+            // not. A sign glued on (`-a`) is taken as a sign (TODO.md "Condition arithmetic").
+            let after_value = matches!(toks.last(), Some(Tok::Value(_) | Tok::Close));
+            if ch == '-' && (i.checked_sub(1).is_some_and(|b| word_char(c[b])) || (after_value && next.is_some_and(word_char))) {
+                return None;
+            }
+            toks.push(Tok::Op(ch));
+            i += 1;
+        } else if word_char(ch) {
+            let end = c[i..].iter().position(|&w| !word_char(w)).map_or(c.len(), |p| i + p);
+            let word: String = c[i..end].iter().collect();
+            i = end;
+            let low = word.to_lowercase();
+            if joins(&toks) {
+                if let Some(Tok::Value(v)) = toks.last_mut() {
+                    v.text = if v.text.ends_with("->") { format!("{}{word}", v.text) } else { format!("{} {word}", v.text) };
+                }
+            } else if low.starts_with(|d: char| d.is_ascii_digit() || d == '.') {
+                let v = word.parse::<f64>().ok()?;
+                toks.push(Tok::Value(Value { text: word.clone(), kind: Kind::Number, test: [v; 3], whole: !word.contains('.') }));
+            } else if let Some(t) = types.get(&low).filter(|_| !low.contains('.')) {
+                let whole = *t != "float";
+                toks.push(Tok::Value(Value { text: word, kind: Kind::Local, test: test_of(low, whole), whole }));
+            } else {
+                toks.push(Tok::Value(Value { text: word, kind: Kind::Other, test: [0.0; 3], whole: false }));
+            }
+        } else {
+            return None;
+        }
+    }
+    // A function, a global or `ref->Function`: a float on the evaluator's stack (r12 row 2; a global taken as one:
+    // TODO.md "Condition arithmetic").
+    for t in &mut toks {
+        if let Tok::Value(v) = t
+            && v.kind == Kind::Other
+        {
+            v.test = test_of(v.text.to_lowercase(), false);
+        }
+    }
+    Some(toks)
+}
+
+/// Arithmetic in an `if`, `elseif` or `while` that the game gets wrong (cs-ghidra/archive/r110_condition_reconversion.md §1, H).
+/// The CS stores each side operands first and the condition reader puts it through the infix converter once more, so
+/// most shapes come out silently wrong or as an expression error that stops the script; one operator with a number on
+/// the right (`a - 1`), `a + f`, `f + g`, `1 + f`, `-f` and the like come through right. A side is judged by running
+/// that second conversion on it and comparing what it works out with what is written; a reordering that gives the same
+/// answer (`a * 2 / 2`) is not warned of. A side with a Random is left to the Random notes in `game_bugs`, and one with
+/// `ref.var` is not judged. `types` maps a local to `short`, `long` or `float`.
+fn condition_arithmetic(code: &str, first: &str, types: &HashMap<String, &'static str>) -> Vec<String> {
+    if !matches!(first, "if" | "elseif" | "while") {
+        return Vec::new();
+    }
+    // A second `->` on the line is read wrongly for its own reason (cs-ghidra/script_compiler.md, r108 §2): not judged.
+    if code.matches("->").count() > 1 {
+        return Vec::new();
+    }
+    let Some(toks) = condition_tokens(code.get(first.len()..).unwrap_or(""), types) else { return Vec::new() };
+    let sides: Vec<&[Tok]> = toks.split(|t| matches!(t, Tok::Compare)).collect();
+    if sides.len() > 2 {
+        return Vec::new();
+    }
+    let place = match first {
+        "if" => "an if",
+        "elseif" => "an elseif",
+        _ => "a while",
+    };
+    let tail = "work it out with a set on the line before and test that variable (the Morrowind Code Patch does not change this; what OpenMW does was not checked)";
+    let mut out = Vec::new();
+    for side in sides {
+        // The parentheses round a whole condition fall to its two sides: take off those that do not pair.
+        let mut s = side;
+        let mut depth: i32 = s.iter().map(|t| match t {
+            Tok::Open => 1,
+            Tok::Close => -1,
+            _ => 0,
+        }).sum();
+        while depth > 0 && matches!(s.first(), Some(Tok::Open)) {
+            s = &s[1..];
+            depth -= 1;
+        }
+        while depth < 0 && matches!(s.last(), Some(Tok::Close)) {
+            s = &s[..s.len() - 1];
+            depth += 1;
+        }
+        let has_random = s.iter().any(|t| matches!(t, Tok::Value(v) if v.text.to_lowercase().split(|ch: char| !ch.is_alphanumeric()).any(|w| w == "random")));
+        let remote = s.iter().any(|t| matches!(t, Tok::Value(v) if v.kind == Kind::Other && !v.text.starts_with('"') && v.text.split("->").next().is_some_and(|w| w.contains('.'))));
+        if depth != 0 || has_random || remote || !s.iter().any(|t| matches!(t, Tok::Op(_))) {
+            continue;
+        }
+        let Some(expr) = parse_side(s) else { continue };
+        let mut compiled = Vec::new();
+        postfix(&expr, &mut compiled);
+        let Some((meant, _)) = evaluate(&compiled) else { continue };
+        let written = s
+            .iter()
+            .map(|t| match t {
+                Tok::Value(v) => v.text.clone(),
+                Tok::Op(op) => op.to_string(),
+                Tok::Open => "(".into(),
+                Tok::Close => ")".into(),
+                Tok::Compare => String::new(),
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        match evaluate(&reconvert(&compiled)) {
+            None => out.push(format!("{written} in {place}: the game converts a condition's arithmetic a second time, and this one is left with values and operators that do not fit, an expression error that stops the script for good; {tail}")),
+            Some((got, reading)) => {
+                let differs = got.iter().zip(meant.iter()).any(|(g, m)| if g.is_finite() && m.is_finite() { (g - m).abs() > 1e-9 * m.abs().max(1.0) } else { g.is_finite() != m.is_finite() });
+                if differs {
+                    out.push(format!("{written} in {place}: the game converts a condition's arithmetic a second time and works out {reading} instead, a wrong answer with no error; {tail}"));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
 /// numbers 103, 120, 132, 141, 143, 158, 164, 174, 175; cs-ghidra/archive/r32.md, cs-ghidra/archive/r33.md, cs-ghidra/archive/r34.md, cs-ghidra/archive/r37.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
 /// checked: an expression whose compiled text is 65 to 84 bytes long (the same patch: it needs the compiled length).
-fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
+fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>, types: &HashMap<String, &'static str>, globals: &HashSet<String>, kinds: KindOf) -> Vec<(&'static str, String)> {
     static RANDOM: OnceLock<Regex> = OnceLock::new();
     static SET: OnceLock<Regex> = OnceLock::new();
     let mut out = Vec::new();
@@ -641,13 +1007,26 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
             break;
         }
     }
+    // Random under 256 in a set that is not the expression's first value (`5 + Random 10`, `-Random 10`): the CS stores the
+    // operands first and the operator after them, so the zero byte that ends the expression leaves the values before the
+    // Random and the Random on the stack, an expression error that stops the script (r69 §Random, H). A letter maximum's
+    // high byte becomes 4, so nothing ends there. Play does the same (73_wg_scripts.js `gameRead`).
+    static AFTER: OnceLock<Regex> = OnceLock::new();
+    let not_first = first == "set"
+        && re(&AFTER, r"(?i)^\s*set\s+.+?\s+to\s+(.*?)\brandom\s*,?\s*(\d+)\b").captures(&u).is_some_and(|c| {
+            c[1].chars().any(|ch| !ch.is_whitespace() && ch != '(') && c[2].parse::<u64>().is_ok_and(|v| v > 0 && v < 256 && !WIDE.contains(&v)) && {
+                out.push(("warning", format!("Random {}: under 256 in a set and not its first value, the game drops everything after it and is left with two values, an error that stops the script; set a local to the Random first and work on it on the next line", &c[2])));
+                true
+            }
+        });
     // Random under 256 in a condition or a set: its reader copies the maximum's two bytes as text, and the high one, 0,
     // ends the expression, so what follows is lost (cs-ghidra/archive/r58_open.md 30 for if and while; r69 §Random for
-    // set). Only where something but parentheses follows.
+    // set). Only where something but parentheses follows. In a set a letter maximum (above) does not end it (r69 §Random).
     static SMALL: OnceLock<Regex> = OnceLock::new();
-    if matches!(first, "if" | "elseif" | "while" | "set")
+    if !not_first
+        && matches!(first, "if" | "elseif" | "while" | "set")
         && let Some(c) = re(&SMALL, r"(?i)\brandom\s*,?\s*(\d+)\b[\s)]*[^\s)]").captures(&u)
-        && c[1].parse::<u64>().is_ok_and(|v| v > 0 && v < 256)
+        && c[1].parse::<u64>().is_ok_and(|v| v > 0 && v < 256 && !(first == "set" && WIDE.contains(&v)))
     {
         out.push(if first == "set" {
             ("warning", format!("Random {}: under 256 in a set, the game drops everything after it, so the variable gets the roll alone; set a local to the Random first and work on it on the next line", &c[1]))
@@ -722,6 +1101,11 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         let what = if name == "raiserank" { "RaiseRank" } else { "LowerRank" };
         out.push(("info", format!("{what}: the unpatched game changes the rank on the NPC's base record, not on this reference, and does not save it: the change is lost when a save is loaded and, until then, applies to every copy of that NPC; the Morrowind Code Patch changes this function (fix 173). PCRaiseRank and PCLowerRank are the player's own and are kept")));
     }
+    // Arithmetic in an if, elseif or while: converted a second time by the condition reader (r110 §1); the Code Patch
+    // does not change it.
+    for message in condition_arithmetic(code, first, types) {
+        out.push(("warning", message));
+    }
     // SetAngle U, V, W: axes the Code Patch adds (patch 143).
     if name == "setangle"
         && let Some(axis) = statement_words(code).first().map(|w| w.text.to_lowercase())
@@ -768,6 +1152,63 @@ fn unquoted(code: &str) -> String {
         .collect()
 }
 
+/// The first minus in an `if`, `elseif` or `while` condition or a `set`'s value that the CS reads as a sign between two
+/// values, as written (`a-1`, `a -1`, `(a)-1`, `1-a`), on `u` (the line with its quoted text blanked). The infix
+/// converter's tokenizer (0x401221) ends a word before a `-`, and a `-` glued to the value after it is that value's sign,
+/// so such a form compiles in silence to two values and no operator, and the game stops the script with error 5
+/// (cs-ghidra/script_compiler.md §7.2; r108_compiler_leftovers §2, over r15 §4). `a - 1` and `a- 1` are right. A minus
+/// after a Random is left to the Random notes in `game_bugs` (an expression error or a lost rest of the line).
+fn glued_sign(u: &str, first: &str) -> Option<String> {
+    static SET_TO: OnceLock<Regex> = OnceLock::new();
+    let text = match first {
+        // `set x to-1` is `line_checks`' (an empty expression): `to` needs a space after it here.
+        "set" => &u[re(&SET_TO, r"(?i)^\s*set\s+.+?\s+to\s").find(u)?.end()..],
+        "if" | "elseif" | "while" => u.trim_start().get(first.len()..)?,
+        _ => return None,
+    };
+    let c: Vec<char> = text.replace("->", "  ").chars().collect();
+    let word_char = |ch: char| ch.is_alphanumeric() || ch == '_' || ch == '.';
+    for i in 0..c.len() {
+        if c[i] != '-' || !c.get(i + 1).copied().is_some_and(word_char) {
+            continue;
+        }
+        let Some(j) = c[..i].iter().rposition(|&ch| !ch.is_whitespace() && ch != ',') else { continue };
+        // Where the value before the minus starts: its word, or the `(` that pairs with its `)`.
+        let start = if c[j] == ')' {
+            let mut depth = 0;
+            let mut at = j;
+            loop {
+                match c[at] {
+                    ')' => depth += 1,
+                    '(' => depth -= 1,
+                    _ => {}
+                }
+                if depth == 0 || at == 0 {
+                    break at;
+                }
+                at -= 1;
+            }
+        } else if word_char(c[j]) {
+            c[..=j].iter().rposition(|&ch| !word_char(ch)).map_or(0, |p| p + 1)
+        } else {
+            continue;
+        };
+        let before: String = c[start..=j].iter().collect();
+        // A number's exponent (`1e-3`) is not this.
+        // TODO.md "A minus glued to a value": how the CS reads `1e-3` in an expression was not read.
+        if before.starts_with(|d: char| d.is_ascii_digit()) && before.ends_with(['e', 'E']) {
+            continue;
+        }
+        let lead: String = c[..i].iter().collect();
+        if lead.to_lowercase().split(|ch: char| !ch.is_alphanumeric()).any(|w| w == "random") {
+            return None;
+        }
+        let end = c[i + 1..].iter().position(|&ch| !word_char(ch)).map_or(c.len(), |p| i + 1 + p);
+        return Some(c[start..end].iter().collect());
+    }
+    None
+}
+
 /// What the CS compiles and the game gets wrong, on one statement line (warnings).
 fn quirks(code: &str, first: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -796,15 +1237,8 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
     if re(&GETDEADCOUNT, r"->\s*getdeadcount\b").is_match(&lu) {
         out.push("GetDeadCount takes the id after it ('GetDeadCount <id>'); with '<id>->' in front, the lines under it are ignored".to_string());
     }
-    // cs-ghidra/archive/r15.md 4: the CS reads letters, digits, '.', '-' and '_' as one word, so `a-1` is one name (not found).
-    if matches!(first, "set" | "if" | "elseif" | "while") {
-        let spaced = u.replace("->", " ");
-        let glued = spaced
-            .split(|c: char| c.is_whitespace() || "(),<>=!+*/".contains(c))
-            .find(|t| t.starts_with(|c: char| c.is_alphabetic() || c == '_') && t.contains('-') && !t.to_lowercase().starts_with("to-"));
-        if let Some(tok) = glued {
-            out.push(format!("the Construction Set reads '{tok}' as one name and refuses it ('Could not find variable or function'): write a space around the minus, 'a - 1'"));
-        }
+    if let Some(form) = glued_sign(&u, first) {
+        out.push(format!("'{form}': a minus glued to the value after it, with a value before it, is read as that value's sign, so the Construction Set compiles two values with no operator between them and says nothing; the game finds a value left over (an expression error) and stops the script for good; write a space after the minus, 'a - 1' (and quote an id with a hyphen)"));
     }
     // cs-ghidra/archive/r15.md 4: `->` takes the character before the id without testing it; a '(' there leaves the word empty.
     if let Some(m) = re(&PAREN_GLUED, r"\([A-Za-z_][\w.]*\s*->").find(&u) {
@@ -831,11 +1265,14 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
 }
 
 /// Advice from morromod.htm's list that the compiler lets through (warnings), on one statement line:
-/// `StopScript` naming the script it is in, and a bare name that is another script's local.
+/// `StopScript` naming the script it is in, and a bare name that is another script's local (with what the game does
+/// with it: a condition stops the script, a `set` to it stores nothing; cs-ghidra/archive/r108_compiler_leftovers.md 1).
 ///
 /// Not checked here, and why: `set x to x + 1` without parentheses (this compiler, MWEdit's, reads `x + 1`,
 /// `GetPos x + 1` and their parenthesized forms into the same bytes, operators by their usual precedence,
-/// left to right). `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (cs-ghidra/archive/r15.md 1a, 1b):
+/// left to right). That holds for `set` only: the game converts each side of an `if`, `elseif` or `while` a
+/// second time, without the parentheses, and those are `condition_arithmetic`'s (cs-ghidra/archive/r110_condition_reconversion.md 1).
+/// `mycompanion.` and `RemoteLocalVar` are modder conventions with no engine string (cs-ghidra/archive/r15.md 1a, 1b):
 /// the first is covered by the other-script-local warning below, the second by `cs_remote_var`. A region name given
 /// to `PositionCell` is `cs_cell_name`, which is told the cell and region lists. The actor-only
 /// functions on a reference, `ref.var` without a script and a function after `Choice` are `cs_actor_only`,
@@ -869,7 +1306,18 @@ fn advice(code: &str, first: &str, own: &str, local: &HashMap<String, usize>, gl
         }
         if let Some(from) = others.get(&low).filter(|from| from.to_lowercase() != own) {
             seen.insert(low);
-            out.push(format!("{tok} is not declared in this script, another script ({from}) declares it: declare it here, or write {from}.{tok}"));
+            // The CS compiles such a name to `V 01 00`, a variable of no script (CS 0x560650); the game's evaluator
+            // (0x4790e0) fails a condition on it (error 5) and stops the script, and a `set` to it stores nowhere
+            // (0x50554c) (cs-ghidra/archive/r108_compiler_leftovers.md 1). A `set`'s value is not read: a guess
+            // (TODO.md "A bare name that is only another script's local").
+            let game = if first != "set" {
+                "the game stops the script for good when it reads the condition"
+            } else if tokens[i - 1].eq_ignore_ascii_case("set") {
+                "the game works out the value and stores it nowhere"
+            } else {
+                "the game probably stops the script for good, as in a condition"
+            };
+            out.push(format!("{tok} is not declared in this script, another script ({from}) declares it: the CS compiles it as a variable of no script, and {game}; declare it here, or write {from}.{tok}"));
         }
     }
     out
@@ -925,9 +1373,11 @@ fn line_count(text: &str) -> usize {
 /// are the result's own.
 pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String], kinds: KindOf, cells: CellNamed<'_>) -> Vec<Finding> {
     let mut place: HashMap<String, usize> = HashMap::new();
-    for names in locals {
+    let mut types: HashMap<String, &'static str> = HashMap::new();
+    for (names, kind) in locals.iter().zip(["short", "long", "float"]) {
         for (i, n) in names.iter().enumerate() {
             place.entry(n.to_lowercase()).or_insert(i + 1);
+            types.entry(n.to_lowercase()).or_insert(kind);
         }
     }
     let known: HashSet<String> = globals.iter().map(|g| g.to_lowercase()).collect();
@@ -940,7 +1390,7 @@ pub fn result_game_bugs(text: &str, locals: &[Vec<String>; 3], globals: &[String
         let low = code.to_lowercase();
         let first = low.split_whitespace().next().map_or("", |w| w.trim_end_matches(','));
         let name = ref_word_re().captures(code).or_else(|| word_re().captures(code)).map(|c| c[1].to_lowercase()).unwrap_or_default();
-        for (severity, message) in game_bugs(code, first, &name, &place, &known, kinds) {
+        for (severity, message) in game_bugs(code, first, &name, &place, &types, &known, kinds) {
             found.push((i + 1, severity, message));
         }
         for message in cs_cell_name(code, &name, cells) {
@@ -1304,7 +1754,7 @@ pub fn check_script_cells(
         for message in cs_axis(code, first, &name) {
             found.push((n, "warning", message));
         }
-        for (severity, message) in game_bugs(code, first, &name, &place, &known_globals, kinds) {
+        for (severity, message) in game_bugs(code, first, &name, &place, &types, &known_globals, kinds) {
             found.push((n, severity, message));
         }
         for message in advice(code, first, &own, &local, &known_globals, others) {
@@ -1519,7 +1969,7 @@ mod tests {
         assert!(m.contains(&(7, "warning".into(), format!("Ald-ruhn {tail}"))));
         assert!(m.contains(&(8, "warning".into(), format!("S'Bakha {tail}"))));
         assert!(m.contains(&(9, "warning".into(), format!("1gr_comp2_wb {tail}"))));
-        assert!(m.iter().any(|f| f.0 == 12 && f.2.contains("reads 'a-1' as one name")), "{m:?}");
+        assert!(m.iter().any(|f| f.0 == 12 && f.1 == "warning" && f.2.starts_with("'a-1': a minus glued to the value after it")), "{m:?}");
         assert!(!m.iter().any(|f| f.0 >= 13), "{m:?}");
         let body: String = (1..=20).map(|i| format!("elseif ( a == {i} )\n")).collect();
         let chain: Vec<_> = msgs(&format!("begin x\nshort a\nif ( a == 0 )\n{body}endif\nend")).into_iter().filter(|f| f.2.contains("'elseif's in one chain")).collect();
@@ -1542,8 +1992,20 @@ mod tests {
         // A name another script declares, read here without a declaration.
         let theirs = OtherLocals::from([("state".to_string(), "their_script".to_string()), ("a".to_string(), "their_script".to_string())]);
         let m = w("if ( state == 1 )\nendif", &theirs);
-        assert_eq!(m, vec!["state is not declared in this script, another script (their_script) declares it: declare it here, or write their_script.state".to_string()]);
-        assert_eq!(w("set a to state + 1", &theirs).iter().filter(|x| x.starts_with("state is not declared")).count(), 1);
+        assert_eq!(m, vec!["state is not declared in this script, another script (their_script) declares it: the CS compiles it as a variable of no script, and the game stops the script for good when it reads the condition; declare it here, or write their_script.state".to_string()]);
+        // What the game does with it (r108 1): a condition stops the script, a `set` to it stores nothing.
+        for cond in ["if ( 1 )\nelseif ( 1 < state )\nendif", "while ( state )\nendwhile"] {
+            let m = w(cond, &theirs);
+            assert!(m.iter().any(|x| x.starts_with("state is not declared") && x.contains("stops the script for good when it reads the condition")), "{cond}: {m:?}");
+        }
+        let target: Vec<_> = w("set state to 1", &theirs).into_iter().filter(|x| x.starts_with("state is not declared")).collect();
+        assert_eq!(target, vec!["state is not declared in this script, another script (their_script) declares it: the CS compiles it as a variable of no script, and the game works out the value and stores it nowhere; declare it here, or write their_script.state".to_string()]);
+        let value: Vec<_> = w("set a to state + 1", &theirs).into_iter().filter(|x| x.starts_with("state is not declared")).collect();
+        assert_eq!(value.len(), 1, "{value:?}");
+        assert!(value[0].contains("probably stops the script for good, as in a condition"), "{value:?}");
+        let both: Vec<_> = w("set state to state + 1", &theirs).into_iter().filter(|x| x.starts_with("state is not declared")).collect();
+        assert_eq!(both.len(), 1, "once a line, as the target: {both:?}");
+        assert!(both[0].contains("stores it nowhere"), "{both:?}");
         assert!(w("if ( a == 1 )\nendif", &theirs).is_empty(), "declared here");
         assert!(w("if ( their_script.state == 1 )\nendif", &theirs).is_empty(), "written out");
         assert!(w("if ( state == 1 )\nendif", &none).is_empty(), "no other scripts known");
@@ -1859,14 +2321,50 @@ mod tests {
         assert_eq!(n("MessageBox \"a->b\" \"OK\"", "a second '->'"), 0, "an arrow in a string is the other warning");
     }
 
-    /// cs-ghidra/archive/r15.md 4: a glued hyphen and a `(` glued to an id before `->`; and 3: a comment before a lone CR.
+    /// cs-ghidra/archive/r108_compiler_leftovers.md §2 (over r15 4): a minus glued to the value after it between two values;
+    /// r15 4: a `(` glued to an id before `->`; and 3: a comment before a lone CR.
     #[test]
     fn r15_glued_words() {
         let n = |body: &str, part: &str| check_script(&format!("begin x\nshort a\n{body}\nend"), "x", &[]).into_iter().filter(|f| f.2.contains(part)).count();
-        let hy = "as one name";
-        assert_eq!(n("set a to a-1", hy), 1);
-        assert_eq!(n("if ( a-1 > 0 )\nendif", hy), 1);
-        assert_eq!(n("set a to a -1\nset a to a - 1\nset a to (a)-1\nset a to -1\nset a to 1-a\nset a to player->GetItemCount \"a-b\"", hy), 0);
+        let hy = "a minus glued to the value after it";
+        let form = |body: &str| check_script(&format!("begin x\nshort a\n{body}\nend"), "x", &[]).into_iter().find(|f| f.2.contains(hy)).map(|f| f.2.split('\'').nth(1).unwrap_or("").to_string());
+        for (body, shown) in [
+            ("set a to a-1", "a-1"),
+            ("set a to a -1", "a -1"),
+            ("set a to (a)-1", "(a)-1"),
+            ("set a to 1-a", "1-a"),
+            ("if ( a-1 > 0 )\nendif", "a-1"),
+            ("elseif ( a -1 > 0 )", "a -1"),
+            ("while ( ( a )-1 > 0 )\nendwhile", "( a )-1"),
+            ("if ( 1-a == 0 )\nendif", "1-a"),
+            ("if ( saveState -30 )\nendif", "saveState -30"),
+            ("if ( KS_Julan->GetAlteration -14 > 0 )\nendif", "GetAlteration -14"),
+        ] {
+            assert_eq!(form(body).as_deref(), Some(shown), "{body}");
+        }
+        assert_eq!(n("set a to a-1\nif ( a -1 > 0 )\nendif", hy), 2, "one each line");
+        for body in [
+            "set a to a - 1",
+            "set a to a- 1",
+            "set a to -1",
+            "set a to a * -1",
+            "set a to ( -a )",
+            "set a to-1",
+            "set a to player->GetItemCount \"a-b\"",
+            "set a to 1e-3",
+            "if ( a > -1 )\nendif",
+            "if ( a- 1 > 0 )\nendif",
+            "if ( a == 1 )\nendif",
+            "a-1",
+        ] {
+            assert_eq!(n(body, hy), 0, "{body}");
+        }
+        // A Random's own notes take a minus after it (`game_bugs`).
+        assert_eq!(n("set a to Random 10 -1", hy), 0);
+        // No second warning on the same form: the condition arithmetic check does not judge it.
+        for body in ["if ( a-1 > 0 )\nendif", "if ( a -1 > 0 )\nendif", "if ( (a)-1 > 0 )\nendif", "if ( 1-a > 0 )\nendif"] {
+            assert_eq!(n(body, "converts a condition's arithmetic a second time"), 0, "{body}");
+        }
         let paren = "glued to";
         assert_eq!(n("if ( (player->GetItemCount \"x\" > 0) )\nendif", paren), 1);
         assert_eq!(n("if ( ( player->GetItemCount \"x\" > 0) )\nendif", paren), 0);
@@ -2065,7 +2563,16 @@ mod tests {
         // r69 §Random: in a set, what follows a Random under 256 is lost too; with nothing after it, nothing to say.
         let set = said("set a to Random 10 + 5");
         assert!(set.len() == 1 && set[0].0 == "warning" && set[0].1.contains("under 256 in a set"), "{set:?}");
-        assert!(said("set a to ( Random 10 )").is_empty() && said("set a to 5 + Random 10").is_empty(), "nothing follows it");
+        assert!(said("set a to ( Random 10 )").is_empty(), "nothing follows it");
+        // r69 §Random: not the first value, the values before it are left over with it: the script stops.
+        for src in ["set a to 5 + Random 10", "set a to ( b * 2 ) + Random 10 * 3", "set a to -Random 10", "set a to 5 + ( Random 10 )"] {
+            let f = said(src);
+            assert!(f.len() == 1 && f[0].0 == "warning" && f[0].1.contains("not its first value") && f[0].1.contains("stops the script"), "{src}: {f:?}");
+        }
+        assert!(said("set a to 5 + Random 300").is_empty() && said("set a to b + Random 70").iter().all(|f| !f.1.contains("not its first")), "two bytes, or a letter's 4");
+        // A letter maximum's high byte becomes 4 in a set, so nothing after it is lost: only the roll is warned of.
+        let wide = said("set a to Random 70 + 5");
+        assert!(wide.len() == 1 && wide[0].1.contains("1093"), "{wide:?}");
         assert!(said("set a to Random 300 + 5").is_empty(), "300 is two bytes");
         // r69 §Random: these maxima roll 0 to N + 1023 unpatched; their neighbors do not.
         for v in [65, 66, 68, 70, 71, 76, 77, 79, 82, 83, 84] {
@@ -2146,5 +2653,62 @@ mod tests {
         let got = result_game_bugs("Goodbye\r\nset f65 to gvar + 1\r\nset f3 to Random 512", &locals, &["gvar".to_string()], &none, &|_| None);
         assert_eq!(got.iter().map(|f| (f.0, f.1)).collect::<Vec<_>>(), vec![(2, "info"), (3, "warning")], "{got:?}");
         assert!(result_game_bugs("set f65 to gvar", &[Vec::new(), Vec::new(), Vec::new()], &["gvar".to_string()], &none, &|_| None).is_empty(), "no speaker's script: f65 is no local, nothing");
+    }
+    /// cs-ghidra/archive/r110_condition_reconversion.md §1: arithmetic in an if, elseif or while is converted a second time
+    /// by the game; the table's three classes (a, b locals; f, g globals; GetHealth a function).
+    #[test]
+    fn condition_arithmetic_as_the_game() {
+        let said = |cond: &str| -> Vec<String> {
+            check_script_full(&format!("begin t\nshort a\nshort b\nfloat x\nif ( {cond} )\nendif\nend\n"), "t", &["f".to_string(), "g".to_string()], &OtherLocals::new(), &|_| None)
+                .into_iter()
+                .filter(|m| m.2.contains("converts a condition's arithmetic"))
+                .map(|m| m.2)
+                .collect()
+        };
+        let right = [
+            "a + 1 > 2", "a - 1 > 2", "a * 2 > 2", "a / 2 > 2", "f + 1 > 2", "f - 1 > 2", "f * 2 > 2", "f / 2 > 2", "1 + f > 2", "5 - f > 2",
+            "-f > 2", "-5 < a", "a + f > 2", "f + g > 2", "f * g > 2", "GetHealth + 1 > 2", "a * 2 / 2 > 2", "a == 1", "player->GetHealth - 1 > 0",
+        ];
+        for cond in right {
+            assert!(said(cond).is_empty(), "{cond}: {:?}", said(cond));
+        }
+        let wrong = [
+            ("a - b > 2", "works out -a instead"),
+            ("f - a > 2", "works out -f instead"),
+            ("a * 2 + 1 > 2", "works out a + ( 2 * 1 ) instead"),
+            ("( a + 1 ) * 2 > 2", "works out a + ( 1 * 2 ) instead"),
+            ("f / 2 + g > 2", "works out f + ( 2 / g ) instead"),
+            ("a - 1 - 1 > 2", "works out a - ( 1 - 1 ) instead"),
+            ("a / 2 / 2 > 2", "works out a / ( 2 / 2 ) instead"),
+            ("a * 3 / 2 > 2", "works out a * ( 3 / 2 ) instead"),
+            ("( GetDisposition / 2 ) + player->GetSpeechcraft >= 50", "works out GetDisposition + ( 2 / player->GetSpeechcraft ) instead"),
+        ];
+        for (cond, reading) in wrong {
+            let got = said(cond);
+            assert!(got.len() == 1 && got[0].contains(reading) && got[0].contains("a wrong answer with no error") && got[0].contains("work it out with a set on the line before"), "{cond}: {got:?}");
+        }
+        for cond in ["a + b > 2", "a * b > 2", "f + a > 2", "1 + a > 2", "5 - a > 2", "-a > 2", "a - f > 2", "f - g > 2", "a - 2 * 3 > 2"] {
+            let got = said(cond);
+            assert!(got.len() == 1 && got[0].contains("stops the script for good") && got[0].contains("work it out with a set on the line before"), "{cond}: {got:?}");
+        }
+        // The message: which line part, the place, no fix number, OpenMW not covered.
+        let m = &said("a + b > 2")[0];
+        assert!(m.starts_with("a + b in an if:") && m.contains("does not change this") && m.contains("OpenMW") && !m.contains("fix "), "{m}");
+        // Either side; elseif and while too; set is right; a float local's reorder of a whole-number division is the same.
+        assert_eq!(said("5 < a + b").len(), 1);
+        assert_eq!(said("a + b > f - g").len(), 2);
+        assert!(said("x * 2 / 2 > 1").is_empty());
+        let lines = |body: &str| check_script_full(&format!("begin t\nshort a\nshort b\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &|_| None).into_iter().filter(|m| m.2.contains("converts a condition's arithmetic")).map(|m| (m.0, m.2)).collect::<Vec<_>>();
+        let got = lines("if ( a == 1 )\nelseif ( a + b > 1 )\nendif\nwhile ( a - b < 3 )\nset a to a + 1\nendwhile\nset a to a + b");
+        assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), vec![5, 7], "{got:?}");
+        assert!(got[0].1.contains("in an elseif") && got[1].1.contains("in a while"), "{got:?}");
+        // A Random is left to its own notes; ref.var is not judged; a glued minus is the CS's own quirk.
+        assert!(said("Random 100 + a > 2").is_empty() && said("gkeep.kept + a > 2").is_empty() && said("a + b-1 > 2").is_empty() && said("a -b > 2").is_empty());
+        assert!(said("player->GetHealth - a > player->GetFatigue").is_empty(), "a second arrow: r108 §2");
+        // A dialogue result: the speaker's locals.
+        let locals = [vec!["a".to_string(), "b".to_string()], Vec::new(), Vec::new()];
+        let got = result_game_bugs("if ( a + b > 1 )\r\nGoodbye\r\nendif", &locals, &[], &|_| None, &|_| None);
+        assert!(got.len() == 1 && got[0].0 == 1 && got[0].1 == "warning" && got[0].2.contains("stops the script"), "{got:?}");
+        assert!(result_game_bugs("if ( a + b > 1 )\r\nendif", &[Vec::new(), Vec::new(), Vec::new()], &[], &|_| None, &|_| None).is_empty(), "no speaker's locals: a + b are globals or functions, which work");
     }
 }

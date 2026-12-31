@@ -164,6 +164,17 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   Right: one operator with a literal on the right (`a - 1`), `a + f`, `f + g`, `f * g`, `1 + f`. Silently wrong: `a - b`
   (gives -a), `f - a`, `a * 2 + 1`, `( a + 1 ) * 2`, `a - 1 - 1`. Script stopped: `a + b`, `a * b`, `f + a`, `1 + a`, `-a`,
   `a - f`, `f - g` (a, b locals; f, g functions or globals). Read and modelled, not run. [corrected; r110 §1 over r12 row 3]
+  - Of 176 condition sides with arithmetic in 571 plugins, 4 are of a silently wrong shape (Bethesda's TestMoveRock among
+    them) and none of a shape that stops the script. The Code Patch does not change it. [settled; r110_condition_reconversion §1]
+  - App (5.0.11): Script Edit warns of each `if`, `elseif` or `while` side (in a script or a dialogue result) that this second
+    conversion gets wrong, saying whether the answer is silently wrong (and what is worked out) or the script stops, and to
+    work it out with a `set` on the line before (`check.rs` `condition_arithmetic`, from `game_bugs`). [settled; r110_condition_reconversion §1]
+  - App (5.0.11): the Runner evaluates each side of an `if`, `elseif` or `while` (a dialogue result's with the speaker's
+    locals) as this second conversion leaves it, by the same model (`73_wg_scripts.js` `condRead`, `reconvert`): the game's
+    value, said once a line in the Log where it differs from what is written, and an expression error that stops the
+    script where the values and operators no longer fit. No switch: the Code Patch does not change it. Random's own reading
+    (`gameRead`, fix 141) is taken to come first, as the stored side is copied into the converter, and what it leaves is
+    converted (a guess: TODO.md "Condition arithmetic in the Runner"). [settled; r110_condition_reconversion §1]
 - Division by zero (int / int, or a zero float divisor) is expression error 4 DIVIDEBYZERO. In `set` it logs the "Set
   expression returned" line and kills the script; in `if` / `while` it logs "Script Error: EXPRESSION" plus "Left eval"
   or "Right eval" (strings 0x7af8f4 / 0x7af8e8), the condition is false and the script is killed. [settled; r12 row 4]
@@ -220,6 +231,11 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   the patch notes, medium)]
 - App (as of r74): `check.rs` `game_bugs` warns on a multiple of 256, on the letters' maxima (up to 8191, with the roll 0 to 1023 + the
   low byte and fix 141 named), and on a Random under 256 with something after it, in a condition or a `set`.
+- App (5.0.11): Play reads a literal Random back as above by default (`73_wg_scripts.js` `gameRead`, for scripts and dialogue results); the
+  Code Patch switch for fix 141 reads it as written. Guessed there (TODO.md): a letter maximum in a condition rolls wide with the rest read
+  as written, a condition side whose Random is not its first value stops the script as `set` does, a multiple of 256 is a divide fault.
+  Script Edit also warns on a Random under 256 that is not a `set`'s first value, and not on a letter maximum dropping the rest of a `set`.
+  [settled; r69_open_rows §1, r74_todo_guesses §2]
 
 Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [q4_q5_script_runtime](archive/q4_q5_script_runtime.md), [r12](archive/r12.md), [r22](archive/r22.md),
 [r37](archive/r37.md), [r58_open](archive/r58_open.md),

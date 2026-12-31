@@ -123,6 +123,9 @@ const WgPlayOptions={
   /** Whether a worn piece enchanted from comes off as it is used up (95_wg_play_craft.js `makeEnchantment`): not the game's rule
    *  (it leaves the worn entry on the freed copy, cs-ghidra/archive/r90_magic_and_player.md §1), so off at first. */
   enchantTakeOff(){ try{ return localStorage.getItem('wgPlayEnchantTakeOff')==='1'; }catch(_){ return false; } },
+  /** Whether rain and snow are hidden behind what is nearer (44_wg_precip.js `depthAsGame`): not the game's rule (it draws them
+   *  over walls and roofs, cs-ghidra/archive/r77_open_rows.md 7), so off at first. */
+  precipDepth(){ try{ return localStorage.getItem('wgPlayPrecipDepth')==='1'; }catch(_){ return false; } },
   /** The crosshair as Options has it, and never in the third person: the game's main loop hides "Center Target" each frame
    *  then, and a change of view shows it again in the first (0x41ab9f to 0x41ac08, 0x542570; cs-ghidra/archive/r77_open_rows.md 6).
    *  Asked again whenever the view changes (95_wg_play.js `third`, `place`, `swingEnd`). */
@@ -147,6 +150,7 @@ const WgPlayOptions={
     out.videos=!!(P && P.videosOn && P.videosOn());
     out.videoMaster=this.videoMaster();
     out.enchantTakeOff=this.enchantTakeOff();
+    out.precipDepth=this.precipDepth();
     try{ out.musicShuffle=localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ out.musicShuffle=false; }   // 63_wg_sound.js `musicShuffle`
     return out;
   },
@@ -171,6 +175,7 @@ const WgPlayOptions={
     if(k==='videos'){ try{ localStorage.setItem('wgPlayVideos', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='videoMaster'){ try{ localStorage.setItem('wgPlayVideoMaster', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='enchantTakeOff'){ try{ localStorage.setItem('wgPlayEnchantTakeOff', v? '1' : '0'); }catch(_){ return false; } return true; }
+    if(k==='precipDepth'){ try{ localStorage.setItem('wgPlayPrecipDepth', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='musicShuffle'){ try{ localStorage.setItem('wgPlayMusicShuffle', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
@@ -216,7 +221,8 @@ const WgPlayOptions={
         sw('videoMaster', 'Videos follow the Master volume', 'Not the game\'s rule: the game plays its videos at their own loudness, whatever its volumes; takes effect from the next video'),
         // cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh, so one can play twice in a row; off is the game's rule.
         sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats'),
-        sw('enchantTakeOff', 'Enchanting takes a worn piece off', 'Not the game\'s rule: the game leaves a worn piece used up in enchanting on its worn list, worn with nothing carried behind it; on, the piece comes off as it goes')]],
+        sw('enchantTakeOff', 'Enchanting takes a worn piece off', 'Not the game\'s rule: the game leaves a worn piece used up in enchanting on its worn list, worn with nothing carried behind it; on, the piece comes off as it goes'),
+        sw('precipDepth', 'Rain and snow behind walls', 'Not the game\'s rule: the game draws its rain and snow with no depth test, over walls, roofs and ground nearer than a drop; on, what is nearer hides them')]],
     };
     if(!PAGES[this._page]) this._page='prefs';
     const tabs=Object.entries(PAGES).map(([k, [name]])=>{ const b=wgEl('button', {'data-page':k, 'aria-pressed':k===this._page? 'true' : 'false'}, name); b.onclick=()=>{ this._page=k; M.undialog('MenuPrefs'); this.show(true); }; return b; });

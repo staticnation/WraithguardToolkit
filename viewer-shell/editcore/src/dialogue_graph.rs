@@ -157,15 +157,10 @@ pub fn describe_filter(flt: &Value) -> Option<String> {
         "NotCell" => Some("NPC is {neg}located in cell {variable}"),
         _ => None,
     };
+    // The game's filter (0x4b0190, cases 0x4b0840 to 0x4b0976) fails the five Not conditions on a match and passes them
+    // otherwise, whatever the operator and number (cs-ghidra/archive/r112_dialogue_leftovers.md 1): they always read "NPC is not".
     if let Some(t) = template {
-        let fill = |neg: &str| t.replace("{neg}", neg).replace("{variable}", &variable);
-        if (matches!(comp, "=" | "<=") && x == 0.0) || (matches!(comp, "!=" | "<") && x == 1.0) {
-            return Some(fill("not "));
-        }
-        if (matches!(comp, "=" | ">=") && x == 1.0) || (matches!(comp, "!=" | ">") && x == 0.0) {
-            return Some(fill(""));
-        }
-        return Some(format!("{ftype} {variable} {comp} {num}"));
+        return Some(t.replace("{neg}", "not ").replace("{variable}", &variable));
     }
     if ftype == "NotLocal" {
         return Some(format!("not local {variable} {comp} {num}"));
@@ -388,7 +383,7 @@ pub fn speaker_line(rec: &Value) -> String {
     let parts: Vec<String> = [("speaker_id", "Actor"), ("speaker_race", "Race"), ("speaker_class", "Class"), ("speaker_faction", "Faction"), ("speaker_cell", "Cell")]
         .iter()
         .filter(|(k, _)| rec.get(*k).is_some_and(truthy))
-        .map(|(k, label)| format!("{label}: {}", str_of(&rec[*k])))
+        .map(|(k, label)| if *k == "speaker_faction" && low(rec.get(*k)) == "ffff" { "Faction: none".to_string() } else { format!("{label}: {}", str_of(&rec[*k])) })
         .collect();
     if parts.is_empty() { "anyone".into() } else { parts.join(" & ") }
 }
@@ -447,6 +442,39 @@ pub struct PlayState {
     /// Play's voice line (`MACT::sayDialogueVoice`, r52 4): the topic is a Voice one (Hello, Idle,
     /// Hit, ...), picked with the disposition tested; no topic list and no Info Refusal.
     pub voice: bool,
+    /// Play: the ids the load order and the patch define, so that a condition naming one that is missing is dropped,
+    /// as the game drops it as the response loads (`KnownIds`). `None`: every condition stands.
+    pub known: Option<Arc<KnownIds>>,
+}
+
+/// The record ids (lower case) of the tags a response's conditions name, over the load order and the patch. The game
+/// looks each name up as the response loads (0x4af490, addFilter 0x4aed30; cs-ghidra/archive/r112_dialogue_leftovers.md
+/// 5): a speaker, race, class, faction or PC faction that is not found is logged and the response kept without that
+/// condition, and a condition naming a missing global, journal, object, faction, class or race has its slot cleared,
+/// which passes. TODO(r112 guess): the cell ones and a Local or Not Local no script declares are not dropped here yet.
+#[derive(Debug, Default)]
+pub struct KnownIds {
+    pub by_tag: HashMap<String, HashSet<String>>,
+}
+
+impl KnownIds {
+    /// The tags a condition looks its names up in.
+    pub const TAGS: [&'static str; 20] = [
+        "NPC_", "CREA", "RACE", "CLAS", "FACT", "GLOB", "DIAL", "ALCH", "APPA", "ARMO", "BOOK", "CLOT", "INGR", "LIGH", "LOCK", "MISC", "PROB", "REPA", "WEAP", "LEVI",
+    ];
+    /// Whether `name` is defined under one of `tags`; an empty name is no lookup.
+    pub fn has(&self, tags: &[&str], name: &str) -> bool {
+        let n = name.trim().to_lowercase();
+        n.is_empty() || tags.iter().any(|t| self.by_tag.get(*t).is_some_and(|s| s.contains(&n)))
+    }
+}
+
+/// The tags each speaker field of a response names (`SPEAKER_FIELDS`' order).
+const SPEAKER_TAGS: [&[&str]; 4] = [&["NPC_", "CREA"], &["RACE"], &["CLAS"], &["FACT"]];
+
+/// Whether Play drops a response's `want` for speaker field `i` (`SPEAKER_FIELDS`) because nothing defines it.
+fn speaker_dropped(st: &PlayState, i: usize, want: &str) -> bool {
+    st.known.as_deref().is_some_and(|k| !(i == 3 && want == "ffff") && !k.has(SPEAKER_TAGS[i], want))
 }
 
 impl PlayState {
@@ -572,6 +600,13 @@ struct Quick {
 /// The fields of `Quick::asks` in a response, and the speaker's own.
 const SPEAKER_FIELDS: [(&str, &str); 4] = [("speaker_id", "id"), ("speaker_race", "race"), ("speaker_class", "class"), ("speaker_faction", "faction")];
 
+/// Whether the speaker's `have` (lower case) answers a response's `want` for one of `SPEAKER_FIELDS` (lower case, empty:
+/// anyone). A faction of "FFFF" means no faction: only a speaker without one passes (0x4af490, 0x4b0190;
+/// cs-ghidra/archive/r112_dialogue_leftovers.md 4).
+fn speaker_is(field: &str, want: &str, have: &str) -> bool {
+    want.is_empty() || if field == "speaker_faction" && want == "ffff" { have.is_empty() } else { want == have }
+}
+
 impl Line {
     fn quick(&self) -> &Quick {
         self.quick.get_or_init(|| Quick {
@@ -598,7 +633,7 @@ enum Disposition {
     Ignored,
     /// Skipped when the response needs more than the NPC has (a click, a greeting).
     Normal,
-    /// Service Refusal: skipped when the response's is at or below the NPC's.
+    /// Service Refusal: skipped when the response's is at or below the NPC's; a response's 0 is not tested.
     Reversed,
 }
 
@@ -1137,8 +1172,9 @@ impl DialogueIndex {
         if game.is_some() && npc.get("creature").is_some_and(truthy) && !rec.get("speaker_id").is_some_and(truthy) {
             return (false, Vec::new());
         }
-        for (k, mine) in [("speaker_id", "id"), ("speaker_race", "race"), ("speaker_class", "class"), ("speaker_faction", "faction")] {
-            if rec.get(k).is_some_and(truthy) && low(rec.get(k)) != low(npc.get(mine)) {
+        for (i, (k, mine)) in SPEAKER_FIELDS.into_iter().enumerate() {
+            let want = low(rec.get(k));
+            if !speaker_is(k, &want, &low(npc.get(mine))) && !speaker_dropped(st, i, &want) {
                 return (false, Vec::new());
             }
         }
@@ -1166,8 +1202,10 @@ impl DialogueIndex {
         match disposition_test {
             Disposition::Ignored => {}
             Disposition::Normal if needs.is_some_and(|d| d > disposition) => return (false, Vec::new()),
-            // Service Refusal's reversed test: skipped when the response's disposition is at or below the NPC's.
-            Disposition::Reversed if needs.is_some_and(|d| d <= disposition) => return (false, Vec::new()),
+            // Service Refusal's reversed test: skipped when the response's disposition is at or below the NPC's; one
+            // with disposition 0, as 4387 of the masters' 4410 are, is not tested at all (0x4b1624;
+            // cs-ghidra/archive/r112_dialogue_leftovers.md 3).
+            Disposition::Reversed if needs.is_some_and(|d| d != 0 && d <= disposition) => return (false, Vec::new()),
             _ => {}
         }
         // The speaker's rank: compared whenever the byte is not -1, theirs from the record or as
@@ -1178,7 +1216,8 @@ impl DialogueIndex {
                 return (false, Vec::new());
             }
         }
-        if rec.get("player_faction").is_some_and(truthy) {
+        // A PC faction nothing defines is dropped in Play (r112 §5).
+        if rec.get("player_faction").is_some_and(truthy) && !st.known.as_deref().is_some_and(|k| !k.has(&["FACT"], &low(rec.get("player_faction")))) {
             let f = low(rec.get("player_faction"));
             let prank = data.and_then(|d| d.get("player_rank")).and_then(Value::as_f64);
             if st.knows_factions() {
@@ -1231,6 +1270,12 @@ impl DialogueIndex {
             if ftype.as_deref() == Some("Function") && flt.get("function").and_then(Value::as_str) == Some("Choice") {
                 continue;
             }
+            // A condition naming something nothing defines has its slot cleared, which passes (r112 §5).
+            if let (Some(k), Some(tags)) = (st.known.as_deref(), ftype.as_deref().and_then(crate::verify::filter_tags))
+                && !k.has(&tags, &low(flt.get("id")))
+            {
+                continue;
+            }
             let comp = flt.get("comparison").map(str_of).unwrap_or_default();
             let want = filter_value(flt).as_f64().unwrap_or(0.0);
             // What the game state answers: a number to compare, or nothing known.
@@ -1268,17 +1313,35 @@ impl DialogueIndex {
                     },
                     None => None,
                 },
-                // NotLocal: the speaker's script lacks the variable.
+                // Not Local (0x4b04c8; cs-ghidra/archive/r112_dialogue_leftovers.md 2): no such local in the speaker's
+                // script passes; with one, the comparison is made and must be false (`Not Local x = 0` passes when x
+                // is not 0).
                 Some("NotLocal") => match npc.get("locals").and_then(Value::as_object) {
                     Some(l) => {
-                        if l.contains_key(&low(flt.get("id"))) {
+                        if let Some(v) = l.get(&low(flt.get("id"))).and_then(Value::as_f64)
+                            && compare(v, &comp, want)
+                        {
                             return (false, Vec::new());
                         }
                         continue;
                     }
                     None => None,
                 },
-                Some("NotCell") if !cell.is_empty() => Some(if cell.trim().to_lowercase().starts_with(&low(flt.get("id"))) { 1.0 } else { 0.0 }),
+                // Not Cell fails when the player's cell name starts with it and passes otherwise, the operator and
+                // number not looked at (0x4b0190; cs-ghidra/archive/r112_dialogue_leftovers.md 1). With no cell given, the
+                // game's state counts it as not in the cell; the plain rehearsal leaves it unchecked.
+                Some("NotCell") => {
+                    if !cell.is_empty() {
+                        if cell.trim().to_lowercase().starts_with(&low(flt.get("id"))) {
+                            return (false, Vec::new());
+                        }
+                        continue;
+                    }
+                    if game.is_some() {
+                        continue;
+                    }
+                    None
+                }
                 _ => None,
             };
             let known = match game {
@@ -1299,12 +1362,10 @@ impl DialogueIndex {
                 Some("NotRace") => Some(low(npc.get("race"))),
                 _ => None,
             };
+            // Not ID, Not Faction, Not Class, Not Race: a match fails, anything else passes, whatever the operator and
+            // number (0x4b0190; cs-ghidra/archive/r112_dialogue_leftovers.md 1).
             if let Some(mine) = ours {
-                let is_it = mine == ident;
-                if clause.starts_with("NPC is not") && is_it {
-                    return (false, Vec::new());
-                }
-                if clause.starts_with("NPC is ") && !clause.starts_with("NPC is not") && !is_it {
+                if mine == ident {
                     return (false, Vec::new());
                 }
                 continue;
@@ -1337,7 +1398,7 @@ impl DialogueIndex {
         for (i, line) in order {
             // `speaker_ok`'s first tests, on what was read of the response once.
             let quick = line.quick();
-            if quick.deleted || quick.asks.iter().zip(&mine).any(|(want, have)| !want.is_empty() && want != have) {
+            if quick.deleted || SPEAKER_FIELDS.iter().zip(quick.asks.iter().zip(&mine)).enumerate().any(|(i, ((k, _), (want, have)))| !speaker_is(k, want, have) && !speaker_dropped(st, i, want)) {
                 continue;
             }
             let (ok, unchecked) = DialogueIndex::speaker_ok(&line.rec, npc, st, choice, test);
@@ -1477,6 +1538,25 @@ impl Editor {
     /// `find_last`, kept while the load order's files and the patch stay as they are. A conversation asks about the same
     /// speaker, faction, script and settings at each step, and each question to the key index checks every plugin again:
     /// some 70 of them a click, seconds on a big load order.
+    /// The ids Play's conditions are looked up in (`KnownIds`), read once for each state of the load order and the patch.
+    fn play_known(&self) -> Arc<KnownIds> {
+        let at = (self.session.generation(), self.queue.revision);
+        if let Some((when, k)) = self.play_known.lock().unwrap_or_else(|p| p.into_inner()).as_ref()
+            && *when == at
+        {
+            return k.clone();
+        }
+        let mut by_tag = HashMap::new();
+        for t in KnownIds::TAGS {
+            let mut have = self.plugin_ids(t);
+            have.extend(self.queue.new_records().filter(|m| crate::key::tag_of(&m.record_type) == Some(t)).map(|m| m.key.to_lowercase()));
+            by_tag.insert(t.to_string(), have);
+        }
+        let k = Arc::new(KnownIds { by_tag });
+        *self.play_known.lock().unwrap_or_else(|p| p.into_inner()) = Some((at, k.clone()));
+        k
+    }
+
     fn play_find(&self, tag: &'static str, id: &str) -> Option<Arc<Found>> {
         let at = (self.session.generation(), self.queue.revision);
         let key = (tag, id.trim().to_lowercase());
@@ -1507,6 +1587,10 @@ impl Editor {
         };
         let npc = npc_of(found.record());
         let mut st = st.clone();
+        // Play: a condition naming something nothing defines is dropped, as the game drops it (r112 §5).
+        if st.game.is_some() {
+            st.known = Some(self.play_known());
+        }
         // Play: the disposition the game would compute, and the fine's globals (r52 2, 7.1).
         let mut facts = None;
         let mut standing = Vec::new();
@@ -1531,6 +1615,10 @@ impl Editor {
         if let Some(g) = st.game.as_deref_mut() {
             for (name, v) in standing {
                 g.values.insert(name.to_string(), v);
+            }
+            // The speaker's Reputation condition reads its record's reputation (dialogue_and_journal.md 4.4; r112 §7).
+            if let Some(rep) = found.record().get("data").and_then(|d| d.get("reputation")).and_then(Value::as_f64) {
+                g.values.entry("reputation".to_string()).or_insert(rep);
             }
         }
         if let Some((disposition, globals, _)) = &facts {
@@ -1632,7 +1720,7 @@ impl Editor {
             if !want("speaker_class").is_empty() && field("class") != want("speaker_class") {
                 continue;
             }
-            if !want("speaker_faction").is_empty() && field("faction") != want("speaker_faction") {
+            if !speaker_is("speaker_faction", &want("speaker_faction"), &field("faction")) {
                 continue;
             }
             // A rank other than -1 is compared whatever the faction named; an NPC with no faction fails.
@@ -1687,6 +1775,18 @@ mod tests {
         assert_eq!(choice_gate(&rec("Greater", 1)), Some((1, "Greater".into())));
     }
 
+    /// The five Not conditions read "NPC is not ..." whatever their operator and number, as the game
+    /// tests them (cs-ghidra/archive/r112_dialogue_leftovers.md 1).
+    #[test]
+    fn the_not_conditions_always_read_as_not() {
+        let flt = |ftype: &str, id: &str, comp: &str, v: f64| serde_json::json!({"filter_type": ftype, "id": id, "comparison": comp, "value": {"type": "Integer", "data": v}});
+        for (comp, v) in [("Equal", 1.0), ("Equal", 0.0), ("NotEqual", 0.0), ("Less", 3.0)] {
+            assert_eq!(super::describe_filter(&flt("NotFaction", "Hlaalu", comp, v)).as_deref(), Some("NPC is not a member of faction Hlaalu"));
+            assert_eq!(super::describe_filter(&flt("NotCell", "Balmora", comp, v)).as_deref(), Some("NPC is not located in cell Balmora"));
+            assert_eq!(super::describe_filter(&flt("NotId", "fargoth", comp, v)).as_deref(), Some("NPC is not fargoth"));
+        }
+    }
+
     /// The In game rehearsal's game state: NotCell checked against the cell given; the
     /// player's sex, level, faction and rank; the speaker's rank; globals, quests and items,
     /// and with a new game what is not set at 0.
@@ -1703,6 +1803,16 @@ mod tests {
         assert!(!ok(&not_sn, &st).0);
         assert!(ok(&not_sn, &PlayState::basic("Balmora", 0, false)) == (true, vec![]));
         assert!(!ok(&not_sn, &PlayState::basic("", 0, false)).1.is_empty(), "no cell: assumed");
+        // The operator and number are not looked at (r112 1): `= 1`, as most are written, fails in the cell too.
+        let not_sn1 = rec(vec![flt("NotCell", "", "Seyda Neen", "Equal", 1.0)]);
+        assert!(!ok(&not_sn1, &st).0);
+        assert_eq!(ok(&not_sn1, &PlayState::basic("Balmora", 0, false)), (true, vec![]));
+        for (ftype, id) in [("NotId", "fargoth"), ("NotRace", "Wood Elf"), ("NotClass", "Commoner")] {
+            for (comp, v) in [("Equal", 1.0), ("Equal", 0.0), ("NotEqual", 1.0), ("Greater", 5.0)] {
+                assert!(!ok(&rec(vec![flt(ftype, "", id, comp, v)]), &st).0, "{ftype} {comp} {v}: the speaker matches, so it fails");
+                assert_eq!(ok(&rec(vec![flt(ftype, "", "someone_else", comp, v)]), &st), (true, vec![]), "{ftype} {comp} {v}: no match passes");
+            }
+        }
         // The player: female, level 5.
         let female = rec(vec![flt("Function", "PcSex", "", "Equal", 1.0)]);
         assert!(!ok(&female, &st).1.is_empty(), "not set: assumed");
@@ -1755,7 +1865,11 @@ mod tests {
         let scripted = serde_json::json!({"id": "fargoth", "rank": 2, "locals": {"nolore": 1.0}});
         let plain = serde_json::json!({"id": "fargoth", "rank": 2, "locals": {}});
         assert_eq!(ok2(&local, &scripted), (true, vec![]));
-        assert!(!ok2(&not_local, &scripted).0, "NotLocal: the script has it");
+        // Not Local is the comparison reversed (r112 2): `noLore = 0` passes with noLore at 1, fails at 0.
+        assert_eq!(ok2(&not_local, &scripted), (true, vec![]), "NotLocal: the script has it, and it is not 0");
+        let zero = serde_json::json!({"id": "fargoth", "rank": 2, "locals": {"nolore": 0.0}});
+        assert!(!ok2(&not_local, &zero).0, "NotLocal: the script has it at 0");
+        assert!(!ok2(&rec(vec![flt("NotLocal", "", "noLore", "Greater", 0.0)]), &scripted).0, "NotLocal > 0 with 1: the comparison holds, so it fails");
         assert!(!ok2(&local, &plain).0, "Local: no such variable fails");
         assert_eq!(ok2(&not_local, &plain), (true, vec![]));
         assert_eq!(declared_locals("begin x\nshort noLore ; the flag\nFloat timer\n; long hidden\nlong a, b\nend"), ["nolore", "timer", "a"]);
@@ -1910,6 +2024,67 @@ mod tests {
         let out = idx.play(&npc, "", 0, &st);
         assert_eq!(out["line"]["id"], "g1");
         assert_eq!(out["line"]["segments"], json!([]));
+    }
+
+    /// Play drops a condition that names something nothing defines, as the game does when the response loads
+    /// (cs-ghidra/archive/r112_dialogue_leftovers.md 5); with no lookup every condition stands, as before.
+    #[test]
+    fn play_drops_a_condition_naming_what_is_missing() {
+        use super::{KnownIds, PlayState};
+        let npc = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 0});
+        let mut k = KnownIds::default();
+        for (t, ids) in [("RACE", vec!["wood elf", "dark elf"]), ("CLAS", vec!["commoner"]), ("GLOB", vec!["pcrace"]), ("FACT", vec!["mages guild"])] {
+            k.by_tag.insert(t.to_string(), ids.into_iter().map(String::from).collect());
+        }
+        let mut st = PlayState::basic("", 50, false);
+        let flt = |ftype: &str, id: &str| json!({"filter_type": ftype, "function": "", "id": id, "comparison": "Equal", "value": {"type": "Integer", "data": 1}});
+        let gone_class = json!({"speaker_class": "Thief_Missing", "filters": []});
+        let other_race = json!({"speaker_race": "Dark Elf", "filters": []});
+        let gone_glob = json!({"filters": [flt("Global", "nothing_defines_me")]});
+        let gone_pcf = json!({"player_faction": "Guild Nobody Made", "data": {"player_rank": 0}, "filters": []});
+        let ok = |r: &Value, st: &PlayState| DialogueIndex::speaker_ok(r, &npc, st, 0, Disposition::Ignored).0;
+        assert!(!ok(&gone_class, &st) && !ok(&other_race, &st), "no lookup: both stand");
+        st.known = Some(std::sync::Arc::new(k));
+        assert!(ok(&gone_class, &st), "a class nothing defines: dropped, open to all");
+        assert!(!ok(&other_race, &st), "a race the load order has still stands");
+        assert!(ok(&gone_glob, &st), "a global nothing defines: the slot cleared, passes");
+        st.pc_faction = Some("-".into());
+        assert!(ok(&gone_pcf, &st), "a PC faction nothing defines: dropped");
+        let ffff = json!({"speaker_faction": "FFFF", "filters": []});
+        let member = json!({"id": "ajira", "race": "Wood Elf", "class": "Commoner", "faction": "Mages Guild", "sex": "Female", "rank": 1});
+        assert!(!DialogueIndex::speaker_ok(&ffff, &member, &st, 0, Disposition::Ignored).0, "FFFF is no lookup: still no faction only");
+    }
+
+    /// "FFFF" as the speaker's faction means no faction (0x4af490, 0x4b0190; cs-ghidra/archive/r112_dialogue_leftovers.md 4):
+    /// only a speaker without one says it, in the quick look and in the full test alike.
+    #[test]
+    fn a_speaker_faction_of_ffff_is_none() {
+        let records = vec![
+            json!({"type": "Dialogue", "id": "rumors", "dialogue_type": "Topic"}),
+            json!({"type": "DialogueInfo", "id": "loner", "prev_id": "", "flags": "", "text": "No guild for me.", "speaker_faction": "FFFF",
+                   "data": {"disposition": 0, "speaker_rank": -1, "speaker_sex": "Any", "player_rank": -1}, "filters": []}),
+        ];
+        let idx = DialogueIndex::new(&[("A.esp".to_string(), Arc::new(records))], &[], &IndexMap::new());
+        let st = PlayState::basic("", 50, false);
+        let loner = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 0});
+        let member = json!({"id": "ajira", "race": "Khajiit", "class": "Alchemist", "faction": "Mages Guild", "sex": "Female", "rank": 1});
+        assert_eq!(idx.play(&loner, "rumors", 0, &st)["line"]["id"], "loner");
+        assert_ne!(idx.play(&member, "rumors", 0, &st)["line"]["id"], "loner");
+        let rec = json!({"speaker_faction": "FFFF"});
+        assert!(DialogueIndex::speaker_ok(&rec, &loner, &st, 0, Disposition::Ignored).0);
+        assert!(!DialogueIndex::speaker_ok(&rec, &member, &st, 0, Disposition::Ignored).0);
+        assert_eq!(super::speaker_line(&rec), "Faction: none");
+    }
+
+    /// Service Refusal's reversed test is made only for a response whose disposition is not 0
+    /// (0x4b1624; cs-ghidra/archive/r112_dialogue_leftovers.md 3): one at 0 is said at any disposition.
+    #[test]
+    fn a_service_refusal_at_disposition_0_is_not_tested() {
+        let npc = json!({"id": "fargoth", "race": "Wood Elf", "class": "Commoner", "faction": "", "sex": "Male", "rank": 2});
+        let idx = index_of(&[("Service Refusal", "Persuasion")], &[("Service Refusal", "sr0", "Not today.", json!({"disposition": 0}))]);
+        for disp in [0, 30, 100] {
+            assert_eq!(idx.play(&npc, "service refusal", 0, &PlayState::basic("", disp, false))["line"]["id"], "sr0", "disposition {disp}");
+        }
     }
 
     #[test]

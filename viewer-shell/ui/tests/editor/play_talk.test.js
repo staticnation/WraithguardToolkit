@@ -182,6 +182,24 @@ module.exports = async (t) => {
     [P.factions, P.facOut, P.facRep] = was;
   }
 
+  // ---- r112 7: the conditions Play did not answer: PC Reputation, the diseases, Corprus and Vampire, the clothing's value,
+  // Creature Target.
+  {
+    const keep = { menus: w.WgMenus, eq: P.equipped, rep: P.reputation, hst: S.hasSpellType, eff: S.effectOn };
+    w.WgMenus = { rec: () => null, item: id => ({ robe_x: { t: 'CLOT', v: 30 }, helm_x: { t: 'ARMO', v: 120 }, ring_x: { t: 'CLOT', v: 5 }, sword_x: { t: 'WEAP', v: 400 } })[id] || { t: 'MISC', v: 0 } };
+    P.equipped = new w.Set(['robe_x', 'helm_x', 'ring_x', 'sword_x']); P.reputation = 7;
+    S.hasSpellType = (A, ty) => ty === 2; S.effectOn = (A, e) => e === 133;
+    const v = T.stateFor(null).game.values;
+    t.ok(v.pcclothingmodifier === 155 && v.pcreputation === 7, 'the worn armor and clothing summed (no weapon), the reputation: ' + J([v.pcclothingmodifier, v.pcreputation]));
+    t.ok(v.pcblightdisease === 1 && v.pccommondisease === 0 && v.pcvampire === 1 && v.pccorprus === 0, 'blight, no common disease, a vampire, no corprus: ' + J(v));
+    const rat = { key: 'r1', tag: 'CREA' };
+    const A = { max: [100], hp: 50, combat: { key: 'r1' } }, keepActor = S.actorOf; S.actorOf = (x) => (x && x.key === 'r1' ? rat : null);
+    t.ok(T.stateFor({ A }).game.values.creaturetarget === 1, 'the speaker fights a creature: Creature Target 1');
+    A.combat = { player: true }; t.ok(T.stateFor({ A }).game.values.creaturetarget === 0, 'the player, not a werewolf: 0');
+    A.combat = null; t.ok(T.stateFor({ A }).game.values.creaturetarget === 0, 'no target: 0');
+    S.actorOf = keepActor; w.WgMenus = keep.menus; P.equipped = keep.eq; P.reputation = keep.rep; S.hasSpellType = keep.hst; S.effectOn = keep.eff;
+  }
+
   // ---- a game started: the topics another game learned go (a new game knows none until a link or AddTopic teaches one).
   {
     S.topics.clear();

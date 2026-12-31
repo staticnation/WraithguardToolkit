@@ -1,4 +1,4 @@
-/* r85 (cs-ghidra/archive/r85_data_rows.md 1, 7): a crime reported by a witness with Alarm 100 expels the player from the
+/* r85 (cs-ghidra/archive/r85_data_rows.md 1, 7) and r114 1 (the faction of a Pickpocket, Theft or Trespass): a crime reported by a witness with Alarm 100 expels the player from the
    victim's faction, when joined and not expelled, before the bounty and with or without one; fAlarmRadius's fallback is the
    masters' 2000. (The setup is crime_r48.test.js's.) */
 'use strict';
@@ -87,10 +87,39 @@ module.exports = async (t) => {
   S.commitCrime('Killing', { victim: tb });
   t.ok(PF.facOut.has('mages guild') && S.bounty() === 1000, 'a Killing expels from the victim\'s faction too');
 
-  // ---- 4. The event's faction: an NPC victim's for an Attack or Killing; none for a creature, nor for a Pickpocket (r85 guess).
+  // ---- 4. The event's faction (r114 1): an NPC victim's for an Attack, a Killing or a Pickpocket (0x5b7330); the owner's for a
+  // Theft or Trespass (a faction's thing: the faction; an NPC's: that NPC's own faction); none for a creature.
   fresh(); join('hlaalu');
-  S.commitCrime('Pickpocket', { victim: tp });
-  t.ok(!PF.facOut.size, 'a Pickpocket of a Hlaalu member expels no one (only the attack and kill events carry a faction)');
+  S.commitCrime('Pickpocket', { victim: tp, known: true });
+  t.ok(PF.facOut.has('hlaalu'), 'a Pickpocket of a Hlaalu member expels from Hlaalu');
+  fresh(); join('mages guild');
+  S.commitCrime('Theft', { value: 50, owner: 'duelist_b', known: true });
+  t.ok(PF.facOut.has('mages guild'), 'a Theft of a Mages Guild member\'s thing expels from the Mages Guild (the owner NPC\'s own faction)');
+  fresh(); join('hlaalu');
+  S.commitCrime('Theft', { value: 50, faction: 'Hlaalu', known: true });
+  t.ok(PF.facOut.has('hlaalu'), 'a Theft of a faction\'s thing expels from that faction');
+  fresh(); join('hlaalu');
+  S.commitCrime('Theft', { value: 50, owner: 'guard_g', known: true });
+  t.ok(!PF.facOut.size, 'an owner NPC of no faction gives none');
+  fresh(); join('hlaalu');
+  S.commitCrime('Theft', { value: 50, owner: '', victim: tp, known: true });
+  t.ok(PF.facOut.has('hlaalu'), 'from a person\'s pockets with no owner: the person\'s own faction');
+  fresh(); join('mages guild');
+  S.commitCrime('Trespass', { owner: 'duelist_b', known: true });
+  t.ok(PF.facOut.has('mages guild'), 'a Trespass on a Mages Guild member\'s lock or bed expels from the Mages Guild');
+  fresh(); join('hlaalu');
+  S.commitCrime('Trespass', { faction: 'hlaalu', known: true });
+  t.ok(PF.facOut.has('hlaalu') && S.bounty() === 5, 'a Trespass on a faction\'s lock: expelled, the bounty still filed: ' + S.bounty());
+  t.ok(S.ownerFaction('player') === '' && S.ownerFaction('porter') === 'hlaalu' && S.ownerFaction('') === '', 'ownerFaction: the player and none give none, an NPC its own');
+  // An owner NPC the scene has not read (its cell not loaded): its record is read first, then the crime goes with its faction.
+  fresh(); join('mages guild');
+  const keepE = ctx.Engine.bytes, keepU = ctx.unpackTables, asked = [];
+  ctx.Engine.bytes = async (cmd, a) => { asked.push(cmd + ':' + a.ids.join()); return 'tb'; };
+  ctx.unpackTables = () => ({ actors: [['away_mage', 'NPC_', 0]], actor_faction: [[0, 'Mages Guild']] });
+  t.ok(S.ownerUnread('away_mage') && !S.ownerUnread('duelist_b') && !S.ownerUnread('player'), 'ownerUnread: an NPC not among the scene\'s actors only');
+  await new Promise(r => S.withOwner('away_mage', () => { S.commitCrime('Theft', { value: 50, owner: 'away_mage', known: true }); r(); }));
+  t.ok(asked.join() === 'scene_scripts:away_mage' && PF.facOut.has('mages guild'), 'a Theft of an unloaded NPC\'s thing reads its record and expels from its faction: ' + asked.join());
+  ctx.Engine.bytes = keepE; if (keepU === undefined) delete ctx.unpackTables; else ctx.unpackTables = keepU; S.actorDefs.delete('away_mage');
   fresh(); join('mages guild'); Rt.faction = 'mages guild';
   S.crimeSeen(G, evOf('Attack', Rt, ''));
   t.ok(!PF.facOut.size, 'a creature victim gives no faction');

@@ -8608,6 +8608,8 @@ class Renderer{
     // The head under water: the feet + the race-scaled body height (+0x366) below the surface, a sneak's lower eye no matter
     // (0x5299f0, cs-ghidra/archive/r74_todo_guesses.md 6.1): Play's breath runs down (71_wg_walk.js `breathe`, `headHeight`).
     if(B) B.headUnder=water!=null && isFinite(water) && feet+(B.headHeight? B.headHeight() : WALK.eye)<water;
+    // The feet under it: one knocked out drowns, however shallow (`canBreathe` 0x5299f0; r115 §5; 71_wg_walk.js `underWater`).
+    if(B) B.feetUnder=water!=null && isFinite(water) && feet<water;
     const ez=feet+WALK.eye-e[2];
     if(!dx && !dy && Math.abs(ez)<1e-4) return false;
     this._moveEye([dx, dy, ez]);
@@ -9049,7 +9051,7 @@ class Renderer{
       const held=k.W||k.A||k.S||k.D||k.Q||k.E||k.J||!!(pd && (pd[0]||pd[1]||pd[2]))||(this.walk && !!k.C!==!!this._sneaking);
       const moving=this.fly.vel[0]||this.fly.vel[1]||this.fly.vel[2];
       if(this.walk){
-        if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; if(this.walkBody) this.walkBody.headUnder=false; }   // Play: no floor under the body yet (nor water over the head until a step finds it)
+        if(this.playRules && this.playRules.arriving){ this.fly.last=0; this.fly.vel=[0,0,0]; if(this.walkBody){ this.walkBody.headUnder=false; this.walkBody.feetUnder=false; } }   // Play: no floor under the body yet (nor water over the head until a step finds it)
         else if(held||moving||!this.walkSt.ground){ if(this._walkStep(performance.now())) this.dirty=true; }
         else this.fly.last=0;
       }

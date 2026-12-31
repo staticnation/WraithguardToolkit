@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Play and the Preview work out a condition's arithmetic as the game does** (`73_wg_scripts.js` `condRead`, `reconvert`;
+  `cs-ghidra/archive/r110_condition_reconversion.md` 1). The game's condition reader converts each side of an `if`,
+  `elseif` or `while` a second time, so the operators are ordered again without the parentheses, a minus after a
+  variable or a function is taken for a sign, and a local that follows another value is lost. The Runner used to work a
+  condition out as written, like a `set`; it now gives the game's answer (`a - b` gives -a, `a * 2 + 1` gives
+  a + ( 2 * 1 )) and says so once a line in the Log, and a side the game is left unable to work out (`a + b`, `1 + a`,
+  `f - g`) stops the script for good with an expression error, as in the game. The same goes for a dialogue result's
+  conditions, with the speaker's locals. This uses the same model as Script Edit's warning, after Random's own reading
+  (fix 141). There is no switch, because the Morrowind Code Patch does not change it. Tests: page `scripts_condition_r110`.
+- **Script Edit warns of arithmetic in a condition that the game gets wrong** (`editcore` `mwscript/check.rs`
+  `condition_arithmetic`, from `game_bugs`; `cs-ghidra/archive/r110_condition_reconversion.md` 1). The Construction Set stores
+  each side of an `if`, `elseif` or `while` with its operands first, and the game's condition reader converts it a second
+  time as if it were written out: the operators are ordered again without the parentheses, a minus after a variable or
+  a function is taken for a sign, and a local that follows another value is lost. Only some shapes come through right
+  (one operator with a number on the right, `a + f`, `f + g`, `1 + f`). Script Edit now warns of a side that comes out
+  silently wrong, saying what the game works out instead (`a - b` gives -a, `a * 2 + 1` gives a + ( 2 * 1 )), or that
+  stops the script with an expression error (`a + b`, `1 + a`, `f - g`), and says to work it out with a `set` on the line
+  before. The same goes for a dialogue result's conditions. The Morrowind Code Patch does not change this; OpenMW was not
+  checked. Tests: editcore `condition_arithmetic_as_the_game`.
 - **Write the patch warns of a reference the game would show twice** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md` 2 and 5).
   When the patch moves a master's temporary reference and that master's place in the patch's master list is not its place
   in the load order, the unpatched game misses the move as it reads the cell and makes the reference again in its old cell,
@@ -152,6 +171,37 @@
 
 ### Changed
 
+- **Script Edit's warning on a minus glued to a value** (`check.rs` `quirks`, `glued_sign`;
+  `cs-ghidra/archive/r108_compiler_leftovers.md` 2, which corrects r15 4). The warning said the Construction Set refuses
+  `a-1` as one name. It does not: its infix converter ends a word before a `-`, and a `-` glued to the value after it, with
+  a value before it, is read as that value's sign, so `a-1`, `a -1`, `(a)-1` and `1-a` all compile with no message to two
+  values and no operator. The game then finds a value left over, an expression error that stops the script for good. The
+  warning now says this, and covers all four forms in an `if`, `elseif`, `while` or a `set`'s value (`a - 1` and `a- 1`
+  are right and are not warned of). A minus after a Random is left to the Random warnings, and the condition arithmetic
+  warning still does not judge these lines, so a form gets one warning. Tests: `check.rs` `r15_glued_words`.
+- **Script Edit's warning on a bare name that is only another script's local** (`check.rs` `advice`;
+  `cs-ghidra/archive/r108_compiler_leftovers.md` 1). The warning said only to declare the name or write it with the
+  other script's id. It now says what happens: the Construction Set compiles the name as a variable of no script
+  (`V 01 00`), and in the game an `if`, `elseif` or `while` that reads it stops the script for good, while a `set` to it
+  works out the value and stores it nowhere. In a `set`'s value it says the script probably stops, as in a condition
+  (a guess, in `TODO.md`). Tests: `check.rs` `what_morromod_advises`.
+- **Script Edit's note on `set x to x + 1`** (`check.rs` `advice`; `cs-ghidra/archive/r110_condition_reconversion.md` 1): the
+  comment that a parenthesized form compiles alike by the usual precedence now says it holds for `set` only, since the
+  game converts an `if`, `elseif` or `while` side a second time (warned of by `condition_arithmetic`). Comment only.
+- **Play: a script's `Random` as the unpatched game reads it, and the Code Patch's fix 141 switch** (`73_wg_scripts.js`
+  `gameRead`, `asRead`; `19_wg_codepatch.js`; `cs-ghidra/code_patch.md` 3.1, `cs-ghidra/script_runtime.md` 3.4,
+  `cs-ghidra/archive/r69_open_rows.md` 1, `cs-ghidra/archive/r74_todo_guesses.md` 2). By default a `set`, `if`, `elseif` or
+  `while` (in a script or a dialogue result) now reads a literal Random's maximum as the game does: under 256 the rest of
+  the expression is lost, in a condition with the Random on the left the comparison too (the test is true whenever the
+  roll is not 0), on the right only what follows it on that side; in a `set` whose Random is not the first value the
+  values before it are left over and the script stops; a maximum up to 8191 whose low byte is 65, 66, 68, 70, 71, 76, 77,
+  79, 82, 83 or 84 (67 too in a condition) rolls 0 to 1023 + that byte; a multiple of 256 is a divide fault that stops
+  the script. The Log says each once. Before, Play read every such line as written (a clean 0 to N - 1 roll and
+  everything after it), which is now the Code Patch switch "Script expression parser fix (141)". What a condition
+  reads past a letter maximum, and a condition whose Random is not the first value of its side, are guesses (TODO.md).
+  Script Edit now also warns on a Random under 256 that is not the first value of a `set` (the script stops), and no
+  longer says that a letter maximum in a `set` drops what follows it (`editcore/src/mwscript/check.rs` `game_bugs`).
+  Tests: page `scripts_random_r141`, `codepatch`; editcore `unpatched_game_bugs`.
 - **Play: the joystick's hat and `Joystick X Turns`** (`95_wg_play.js` `pad`, `joyHeld`, `hatDir`, `hatHolds`, `iniJoystick`;
   `cs-ghidra/archive/r73_reading_list.md` 4). A joystick binding of 0x20 or more is now the hat (POV), as in the game: eight
   directions 45 degrees apart, a diagonal holding both its neighbors too, read from the standard pad's D-pad. Before, such a
@@ -411,6 +461,112 @@
 
 ### Fixed
 
+- **Play: the armor hit's volume from what the armor took before the floor of 1** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md`
+  3). The game compares what the armor took, the damage less what was left before the floor of 1, with what is left
+  after it (applyAR 0x54d820); Play took it after the floor, so a small blow could play at the swing's share where the
+  game plays it full (`92_wg_combat.js` `damage`'s `taken`, `arrowLands`). Test: `play_fight`.
+- **Code Patch fix 38: an armor hit at the swing's share in every case** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md`
+  3). The fix removes the jump to the full-volume case (two NOPs at 0x54d906), so the hit always plays at the sliders x
+  (200 + 50 x the swing) / 250; Play gave it the sliders in full when the armor took at least twice what was left
+  (`92_wg_combat.js` `armorHitVolume`). The unpatched game is unchanged. Test: `play_fight`.
+- **Play: an animation's sound key plays at its pitch, not its volume** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 4).
+  The game stores a sound key's volume but does not use it, and plays the key's pitch, times NearWaterUnderwaterFreq
+  (Morrowind.ini `[Water]`) when the cell has water and the eye is under it (0x46f4e0, 0x492b20). Play used the volume
+  and dropped the pitch (`91_wg_animsound.js` `sound`, `play`; `95_wg_play_fight.js` `hear`). `sound_fallbacks` now also
+  sends the two `Water_NearWaterUnderwater` settings (`viewcore` `soundlist::wanted_fallback`). Test: `anim_sound`.
+- **Play: the same sound on the same thing restarts** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 2). The game
+  restarts a sound started again on the same reference while it still plays, from 0 and at the raw byte, the record's
+  own volume left out (0x48bd40); on another reference a copy plays at the record's. Play layered a second copy
+  (`73_wg_scripts.js` `playAt`). Test: `play_fight`.
+- **Play: a voice is heard from 200 to 3000 units** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 2). The game gives
+  any file with `vo\` in its path the voice ranges, fAudioVoiceDefaultMin and MaxDistance times the two distance
+  multipliers, 200 and 3000 units with the masters' settings (0x48c2b0). Play gave Say 100 and 2000, and a sound record
+  under `Vo\` its record's ranges (`73_wg_scripts.js` `voiceRange`, `isVoiceFile`, `playAt`). Test: `play_fight`.
+- **Play: the Underwater loop** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 5). With the eye below the water of a
+  cell that has water, the game loops the sound record `Underwater` at the effects volume and stops it on coming up
+  (0x440af0, 0x48cdb0); Play now does (`63_wg_sound.js` `underwaterStep`). The hardware 3D sound's 0.7 speed for the other
+  sounds is not taken: Play plays as the software path. Test: `music_battle`.
+  The loop also stops when the page is hidden or the scene goes, as the weather's does (review of 173).
+- **Verify: a spell or enchantment sharing an object's id** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 8). The
+  Construction Set and the game keep enchantments and spells in the objects' one id table (CS 0x503e70, game 0x4bd670):
+  an enchantment gets the Matching IDs question, and a spell loaded onto another kind's id is copied into that object.
+  Verify's Matching IDs warning now covers both (`verify.rs` `matching_tags`, `other_types`); what can be placed is still
+  `object_tags`. Test: `a_spell_sharing_an_objects_id_is_warned_of`.
+- **Dialogue: a condition naming something missing is dropped, as the game drops it** (`cs-ghidra/archive/r112_dialogue_leftovers.md`
+  5). The game looks a response's names up as it loads: a speaker, race, class, faction or PC faction that is not found
+  is logged and the response kept without that condition, and a condition naming a missing global, journal, object,
+  faction, class or race passes (0x4af490, 0x4aed30). Play said such a response to nobody; it now drops the condition as
+  the game does (`editcore/src/dialogue_graph.rs` `KnownIds`, `play_known`, `speaker_ok`). Verify's Missing ID on a
+  response now says that the game drops it and that anyone the rest fits can then say it (`verify.rs` `missing_ids`).
+  Cells and locals are not dropped yet. Tests: `play_drops_a_condition_naming_what_is_missing`, `verify_cases`.
+- **Play: dialogue conditions answered from the game** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 7). Play sent no value for
+  PC Clothing Modifier, PC Reputation, PC Common and Blight Disease, PC Corprus, PC Vampire, Creature Target or the
+  speaker's Reputation, so each read 0 (206 clothing, 205 vampire, 116 target and 107 disease conditions in Bethesda's
+  files). They are now the game's: the summed record value of the armor and clothing worn, the player's reputation, a
+  disease or blight spell in the player's list, the Corprus and Vampirism effects on the player, 1 when the speaker's
+  target is a creature and 2 when it is the player in werewolf form, and the speaker's record's reputation
+  (`95_wg_play_talk.js` `stateFor`, `clothingModifier`; `editcore/src/dialogue_graph.rs` `dialogue_play`). Alarmed, Friend
+  Hit, Should Attack and Werewolf are still 0. Test: `play_talk`.
+- **Dialogue: Not Local is the comparison reversed** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 2). The game passes
+  Not Local when the speaker's script has no such local, and with one makes the comparison, which must be false, so
+  `Not Local x = 0` passes when x is not 0 (0x4b04c8). Wraithguard failed every speaker whose script had the local
+  (`editcore/src/dialogue_graph.rs` `speaker_ok`). Test: `the_rehearsal_checks_the_game_state_it_is_given`.
+- **Dialogue: a speaker faction of FFFF means none** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 4). A response whose
+  speaker faction is "FFFF" is said only by a speaker with no faction (0x4af490, 0x4b0190); Wraithguard compared it as a
+  faction's name, so nobody could say the 52 such responses of Morrowind.esm and the plugins. Play's pick, the rehearsal
+  and Who can say it go by the game's rule, and the response reads "Faction: none" (`editcore/src/dialogue_graph.rs`
+  `speaker_is`, `speaker_line`). Test: `a_speaker_faction_of_ffff_is_none`.
+- **Dialogue: a Service Refusal at disposition 0 is not tested** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 3). The game
+  makes Service Refusal's reversed disposition test only for a response whose disposition is not 0 (0x4b1624), and 4387
+  of the masters' 4410 have 0. Wraithguard skipped those too whenever the NPC's disposition was 0 or more, so nearly
+  every refusal was passed over and the service opened; they are now said whenever their other conditions hold
+  (`editcore/src/dialogue_graph.rs` `speaker_ok`). Test: `a_service_refusal_at_disposition_0_is_not_tested`.
+- **Play: knocked out in shallow water drowns** (`cs-ghidra/archive/r115_todo_guesses_2.md` 5). The game cannot breathe for
+  someone knocked out with the feet under water, however shallow (`canBreathe` 0x5299f0); Play tested only the head, so a
+  player knocked out in water to the knees breathed on. The walk now notes the feet under the surface too, and the breath
+  and its bar go by both (`71_wg_walk.js` `underWater`, `breathe`, `breathBar`; `06_gl.js`). Test: `play_breath`.
+- **Play: an NPC at a locked or trapped load door** (`cs-ghidra/archive/r114_todo_guesses.md` 5). An NPC whose Activate
+  package takes it through a load door now meets the lock and trap in the game's order (0x4e9610): the door's key in its
+  own inventory unlocks the door for good; still locked, the LockedDoor sound plays at the door and it stays; then a trap
+  goes off on the NPC and the door does not open that time, unless the key was just used, which disarms it. It used to
+  stop at any lock with no key test and no sound, and walk through a trap (`95_wg_play.js` `npcThroughDoor`,
+  `npcBlocked`). Test: `play_doors`.
+- **Sound: every volume multiplied into one byte before the game's decibel curve** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md`
+  1). The game multiplies the record's volume, the sliders, a weather's share, a script's volume and sneaking into one
+  byte and only then turns it into hundredths of a decibel, 13.0706 x byte - 3333 (0x4029f0). Wraithguard put only the
+  record's volume through a curve (OpenMW's, 3348 for 3333) and multiplied the rest in as plain gain, so anything below
+  full was too loud: an effects slider at 200 of 255 played at 0.80, where the game plays 0.44, and the default
+  footsteps at 0.65, where the game plays 0.25. Each sound's gain is now worked out from the product (`63_wg_sound.js`
+  `loud`, `level`, `regain`; `73_wg_scripts.js` `playAt`, `loop`; `71_wg_walk.js`; `91_wg_animsound.js`), the master and
+  effects buses stay at 1, and the loops that play on are made again when a slider moves. The Sound records now carry
+  their volume byte, and a script loop's emitter gain is the curve of the product (`viewcore` `soundlist::loud`, the
+  `sound_emitters` command). Tests: `a_volume_byte_is_loud_as_the_game_makes_it`, `music_battle`, `anim_sound`.
+- **Play: the music volume on the game's own decibel scale** (`cs-ghidra/archive/r114_todo_guesses.md` 2). The game turns the
+  music volume v into -40 dB x (1 - v), silent under 0.001 (0x403a10), so the slider's half is a gain of 0.10 and three
+  quarters 0.32; Play used v as the gain. The fade before the next track moves v down that same line (0x403650), so it is
+  even in decibels; Play's was a straight fall of the gain (`63_wg_sound.js` `musicGain`, `placeMusicVolume`, `musicFade`).
+  Test: `music_battle`.
+- **Dialogue: the five Not conditions as the game tests them** (`cs-ghidra/archive/r112_dialogue_leftovers.md` 1). Not ID, Not
+  Faction, Not Class, Not Race and Not Cell fail when the speaker is that one (or the player's cell name starts with it)
+  and pass otherwise; the game's filter (0x4b0190) looks at neither the operator nor the number. Wraithguard read `= 1`, as
+  8338 of the masters' 9298 are written, as "NPC is ...", so the Editor's words, Play's pick of a response and the
+  rehearsal were the reverse of the game for them. They now always read "NPC is not ..." and test only the match
+  (`editcore/src/dialogue_graph.rs` `describe_filter`, `speaker_ok`; `dialogue_game.rs` `answer`). Tests:
+  `the_not_conditions_always_read_as_not`, `the_rehearsal_checks_the_game_state_it_is_given`.
+- **Play: a theft, pickpocket or trespass expels from the owner's faction** (`cs-ghidra/archive/r114_todo_guesses.md` 1). The
+  first witness with Alarm 100 expelled the player only for an attack or a killing; as in the game (the witness code tests
+  no crime type, 0x530fb0) a pickpocket now expels from the victim NPC's own faction, and a theft or a trespass from the
+  owner's: the faction that owns the thing, or the owning NPC's own faction, else the faction of the person whose body or
+  pockets it came from (`73_wg_scripts.js` `commitCrime`, `ownerFaction`; the callers in `95_wg_play_menus.js`,
+  `95_wg_play_items.js`, `95_wg_play_fight.js` `crimeOwner` and `95_wg_play_rest.js` pass the owner). Test: `crime_expel_r85`.
+  An owning NPC whose record the scene has not read (its cell not loaded, or the NPC away) is read first, so its faction
+  still counts (`73_wg_scripts.js` `withOwner`; review of 153).
+- **Play: rain and snow over walls, and a long-named lockpick on the doll** (`cs-ghidra/archive/r77_open_rows.md` 7,
+  `r117_open_rows.md` 3). Rain and snow are drawn as the game draws them, with no depth test, so a drop shows over walls,
+  roofs and ground nearer than it (`44_wg_precip.js` `depthAsGame`); Options' Wraithguard switch "Rain and snow behind walls"
+  keeps the old look. The paper doll reads a lockpick's or probe's 25th name character as the game does: a name of up to 24
+  characters keeps the shield or light in the off hand, a longer one takes it off (`95_wg_play_menus.js` `dollPath`). Tests:
+  `sky_snow`, `play_options`, `play_menus` (new cases).
 - **The world follows r106: a plugin's own reference is new, the two readers of a cell, moves to no cell, and the cell
   cache's order** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`; Gardenfell patch 0047). A plugin's own new
   reference no longer takes over a master's with the same number in that cell: both stand, as in the game and OpenMW. A

@@ -22,7 +22,7 @@ Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md), [r9](archive/r9.
 - String 0x6bde50, used by FUN_00503e70 at 0x505f69. FUN_00503e70 is the CS's ConstructObject, run for every record loaded from a plugin; it looks up the new record's id, case-insensitive, in the global object table (FUN_0049a390). [settled; q3_q6_dialogue_load §"Matching IDs"]
 - If a record with the same id and a different type tag exists (AMMO and WEAP count as the same type), the existing one is not exempt (FUN_00507990) and the "silent" flag at +0xb0c8 is clear, it shows the message naming both ids and types. Same-type duplicates get no warning (a normal override or merge). [settled; q3_q6_dialogue_load §"Matching IDs"]
 - It then shows a rename dialog (dialog 0xae, 31-character limit, `DAT_00692c58 = 0x1f`) and loops until the new id is unused. It renames the record being loaded, not the existing one. Cancel reports "You didn't rename the object %s". It is a load-time check, not a rename-time one. [settled; q3_q6_dialogue_load §"Matching IDs"]
-- The CS's id table holds every object that can be placed or carried, and ENCH and SPEL (0x503e70). An enchantment gets the question; a spell loaded onto another kind's id does not: it is copied into that object as if it were a spell, in the game too (0x4bd670). [settled; r112 §8] What that does. [open (M: broken data or a crash); r112 §8]
+- The CS's id table holds every object that can be placed or carried, and ENCH and SPEL (0x503e70). An enchantment gets the question; a spell loaded onto another kind's id does not: it is copied into that object as if it were a spell, in the game too (0x4bd670). [settled; r112 §8] App (5.0.11): Verify's Matching IDs warning covers ENCH and SPEL (`verify.rs` `matching_tags`). What that does. [open (M: broken data or a crash); r112 §8]
 - App (as of q3_q6): `new_id` enforces 31 characters and refuses an id used by another type; Verify and the Use Report flag twins as "Matching IDs". Matches. [settled; q3_q6_dialogue_load §"Matching IDs"]
 
 Sources: [q3_q6_dialogue_load](archive/q3_q6_dialogue_load.md)
@@ -54,10 +54,10 @@ Sources: [r14](archive/r14.md)
 - In that branch an NPC with no faction fails and a creature is not tested (Tribunal: four greetings of Fedris Hler). Wraithguard passes both (as of r91). [settled; r91_dialogue_rank_and_playgroup §1]
 - A creature only gets responses that name it: after the conditions a CREA speaker passes only when the response's speaker id is that creature; generic lines never reach creatures. [settled; r52_dialogue §1]
 - Disposition: NPC speakers only, only when the caller asks; the speaker's computed disposition (section 5, vfunc +0x10c) must be >= the response's disposition (INFO +0x18). [settled; r9 §2, r52_dialogue §1]
-- Speaker faction -1 (FFFF in the file) means the speaker must have no faction. Speaker rank: the actor's rank in its own faction >= the byte whenever the byte is not -1; an NPC with no faction fails. [settled; r9 §2, r14 §2, r52_dialogue §1]
+- Speaker faction -1 (FFFF in the file) means the speaker must have no faction; seen in Morrowind.esm (52 responses in 2 plugins) [settled; r112 §4]. App (5.0.11): in, `editcore/src/dialogue_graph.rs` `speaker_is` (the quick look, `speaker_ok`, `who_can_say`), where it was compared as a faction's name. Speaker rank: the actor's rank in its own faction >= the byte whenever the byte is not -1; an NPC with no faction fails. [settled; r9 §2, r14 §2, r52_dialogue §1]
 - Conditions pass (are skipped) when there is no reference to test against. [settled; r52_dialogue §1]
 - A DATA type byte >= 5 means deleted (section 3). [settled; r14 §2]
-- Names are looked up as the response loads (0x4af490). A speaker, race, class, faction, PC faction or cell that is not found is logged and the response kept WITHOUT that condition, so it is open to everybody it otherwise fits (0x4aed30, 0x4b0190). A creature still needs its id. A missing target of one of the six conditions (a Local or Not Local name no script declares included) clears the slot, which passes. [settled; r112 §5]
+- Names are looked up as the response loads (0x4af490). A speaker, race, class, faction, PC faction or cell that is not found is logged and the response kept WITHOUT that condition, so it is open to everybody it otherwise fits (0x4aed30, 0x4b0190). A creature still needs its id. A missing target of one of the six conditions (a Local or Not Local name no script declares included) clears the slot, which passes. [settled; r112 §5] App (5.0.11): Play drops a missing speaker, race, class, faction, PC faction and a missing global, journal, object, faction, class or race condition (`editcore/src/dialogue_graph.rs` `KnownIds`, `play_known`); Verify's Missing ID says what the game does with it. Cells and locals are not dropped yet (TODO.md "Dropped dialogue conditions").
 - A cell condition must be some cell's whole id, though the test compares beginnings. An unnamed exterior's id is its region's name (0x4e2590). [settled; r112 §5] With no region, the setting `sDefaultCellname` ("Wilderness"). [settled; r116 §7]
 
 ### 4.3 Non-function conditions
@@ -72,7 +72,7 @@ Sources: [r14](archive/r14.md)
 | Not Cell | none: operator and number are ignored | the player's cell name starts with it |
 | Not Local | the comparison must be false | (no script, or no such local: passes) |
 
-[settled; r52_dialogue §1.1, r112 §1 and §2] The five Not conditions are mostly written `= 1`; that means "is not", as `= 0` does. A Global short is cut to 16 bits, a long to a whole number. [settled; r112 §1, §9]
+[settled; r52_dialogue §1.1, r112 §1 and §2] App (5.0.11): Not Local in, `speaker_ok` (with the speaker's locals). The five Not conditions are mostly written `= 1`; that means "is not", as `= 0` does. App (5.0.11, `editcore/src/dialogue_graph.rs` `describe_filter`, `speaker_ok`; `dialogue_game.rs` `answer`): in, the five always read "NPC is not ..." and the rehearsal fails them on a match and passes them otherwise, whatever the operator and number. A Global short is cut to 16 bits, a long to a whole number. [settled; r112 §1, §9]
 
 ### 4.4 Function conditions, what each reads
 "Speaker" is the NPC, "PC" the player; current values include fortify and drain. [settled; r52_dialogue §1.2]
@@ -83,7 +83,7 @@ Sources: [r14](archive/r14.md)
 - 4 / 7 Health Percent (speaker / PC): current over base, times 100. 64 PC Health, 8 PC Magicka, 9 PC Fatigue: current. [settled; r52_dialogue §1.2]
 - 10 and 51 to 57: the PC's attributes, current; 11 to 37: the PC's skills, current. [settled; r52_dialogue §1.2]
 - 38 PC Sex. 39 PC Expelled: from the speaker's faction. 40 / 41: the PC has an active disease / blight. [settled; r52_dialogue §1.2]
-- 42 PC Clothing Modifier: the summed record value of worn armor and clothing (0x4b105a). [settled; r52_dialogue §1.2, r112 §7]
+- 42 PC Clothing Modifier: the summed record value of worn armor and clothing (0x4b105a). [settled; r52_dialogue §1.2, r112 §7] App (5.0.11): Play now sends it, PC Reputation, PC Common and Blight Disease, PC Corprus, PC Vampire and Creature Target (`95_wg_play_talk.js` `stateFor`), and the speaker's Reputation is its record's (`editcore` `dialogue_play`); Alarmed, Friend Hit, Should Attack and Werewolf are still 0 (TODO.md "Dialogue conditions Play does not answer").
 - 43 PC Crime Level: the bounty. 44 / 45 Same Sex / Race. 46 Same Faction: the PC has joined the speaker's faction. [settled; r52_dialogue §1.2]
 - 47 Faction Rank Difference: the PC's rank in the speaker's faction (-1 when not joined) minus the speaker's rank. [settled; r52_dialogue §1.2]
 - 48 Detected: the speaker's detection check on the PC (r50_stealth 1). 49 Alarmed: the speaker's AI state is 9. [settled; r52_dialogue §1.2]
@@ -130,7 +130,7 @@ Sources: [r73_reading_list](archive/r73_reading_list.md), [r52_dialogue](archive
 ### 6.3 Topic click, Info Refusal and Service Refusal (`game_clickDialogueTopic` 0x5c0960)
 - A click is ignored while unanswered choices are on screen. Otherwise pick with disposition tested; with no passing response fall back to persuasion-table entry 0, "Info Refusal" (FUN_004b2c00(3,0)), same picker with flag 1. If the text is not empty: the topic name as a header, the text, then the result script, then the topic list is rebuilt. Empty text shows nothing. [settled; r14 §2, r52_dialogue §3]
 - Persuasion table at 0x7932d0: Info Refusal, Admire Success/Fail, Intimidate Success/Fail, Taunt Success/Fail, Service Refusal, Bribe Success/Fail. [settled; r14 §2]
-- Service Refusal (held at 0x793308, entry 7) has the disposition test reversed in FUN_004b0190: a response is skipped when the INFO disposition is <= the NPC's disposition, but one with disposition 0 is not tested at all (0x4b1624), and nearly all have 0. Every other topic skips when the NPC's disposition < the INFO's. [corrected; r112 §3 over r14 §2]
+- Service Refusal (held at 0x793308, entry 7) has the disposition test reversed in FUN_004b0190: a response is skipped when the INFO disposition is <= the NPC's disposition, but one with disposition 0 is not tested at all (0x4b1624), and nearly all have 0. Every other topic skips when the NPC's disposition < the INFO's. [corrected; r112 §3 over r14 §2] App (5.0.11): in, `editcore/src/dialogue_graph.rs` `speaker_ok` (`Disposition::Reversed` tests only a response's disposition that is not 0).
 - /Morrowind.exe: Code Patch fix 84 changes the Service Refusal test at one site (0x4b1242), taking the service type choice into it. [settled; Play 2026-12-28, r40_mcp_a]
 
 ### 6.4 Result scripts

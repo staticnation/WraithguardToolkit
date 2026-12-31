@@ -808,10 +808,13 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
    *  cs-ghidra/animation_and_nif.md 13): the weapon in the figure's hand, drawn or not (put there when it is not, and a thrown one
    *  in the first person too); with a weapon that leaves the off hand busy (anything but a one-handed or a thrown one) the
    *  shield and a carried light come off the figure. A free hand keeps what is worn (the shield or the light, the one slot they
-   *  share here). TODO(r77 guess): lockpicks and probes are taken as leaving the hand free (not read). */
+   *  share here). A lockpick or probe is not asked about: the test reads a weapon's type byte at +0x5c, which in a tool is the
+   *  25th character of its name (cs-ghidra/archive/r117_open_rows.md 3). A name of up to 24 characters reads 0, a short blade, and the
+   *  off hand stays; a longer one reads a letter, no one-handed group, and the shield or light comes off (the game's accident). */
   dollPath(A){
     const worn=[...((A && A.equipped)||[])], wid=worn.find(id=>this.slotOf(this.item(id))==='weapon'), w=wid? this.item(wid) : null;
-    const kind=w && w.t==='WEAP'? w.st|0 : -1, free=!w || w.t!=='WEAP' || [0, 1, 3, 7, 11].includes(kind);
+    const tool=!!w && (w.t==='LOCK' || w.t==='PROB'), kind=w && w.t==='WEAP'? w.st|0 : -1;
+    const free=!w || (tool? String(w.n==null? '' : w.n).length<=24 : w.t!=='WEAP' || [0, 1, 3, 7, 11].includes(kind));
     const drop=free? null : new Set(worn.filter(id=>this.slotOf(this.item(id))==='shield'));
     return this.figurePath(A, !!w, drop);
   },
@@ -1219,7 +1222,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     const count=lay && lay.gold>0? lay.gold|0 : n*this.refCount(o, lay);
     WgCopies.give(A, id, count, lay && lay.data? [lay.data] : lay? null : await this.placedData(o, id, count));
     const inst=S.inst && S.inst.get(key); if(inst) inst._pcAdded=true;
-    if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0); }
+    if(owner){ this.stole(id, o); this.theft(+this.item(id).v||0, owner); }
     this.encumber(A);
     return true;
   },
@@ -1235,7 +1238,14 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     if(d.soul) out.s=String(d.soul).toLowerCase();
     return Object.keys(out).length? new Array(Math.max(1, count|0)).fill(out) : null;
   },
-  theft(value){ const S=WgScripts; if(!(value>0) || !S.commitCrime) return; if(typeof WgPlayFight==='object') WgPlayFight.everyone(S); S.commitCrime('Theft', {value}); },
+  /** A theft of `value` from `owner` (an NPC's or a faction's id; `victim`: the person whose body or pockets it came from): the
+   *  owner's faction goes with the crime (73_wg_scripts.js `commitCrime`, cs-ghidra/archive/r114_todo_guesses.md 1). */
+  theft(value, owner, victim){
+    const S=WgScripts; if(!(value>0) || !S.commitCrime) return;
+    const go=()=>{ if(typeof WgPlayFight==='object') WgPlayFight.everyone(S); S.commitCrime('Theft', {value, owner:owner||'', victim:victim||null}); };
+    // An owner NPC whose record the scene has not read yet is read first, for its faction (`withOwner`).
+    if(owner && S.withOwner) S.withOwner(owner, go); else go();
+  },
   /** A thing taken from `o` marked as stolen from its owner (95_wg_play_fight.js `markStolen`). */
   stole(id, o, name){
     const F=typeof WgPlayFight==='object'? WgPlayFight : null, A=this.player(); if(!F || !F.markStolen) return;
@@ -1487,7 +1497,7 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     this._cont=null; this.undialog('MenuContents');
     if(c && c.share){ this.undialog('MenuCompanionWarning'); this.shareEnd(c); return; }
     if(c && c.pick){ if(typeof WgPlayItems==='object') WgPlayItems.close(c); return; }   // pickpocketing: one more roll
-    if(c && c.worth>0) this.theft(c.worth);
+    if(c && c.worth>0) this.theft(c.worth, c.owner);
   },
   /** The share ends: the profit written back to the companion's `minimumProfit` (cs-ghidra/archive/r73_reading_list.md 2.3),
    *  the dialogue window back, or, left below 0 by the warning's first answer, the talk ended. */

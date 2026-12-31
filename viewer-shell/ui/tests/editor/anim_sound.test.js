@@ -53,7 +53,7 @@ module.exports = async (t) => {
   // What a key plays.
   t.ok(W.sound([0, 'gen', 3], true, ['', '', 'Swim L', 'Swim R']).id === 'Swim R', 'an NPC swimming: the default generator\'s');
   const gens = ['MC Left', 'MC Right', '', '', 'MC Moan', '', '', 'MC Land'];
-  t.ok(JSON.stringify(W.sound([0, 'sound', 'Clank', 0.5, 1], true, null)) === '{"id":"Clank","vol":0.5,"foot":false}', 'Sound: the record, at the key\'s volume');
+  t.ok(JSON.stringify(W.sound([0, 'sound', 'Clank', 0.5, 1.2], true, null)) === '{"id":"Clank","vol":1,"pitch":1.2,"foot":false}', 'Sound: the record, the key\'s volume not used, its pitch used (r113 4)');
   t.ok(W.sound([0, 'gen', 0], true, null).id === 'FootBareLeft' && W.sound([0, 'gen', 1], true, null).id === 'FootBareRight', 'an NPC\'s Left and Right: the Foot ids');
   t.ok([2, 3, 4, 5, 6, 7].every(n => W.sound([0, 'gen', n], true, gens) === null), 'its SwimLeft, SwimRight, Moan, Roar, Scream and Land are dropped');
   t.ok(W.sound([0, 'gen', 0], false, gens).id === 'MC Left' && W.sound([0, 'gen', 0], false, gens).foot, 'a creature\'s Left: its SNDG sound, a step');
@@ -75,7 +75,7 @@ module.exports = async (t) => {
     async rec(id) { return { id, file: id + '.wav', gain: 0.8, min: 100, max: 1000 }; },
     posOf(x) { return x.player ? [0, 0, 0] : x.key === 'far' ? [5000, 0, 0] : [100, 0, 0]; },
     actorOf(x) { return { id: x.id, tag: x.id === 'mudcrab' ? 'CREA' : 'NPC_' }; },
-    playAt(d, gain, to, k) { played.push({ id: d.id, gain: Math.round(gain * 1000) / 1000, at: to.key, k }); },
+    playAt(d, gain, to, k, pitch) { played.push({ id: d.id, gain: Math.round(gain * 1000) / 1000, at: to.key, k, pitch }); },
   };
   const play = (keysOf, group) => ({ group, keys: keysOf, len: 1, speed: 1, t0: 1000 });
   S.anims.set('n1', { slots: new Array(4).fill(play(keys, 'WalkForward')), queue: [] });
@@ -88,10 +88,15 @@ module.exports = async (t) => {
   W.frame(S, 1650); await tick();
   const ids = played.map(p => p.id).sort().join(',');
   t.ok(ids === 'FootBareLeft,FootBareRight' && played.every(p => p.at === 'n1'), 'the NPC\'s Left and Right, the creature\'s Roar with no sound dropped: ' + ids);
-  t.ok(played.every(p => p.gain === 0.4), 'a step at the footsteps volume (0.8 x 50%): ' + JSON.stringify(played));
+  t.ok(played.every(p => p.gain === 0.5), 'a step: the footsteps volume (50%) is what goes into the record\'s byte (r113 1): ' + JSON.stringify(played));
   played.length = 0;
   W.frame(S, 1900); await tick();
-  t.ok(played.length === 1 && played[0].id === 'Clank' && played[0].gain === 0.4, 'Sound: not a step, at its volume only: ' + JSON.stringify(played));
+  t.ok(played.length === 1 && played[0].id === 'Clank' && played[0].gain === 1 && played[0].pitch === 1, 'Sound: not a step, the key\'s volume not used: ' + JSON.stringify(played));
+  // r113 4: with the eye under water, the key's pitch x NearWaterUnderwaterFreq.
+  played.length = 0; ctx.WgSound.place.under = true; ctx.WgSound.fbNum = (k, d) => (k === 'Water_NearWaterUnderwaterFreq' ? 0.4 : d);
+  await W.play(S, 'n1', [0.8, 'sound', 'Clank', 0.5, 1.5]);
+  t.ok(played.length === 1 && Math.abs(played[0].pitch - 0.6) < 1e-9, 'under water: 1.5 x 0.4: ' + JSON.stringify(played));
+  ctx.WgSound.place.under = false; delete ctx.WgSound.fbNum; played.length = 0;
   t.ok(asked.filter(c => c === 'sound_gens').length === 1, 'the creature\'s sounds asked of the engine once');
   // Out of earshot, and with Sounds off.
   played.length = 0; S.inst.set('far', at('far')); S.actors.set('far', { id: 'guard', tag: 'NPC_' });

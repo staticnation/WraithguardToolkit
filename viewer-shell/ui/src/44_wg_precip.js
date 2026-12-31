@@ -94,6 +94,16 @@ void main(){
 Object.assign(Renderer.prototype,{
   /** Whether the weather's effects can show: the Particles switch on, the eye over the water,
    *  outdoors (or in a room that behaves so), and a sky to ask. */
+  /** The depth state rain and snow are drawn with. The game gives both nodes a depth property with test and write off
+   *  (0x43c030; 0x6b833b makes it "always pass"), and their meshes wait for the blended far-to-near pass, so a drop or flake
+   *  is drawn over walls, roofs and ground nearer than it (cs-ghidra/archive/r77_open_rows.md 7). Play's Options switch "Rain and
+   *  snow behind walls" (95_wg_play_options.js `precipDepth`) tests depth as before. Never written. TODO(r77 guess): the
+   *  outcome was not watched in the game. */
+  depthAsGame(gl){
+    const own=typeof WgPlayOptions==='object' && WgPlayOptions && typeof WgPlayOptions.precipDepth==='function' && WgPlayOptions.precipDepth();
+    if(own) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+  },
   _wxShown(){
     if(this.opts.particles===false || this.underNow) return false;
     const room=this.opts.room||null;
@@ -231,7 +241,7 @@ Object.assign(Renderer.prototype,{
     gl.uniform3fv(pr.u.uEmissive,[0.25,0.25,0.25]);
     gl.uniform1f(pr.u.uMatAlpha,1.0);
     gl.uniform1i(pr.u.uLit,1);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+    this.depthAsGame(gl);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE0);
@@ -243,7 +253,7 @@ Object.assign(Renderer.prototype,{
     gl.drawElementsInstanced(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,0,n);
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
-    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     this._texU=null;
     this.rainDropsDrawn=n;   // for the tests
     this.dirty=true;
@@ -474,7 +484,7 @@ Object.assign(Renderer.prototype,{
     gl.uniform3fv(pr.u.uEmissive,[1,1,1]);
     gl.uniform1f(pr.u.uMatAlpha, Math.max(0, Math.min(1, want.alpha)));
     gl.uniform1i(pr.u.uLit, 2);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(false);
+    this.depthAsGame(gl);
     gl.enable(gl.BLEND); gl.blendFunc(gl[F.blend[0]]||gl.SRC_ALPHA, gl[F.blend[1]]||gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(pr.u.uHasGlow, 0);
@@ -488,7 +498,7 @@ Object.assign(Renderer.prototype,{
     gl.bindVertexArray(null);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.BLEND);
-    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     this._texU=null;
   },
 

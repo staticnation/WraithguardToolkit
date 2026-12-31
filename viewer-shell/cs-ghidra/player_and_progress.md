@@ -325,7 +325,7 @@ Sources: [r26](archive/r26.md), [r28](archive/r28.md), [r39_backlog](archive/r39
   ends by calling the actor vfunc +0x74(1). Levitate sets the flying flag 0x2000 through vfunc +0x68 / +0x50. [settled; r45_magic §5.4]
 - Breath: fHoldBreathTime 20 s, fHoldBreathEndMult 0.5, fSuffocationDamage 3/s, used by the per-frame update, not by the
   effect handler; Water Breathing (+0x324 > 0) turns the timer off. [settled; r45_magic §5.4] `canBreathe` 0x5299f0: no when feet z +
-  the actor's height is under the surface of a cell with water, or knocked out with the feet under it (App: the head only, `06_gl.js:8610` [r115 §5]); swimming creatures always can.
+  the actor's height is under the surface of a cell with water, or knocked out with the feet under it (App 5.0.11: in, `71_wg_walk.js` `underWater` with `06_gl.js`'s `feetUnder` [r115 §5]); swimming creatures always can.
   The time is refilled on coming up, runs down by the frame's time (0x5298e0), is emptied by a knockdown, a knockout or no fatigue, and
   below 0 costs fSuffocationDamage a second. The HUD bar shows meanwhile. [settled; r70_open_rows §6] The height is the box's x the race's; the
   damage is taken each frame by its time; the bar is a window of its own (ui_menus_and_video.md 5). fHoldBreathEndMult (0x3cd) is unused [settled; r90_magic_and_player §2].

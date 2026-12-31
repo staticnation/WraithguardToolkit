@@ -439,7 +439,11 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   `1-a` to `1` and a `-` glued to the variable; the game then fails the expression (error 5) and stops the script, in a
   condition and in a `set`. `a - 1` and `a- 1` are right. Seen in the compiled bytes of two mods (`saveState -30`).
   [corrected; r108 §2 over r15 §4]
-  - App (as of r108): `quirks` says the CS refuses `a-1`, and is silent on `a -1`.
+  - App (5.0.11): `check.rs` `quirks` (`glued_sign`) warns that such a form compiles and the game stops the script, for
+    `a-1`, `a -1`, `(a)-1` and `1-a` in an `if`, `elseif`, `while` or a `set`'s value; silent on `a - 1` and `a- 1`, and
+    on a minus after a Random (the Random warnings take it). [settled; r108_compiler_leftovers §2] Guessed alike: two names
+    (`a-b`, `a -b`) and `1 -a`; not warned: `1e-3`, a minus glued to `(` (TODO.md "A minus glued to a value"). Play's
+    Runner (`73_wg_scripts.js` `tokens`) still reads all of these as `a - 1`.
 
 ### 7.3 Functions with arguments inside an expression
 
@@ -502,6 +506,11 @@ r1_compiler §Q4, r11 rows 30, 39]:
   condition the game stops the script (the 0 byte ends the expression and 'V' is no operand, error 5); as the target of a
   `set` the value is stored nowhere. It is not the 'M' form and nobody's locals are written. [corrected; r108 §1 over
   r1_compiler §Q4 and r15 §1a] What a MessageBox does with it in the game: open.
+  - App (5.0.11): `check.rs` `advice` warns on such a name in an `if`, `elseif`, `while` or `set` and says what the game
+    does: the CS compiles it as a variable of no script, a condition stops the script, a `set` to it stores nothing.
+    [settled; r108_compiler_leftovers §1] Guessed: in a `set`'s value the script stops as in a condition (TODO.md "A bare
+    name that is only another script's local"). Play's Runner (`73_wg_scripts.js` `read`, `assign`) reads such a name
+    as its own text (no stop) and logs a `set` to it as setting neither a local nor a global.
 
 ### 8.3 Names that are not engine rules
 

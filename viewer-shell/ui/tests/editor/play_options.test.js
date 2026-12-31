@@ -87,6 +87,8 @@ module.exports = async (t) => {
   t.ok(O.values().videoMaster === false && O.set('videoMaster', true) && O.videoMaster() && O.set('videoMaster', false) && !O.videoMaster(), 'Videos follow the Master volume: off at first, kept');
   t.ok(O.values().enchantTakeOff === false && O.set('enchantTakeOff', true) && O.enchantTakeOff() && w.localStorage.getItem('wgPlayEnchantTakeOff') === '1' && O.set('enchantTakeOff', false) && !O.enchantTakeOff(),
     'Enchanting takes a worn piece off: Play\'s fix, off (the game\'s way) at first, kept in the browser');
+  t.ok(O.values().precipDepth === false && O.set('precipDepth', true) && O.precipDepth() && w.localStorage.getItem('wgPlayPrecipDepth') === '1' && O.set('precipDepth', false) && !O.precipDepth(),
+    'Rain and snow behind walls: not the game\'s rule, off at first, kept in the browser (r77 7)');
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
   // View Distance (the game's Video page): the install's own until moved, then 2500 to 7168, kept in the browser.
   w.WgScripts.viewDistance = () => 4000;

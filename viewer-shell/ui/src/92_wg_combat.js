@@ -221,11 +221,14 @@ const WgCombat={
     if(sw.fist) d*=this.g('fHandtoHandHealthPer');
     // Armor: an NPC's (and the player's) total rating; a creature has none.
     const ar=this.armorRating(D), before=d;
+    let pre=d;
     if(ar>0 && d>0){
       const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult'));
-      d=Math.max(1, d*x);
+      pre=d*x; d=Math.max(1, pre);
     }
-    return {health:d, fatigue:0, raw, absorbed:Math.max(0, before-d)};
+    // `taken`: what the armor took before the floor of 1, for the hit's sound (applyAR 0x54d820; cs-ghidra/archive/
+    // r113_combat_magic_sound_animation.md 3); `absorbed` after it, for the wear.
+    return {health:d, fatigue:0, raw, absorbed:Math.max(0, before-d), taken:Math.max(0, before-pre)};
   },
   /** Physical damage after the difficulty (`applyHealthDamage` 0x557cf0): only Play's player has one. */
   scaled(A, D, hp){ return typeof WgPlayFight==='object'? WgPlayFight.scaled(A, D, hp) : hp; },
@@ -522,7 +525,7 @@ const WgCombat={
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
     // Only a weapon wears the armor it hits: claws and fists take nothing off it (`applyPhysicalHit` 0x556a5f, the word it
     // hands to `applyAR`; the Code Patch changes it). The slot is still rolled, for its sound and the player's skill.
-    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, this.weapon(A)? Math.trunc(x.absorbed||0) : 0, {taken:x.absorbed||0, left:x.health, s:sw.s});
+    if(x.absorbed>0 || x.health>0) this.armorWear(S, D, this.weapon(A)? Math.trunc(x.absorbed||0) : 0, {taken:x.taken!=null? x.taken : x.absorbed||0, left:x.health, s:sw.s});
     if(x.fatigue>0 || x.raw>1) this.practice(A, this.skillOf(sw.fist? null : (this.weapon(A)||{}).kind));
     // A fist's blow on the fatigue bar sounds one of two ways (`applyFatigueDamage` 0x5581b0); health lost, its own
     // (`applyHealthDamage` 0x557cf0).
@@ -1195,12 +1198,12 @@ const WgCombat={
    *  was left, the full byte 250 whatever the master and effects sliders say (`flat`, past them); else the sliders' product
    *  x (200 + the whole part of 50 x the swing) / 250, so 80 to 100 percent of them. A volume byte is the two sliders'
    *  product / 250 (sound.md 2), so 250 is both sliders full, Play's gain 1. The Code Patch's fix 38, when switched on:
-   *  the sliders count in the first case too. With no split given: the swing's full share, through the sliders. */
+   *  the jump to the full case is gone (two NOPs at 0x54d906; cs-ghidra/archive/r113_combat_magic_sound_animation.md 3), so it
+   *  is always the sliders x (200 + 50 x the swing) / 250. With no split given: the swing's full share, through the sliders. */
   armorHitVolume(hit){
     if(!hit) return {vol:1, flat:false};
     const taken=+hit.taken||0, left=+hit.left||0;
-    // TODO.md "Armor hit volume split": the taken here is after the floor of 1 on what is left.
-    if(taken>=2*left) return {vol:1, flat:!(typeof WgCodePatch==='object' && WgCodePatch.on(38))};
+    if(taken>=2*left && !(typeof WgCodePatch==='object' && WgCodePatch.on(38))) return {vol:1, flat:true};
     const s=Math.max(0, Math.min(1, +hit.s||0));
     return {vol:(200+Math.floor(50*s))/250, flat:false};
   },
@@ -1419,8 +1422,9 @@ const WgCombat={
     let d=a.dmg;
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (cs-ghidra/archive/r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
-    // The armor sound's swing is the shot's strength (TODO.md "Armor hit volume of a shot").
-    if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')); d=Math.max(1, d*x); this.armorWear(S, D, Math.trunc(raw-d), {taken:raw-d, left:d, s:a.s}); }
+    // The armor sound's swing is the shot's own stored strength (0x573860, 0x556ac2; r113 §3).
+    // What was taken is before the floor of 1, what is left after it (r113 §3).
+    if(ar>0 && d>0){ const x=Math.max(d/(d+ar), this.g('fCombatArmorMinMult')), pre=d*x; d=Math.max(1, pre); this.armorWear(S, D, Math.trunc(raw-d), {taken:raw-pre, left:d, s:a.s}); }
     else if(d>0) this.armorWear(S, D, 0, {taken:0, left:d, s:a.s});
     d=this.scaled(A, D, d);
     if(raw>1) this.practice(A, 23);   // a projectile: Marksman, a thrown one too

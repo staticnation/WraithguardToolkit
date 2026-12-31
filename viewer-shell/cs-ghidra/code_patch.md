@@ -230,6 +230,9 @@ Sources: [r33](archive/r33.md), [r40_mcp_a](archive/r40_mcp_a.md), [r40_mcp_b](a
   rolls to N + 1023 in `set` (H). Details in script_runtime.md 3.4. [corrected; r69_open_rows §1, r58_open §30 over r37 §2]
 - App (as of r74): Script Edit also warns on those maxima, and on any up to 8191 with such a low byte (r74 §2: 0 to 1023 + the low
   byte, cured by fix 141), and on anything after a Random under 256 in a `set`.
+- App (5.0.11): Play has a switch for fix 141 ("Script expression parser fix"): off, a script's or result's Random is read back as the
+  unpatched game does (script_runtime.md 3.4); on, as written (`19_wg_codepatch.js`, `73_wg_scripts.js` `gameRead`). The switch models
+  Random's reading only, not the other functions' widths. [settled; r69_open_rows §1, r74_todo_guesses §2]
 - The 34th local's index byte (0x22) is refused (the compiler's WARNING_LOCALVAR34). [settled; r37 §2, r32 "Done"]
 - App (as of r37): Script Edit (`check.rs` `game_bugs`) warns on `Random` with a multiple of 256, gives an info on a
   set of the 65th-84th local of its type to an expression naming a global or object id, and runs these notes on

@@ -948,7 +948,7 @@ Sources: [r44_anim](archive/r44_anim.md), [r62_first_person](archive/r62_first_p
   by the weapon: one-handed, thrown and nothing leave the off hand; the others clear a readied shield. A free one gets the shield (else the light)
   back when magic is readied or the weapon is drawn. [settled; r77_open_rows §3] Lockpicks and probes: the type is read from the 25th character of the name, so up to 24 characters they
   leave the off hand as a short blade does; a longer name clears the shield [settled; r117 §3]
-  App (5.0.11): a busy off hand clears the shield or light (`95_wg_play_menus.js` `dollPath`).
+  App (5.0.11): a busy off hand clears the shield or light (`95_wg_play_menus.js` `dollPath`), and a tool by its name's length as above.
 - The pose is one moment, the group's Start, on all three body sections (set with 0x471a40): [settled; r63_paper_doll §3]
 
 | Readied | Group |

@@ -102,13 +102,13 @@ impl GameFacts {
     }
 
     /// The value one condition compares, when the rehearsal's own reading (`known`) has none.
-    /// Kills are always the game's count. NotId and its like, and the speaker's locals, are
-    /// left to the picker.
+    /// Kills are always the game's count. NotId and its like (Not Cell too: a match fails, the
+    /// operator and number not looked at), and the speaker's locals, are left to the picker.
     pub fn answer(&self, flt: &Value, known: Option<f64>, npc: &Value, npc_rank: Option<i64>) -> Option<f64> {
         let id = || flt.get("id").and_then(Value::as_str).unwrap_or("").to_lowercase();
         match flt.get("filter_type").and_then(Value::as_str) {
             Some("Dead") => Some(self.dead.get(&id()).copied().unwrap_or(0.0)),
-            Some("Global" | "Journal" | "Item" | "NotCell") => Some(known.unwrap_or(0.0)),
+            Some("Global" | "Journal" | "Item") => Some(known.unwrap_or(0.0)),
             Some("Function") => known.or_else(|| {
                 let f = flt.get("function").and_then(Value::as_str).unwrap_or("").to_lowercase();
                 // Not a member of the speaker's faction: the player's rank counts as -1.

@@ -63,12 +63,24 @@ pub fn info(vfs: &Vfs, path: &str, n: usize) -> Result<String, String> {
     Ok(o.to_string())
 }
 
-/// A Sound record as OpenMW plays it (`mwsound/soundbuffer.cpp`, `insertSound`): the gain
-/// `10^((volume/255*3348 - 3348)/2000)`, the ranges (both 0: `fAudioDefaultMin/MaxDistance`)
-/// times `fAudioMin/MaxDistanceMult`, the minimum at least 1 and the maximum at least it.
+/// The game's loudness of a volume byte (0x4029f0; cs-ghidra/archive/r113_combat_magic_sound_animation.md 1): hundredths of a
+/// decibel `13.0706 x byte - 3333`, limited to -9999..0, byte 0 silent, as a gain. Everything that makes a
+/// sound quieter (the record's volume, the sliders, a weather's share, a script's volume) is multiplied into
+/// the byte before this, so the page sends the product here (`63_wg_sound.js` `loud`).
+pub fn loud(byte: f64) -> f64 {
+    if byte.is_nan() || byte <= 0.0 {
+        return 0.0;
+    }
+    10f64.powf((13.0706 * byte.min(255.0) - 3333.0).clamp(-9999.0, 0.0) / 2000.0)
+}
+
+/// A Sound record as the game plays it: the gain of its volume byte ([`loud`]; OpenMW's
+/// `mwsound/soundbuffer.cpp` has 3348 for 3333, at most 0.15 dB off), the ranges (both 0:
+/// `fAudioDefaultMin/MaxDistance`) times `fAudioMin/MaxDistanceMult`, the minimum at least 1 and
+/// the maximum at least it.
 pub fn played(w: &World, d: &SoundDef) -> (f64, f64, f64) {
     let g = |k: &str, def: f32| *w.gmst.get(k).unwrap_or(&def) as f64;
-    let gain = 10f64.powf((d.volume as f64 / 255.0 * 3348.0 - 3348.0) / 2000.0);
+    let gain = loud(d.volume as f64);
     let (mut min, mut max) = (d.min as f64, d.max as f64);
     if min == 0.0 && max == 0.0 {
         min = g("faudiodefaultmindistance", 5.0);
@@ -80,8 +92,9 @@ pub fn played(w: &World, d: &SoundDef) -> (f64, f64, f64) {
     (gain, min, max.max(min))
 }
 
-/// `{sound, file, gain, min, max}` of the Sound record `id` (lowercase), `None` when the load
-/// order has none or it names no file.
+/// `{sound, file, gain, volume, min, max}` of the Sound record `id` (lowercase), `None` when the
+/// load order has none or it names no file. `volume` is the record's byte, which the page
+/// multiplies its sliders and shares into before [`loud`].
 pub fn sound_json(w: &World, id: &str) -> Option<J> {
     let d = w.sounds.get(id)?;
     if d.file.is_empty() {
@@ -89,7 +102,7 @@ pub fn sound_json(w: &World, id: &str) -> Option<J> {
     }
     let (gain, min, max) = played(w, d);
     let mut o = J::obj();
-    o.str("sound", id).str("file", &d.file).num("gain", gain).num("min", min).num("max", max);
+    o.str("sound", id).str("file", &d.file).num("gain", gain).num("volume", d.volume as f64).num("min", min).num("max", max);
     Some(o)
 }
 
@@ -124,7 +137,8 @@ pub fn fallbacks(order_file: &std::path::Path) -> String {
 
 pub fn wanted_fallback(k: &str) -> bool {
     let l = k.to_ascii_lowercase();
-    l.starts_with("weather_") && (l.contains("sound") || l.contains("thunder") || l.contains("using_precip"))
+    // And the two under-water ones of Morrowind.ini's [Water] (r113 §4: an animation key's pitch).
+    (l.starts_with("weather_") && (l.contains("sound") || l.contains("thunder") || l.contains("using_precip"))) || l == "water_nearwaterunderwaterfreq" || l == "water_nearwaterunderwatervolume"
 }
 
 /// The music a folder of the data's `Music/` holds (`explore`, `battle`), as OpenMW's playlists
@@ -168,4 +182,22 @@ pub fn region_sounds(w: &World, region: &str) -> String {
         })
         .unwrap_or_default();
     format!("[{}]", rows.join(","))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::loud;
+
+    /// The game's curve (0x4029f0; cs-ghidra/archive/r113_combat_magic_sound_animation.md 1): 255 full, 250 -0.65 dB,
+    /// 0 silent, and a product of 255 and 200/255 (a slider at 200) a gain of 0.44, not 0.80.
+    #[test]
+    fn a_volume_byte_is_loud_as_the_game_makes_it() {
+        assert!((loud(255.0) - 1.0).abs() < 1e-3);
+        assert!((20.0 * loud(250.0).log10() + 0.65).abs() < 0.01);
+        assert_eq!(loud(0.0), 0.0);
+        assert!((loud(200.0) - 0.44).abs() < 0.01, "{}", loud(200.0));
+        assert!((loud(163.0) - 0.25).abs() < 0.01, "{}", loud(163.0));
+        assert!((loud(127.0) - 0.15).abs() < 0.01, "{}", loud(127.0));
+        assert!(loud(400.0) <= 1.0 && loud(-1.0) == 0.0);
+    }
 }

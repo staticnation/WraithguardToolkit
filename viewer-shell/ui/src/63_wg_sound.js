@@ -41,7 +41,7 @@ const WgSound={
   },
 
   /** Drop what was read (another install, another set of data folders). */
-  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.regionStop(); this.place.region=''; this.place.regionWait=null; this.place.regionAt=null; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
+  forget(){ this.stop(); this.cache.clear(); this.place.failed.clear(); this._musicLists=null; this._musicAt=null; this._noBattle=false; this._fb=null; this._fbLow=null; this.musicStop(); this.weatherOff(true); this.regionStop(); this.underwaterOff(); this.place.under=false; this.place.region=''; this.place.regionWait=null; this.place.regionAt=null; for(const k of [...this.place.voices.keys()]) this.voiceOff(k, true); this.place.scene=null; this.place.emit=[]; },
 
   /** One path's facts and waveform, read once (`fresh` asks again). */
   async infoOf(path, fresh){
@@ -69,7 +69,7 @@ const WgSound={
     const get=p=>{ const f=(v && v.fields||[]).find(x=>x.path===p); return f? (('queued' in f)? f.queued : f.value) : null; };
     const file=get('sound_path'), vol=Number(get('data.volume'));
     if(!file) throw new Error('The sound '+id+' names no file');
-    return {path:this.dataPath(file), gain:Number.isFinite(vol)? vol/255 : 1};
+    return {path:this.dataPath(file), gain:Number.isFinite(vol)? this.loud(vol) : 1};   // the game's curve (r113 1)
   },
 
   /** A small play button beside a field: what the field holds when it is pressed. */
@@ -239,13 +239,49 @@ const WgSound={
     if(!P.raf) P.raf=requestAnimationFrame(()=>this.placeFrame());
   },
 
+  /** The master and effects sliders. The game multiplies every slider, a weather's share, a script's volume and the record's
+   *  own into one volume byte and only then takes its decibel curve (0x4029f0, `Sound::Play` 0x510a40, `changeVolume` 0x510c30;
+   *  cs-ghidra/archive/r113_combat_magic_sound_animation.md 1), so a slider is no plain gain: each sound's gain is `level`'s, and
+   *  the loops that play on are made again (`regain`). The buses stay at 1. */
   placeVolume(v){
     const P=this.place; P.vol=Math.max(0, Math.min(1, v));
-    if(P.master) P.master.gain.value=P.vol;
+    if(P.mus) P.mus.gain.value=this.musicGain(P.musVol*P.vol);
+    this.regain();
   },
-  /** Settings' gains under the master (OpenMW's "effects" and "music" volumes). */
-  placeEffects(v){ const P=this.place; P.fxVol=Math.max(0, Math.min(1, v)); if(P.fx) P.fx.gain.value=P.fxVol; },
-  placeMusicVolume(v){ const P=this.place; P.musVol=Math.max(0, Math.min(1, v)); if(P.mus) P.mus.gain.value=P.musVol; },
+  placeEffects(v){ const P=this.place; P.fxVol=Math.max(0, Math.min(1, v)); this.regain(); },
+  /** The music volume: its own decibel scale (`musicGain`). TODO(r114 guess): the master slider is multiplied into v first. */
+  placeMusicVolume(v){ const P=this.place; P.musVol=Math.max(0, Math.min(1, v)); if(P.mus) P.mus.gain.value=this.musicGain(P.musVol*P.vol); },
+  /** A volume byte's gain, as the game makes it (0x4029f0; r113 1): hundredths of a decibel 13.0706 x byte - 3333, limited
+   *  to -9999..0; byte 0 is silent. 255 is full, 200 is 0.44, 163 0.25, 127 0.15. Its twin is viewcore `soundlist::loud`. */
+  loud(b){ b=+b||0; if(!(b>0)) return 0; return Math.pow(10, Math.max(-9999, Math.min(0, 13.0706*Math.min(255, b)-3333))/2000); },
+  /** A sound's own volume byte: the record's (`volume`), else the byte its gain stands for on the game's curve (a gain of 1:
+   *  255; the emitters send a script loop's product already through it). */
+  byteOf(d){
+    if(d && d.volume!=null && isFinite(+d.volume)) return Math.max(0, Math.min(255, +d.volume));
+    const g=d && d.gain!=null? +d.gain : 1;
+    if(!(g>0)) return 0;
+    return Math.max(0, Math.min(255, (2000*Math.log10(Math.min(1, g))+3333)/13.0706));
+  },
+  /** The gain of sound `d` with `mult` (a script's or weather's share, the footsteps or voice slider) and the sliders over it
+   *  multiplied into its byte: `how` 'fx' the master and effects sliders, 'own' the master only (a voice and a footstep have
+   *  their own slider beside Effects), 'flat' none (a sound the game gives the full byte). */
+  level(d, mult, how){
+    const P=this.place, m=Math.max(0, mult==null? 1 : +mult||0);
+    const s=how==='flat'? 1 : how==='own'? P.vol : P.vol*P.fxVol;
+    return this.loud(this.byteOf(d)*m*s);
+  },
+  /** The loops that play on, at the sliders' new levels: the objects' (`voiceOn`), the weather's and the scripts'. */
+  regain(){
+    const P=this.place, t=this.ctx? this.ctx.currentTime : 0;
+    for(const v of P.voices.values()) if(v.gain && !v.dead && v.e){ try{ v.gain.gain.setTargetAtTime(this.level(v.e.d, 1, 'fx'), t, 0.05); }catch(_){ } }
+    for(const v of P.weatherVoices.values()){ v.to=null; this.weatherGain(v, 0.05); }
+    if(P.underVoice && P.underVoice.g){ try{ P.underVoice.g.gain.setTargetAtTime(this.level(P.underVoice.d, 1, 'fx'), t, 0.05); }catch(_){ } }
+    const L=typeof WgScripts==='object' && WgScripts.loops;
+    if(L) for(const v of L.values()) if(v.g && v.d){ try{ v.g.gain.setTargetAtTime(this.level(v.d, v.vol, 'fx'), t, 0.05); }catch(_){ } }
+  },
+  /** The music volume's gain, as the game makes it (0x403a10, 0x403650; cs-ghidra/archive/r114_todo_guesses.md 2): a decibel
+   *  scale of its own, -40 dB x (1 - v), and silent under 0.001. So the slider's half is a gain of 0.10, three quarters 0.32. */
+  musicGain(v){ v=+v||0; return v<0.001? 0 : Math.pow(10, -2*(1-Math.min(1, v))); },
   placeMusic(on){ const P=this.place; P.musicOn=!!on; if(!P.musicOn) this.musicStop(); },
   /** Whether the loops objects' scripts start play. A script's loop is played whatever the
    *  script's conditions (a quest stage, a time of day, a switch thrown): off, only the
@@ -259,9 +295,10 @@ const WgSound={
   placeGraph(ctx){
     const P=this.place;
     if(P.master) return;
-    P.master=ctx.createGain(); P.master.gain.value=P.vol; P.master.connect(ctx.destination);
-    P.fx=ctx.createGain(); P.fx.gain.value=P.fxVol; P.fx.connect(P.master);
-    P.mus=ctx.createGain(); P.mus.gain.value=P.musVol; P.mus.connect(P.master);
+    // The sliders are in each sound's own gain (`level`), the music's in its bus (`musicGain`).
+    P.master=ctx.createGain(); P.master.gain.value=1; P.master.connect(ctx.destination);
+    P.fx=ctx.createGain(); P.fx.gain.value=1; P.fx.connect(P.master);
+    P.mus=ctx.createGain(); P.mus.gain.value=this.musicGain(P.musVol*P.vol); P.mus.connect(P.master);
   },
 
   placeStop(){
@@ -270,7 +307,7 @@ const WgSound={
     P.raf=0;
     for(const k of [...P.voices.keys()]) this.voiceOff(k, true);
     P.scene=null; P.emit=[];
-    this.weatherOff(true); this.musicStop();
+    this.weatherOff(true); this.musicStop(); this.underwaterOff(); P.under=false;
     this.regionStop(); P.region=''; P.regionList=null; P.regionWait=null; P.regionAt=null;
   },
 
@@ -307,7 +344,7 @@ const WgSound={
     const sc=App._scene||null;
     if(sc!==P.scene){ P.scene=sc; P.emit=[]; for(const k of [...P.voices.keys()]) this.voiceOff(k, true); if(sc) this.placeGather(sc); }
     const R=App.R;
-    if(!R || !R.cam || !sc || document.hidden){ if(document.hidden){ for(const k of [...P.voices.keys()]) this.voiceOff(k); } if(document.hidden || !sc) this.weatherOff(); return; }
+    if(!R || !R.cam || !sc || document.hidden){ if(document.hidden){ for(const k of [...P.voices.keys()]) this.voiceOff(k); } if(document.hidden || !sc){ this.weatherOff(); if(P.under || P.underVoice){ this.underwaterOff(); P.under=false; } } return; }
     let ctx; try{ ctx=this.audio(); }catch(_){ return; }
     this.placeGraph(ctx);
     const c=R.cam, ce=Math.cos(c.el), se=Math.sin(c.el);
@@ -323,6 +360,7 @@ const WgSound={
     // Who plays: chosen ten times a second, the nearest within range.
     if(++P.tick%6) return;
     this.worldSound(sc, eye);
+    this.underwaterStep(R, eye);
     const near=[];
     for(const e of P.emit){
       const dd=Math.hypot(e.x-eye[0], e.y-eye[1], e.z-eye[2]);
@@ -365,6 +403,7 @@ const WgSound={
     Weather_Thunderstorm_Thunder_Sound_ID_2:'Thunder2', Weather_Thunderstorm_Thunder_Sound_ID_3:'Thunder1',
     Weather_Ashstorm_Ambient_Loop_Sound_ID:'ashstorm', Weather_Blight_Ambient_Loop_Sound_ID:'Blight',
     Weather_Blizzard_Ambient_Loop_Sound_ID:'BM Blizzard', Weather_Snow_Ambient_Loop_Sound_ID:'None',
+    Water_NearWaterUnderwaterFreq:'0.3', Water_NearWaterUnderwaterVolume:'0.9',
   },
 
   /** One setting: the setup's (keys compared without case), else Morrowind.ini's. */
@@ -416,6 +455,35 @@ const WgSound={
   },
 
   /** Stops a region sound (going indoors, or Play's sound put away); the timer stays at 0 (r74_todo_guesses.md §8.1). */
+  /** Under water (0x440af0, 0x48cdb0; cs-ghidra/archive/r113_combat_magic_sound_animation.md 5): with the eye below the water of a
+   *  cell that has water, the sound record `Underwater` loops at the effects volume; coming up stops it. TODO(r113 guess):
+   *  Play plays as the game's software 3D sound (quality 0), so the hardware path's 0.7 speed for every other sound is not
+   *  taken; Play has no 3D Sound Quality setting. */
+  underwaterStep(R, eye){
+    const P=this.place, w=R && R.water;
+    const under=!!(w && isFinite(w.z) && eye[2]<w.z && (!w.half || (Math.abs(eye[0]-w.centre[0])<=w.half && Math.abs(eye[1]-w.centre[1])<=w.half)));
+    if(under===!!P.under) return;
+    P.under=under;
+    if(under) this.underwaterOn(); else this.underwaterOff();
+  },
+  async underwaterOn(){
+    const P=this.place, tok=P.underTok=(P.underTok|0)+1;
+    let d, buf;
+    try{
+      const rows=await Engine.call('sound_records', {ids:['Underwater']});
+      d=Array.isArray(rows)? rows[0] : null; if(!d) return;
+      buf=await this.playable(d);
+    }catch(_){ return; }
+    if(P.underTok!==tok || !P.under || !P.on || !P.fx) return;
+    const ctx=this.audio(), src=ctx.createBufferSource(), g=ctx.createGain();
+    src.buffer=buf; src.loop=true; g.gain.value=this.level(d, 1, 'fx');
+    src.connect(g); g.connect(P.fx); src.start();
+    P.underVoice={src, g, d};
+  },
+  underwaterOff(){
+    const P=this.place, v=P.underVoice; P.underTok=(P.underTok|0)+1; P.underVoice=null;
+    if(v && v.src) try{ v.src.stop(); }catch(_){ }
+  },
   regionStop(){
     const P=this.place, src=P.regionSrc;
     P.regionTok=(P.regionTok|0)+1; P.regionPlay=false; P.regionSrc=null; P.regionT=0;
@@ -513,8 +581,10 @@ const WgSound={
     catch(err){ P.failed.add(d.file.toLowerCase()); return; }
     if(!P.on || !P.fx) return;
     const src=ctx.createBufferSource(), g=ctx.createGain();
-    src.buffer=buf; g.gain.value=Math.min(1, d.gain);
-    src.connect(g).connect(d.own && P.master || P.fx);   // `own`: a footstep, which has its own volume (71_wg_walk.js)
+    // `mult`: what is multiplied into the record's byte (a footstep's slider, 71_wg_walk.js); `own`: a footstep, under the
+    // master but not Effects.
+    src.buffer=buf; g.gain.value=this.level(d, d.mult, d.own? 'own' : 'fx');
+    src.connect(g).connect(d.own && P.master || P.fx);
     src.start();
     return src;   // for a caller that waits for its end (the region sounds' timer)
   },
@@ -544,14 +614,14 @@ const WgSound={
   /** Eases a voice to its record's volume x its share (`tc`: setTargetAtTime's time constant, short so it doesn't click). */
   weatherGain(v, tc){
     if(!v.g || !this.ctx) return;
-    const to=v.vol*v.share;
+    const to=v.d? this.level(v.d, v.share, 'fx') : 0;
     if(v.to!=null && Math.abs(v.to-to)<1e-4) return;
     v.to=to;
     try{ v.g.gain.setTargetAtTime(to, this.ctx.currentTime, tc); }catch(_){ }
   },
 
   async weatherOn(key, id, share){
-    const P=this.place, v={id, share, vol:0, g:null, src:null, to:null};
+    const P=this.place, v={id, share, d:null, g:null, src:null, to:null};
     P.weatherVoices.set(key, v);   // held while the sound loads, so the next step does not start it twice
     let d, buf;
     try{
@@ -566,7 +636,7 @@ const WgSound={
     g.gain.setValueAtTime(0, ctx.currentTime);
     src.connect(g).connect(P.fx);
     src.start(0, Math.random()*(buf.duration||0));
-    v.src=src; v.g=g; v.vol=Math.min(1, d.gain);
+    v.src=src; v.g=g; v.d=d;
     this.weatherGain(v, 0.5);   // in over about a second and a half, as the loop always came in
   },
 
@@ -595,12 +665,15 @@ const WgSound={
   /** The playlist the music should be on: `battle` while the player is fought (unless the
    *  data folders have no Battle music), `explore` otherwise. */
   musicKind(){ return this.fighting() && !this._noBattle? 'battle' : 'explore'; },
-  /** The current track faded out over `secs`, and let go so the next tick starts another. */
+  /** The current track faded out over `secs`, and let go so the next tick starts another. The game moves the volume v down
+   *  its own decibel line (`musicGain`), so the fade is even in decibels (cs-ghidra/archive/r114_todo_guesses.md 2): the
+   *  track's gain falls by a constant ratio to 10^(-2v) of where it stood (v at 0, -40 dB), then it is stopped. */
   musicFade(secs){
     const P=this.place, m=P.music; P.music=null;
     if(!m || !m.src || !m.g) return this.musicStopTrack(m);
-    try{ const t=this.ctx.currentTime; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t);
-      m.g.gain.linearRampToValueAtTime(0, t+secs); m.src.onended=null; m.src.stop(t+secs+0.02); }catch(_){ }
+    try{ const t=this.ctx.currentTime, g0=Math.max(1e-4, m.g.gain.value), v=Math.max(0, Math.min(1, (+P.musVol||0)*(P.vol==null? 1 : +P.vol)));
+      m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(g0, t);
+      m.g.gain.exponentialRampToValueAtTime(Math.max(1e-4, g0*Math.pow(10, -2*v)), t+secs); m.src.onended=null; m.src.stop(t+secs+0.02); }catch(_){ }
   },
   musicStopTrack(m){ if(m && m.src) try{ m.src.onended=null; m.src.stop(); }catch(_){ } },
 
@@ -672,7 +745,7 @@ const WgSound={
     else panner.setPosition(e.x, e.y, e.z);
     const gain=ctx.createGain();
     const t=ctx.currentTime;
-    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(Math.min(1, e.d.gain), t+this.FADE);
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(this.level(e.d, 1, 'fx'), t+this.FADE);
     src.connect(gain).connect(panner).connect(P.fx);
     // Each loop starts somewhere of its own: twenty braziers do not crackle in step.
     src.start(0, Math.random()*(buf.duration||0));

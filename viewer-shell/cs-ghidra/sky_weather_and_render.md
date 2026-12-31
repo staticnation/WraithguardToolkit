@@ -419,6 +419,7 @@ Sources: [r20](archive/r20.md), [r23](archive/r23.md), [r43_sky](archive/r43_sky
   undoes the wind's tilt. [corrected; r120 §4 over r73_reading_list §6 (not turned to the eye)] The rain's and the snow's
   depth property has both bits clear: always pass, no write (0x6b833b). Both are blended and wait for the far-to-near pass [settled;
   r77_open_rows §7], so they are drawn over nearer walls and roofs too. [open (M: not watched in the game); r77_open_rows §7]
+  App (5.0.11): `44_wg_precip.js` `depthAsGame` draws them with no depth test; Play's Options switch "Rain and snow behind walls" tests it.
 - A ripple is one flat quad 1 unit under the surface: frames `water\<RippleTexture>NN.tga`, life RippleLifetime, size from RippleScale
   x to y, alpha through the three RippleAlphas at 0, 0.75 and the end of its life. None is made within 10 units of one in its first
   half; the oldest is reused when all are busy. [settled; r70_open_rows §10]
