@@ -174,12 +174,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   for what the sections below still list. ZNAM's default (`cs-ghidra/PLAN.md` row 13) is settled as it is: nothing
   in a CS dialog reaches 0x547bb0 (`cs-ghidra/archive/r68_cs_editor.md`), and Morrowind.exe's 0x4de380 reads a
   plugin's ZNAM as well as a save's (`cs-ghidra/archive/r65_leveled_spawns.md` 7).
-- **To change (Play's items and pickpocketing).**
-  - sActorInCombat (`95_wg_play_items.js` `wouldAttack`, `inCombat`; `cs-ghidra/archive/r95_would_attack_music_ripples_drain.md` 1,
-    `cs-ghidra/archive/r90_magic_and_player.md` 3, H): the fight score to the player has no flee veto and no line-of-sight or sneak
-    test (Play asks `77_wg_ai.js` `fightFor`, which has the Preview's flee veto); a knocked-out NPC that fights the player still
-    refuses; a living creature in a fight (behavior 3) gives sActorInCombat too, knocked out or not, with no score asked. The
-    pickpocket test uses the same one.
 - **To compare on Windows (Play's controls).**
   - A page pixel taken as one mouse count a device pixel (`95_wg_play.js` `lookRates`): not a Ghidra question; compare the
     turn with the game's on Windows.
@@ -427,8 +421,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   6.2): r70 and r74 (H) settle the test (the feet + the box's 133 x the race's height, +0x366, 0x5299f0; a sneak changes
   nothing), the damage (fSuffocationDamage x the frame's time every frame, 0x567cb0 at 0x568112), the whole refill on
   surfacing or under Water Breathing, and fatigue *under* 0 emptying it. Left:
-  - Still to do (`cs-ghidra/archive/r87_storm_breath_witnesses.md` 5, H): out of breath, each frame's damage starts Drowning
-    Damage only when it is not already playing on that actor, end to end, not once a second; `Drown` at death the same way.
   - Still to do (r87 5, H, low): the breath window's frame is the game's fixed frame art (`ui_createFixedFrame`), not a plain
     border. Its red, sine and label color are settled (r87 5, r104 4), and the HUD builds no breath bar (r104 4).
   - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
@@ -510,12 +502,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     multiplied. The theft value of a stack is one item's, as here.
   - The world item's condition, uses, charge and soul are the reference's own when it has them: INTV, XCHG and XSOL, as
     `placedData` reads them (r104 3; XHLT is not a reference's tag).
-  - itemTip's rows, after the name: a weapon's sType with the skill (and one or two hands for melee) first, then sAttack
-    or chop, slash and thrust, then sCondition (not for thrown weapons or ammunition); armor's sArmorRating, sCondition,
-    then the weight row with its class in brackets ("Weight: 30.0 (Heavy)"); lockpicks, probes and hammers sUses then
-    sQuality, apparatus sQuality; sWeight only over 0, sValue only when both value and weight are over 0; no row for a
-    light's duration; potions' and ingredients' effects after these, then the enchantment. A filled soul gem has the soul's
-    name in brackets in its name and its value times the soul's.
+  - The weapon's type row is written "Type: <skill>, <One Handed|Two Handed>" (sType, sSkill*, sOneHanded, sTwoHanded;
+    `95_wg_play_menus.js` `itemTip`); r89 8 gives the order, not the punctuation. Read the tooltip builder's weapon branch
+    (r89 8's) for how the three strings are joined.
 - **Race menu heads and hairs, to change** (`viewer-shell/ui/src/95_wg_play_chargen.js`
   `parts`; `viewer-shell/viewcore/src/playdata.rs` `tables`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/player_and_progress.md`
   12.2): r70 (H) says 0x60aeb0 offers playable skin heads and hairs of the race and sex with no vampire or first-person
@@ -694,19 +683,41 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   tokenizer 0x401221; the game's error 5): (1) the same two values and no operator are taken where both are names
   (`a-b`, `a -b`) or a name follows a spaced number (`1 -a`); (2) a number's exponent (`1e-3`) is not warned of: read how
   the tokenizer splits it; (3) a minus glued to a `(` after a value (`a-(b)`, `a -(b)`) is not warned of: read whether the
-  converter takes it for a sign.
+  converter takes it for a sign. Play's Runner stops the script on the same forms (`73_wg_scripts.js` `gluedSign`, a port
+  of `glued_sign`, and `gluedStop`), so these guesses hold there too.
+- Faction reads in an expression (Script Edit's warning, `editcore` `mwscript/check.rs` `faction_reads`, in `game_bugs`;
+  r108_compiler_leftovers §3). Guess to read in Ghidra: a word or a quoted text right after GetPCRank or PCExpelled in an
+  `if`, `elseif`, `while` or `set` (a comma between allowed) is taken as its faction, so no warning; where that word is a
+  local, a global or a number the CS compiles it as that (script_compiler.md §8.2), not as a faction ('t'): read what the
+  game's cases 0x50b299 (GetPCRank) and 0x50871a (PCExpelled) do with such an operand inside the evaluator 0x4790e0 (error
+  6, or the value read as a faction).
 - A bare name that is only another script's local (Script Edit's warning, `editcore` `mwscript/check.rs` `advice`;
   r108_compiler_leftovers §1, which read a condition and a `set`'s target). Guess to read in Ghidra: such a name in a
   `set`'s value (`set a to state + 1`, compiled `V 01 00`) is taken to stop the script for good, as in a condition; read
-  the `set` case's evaluation of its value (0x50554c, the evaluator 0x4790e0 on a 'V' operand) for error 5.
+  the `set` case's evaluation of its value (0x50554c, the evaluator 0x4790e0 on a 'V' operand) for error 5. Play's Runner
+  stops the script there on the same guess (`73_wg_scripts.js` `bareStop`, role 'value'), and, as Script Edit, takes only
+  the first place of a name on a line (`set state to state + 1` is a target: nothing stops). Also a guess: a dialogue
+  result's compile makes the same `V 01 00` of such a name (the game's compiler for results, r37 §2); read the result
+  compile path into 0x560650's lookup. Not a guess, to do in the app: the Runner knows only the scripts it has loaded (the
+  scene's and those started, `localOwner`), not the load order's, and leaves out only the functions its own tables know
+  (`EXPR`, `STMT`, `FAMILY`), not check.rs's `KNOWN_NAMES`; give it the load order's script locals and known names from the
+  engine (a `scene_scripts` table) so it always agrees with Script Edit.
+- A second arrow in a condition (Script Edit's warning, `editcore` `mwscript/check.rs` `second_arrow`, in `quirks`;
+  r108_compiler_leftovers §2, which read a condition whose comparator comes before the second `->`, and a `set`). Guesses to
+  read in Ghidra: (1) a second `->` before the comparator, or in a condition with none (`if ( a->GetX + b->GetX > 1 )`), is
+  taken to compile the same way (the id as a value of its own), and the warning says only that the game's reading was not
+  checked; read the game's condition reader (0x4ffcc0) and evaluator (0x4790e0) on that shape. (2) A second `->` on a
+  statement line (not an if, elseif, while or set; `a->StartCombat b->GetX`) gets a warning that only says the CS splits
+  off the first; read what the CS's statement compiler (after FUN_00560fd0 cuts the first arrow) does with the second.
 - Condition arithmetic in the Runner (`73_wg_scripts.js` `condRead`, `reconvert`; r110_condition_reconversion §1; the same
   model as Script Edit's, so its three guesses above hold here too). Guesses to read in Ghidra: (1) Random's own reading
   (`gameRead`: a maximum under 256 ending the side, a letter low byte rolling wide) is taken to happen first, as 0x478e90
   copies the stored side into the second conversion (0x478620 called at 0x4fffcc), and the second conversion then works on
   what is left; read the order in 0x4ffcc0 / 0x478620. (2) A Random (its maximum included) is taken as a function to the
   sign rule, leaving the remembered character alone; read 0x4787f3-0x478892 on Random's argument byte. (3) A side with
-  `ref.var`, and a line Script Edit does not judge (a second `->`, `<>`, a minus glued to a word: `rcJudged`), are run as
-  written; read what 0x478c95 writes out for a remote variable, and the converter on those lines.
+  `ref.var`, and a line Script Edit does not judge (a second `->`, `<>`, a minus glued to the word before it: `rcJudged`),
+  are run as written (a minus glued to the value after it with a value before it stops the script, `gluedStop`); read
+  what 0x478c95 writes out for a remote variable, and the converter on those lines.
 
 ## Animation against the game (`cs-ghidra/archive/r44_anim.md`, ranked at its end)
 

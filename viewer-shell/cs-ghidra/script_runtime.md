@@ -175,6 +175,14 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
     script where the values and operators no longer fit. No switch: the Code Patch does not change it. Random's own reading
     (`gameRead`, fix 141) is taken to come first, as the stored side is copied into the converter, and what it leaves is
     converted (a guess: TODO.md "Condition arithmetic in the Runner"). [settled; r110_condition_reconversion §1]
+- Two forms the CS compiles in silence stop the script for good (error 5) when the game reaches them: a minus glued to the
+  value after it with a value before it (`a-1`, `a -1`, `(a)-1`, `1-a`: two values, no operator), in a condition or a `set`'s
+  value; and a bare name that only another script declares (`V 01 00`, no operand) in a condition, while a `set` to it
+  stores nothing (script_compiler.md §7.2, §8.2). [settled; r108_compiler_leftovers §1, §2]
+  - App (5.0.11): the Runner stops the script at such a line (a dialogue result's goes to the Log), finding the forms as
+    Script Edit does (`73_wg_scripts.js` `gluedStop`, `bareStop`; check.rs `glued_sign`, `advice`); a glued line is not
+    converted again (`rcJudged`). Guessed: a bare other-script local in a `set`'s value stops too; the Runner knows only
+    the scripts it has loaded (TODO.md "A bare name that is only another script's local"). [settled; r108_compiler_leftovers §1, §2]
 - Division by zero (int / int, or a zero float divisor) is expression error 4 DIVIDEBYZERO. In `set` it logs the "Set
   expression returned" line and kills the script; in `if` / `while` it logs "Script Error: EXPRESSION" plus "Left eval"
   or "Right eval" (strings 0x7af8f4 / 0x7af8e8), the condition is false and the script is killed. [settled; r12 row 4]
@@ -1037,6 +1045,14 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   (0x50fb60) / **ModPCFacRep** (op 0x10D9, case 0x508f99; calls 0x50fb70): the player's reputation in a faction. [settled; r43_script §3]
 - **GetFactionReaction** (op 0x1153, case 0x50b49e; calls 0x4ad6c0) / **SetFactionReaction** (op 0x1110, case 0x50b433; calls 0x4ad720, marks modified) / **ModFactionReaction** (op 0x1111, case 0x50b469)
   (0x4ad7c0): faction A's reaction to faction B. [settled; r43_script §3]
+- Inside an expression (the evaluator 0x4790e0): GetFactionReaction gets no factions and its operand is error 5, so it never
+  works there (M: it may crash first); GetPCFacRep (case 0x508edc) reads the expression's own text as its faction (M: a
+  crash is likely, else the script is killed); GetPCRank and PCExpelled with no faction are error 6 and kill the script,
+  and with one they work. None is found in a plugin; the Code Patch changes none of it. [settled; r108_compiler_leftovers §3]
+  - App: Script Edit warns (`check.rs` `faction_reads`). Play's Runner (`73_wg_scripts.js` `EXPR`, `factionOf`) does not
+    follow this: GetPCRank, PCExpelled and GetPCFacRep in an expression take the executing NPC's faction when none is
+    named and answer a value, GetPCFacRep with one answers the reputation, and GetFactionReaction, not in its list of
+    expression functions (`EXPR`), is read as a bare word (its own text, `read`); none stops the script.
 - **GetPCCrimeLevel** (op 0x109B, case 0x50781c; calls 0x5688b0) / **SetPCCrimeLevel** (op 0x109C, case 0x5080ee; calls 0x5688d0) / **ModPCCrimeLevel** (op 0x109D, case 0x508688; calls 0x5688f0): the player's
   bounty. **PayFine** (op 0x114F, case 0x50ca7d): pays it (0x56ae70). **PayFineThief** (op 0x1189, case 0x50ca94): pays the theft fine only (0x56b3a0). **GoToJail** (op 0x10E9, case 0x509f70): serves
   the bounty (read through 0x5688b0), shows the jail message (0x40f930) and runs the jail routine (0x56b5d0).

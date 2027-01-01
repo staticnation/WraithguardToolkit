@@ -112,19 +112,23 @@ const WgPlayItems={
    *  cs-ghidra/archive/r73_reading_list.md, H): one in a fight and not knocked out, or whose enemy is the player (`fighting`), or one that
    *  would attack the player on sight (`wouldAttack`). It is the same for talk as for the pickpocket (r73): such an NPC is
    *  neither spoken to nor robbed. */
+  /** sActorInCombat (r95 1, r90 3): an NPC fighting the player (knocked out too) or whose fight score to the player is not 0;
+   *  a living creature in any fight (behavior 3), knocked out or not, with no score asked. */
   inCombat(V){
-    if(!V || V.dead || V.tag!=='NPC_') return false;
+    if(!V || V.dead) return false;
+    if(V.tag==='CREA') return !!(V.combat || (V.enemies||[]).length);
+    if(V.tag!=='NPC_') return false;
     return this.fighting(V) || this.wouldAttack(V);
   },
   fighting(V){ return !!((V.combat && !V.out) || (V.combat && V.combat.player) || (V.enemies||[]).some(e=>e && e.player)); },
-  /** Whether V's fight score to the player (`getActionWeightFight` 0x530a20: 77_wg_ai.js `fightFor`, the look's own test) is
-   *  not 0 (cs-ghidra/archive/r73_reading_list.md). TODO(research): `fightFor` keeps the Preview's flee veto and no line-of-sight or
-   *  sneak test; whether the exe's refusal sees past either is not read (TODO.md "Play's items and pickpocketing"). */
+  /** Whether V's fight score to the player (`getActionWeightFight` 0x530a20: 77_wg_ai.js `fightFor`) is not 0, as the menu asks
+   *  it: no flee veto and no line-of-sight or sneak test (cs-ghidra/archive/r95_would_attack_music_ripples_drain.md 1,
+   *  r90_magic_and_player.md 3). */
   wouldAttack(V){
     const S=this.S(), W=typeof WgAI==='object'? WgAI : null; if(!S || !W || !W.fightFor || !V || !V.t) return false;
     const T={player:true}, P=S.actorOf(T, true); if(!P || P.dead) return false;
     const d=S.dist? S.dist(V.t, T) : 0;
-    try{ return +W.fightFor(S, V, P, T, d)>0; }catch(_){ return false; }
+    try{ return +W.fightFor(S, V, P, T, d, null, {asked:true})>0; }catch(_){ return false; }
   },
   /** The game's line for an NPC that refuses (sActorInCombat). */
   combatWord(){ const M=typeof WgMenus==='object'? WgMenus : null; return (M && M.word && M.word('sActorInCombat', 'This character is in combat.')) || 'This character is in combat.'; },

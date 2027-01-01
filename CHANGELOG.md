@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Play and the Preview stop a script, as the game does, on two forms Script Edit warns of** (`73_wg_scripts.js`
+  `gluedStop`, `bareStop`; `cs-ghidra/archive/r108_compiler_leftovers.md` 1, 2). A minus glued to the value after it, with a
+  value before it (`a-1`, `a -1`, `(a)-1`, `1-a`), in an `if`, `elseif` or `while` condition or a `set`'s value: the
+  Construction Set compiles two values with no operator, and the game finds a value left over and stops the script for
+  good. The Runner used to read these as `a - 1`; it now stops the script at that line with an error in the Log naming the
+  form. `a - 1`, `a- 1`, `-1`, `a * -1`, `( -a )`, `a > -1` and a minus after a Random run as before. A bare name that only
+  another script declares as a local: an `if`, `elseif` or `while` that reads it stops the script for good, and so, taken
+  to be the same (a guess, in `TODO.md`), does a `set`'s value; a `set` to it still stores nothing. The Runner finds these
+  the way Script Edit does, so both agree, but it knows only the scripts it has loaded (the scene's and those started), not
+  the whole load order. A dialogue result's stop goes to the Log with its line, as other result errors do. No Morrowind Code
+  Patch fix in `code_patch.md` covers either, so there is no switch. Tests: page `scripts_runner_stops_r108` (and
+  `scripts_condition_r110`, where `a-b` now stops).
 - **Play and the Preview work out a condition's arithmetic as the game does** (`73_wg_scripts.js` `condRead`, `reconvert`;
   `cs-ghidra/archive/r110_condition_reconversion.md` 1). The game's condition reader converts each side of an `if`,
   `elseif` or `while` a second time, so the operators are ordered again without the parentheses, a minus after a
@@ -13,6 +25,14 @@
   `f - g`) stops the script for good with an expression error, as in the game. The same goes for a dialogue result's
   conditions, with the speaker's locals. This uses the same model as Script Edit's warning, after Random's own reading
   (fix 141). There is no switch, because the Morrowind Code Patch does not change it. Tests: page `scripts_condition_r110`.
+- **Script Edit warns of faction functions the game cannot read in an expression** (`editcore` `mwscript/check.rs`
+  `faction_reads`, from `game_bugs`; `cs-ghidra/archive/r108_compiler_leftovers.md` 3). The Construction Set compiles them
+  in silence, but in an `if`, `elseif` or `while` condition or a `set`'s value the game gets no factions for
+  GetFactionReaction (an expression error that stops the script, so it never works there), reads the expression's own text
+  as GetPCFacRep's faction (likely a crash, else the script stops), and stops the script on GetPCRank or PCExpelled with no
+  faction (expression error 6). Script Edit now warns of each, also in a dialogue result; GetPCRank and PCExpelled with a
+  faction named work and are not warned of. The Morrowind Code Patch does not change this. Tests: editcore
+  `faction_reads_in_an_expression`.
 - **Script Edit warns of arithmetic in a condition that the game gets wrong** (`editcore` `mwscript/check.rs`
   `condition_arithmetic`, from `game_bugs`; `cs-ghidra/archive/r110_condition_reconversion.md` 1). The Construction Set stores
   each side of an `if`, `elseif` or `while` with its operands first, and the game's condition reader converts it a second
@@ -171,6 +191,9 @@
 
 ### Changed
 
+- **Script Edit: a second `->` in one line no longer claims the Construction Set refuses it** (it compiles); the warning
+  now says what the game does: in a condition with the comparator first, the value after the second arrow reads as
+  negative and comes from the line's first reference, and in a `set` the script stops for good.
 - **Script Edit's warning on a minus glued to a value** (`check.rs` `quirks`, `glued_sign`;
   `cs-ghidra/archive/r108_compiler_leftovers.md` 2, which corrects r15 4). The warning said the Construction Set refuses
   `a-1` as one name. It does not: its infix converter ends a word before a `-`, and a `-` glued to the value after it, with
@@ -461,6 +484,32 @@
 
 ### Fixed
 
+- **Play: a werewolf running with no weapon drawn makes no footstep** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 4).
+  The game skips a foot sound for an actor with the werewolf bit (the mobile flag's bit 10) that runs with no weapon
+  drawn (0x46f4e0); Play now does for the player in werewolf form and for any actor marked as one (`91_wg_animsound.js`
+  `wolfRun`, `play`; `71_wg_walk.js` `step`). Test: `anim_sound`.
+- **Play: the off hand of the player's world body** (`cs-ghidra/archive/r117_open_rows.md` 3). The drawn stance (0x52d5b0) reads
+  the same type byte as the paper doll, so with a two-handed weapon, a bow or crossbow, or a lockpick or probe named past
+  24 characters held, the shield and light come off; Play's world body always kept them (`95_wg_play_body.js` `path`,
+  `95_wg_play_menus.js` `offHandDrop`). Test: `play_body`.
+- **Play: who is "in combat" for pickpocketing and talk** (`cs-ghidra/archive/r95_would_attack_music_ripples_drain.md` 1,
+  `r90_magic_and_player.md` 3). The game's sActorInCombat asks the fight score to the player with no flee veto and no
+  line-of-sight or sneak test, and a living creature in a fight (behavior 3) is in combat, knocked out or not, with no
+  score asked. Play asked the Preview's score with its flee veto and its hidden test, and never refused for a creature
+  (`95_wg_play_items.js` `inCombat`, `wouldAttack`; `77_wg_ai.js` `fightFor`'s `asked`). Test: `play_items`.
+- **Play: the Drowning Damage sound end to end** (`cs-ghidra/archive/r87_storm_breath_witnesses.md` 5). Out of breath, each
+  frame's damage starts Drowning Damage only when it is not already playing on the actor, and Drown at death the same
+  way; Play played it once a second (`71_wg_walk.js` `breathe`). Test: `play_breath`.
+- **Play: an item's tooltip in the game's order** (`cs-ghidra/archive/r89_play_guesses.md` 8). After the name, a weapon shows
+  its type with the skill (and one or two hands for melee), then Attack or Chop, Slash and Thrust, then Condition (none
+  for a thrown weapon or ammunition); armor its rating, condition, then the weight with its class in brackets; a
+  lockpick, probe or hammer its uses then quality, an apparatus its quality; the weight only over 0 and the value only
+  when it and the weight are over 0; a filled soul gem carries the soul's name in brackets in its name and its value
+  times the soul's (`95_wg_play_menus.js` `itemTip`). Tests: `play_menus`, `play_craft_magic`.
+  A potion shows its weight row even at 0, as r89 8 has it (review of 190).
+- **Play: an animation's sound keys at any distance** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 4). The game
+  silences an animation's sound keys only by the slot's own skip bit, never by distance (0x46c860, 0x46f4e0); Play cut
+  them past 500 units or the record's maximum (`91_wg_animsound.js` `play`). Test: `anim_sound`.
 - **Play: the armor hit's volume from what the armor took before the floor of 1** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md`
   3). The game compares what the armor took, the damage less what was left before the floor of 1, with what is left
   after it (applyAR 0x54d820); Play took it after the floor, so a small blow could play at the swing's share where the

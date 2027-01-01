@@ -268,15 +268,16 @@ const WgWalk={
     const C=typeof WgCombat==='object' && WgCombat.noise? WgCombat : null;
     // The console's ToggleGodMode: the player loses nothing (73_wg_scripts.js `hurt`).
     if(!(S.god && A.key==='player')) A.hp=(+A.hp||0)-n*dt;
-    this._choke-=dt;
-    if(this._choke<=0){
-      this._choke+=1;
+    // Each frame's damage starts Drowning Damage only when it is not already playing on the actor, so it plays end to end
+    // (cs-ghidra/archive/r87_storm_breath_witnesses.md 5); the log line goes with each start.
+    const on=id=>!!(S.soundOn && S.soundOn(A.key==='player'? {player:true} : (A.t||A), id));
+    if(!on('Drowning Damage')){
       if(C) C.noise(S, A, 'Drowning Damage');
       if(S.say) S.say(A.id||'player', 'do', 'the player drowns: '+Math.round(n*10)/10+' a second');
       if(S.drawState) S.drawState();
     }
-    // Dead under 1, as the actor tick has it: `hurt` with nothing more lays it down (73_wg_scripts.js).
-    if(+A.hp<1){ S.hurt(A, 0, null, null); if(A.dead && C) C.noise(S, A, 'Drown'); }
+    // Dead under 1, as the actor tick has it: `hurt` with nothing more lays it down (73_wg_scripts.js); Drown the same way.
+    if(+A.hp<1){ S.hurt(A, 0, null, null); if(A.dead && C && !on('Drown')) C.noise(S, A, 'Drown'); }
   },
   /** The breath bar (`MenuSwimFillBar`, cs-ghidra/ui_menus_and_video.md 5): {cur, max, frac} while the head is under
    *  water and the breath runs, else null (none shows). */
@@ -765,6 +766,9 @@ const WgWalk={
       if(typeof WgAnimSound==='object') WgAnimSound.gensOf('player').then(g=>{ if(g && g[2+side]) this.play(g[2+side], o.sneak? 0.5 : 1); });
       return;
     }
+    // A werewolf running with no weapon drawn plays no step (0x46f4e0, the mobile flag's bit 10; cs-ghidra/archive/
+    // r113_combat_magic_sound_animation.md 4): 91_wg_animsound.js `wolfRun`.
+    if(typeof WgAnimSound==='object' && WgAnimSound.wolfRun && WgAnimSound.wolfRun({key:'player'}, !!o.running)) return;
     const id=o.wading? ['FootWaterLeft','FootWaterRight'][side]
       : (this.FEET[this.st.feet]||this.FEET.bare)[side];
     this.play(id, o.sneak? 0.5 : 1);

@@ -2,8 +2,8 @@
    `anim_groups`, viewcore anim.rs `sound_keys`): keys fire in order once the play's clock
    passes their time, a loop fires them again each pass, a play that runs the same group as
    the slot before it fires nothing, an NPC's Left and Right are the Foot ids and its other
-   SoundGen keys are dropped, a creature's are its SNDG sounds; heard at the actor, within
-   earshot, at the footsteps volume. */
+   SoundGen keys are dropped, a creature's are its SNDG sounds; heard at the actor, at
+   any distance (r113 4), at the footsteps volume. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -98,11 +98,21 @@ module.exports = async (t) => {
   t.ok(played.length === 1 && Math.abs(played[0].pitch - 0.6) < 1e-9, 'under water: 1.5 x 0.4: ' + JSON.stringify(played));
   ctx.WgSound.place.under = false; delete ctx.WgSound.fbNum; played.length = 0;
   t.ok(asked.filter(c => c === 'sound_gens').length === 1, 'the creature\'s sounds asked of the engine once');
-  // Out of earshot, and with Sounds off.
+  // r113 4: a werewolf running with no weapon drawn plays no step; walking, or with a weapon drawn, it does.
+  {
+    const wolf = { key: 'n9', _werewolf: true, _running: true, _cb: { drawn: false } };
+    t.ok(W.wolfRun(wolf, true) && !W.wolfRun(wolf, false), 'a running werewolf, nothing drawn: no step; walking: a step');
+    wolf._cb.drawn = true; t.ok(!W.wolfRun(wolf, true), 'its weapon drawn: a step');
+    t.ok(!W.wolfRun({ key: 'n8', _running: true }, true), 'not a werewolf: a step');
+    ctx.WgAI = { playerWerewolf: true }; ctx.WgPlayFight = { player: () => ({ key: 'player', _cb: { drawn: false } }) };
+    t.ok(W.wolfRun({ key: 'player' }, true), 'the player in werewolf form, running: no step');
+    delete ctx.WgAI; delete ctx.WgPlayFight;
+  }
+  // Far off (r113 4: no distance silences a key), and with Sounds off.
   played.length = 0; S.inst.set('far', at('far')); S.actors.set('far', { id: 'guard', tag: 'NPC_' });
   S.anims.set('far', { slots: [play([[0, 'gen', 0]], 'WalkForward'), null, null, null], queue: [] });
   W.frame(S, 1000); await tick();
-  t.ok(!played.some(p => p.at === 'far'), 'an actor beyond earshot is not heard');
+  t.ok(played.some(p => p.at === 'far'), 'an actor 5000 units off still plays its key (the game cuts none by distance)');
   ctx.WgSound.place.on = false; played.length = 0;
   W.frame(S, 5000); await tick();
   t.ok(played.length === 0, 'Sounds off: silent');

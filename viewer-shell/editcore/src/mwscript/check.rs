@@ -171,7 +171,8 @@ fn cs_more(code: &str, name: &str) -> Vec<String> {
 }
 
 /// The checks every line gets, before it is read as a statement: what the Construction Set's line reader does
-/// (cs-ghidra/archive/r11.md rows 2, 3, 4, 22, 23).
+/// (cs-ghidra/archive/r11.md rows 2, 3, 4, 22). A second `->` (row 23) is `quirks`' (`second_arrow`): r108 §2 found
+/// that it compiles.
 fn line_checks(code: &str) -> Vec<String> {
     let mut out = Vec::new();
     if code.contains(';') {
@@ -188,9 +189,6 @@ fn line_checks(code: &str) -> Vec<String> {
     let blank = unquoted(code);
     if code.matches("->").count() > blank.matches("->").count() {
         out.push("a '->' inside a string: the CS reads it as a reference ('function reference object not found') and cuts the line there".to_string());
-    }
-    if blank.matches("->").count() >= 2 {
-        out.push("a second '->' on one line: the CS splits only the first, and fails on the second ('Could not find variable or function')".to_string());
     }
     out
 }
@@ -908,7 +906,8 @@ fn condition_arithmetic(code: &str, first: &str, types: &HashMap<String, &'stati
     if !matches!(first, "if" | "elseif" | "while") {
         return Vec::new();
     }
-    // A second `->` on the line is read wrongly for its own reason (cs-ghidra/script_compiler.md, r108 §2): not judged.
+    // A second `->` on the line is read wrongly for its own reason, and `quirks`' `second_arrow` warns of it
+    // (cs-ghidra/script_compiler.md §9, r108 §2): not judged.
     if code.matches("->").count() > 1 {
         return Vec::new();
     }
@@ -969,6 +968,56 @@ fn condition_arithmetic(code: &str, first: &str, types: &HashMap<String, &'stati
                 }
             }
         }
+    }
+    out
+}
+
+/// Faction functions the game cannot read inside an expression, an `if`, `elseif` or `while` condition or a `set`'s value
+/// (cs-ghidra/archive/r108_compiler_leftovers.md §3, H; the evaluator 0x4790e0, cases 0x508edc and 0x50b49e). The CS
+/// compiles all of them in silence. GetFactionReaction gets no factions there and its operand is expression error 5, so
+/// it never works (it may crash the game first, M); GetPCFacRep reads the expression's own text as its faction (a crash
+/// is likely, M, else the script is stopped); GetPCRank and PCExpelled with no faction are expression error 6, which
+/// stops the script, and work with one. None was found in a plugin, and the Morrowind Code Patch changes none of it.
+/// Guessed: a word or a quoted text right after GetPCRank or PCExpelled (a comma between allowed) is taken as its
+/// faction, whatever the CS resolves it to (TODO.md "Faction reads in an expression"). A local of the same name is the
+/// local, not the function, and is left alone.
+fn faction_reads(code: &str, first: &str, types: &HashMap<String, &'static str>) -> Vec<String> {
+    static SET_TO: OnceLock<Regex> = OnceLock::new();
+    static NAMES: OnceLock<Regex> = OnceLock::new();
+    let (place, text) = match first {
+        "if" => ("an if", code.get(2..).unwrap_or("")),
+        "elseif" => ("an elseif", code.get(6..).unwrap_or("")),
+        "while" => ("a while", code.get(5..).unwrap_or("")),
+        "set" => match re(&SET_TO, r"(?i)^\s*set\s+.+?\s+to\b").find(code) {
+            Some(m) => ("a set's value", &code[m.end()..]),
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    let tail = "the Morrowind Code Patch does not change this";
+    let mut out = Vec::new();
+    let mut told: HashSet<String> = HashSet::new();
+    // A quoted text is skipped whole (its group 1 is empty); group 2 is what follows the name and an optional comma: a
+    // quoted text whole, else one character.
+    for c in re(&NAMES, r#"(?i)"[^"]*"?|\b(getfactionreaction|getpcfacrep|getpcrank|pcexpelled)\b\s*(?:,\s*)?("[^"]*"?|.)?"#).captures_iter(text) {
+        let Some(found) = c.get(1) else { continue };
+        let low = found.as_str().to_lowercase();
+        if types.contains_key(&low) || told.contains(&low) {
+            continue;
+        }
+        let next = c.get(2).map_or("", |m| m.as_str());
+        let named = next.starts_with('"') || next.chars().next().is_some_and(|ch| ch.is_alphanumeric() || ch == '_');
+        let message = match low.as_str() {
+            "getfactionreaction" => format!("GetFactionReaction in {place}: the CS compiles it, but inside an expression the game reads no factions for it and its operand is an expression error that stops the script for good (it may crash the game first), so it can never work there; {tail}"),
+            "getpcfacrep" => format!("GetPCFacRep in {place}: the CS compiles it, but inside an expression the game reads the expression's own text as its faction, which is likely to crash the game and otherwise stops the script for good, with a faction named or not; {tail}"),
+            _ if named => continue,
+            _ => {
+                let what = if low == "getpcrank" { "GetPCRank" } else { "PCExpelled" };
+                format!("{what} with no faction in {place}: the CS compiles it, but inside an expression with no faction given the game stops the script for good (expression error 6); name the faction ({what} \"Fighters Guild\"), which works; {tail}")
+            }
+        };
+        told.insert(low);
+        out.push(message);
     }
     out
 }
@@ -1101,6 +1150,9 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         let what = if name == "raiserank" { "RaiseRank" } else { "LowerRank" };
         out.push(("info", format!("{what}: the unpatched game changes the rank on the NPC's base record, not on this reference, and does not save it: the change is lost when a save is loaded and, until then, applies to every copy of that NPC; the Morrowind Code Patch changes this function (fix 173). PCRaiseRank and PCLowerRank are the player's own and are kept")));
     }
+    for message in faction_reads(code, first, types) {
+        out.push(("warning", message));
+    }
     // Arithmetic in an if, elseif or while: converted a second time by the condition reader (r110 §1); the Code Patch
     // does not change it.
     for message in condition_arithmetic(code, first, types) {
@@ -1209,6 +1261,53 @@ fn glued_sign(u: &str, first: &str) -> Option<String> {
     None
 }
 
+/// A second `->` on one line, outside quotes (an arrow inside quotes is `line_checks`' warning). The Construction Set
+/// splits off only the first as the line's reference; in an `if`, `elseif`, `while` or `set` the infix converter splits
+/// the second `b->Fn` into the id as a value of its own and `->Fn`, and that compiles with no message
+/// (cs-ghidra/script_compiler.md §9; r108_compiler_leftovers §2, over r11 row 23). In a condition whose comparator
+/// comes before the second arrow the game drops the `>`, skips the id and reads the `-` as a sign: the value is negative
+/// and read on the line's first reference. In a `set` it is an expression error (5) and the script stops for good.
+/// `code` is the line, `u` the same with its quoted text blanked (as many characters).
+fn second_arrow(code: &str, u: &str, first: &str) -> Option<String> {
+    let c: Vec<char> = code.chars().collect();
+    let b: Vec<char> = u.chars().collect();
+    let arrows: Vec<usize> = (0..b.len().saturating_sub(1)).filter(|&i| b[i] == '-' && b[i + 1] == '>').collect();
+    let (&one, &two) = (arrows.first()?, arrows.get(1)?);
+    let word_char = |ch: char| ch.is_alphanumeric() || matches!(ch, '_' | '.' | '-');
+    // The id just before an arrow: a quoted span or a run of word characters, as written.
+    let id_before = |at: usize| -> String {
+        let end = c[..at].iter().rposition(|ch| !ch.is_whitespace()).map_or(0, |p| p + 1);
+        let start = if end > 0 && c[end - 1] == '"' {
+            c[..end - 1].iter().rposition(|&ch| ch == '"').unwrap_or(0)
+        } else {
+            c[..end].iter().rposition(|&ch| !word_char(ch)).map_or(0, |p| p + 1)
+        };
+        c[start..end].iter().collect()
+    };
+    let id = id_before(two);
+    let after = two + 2 + c[two + 2..].iter().take_while(|ch| ch.is_whitespace()).count();
+    let function: String = c[after..].iter().take_while(|&&ch| ch.is_alphanumeric() || ch == '_').collect();
+    let form = format!("{id}->{function}");
+    match first {
+        "if" | "elseif" | "while" => {
+            let lead: String = b[first.len().min(two)..two].iter().collect::<String>().replace("->", "  ");
+            if lead.contains(['=', '<', '>']) {
+                Some(format!(
+                    "'{form}': a second '->' in a condition: the Construction Set compiles it, but the game skips {id} and reads {function} as a negative value, on the line's first reference ({}): 'player->GetShortBlade > player->GetBluntWeapon' is true for any normal skill; get the value with a set on the line before and compare that variable",
+                    id_before(one)
+                ))
+            } else {
+                // TODO.md "A second arrow in a condition": the game's reading of a second arrow before the comparator (or
+                // with none) was not read; r108 §2 read one after it.
+                Some(format!("'{form}': a second '->' in a condition, before its comparator: the Construction Set compiles it (the id becomes a value of its own), and what the game reads there was not checked; get the value with a set on the line before and compare that variable"))
+            }
+        }
+        "set" => Some(format!("'{form}': a second '->' in a set: the Construction Set compiles it, but the game finds an expression error and stops the script for good; get the value with a set of its own on the line before")),
+        // TODO.md "A second arrow in a condition": what the CS does with a second arrow on a statement line was not read.
+        _ => Some("a second '->' on one line: the Construction Set splits off only the first as the line's reference (what it does with the second on a line that is not an if, elseif, while or set was not read); put each reference on a line of its own".to_string()),
+    }
+}
+
 /// What the CS compiles and the game gets wrong, on one statement line (warnings).
 fn quirks(code: &str, first: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -1236,6 +1335,9 @@ fn quirks(code: &str, first: &str) -> Vec<String> {
     }
     if re(&GETDEADCOUNT, r"->\s*getdeadcount\b").is_match(&lu) {
         out.push("GetDeadCount takes the id after it ('GetDeadCount <id>'); with '<id>->' in front, the lines under it are ignored".to_string());
+    }
+    if let Some(message) = second_arrow(code, &u, first) {
+        out.push(message);
     }
     if let Some(form) = glued_sign(&u, first) {
         out.push(format!("'{form}': a minus glued to the value after it, with a value before it, is read as that value's sign, so the Construction Set compiles two values with no operator between them and says nothing; the game finds a value left over (an expression error) and stops the script for good; write a space after the minus, 'a - 1' (and quote an id with a hyphen)"));
@@ -2321,6 +2423,44 @@ mod tests {
         assert_eq!(n("MessageBox \"a->b\" \"OK\"", "a second '->'"), 0, "an arrow in a string is the other warning");
     }
 
+    /// cs-ghidra/archive/r108_compiler_leftovers.md §2 (over r11 row 23): a second `->` compiles; in a condition with the
+    /// comparator first the game reads the value as negative on the first reference, in a `set` it stops the script.
+    #[test]
+    fn a_second_arrow() {
+        let all = |src: &str| with(src, "a second '->'");
+        let one = |src: &str| {
+            let found = all(src);
+            assert_eq!(found.len(), 1, "{src}: {found:?}");
+            found[0].clone()
+        };
+        let m = one("if ( player->GetShortBlade > player->GetBluntWeapon )\nendif");
+        assert!(m.starts_with("'player->GetBluntWeapon': a second '->' in a condition"), "{m}");
+        assert!(m.contains("compiles it") && m.contains("skips player and reads GetBluntWeapon as a negative value, on the line's first reference (player)"), "{m}");
+        assert!(!m.contains("fails"), "the old reading (r11 row 23) is gone: {m}");
+        for src in ["elseif ( a->GetX == \"b c\"->GetX )", "while ( a->GetX >= 1 + b -> GetX )"] {
+            let m = one(&format!("if ( a == 1 )\n{src}\nendif\nif ( a == 1 )\nendif"));
+            assert!(m.contains("reads GetX as a negative value, on the line's first reference (a)"), "{m}");
+        }
+        assert!(one("elseif ( a->GetX == \"b c\"->GetX )").starts_with("'\"b c\"->GetX'"));
+        let m = one("if ( a->GetX + b->GetX > 1 )\nendif");
+        assert!(m.contains("before its comparator") && m.contains("was not checked") && !m.contains("negative"), "{m}");
+        let m = one("set a to player->GetStrength + player->GetAgility");
+        assert!(m.starts_with("'player->GetAgility': a second '->' in a set") && m.contains("stops the script for good"), "{m}");
+        let m = one("a->StartCombat b->GetX");
+        assert!(m.contains("was not read") && !m.contains("stops"), "{m}");
+        // One arrow, or the second in quotes, is not this; three arrows give one warning.
+        assert!(all("if ( a->GetX == 1 )\nendif").is_empty());
+        assert!(all("set a to player->GetStrength").is_empty());
+        assert!(all("a->MessageBox \"x->y\" \"OK\"").is_empty());
+        assert_eq!(all("if ( a->GetX == b->GetX + c->GetX )\nendif").len(), 1);
+        // No double warnings: the condition arithmetic and the glued minus leave the arrows' own minus alone.
+        for src in ["if ( player->GetHealth - a > player->GetFatigue )\nendif", "set a to b->GetX - c->GetX", "if ( a->GetX > b->GetX )\nendif"] {
+            let found = plain(src);
+            assert_eq!(found.iter().filter(|f| f.contains("second '->'")).count(), 1, "{src}: {found:?}");
+            assert!(!found.iter().any(|f| f.contains("glued") || f.contains("a second time")), "{src}: {found:?}");
+        }
+    }
+
     /// cs-ghidra/archive/r108_compiler_leftovers.md §2 (over r15 4): a minus glued to the value after it between two values;
     /// r15 4: a `(` glued to an id before `->`; and 3: a comment before a lone CR.
     #[test]
@@ -2653,6 +2793,62 @@ mod tests {
         let got = result_game_bugs("Goodbye\r\nset f65 to gvar + 1\r\nset f3 to Random 512", &locals, &["gvar".to_string()], &none, &|_| None);
         assert_eq!(got.iter().map(|f| (f.0, f.1)).collect::<Vec<_>>(), vec![(2, "info"), (3, "warning")], "{got:?}");
         assert!(result_game_bugs("set f65 to gvar", &[Vec::new(), Vec::new(), Vec::new()], &["gvar".to_string()], &none, &|_| None).is_empty(), "no speaker's script: f65 is no local, nothing");
+    }
+    /// cs-ghidra/archive/r108_compiler_leftovers.md §3: GetFactionReaction and GetPCFacRep in any expression, GetPCRank and
+    /// PCExpelled with no faction in one.
+    #[test]
+    fn faction_reads_in_an_expression() {
+        let said = |body: &str| -> Vec<(usize, String, String)> {
+            check_script_full(&format!("begin t\nshort a\n{body}\nend\n"), "t", &[], &OtherLocals::new(), &|_| None)
+                .into_iter()
+                .filter(|f| f.2.contains("inside an expression"))
+                .map(|f| (f.0, f.1.to_string(), f.2))
+                .collect()
+        };
+        // GetFactionReaction and GetPCFacRep: in an if, elseif, while or set, with factions or not.
+        for src in [
+            "if ( GetFactionReaction \"Fighters Guild\" \"Mages Guild\" > 0 )\nendif",
+            "set a to GetFactionReaction \"Fighters Guild\", \"Mages Guild\"",
+            "while ( GetPCFacRep \"Fighters Guild\" < 10 )\nendwhile",
+            "if ( a == 1 )\nelseif ( player->GetPCFacRep > 3 )\nendif",
+            "set a to GetPCFacRep + 1",
+        ] {
+            let got = said(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert_eq!(got[0].1, "warning", "{src}");
+            assert!(got[0].2.contains("Code Patch does not change"), "{src}");
+        }
+        assert!(said("if ( GetPCFacRep \"Fighters Guild\" > 1 )\nendif")[0].2.starts_with("GetPCFacRep in an if:"));
+        assert!(said("set a to GetFactionReaction \"A\" \"B\"")[0].2.starts_with("GetFactionReaction in a set's value:"));
+        // GetPCRank and PCExpelled: only with no faction; a bare `if ( GetPCRank )` too.
+        for src in ["if ( GetPCRank )\nendif", "if ( GetPCRank >= 3 )\nendif", "set a to PCExpelled", "while ( ( PCExpelled ) == 1 )\nendwhile", "set a to player->GetPCRank + 1"] {
+            let got = said(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert!(got[0].2.contains("with no faction") && got[0].2.contains("error 6"), "{src}");
+        }
+        for src in [
+            "if ( GetPCRank \"Fighters Guild\" >= 3 )\nendif",
+            "if ( GetPCRank, \"Fighters Guild\" >= 3 )\nendif",
+            "set a to PCExpelled Redoran",
+            "if ( PCExpelled \"Mages Guild\" == 0 )\nendif",
+        ] {
+            assert!(said(src).is_empty(), "{src}: a faction named works");
+        }
+        // Not an expression: a statement, a MessageBox's text, a quoted word; and each function once a line.
+        for src in ["GetPCRank", "GetPCFacRep \"Fighters Guild\"", "MessageBox \"GetPCFacRep\"", "if ( a == 1 ) ; GetPCRank\nendif", "set a to \"GetPCRank\""] {
+            assert!(said(src).is_empty(), "{src}");
+        }
+        // A quoted faction does not hide what comes after it.
+        assert_eq!(said("if ( GetPCRank \"Fighters Guild\" > PCExpelled )\nendif").len(), 1);
+        assert_eq!(said("if ( GetPCFacRep \"A\" > GetPCFacRep \"B\" )\nendif").len(), 1);
+        // A local of the same name is the local.
+        let own = check_script_full("begin t\nshort getpcrank\nshort a\nif ( getpcrank > 1 )\nendif\nend\n", "t", &[], &OtherLocals::new(), &|_| None);
+        assert!(!own.iter().any(|f| f.2.contains("inside an expression")), "{own:?}");
+        // A dialogue result: the same warnings, on its own lines.
+        let none = |_: &str| None;
+        let got = result_game_bugs("Goodbye\r\nif ( GetPCRank > 2 )\r\nendif\r\nset a to GetPCFacRep Redoran", &[vec!["a".to_string()], Vec::new(), Vec::new()], &[], &none, &|_| None);
+        let lines: Vec<usize> = got.iter().filter(|f| f.2.contains("inside an expression")).map(|f| f.0).collect();
+        assert_eq!(lines, vec![2, 4], "{got:?}");
     }
     /// cs-ghidra/archive/r110_condition_reconversion.md §1: arithmetic in an if, elseif or while is converted a second time
     /// by the game; the table's three classes (a, b locals; f, g globals; GetHealth a function).

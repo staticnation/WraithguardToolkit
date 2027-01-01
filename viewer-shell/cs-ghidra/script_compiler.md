@@ -442,8 +442,10 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   - App (5.0.11): `check.rs` `quirks` (`glued_sign`) warns that such a form compiles and the game stops the script, for
     `a-1`, `a -1`, `(a)-1` and `1-a` in an `if`, `elseif`, `while` or a `set`'s value; silent on `a - 1` and `a- 1`, and
     on a minus after a Random (the Random warnings take it). [settled; r108_compiler_leftovers §2] Guessed alike: two names
-    (`a-b`, `a -b`) and `1 -a`; not warned: `1e-3`, a minus glued to `(` (TODO.md "A minus glued to a value"). Play's
-    Runner (`73_wg_scripts.js` `tokens`) still reads all of these as `a - 1`.
+    (`a-b`, `a -b`) and `1 -a`; not warned: `1e-3`, a minus glued to `(` (TODO.md "A minus glued to a value").
+  - App (5.0.11): Play's Runner stops the script at such a line as the game does, found the way Script Edit finds it
+    (`73_wg_scripts.js` `gluedSign`, a port of `glued_sign`; `gluedStop` puts a stop in place of the condition or the
+    `set`'s value, logged with the form and the line). [settled; r108_compiler_leftovers §2]
 
 ### 7.3 Functions with arguments inside an expression
 
@@ -465,6 +467,11 @@ r1_compiler §Q1, r11 rows 34, 36, 37, r7 §1, q4_q5_script_runtime §Q4b]:
   own text as its faction (M: a crash), GetPCRank and PCExpelled fail with no faction, and GetSquareRoot takes only a
   local of 0 or more (with a parenthesis, the first value in it alone). All but the last form stop the script.
   [settled; r108 §3]
+  - App (5.0.11): `check.rs` `faction_reads` (from `game_bugs`, so dialogue results too) warns on GetFactionReaction and
+    GetPCFacRep anywhere in an `if`, `elseif` or `while` condition or a `set`'s value, and on GetPCRank and PCExpelled
+    there with no faction, and says the script stops; the Code Patch changes none of it. [settled; r108_compiler_leftovers §3]
+    Guessed: a word or a quoted text right after GetPCRank or PCExpelled is taken as its faction, whatever the CS
+    resolves it to (TODO.md "Faction reads in an expression").
 
 Sources: [r1_compiler](archive/r1_compiler.md), [r11](archive/r11.md), [r15](archive/r15.md), [r7](archive/r7.md),
 [q4_q5_script_runtime](archive/q4_q5_script_runtime.md)
@@ -509,8 +516,11 @@ r1_compiler §Q4, r11 rows 30, 39]:
   - App (5.0.11): `check.rs` `advice` warns on such a name in an `if`, `elseif`, `while` or `set` and says what the game
     does: the CS compiles it as a variable of no script, a condition stops the script, a `set` to it stores nothing.
     [settled; r108_compiler_leftovers §1] Guessed: in a `set`'s value the script stops as in a condition (TODO.md "A bare
-    name that is only another script's local"). Play's Runner (`73_wg_scripts.js` `read`, `assign`) reads such a name
-    as its own text (no stop) and logs a `set` to it as setting neither a local nor a global.
+    name that is only another script's local").
+  - App (5.0.11): Play's Runner finds such a name as `advice` does (`73_wg_scripts.js` `bareNames`, `bareStop`): a condition
+    that reads it stops the script, a `set`'s value is taken to stop it too (the same guess), and a `set` to it stores
+    nothing (`assign`, logged as setting neither a local nor a global). It knows only the scripts it has loaded, not the
+    whole load order (TODO.md, same entry). [settled; r108_compiler_leftovers §1]
 
 ### 8.3 Names that are not engine rules
 
@@ -546,6 +556,14 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   the `>`, skips the id and reads the `-` as a sign: `player->getShortblade > player->getBluntWeapon` compares with minus
   the second value, on the FIRST arrow's reference. In a `set` it is error 5 and the script stops. Seen in 5 lines of 3
   mods. [corrected; r108 §2 over r11 row 23]
+  - App (5.0.11): `check.rs` `quirks` (`second_arrow`) warns once on a line's second `->` outside quotes, with what the
+    game does: in an `if`, `elseif` or `while` whose comparator comes first, that the value reads as negative on the
+    first arrow's reference; in a `set`, that the script stops. The old "fails on the second" message (r11 row 23) is
+    gone. [settled; r108_compiler_leftovers §2] Not settled, so the warning says it was not checked: a second arrow
+    before the comparator, and one on a statement line (TODO.md "A second arrow in a condition"). The condition
+    arithmetic (`condition_arithmetic`) does not judge such a line and the glued minus (`glued_sign`) ignores an
+    arrow's `-`, so the line gets no second warning. Not changed: the app's compiler (MWEdit's) refuses the line
+    ("Multiple object references found on line!", an error but at the weak level), and Play's Runner runs `b->Fn` on `b` as written (positive, no stop).
 - The splitter takes the character just before `->` as part of the id without testing it, then walks left over word
   characters and leaves the cursor ON the character before the id. The word reader skips only space, tab and comma; if
   that character is `(` (or any non-word character) it returns an empty word and leaves the previous word in its buffer

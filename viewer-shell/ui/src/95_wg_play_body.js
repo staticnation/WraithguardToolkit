@@ -50,10 +50,13 @@ const WgPlayBody={
 
   /* ---- what is asked of the engine -------------------------------------------------------------- */
 
-  /** The body's name for the engine; the weapon in hand from the moment the draw attaches it to the one it lets go. */
+  /** The body's name for the engine; the weapon in hand from the moment the draw attaches it to the one it lets go. Held, a
+   *  thing that leaves the off hand busy takes the shield and the light off it, as the drawn stance does (0x52d5b0: the same
+   *  type byte as the paper doll's, so a lockpick or probe named past 24 characters too; cs-ghidra/archive/r117_open_rows.md 3). */
   path(A, first){
     const M=typeof WgMenus==='object'? WgMenus : null, st=A._cb||{}; if(!M || !M.D) return '';
-    const held=!!(st.drawn || (st.draw && st.draw.attached) || (st.sheathe && !st.sheathe.detached)), p=M.figurePath(A, held);
+    const held=!!(st.drawn || (st.draw && st.draw.attached) || (st.sheathe && !st.sheathe.detached));
+    const p=M.figurePath(A, held, held && M.offHandDrop? M.offHandDrop(A) : null);
     return p && first? p.replace('?look&', '?look&first&') : p;
   },
   /** The pool of a body: its race's and sex's own files (73_wg_scripts.js `animName`), with the player's extra groups. */

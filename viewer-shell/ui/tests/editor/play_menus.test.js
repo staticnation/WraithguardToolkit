@@ -115,6 +115,19 @@ module.exports = async (t) => {
   t.ok(A.equipped.has('claymore') && d.querySelector('[data-id="claymore"]').classList.contains('on'), 'a click equips');
   const tip = M.itemTip('ring_b', 1, A);
   t.ok(tip[0] === 'Ring B' && tip.includes('Constant Effect') && tip.some(l => /Value: 30/.test(l)), 'the tooltip: ' + J(tip));
+  // r89 8: a melee weapon's type with its skill and hands first, then chop, slash and thrust, then condition; ammunition
+  // has no condition row; armor's weight row carries its class.
+  { const ct = M.itemTip('claymore', 1, A), at = M.itemTip('arrow', 1, A);
+    const iType = ct.findIndex(l => /^Type: Long Blade, Two Handed$/.test(l)), iChop = ct.findIndex(l => /^Chop: /.test(l)), iCond = ct.findIndex(l => /^Condition: /.test(l));
+    t.ok(iType === 1 && iChop > iType && (iCond === -1 || iCond > iChop), 'a claymore\'s rows in the game\'s order: ' + J(ct));
+    t.ok(!at.some(l => /^Condition: /.test(l)) && /^Type: Marksman$/.test(at[1]), 'an arrow: its skill, no hands, no condition: ' + J(at)); }
+  { const keep = M.D.items.cuirass_x; M.D.items.cuirass_x = { t: 'ARMO', id: 'cuirass_x', n: 'Cuirass', w: 30, v: 100, health: 200, ar: 20, slot: 1, st: 1 };
+    const tp = M.itemTip('cuirass_x', 1, A); M.D.items.cuirass_x = keep;
+    t.ok(tp.some(l => /^Weight: 30 \((Light|Medium|Heavy)\)$/.test(l)) && tp.findIndex(l => /^Armor Rating/.test(l)) < tp.findIndex(l => /^Weight/.test(l)), 'armor: rating, condition, then the weight with its class: ' + J(tp)); }
+  // r89 8: the weight only over 0, but a potion's always (and its value, with no weight, not).
+  { const keep = M.D.items.pot0; M.D.items.pot0 = { t: 'ALCH', id: 'pot0', n: 'Weightless', w: 0, v: 5, fx: [] };
+    const tp = M.itemTip('pot0', 1, A); if (keep === undefined) delete M.D.items.pot0; else M.D.items.pot0 = keep;
+    t.ok(tp.includes('Weight: 0') && !tp.some(l => /^Value/.test(l)), 'a potion of weight 0 shows its weight and no value: ' + J(tp)); }
   // ---- stats: the class's majors and minors first
   Object.assign(A, { name: 'Ilen', cls: 'mine', level: 3, hp: 40, mp: 30, fp: 100, max: [50, 60, 200], factions: new Map([['guild', 1]]), reputation: 4 });
   M.D.classes.mine = { id: 'Mine', n: 'My Class', major: [0, 1, 2, 3, 4], minor: [5, 6, 7, 8, 9] };

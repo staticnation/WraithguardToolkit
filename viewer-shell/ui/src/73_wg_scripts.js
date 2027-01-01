@@ -195,11 +195,12 @@ const WgScripts={
       if(w==='end'){ break; }
       if(w==='short' || w==='long' || w==='float'){ for(const t of toks.slice(1)) if(t.t==='id') locals.push({name:t.v.toLowerCase(), kind:w}); continue; }
       // `at`, `line`, `judged`: what the condition reader's second conversion of it needs (`condRead`).
-      if(w==='if'){ const c=this.expr(toks.slice(1), ln); const s={k:'if', line:ln, branches:[{cond:c, game:this.gameRead(c, true), at:'if', line:ln, judged:this.rcJudged(lines[i]), body:[]}], els:null}; body().push(s); stack.push(s); continue; }
-      if(w==='elseif'){ const s=cur(); if(s.k==='if'){ const c=this.expr(toks.slice(1), ln); s.branches.push({cond:c, game:this.gameRead(c, true), at:'elseif', line:ln, judged:this.rcJudged(lines[i]), body:[]}); } continue; }
+      // A stop in place of the condition (or a set's value) where a minus is glued to a value (`gluedStop`); `bare`: the names another script may declare (`bareNames`).
+      if(w==='if'){ const c=this.gluedStop(lines[i], 'if') || this.expr(toks.slice(1), ln); const s={k:'if', line:ln, branches:[{cond:c, game:this.gameRead(c, true), at:'if', line:ln, judged:this.rcJudged(lines[i]), bare:this.bareNames(lines[i]), body:[]}], els:null}; body().push(s); stack.push(s); continue; }
+      if(w==='elseif'){ const s=cur(); if(s.k==='if'){ const c=this.gluedStop(lines[i], 'elseif') || this.expr(toks.slice(1), ln); s.branches.push({cond:c, game:this.gameRead(c, true), at:'elseif', line:ln, judged:this.rcJudged(lines[i]), bare:this.bareNames(lines[i]), body:[]}); } continue; }
       if(w==='else'){ const s=cur(); if(s.k==='if'){ s.els=[]; s.branches.push({cond:null, body:s.els}); } continue; }
       if(w==='endif'){ if(cur().k==='if') stack.pop(); continue; }
-      if(w==='while'){ const c=this.expr(toks.slice(1), ln); const s={k:'while', line:ln, cond:c, game:this.gameRead(c, true), at:'while', judged:this.rcJudged(lines[i]), body:[]}; body().push(s); stack.push(s); continue; }
+      if(w==='while'){ const c=this.gluedStop(lines[i], 'while') || this.expr(toks.slice(1), ln); const s={k:'while', line:ln, cond:c, game:this.gameRead(c, true), at:'while', judged:this.rcJudged(lines[i]), bare:this.bareNames(lines[i]), body:[]}; body().push(s); stack.push(s); continue; }
       if(w==='endwhile'){ if(cur().k==='while') stack.pop(); continue; }
       if(w==='return'){ body().push({k:'return', line:ln}); continue; }
       if(w==='set'){
@@ -210,8 +211,9 @@ const WgScripts={
         if(tgt.length===3 && tgt[1].v==='.') target={ref:tgt[0].v.toLowerCase(), name:tgt[2].v.toLowerCase()};
         else if(tgt.length===3 && tgt[1].v==='->') target={ref:tgt[0].v.toLowerCase(), name:tgt[2].v.toLowerCase()};
         else target={name:tgt[0].v.toLowerCase()};
-        const e=this.expr(toks.slice(to+1), ln);
-        body().push({k:'set', line:ln, target, expr:e, game:this.gameRead(e, false)});
+        const e=this.gluedStop(lines[i], 'set') || this.expr(toks.slice(to+1), ln);
+        const bare=this.bareNames(lines[i]);
+        body().push({k:'set', line:ln, target, expr:e, game:this.gameRead(e, false), ...(bare.length? {bare} : {})});
         continue;
       }
       // A call: `ref->Fn args` or `Fn args`.
@@ -402,11 +404,122 @@ const WgScripts={
     }
     return true;
   },
+  /* Two forms the Construction Set compiles in silence and the game stops the script on for good (error 5, an expression error),
+     found the way Script Edit finds them (editcore mwscript/check.rs `glued_sign` in `quirks`, and `advice`), so the Runner stops
+     where Script Edit warns (cs-ghidra/archive/r108_compiler_leftovers.md §1, §2; script_runtime.md §3.1):
+     - a minus glued to the value after it, with a value before it (`a-1`, `a -1`, `(a)-1`, `1-a`), in an if, elseif or while
+       condition or a set's value: the infix converter (CS 0x486b60, its tokenizer 0x401221) ends a word before a `-` and takes
+       the `-` as that value's sign, so two values are stored with no operator; the evaluator (0x4790e0) finds a value left
+       over. `a - 1`, `a- 1`, `-1`, `a * -1`, `( -a )`, `a > -1` and `set a to-1` are not this. A minus after a Random is left to
+       Random's own reading (`gameRead`), as Script Edit leaves it to its Random notes;
+     - a bare name that is no local, global or function here and that another script declares (`bareStop`): compiled `V 01 00`
+       (CS 0x560650), it ends a condition with no operand, error 5 (the game's 0x4790e0); as a set's target the value is
+       stored nowhere (0x50554c), which `assign` already does (it logs setting neither a local nor a global).
+     The stop comes at the line, when it is reached, as any expression error's: what ran before it in that run stands. A line
+     with a glued minus is one Script Edit's condition arithmetic does not judge (`rcJudged`), so the stop is its only reading. */
+  /** A line without its comment (`;` outside quotes), trimmed (check.rs `code_of`). */
+  codeOf(line){
+    const s=String(line||''); let quoted=false;
+    for(let i=0;i<s.length;i++){ if(s[i]==='"') quoted=!quoted; else if(s[i]===';' && !quoted) return s.slice(0, i).trim(); }
+    return s.trim();
+  },
+  /** `code` with every quoted span, its quotes too, blanked to spaces (check.rs `unquoted`). */
+  unquoted(code){ let q=false; return Array.from(String(code)).map(ch=>{ if(ch==='"'){ q=!q; return ' '; } return q? ' ' : ch; }).join(''); },
+  /** A line's first word as Script Edit takes it (lower case, commas after it dropped), and its code. */
+  lineHead(line){ const code=this.codeOf(line); return {code, first:(code.toLowerCase().split(/\s+/)[0]||'').replace(/,+$/, '')}; },
+  /** The first minus glued to a value with a value before it in an if, elseif or while condition or a set's value, as written
+   *  (check.rs `glued_sign`, line for line), or null. */
+  gluedSign(line){
+    const {code, first}=this.lineHead(line);
+    const u=this.unquoted(code);
+    let text;
+    if(first==='set'){ const m=/^\s*set\s+.+?\s+to\s/i.exec(u); if(!m) return null; text=u.slice(m[0].length); }   // `set x to-1` is not this
+    else if(first==='if' || first==='elseif' || first==='while') text=u.trimStart().slice(first.length);
+    else return null;
+    const c=Array.from(text.replace(/->/g, '  '));
+    const word=ch=>!!ch && /^[\p{Alphabetic}\p{N}_.]$/u.test(ch);
+    for(let i=0;i<c.length;i++){
+      if(c[i]!=='-' || !word(c[i+1])) continue;
+      let j=i-1; while(j>=0 && (/^\s$/u.test(c[j]) || c[j]===',')) j--;
+      if(j<0) continue;
+      // Where the value before the minus starts: its word, or the `(` that pairs with its `)`.
+      let start;
+      if(c[j]===')'){ let depth=0, at=j; for(;;){ if(c[at]===')') depth++; else if(c[at]==='(') depth--; if(!depth || !at) break; at--; } start=at; }
+      else if(word(c[j])){ start=j; while(start>0 && word(c[start-1])) start--; }
+      else continue;
+      const before=c.slice(start, j+1).join('');
+      // A number's exponent (`1e-3`) is not this (TODO.md "A minus glued to a value").
+      if(/^\d/.test(before) && /[eE]$/.test(before)) continue;
+      if(c.slice(0, i).join('').toLowerCase().split(/[^\p{Alphabetic}\p{N}]/u).includes('random')) return null;
+      let end=i+1; while(end<c.length && word(c[end])) end++;
+      return c.slice(start, end).join('');
+    }
+    return null;
+  },
+  /** A `stop` node for a line with a glued minus (`gluedSign`), evaluated in place of the condition or the set's value; else null. */
+  gluedStop(line, at){
+    const form=this.gluedSign(line); if(form==null) return null;
+    const place=at==='set'? 'a set' : at==='elseif'? 'an elseif' : at==='while'? 'a while' : 'an if';
+    return {k:'stop', why:'\''+form+'\' in '+place+': a minus glued to the value after it, with a value before it, is read as that value\'s sign, so the Construction Set compiled two values with no operator between them; the game finds a value left over, an expression error (write a space after the minus)'};
+  },
+  KEYWORDS:['begin', 'end', 'short', 'long', 'float', 'if', 'elseif', 'else', 'endif', 'while', 'endwhile', 'set', 'return'],
+  /** The bare names of an if, elseif, while or set line where Script Edit looks for another script's local (check.rs `advice`):
+   *  a word with no dot and no `->` after it, after `(`, a comparator, an operator, `to` or `set`, the first place of each name
+   *  only, with what it is there: 'cond', 'target' (a set's) or 'value' (in a set's value). The functions and keywords the
+   *  Runner knows are left out here; a local, a global and another script's locals are asked as it runs (`bareStop`). */
+  bareNames(line){
+    const {code, first}=this.lineHead(line);
+    if(!['set', 'if', 'elseif', 'while'].includes(first)) return [];
+    const toks=this.unquoted(code).match(/->|==|!=|<=|>=|[<>+\-*/()]|[\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\p{Join_Control}.]+/gu)||[];
+    const OPS=['(', '==', '!=', '<=', '>=', '<', '>', '+', '-', '*', '/'];
+    const out=[], seen=new Set();
+    toks.forEach((tok, i)=>{
+      const low=tok.toLowerCase(), prev=i? toks[i-1].toLowerCase() : '';
+      const word=/^[\p{Alphabetic}_]/u.test(low) && !low.includes('.');
+      if(!word || !i || !(OPS.includes(prev) || prev==='to' || prev==='set') || toks[i+1]==='->' || seen.has(low)) return;
+      if(this.EXPR[low]!=null || this.STMT[low]!=null || (this.FAMILY && this.FAMILY[low]) || this.KEYWORDS.includes(low)) return;
+      seen.add(low);
+      out.push({low, s:tok, role:first!=='set'? 'cond' : prev==='set'? 'target' : 'value'});
+    });
+    return out;
+  },
+  /** The id of a script the Runner has read, other than `own`, that declares `low` as a local; null for none. Only the scripts
+   *  loaded so far are known (the scene's and those started), not the whole load order as Script Edit's (TODO.md "A bare
+   *  name that is only another script's local"). */
+  _ownV:0,
+  localOwner(low, own){
+    if(!this._ownIx || this._ownAt!==this._ownV || this._ownOf!==this.parsed){
+      this._ownIx=new Map(); this._ownAt=this._ownV; this._ownOf=this.parsed;
+      for(const [k, p] of this.parsed) for(const l of (p && Array.isArray(p.locals)? p.locals : [])){
+        const n=String(l.name||'').toLowerCase(); if(!n) continue;
+        if(!this._ownIx.has(n)) this._ownIx.set(n, []);
+        this._ownIx.get(n).push(String(p.id||k));
+      }
+    }
+    for(const id of this._ownIx.get(low)||[]) if(id.toLowerCase()!==own) return id;
+    return null;
+  },
+  /** A bare name (`bareNames`) that is no local of this run and no global, and that another script declares: in a condition the
+   *  script stops (error 5); in a set's value it is taken to stop as well (a guess: TODO.md "A bare name that is only another
+   *  script's local"); as a set's target nothing is stopped (`assign` stores it nowhere). A dialogue result's own are the
+   *  speaker's locals. */
+  bareStop(list, ctx){
+    const run=ctx.run||{}, L=run.locals, own=String(run.script||'').toLowerCase();
+    for(const b of list){
+      if(b.role==='target' || (L && L.has(b.low)) || this.global(b.low)) continue;
+      const from=this.localOwner(b.low, own); if(!from) continue;
+      throw new Error(b.s+' is not declared in this script, another script ('+from+') declares it: the Construction Set compiled it as a variable of no script, and the game '
+        +(b.role==='cond'? 'stops the script when it reads the condition, an expression error' : 'is taken to stop the script reading it in a set\'s value, as in a condition (not read in the game)')
+        +' (declare it here, or write '+from+'.'+b.s+')');
+    }
+  },
   /** The expression a condition (`h`: an if's branch or a while) evaluates: Random as the unpatched game reads it back (`gameRead`, said
    *  once; as written with fix 141 on), then each side as the second conversion leaves it (`reconvert`), said once a line when its answer
    *  differs from what is written. Kept on `h` while fix 141's switch and, in a dialogue result, the speaker's locals stay the same. */
   condRead(h, ctx){
     if(h.line) ctx.line=h.line;
+    // A bare name that only another script declares stops the script before anything else is read (`bareStop`).
+    if(h.bare && h.bare.length) this.bareStop(h.bare, ctx);
     const p=this.patched(141);
     let e=h.cond;
     if(h.game && !p){
@@ -674,7 +787,7 @@ const WgScripts={
       ctx.pos[depth]={i, b:-1}; ctx.depth=depth;
       if(++ctx.steps>20000) throw new Error('more than 20000 steps in one frame (a loop that never ends? the game would hang here, the Preview stops it)');
       switch(s.k){
-        case 'set': this.assign(s.target, this.val(this.asRead(s.expr, s.game, ctx), ctx), ctx); break;
+        case 'set': if(s.bare) this.bareStop(s.bare, ctx); this.assign(s.target, this.val(this.asRead(s.expr, s.game, ctx), ctx), ctx); break;
         case 'if': for(let b=0;b<s.branches.length;b++){ const br=s.branches[b]; if(br.cond==null || this.val(this.condRead(br, ctx), ctx)){ ctx.pos[depth].b=b; if(this.block(br.body, ctx, depth+1)) return true; break; } } break;
         case 'while': if(this.whileLoop(s, ctx, depth)) return true; break;
         case 'return': return true;
@@ -3973,6 +4086,7 @@ const WgScripts={
   },
   learn(k, s){
     if(!s){ this.parsed.set(k, {error:'not in the load order', locals:[], body:[]}); this.say(k, 'warn', 'the script '+k+' is not in the load order'); return; }
+    this._ownV++;   // the locals each script declares (`localOwner`)
     try{ const p=this.parse(s.text); p.id=s.id; p.hides=/\b(disable|setdelete)\b/i.test(s.text); this.parsed.set(k, p); }
     catch(e){ this.parsed.set(k, {error:String(e && e.message || e), locals:[], body:[]}); this.say(k, 'error', 'did not parse: '+String(e && e.message || e)); }
   },

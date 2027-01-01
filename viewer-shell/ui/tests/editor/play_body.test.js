@@ -55,4 +55,15 @@ module.exports = async (t) => {
   // The pitch the arms follow: all of it in a swing, back to three quarters over two seconds.
   B._swung = null; t.ok(B.follow({}) === 0.75 && B.follow({ _cb: { swing: sw } }) === 1 && B.follow({}) > 0.99, 'the share of the pitch');
   B._swung = null; t.ok(B.follow({ _cb: { cast: {} } }) === 1 && B.follow({}) > 0.99, 'a cast has all of it too (r79 2)');
+
+  // r117 3: held, a thing that leaves the off hand busy takes the shield off the world body (the drawn stance, 0x52d5b0);
+  // sheathed, it stays.
+  {
+    const keepM = w.WgMenus;
+    w.WgMenus = { D: {}, figurePath: (A, held, drop) => (held ? 'held' : 'away') + ':' + (drop ? [...drop].join(',') : ''), offHandDrop: () => new Set(['shield_x']) };
+    const P = { equipped: new w.Set(['shield_x', 'pick_long']), _cb: { drawn: true } };
+    t.ok(B.path(P) === 'held:shield_x', 'drawn: the shield off: ' + B.path(P));
+    P._cb.drawn = false; t.ok(B.path(P) === 'away:', 'put away: the shield stays: ' + B.path(P));
+    w.WgMenus = keepM;
+  }
 };

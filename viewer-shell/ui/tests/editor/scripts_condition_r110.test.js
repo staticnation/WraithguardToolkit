@@ -2,8 +2,8 @@
    the condition reader converts each side of an if, elseif or while a second time, so the operators are ordered again with no
    parentheses, a minus after a variable or a function is a sign, and a local after another value is lost. The note's table:
    the right shapes are unchanged and say nothing, the silently wrong ones give the game's value and say it once a line, the
-   ones that stop the script stop it. Fix 141 does not cure it; Random's own reading comes first; set and a line Script Edit
-   does not judge are as written; a dialogue result reads the speaker's locals. */
+   ones that stop the script stop it. Fix 141 does not cure it; Random's own reading comes first; set is as written, and a line
+   Script Edit does not judge is not converted again; a dialogue result reads the speaker's locals. */
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -123,9 +123,10 @@ module.exports = async (t) => {
   t.ok(r.y === 1 && r.log.length === 2 && r.log.some(l => /Random 70: the game rolls 0 to 1093/.test(l)) && r.log.some(l => /Random 70 \* 2 \+ 1 in an if: .*works out Random 70 \+ \( 2 \* 1 \)/.test(l)),
     'Random 70, roll 1000: 1002 (Random first, then the conversion): ' + JSON.stringify(r));
 
-  // 7. A line Script Edit does not judge is as written: a minus glued to a word, a second arrow.
+  // 7. A line Script Edit does not judge is not converted again: a minus glued to a word (the game stops on it, error 5:
+  //    `gluedStop`, r108_compiler_leftovers §2, scripts_runner_stops_r108.test.js), a second arrow.
   r = cond('a-b == 4');
-  t.ok(r.y === 1 && !r.log.length, 'a-b (glued): as written');
+  t.ok(r.y === 0 && r.dead && r.dead.startsWith("'a-b' in an if: a minus glued") && !r.log.some(l => l.includes('a second time')), 'a-b (glued): stops, not converted again: ' + JSON.stringify(r));
   t.ok(S.rcJudged('if ( a - b > 2 )') && !S.rcJudged('if ( a-b > 2 )') && !S.rcJudged('if ( a -b > 2 )') && S.rcJudged('if ( -a > 2 )')
     && !S.rcJudged('if ( player->GetHealth - a > player->GetFatigue )') && S.rcJudged('if ( player->GetHealth - 1 > 0 ) ; a-b'), 'rcJudged');
 

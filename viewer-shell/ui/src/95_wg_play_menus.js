@@ -746,23 +746,42 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
     return A && A._cond && A._cond.has(k)? Math.max(0, A._cond.get(k)) : best;
   },
   /** An item's tooltip lines: name, what it does in numbers, weight, value and enchantment. */
+  /** An item's tooltip rows, in the game's order (cs-ghidra/archive/r89_play_guesses.md 8, H): the name (a filled soul gem's with the
+   *  soul's name in brackets); a weapon's type with its skill, and one or two hands for melee, then Attack or Chop, Slash and
+   *  Thrust, then Condition (not a thrown weapon or ammunition); armor's rating, condition, then the weight with its class in
+   *  brackets; a lockpick's, probe's or hammer's uses then quality, an apparatus' quality; the weight only over 0, the value
+   *  only when it and the weight are over 0 (a filled gem's value times the soul's); no row for a light's time; a potion's
+   *  or ingredient's effects, then the enchantment. TODO(r89 guess): the type row reads "Type: <skill>, <hands>". */
   itemTip(id, count, A){
-    const r=this.item(id), out=[(r.n||id)+(count>1? ' ('+count+')' : '')];
-    const W=(k, d)=>this.word(k, d);
-    if(r.t==='WEAP' && r.dmg){
-      if(r.st===12 || r.st===13 || r.st===11 || r.st===9 || r.st===10) out.push(W('sAttack', 'Attack')+': '+r.dmg[0]+' - '+r.dmg[1]);
-      else [['sChop','Chop',0], ['sSlash','Slash',2], ['sThrust','Thrust',4]].forEach(([k, d, i])=>out.push(W(k, d)+': '+r.dmg[i]+' - '+r.dmg[i+1]));
+    const r=this.item(id), W=(k, d)=>this.word(k, d);
+    const soul=A && A._soul && A._soul.get(String(id).toLowerCase()), soulN=soul? this.nameOf(soul, soul) : '';
+    const soulV=soul && typeof WgPlayCraft==='object' && WgPlayCraft.soulOf? +WgPlayCraft.soulOf(soul)||0 : 0;
+    const out=[(r.n||id)+(soul? ' ('+soulN+')' : '')+(count>1? ' ('+count+')' : '')];
+    const P=A||this.player(), wt=+r.w||0, val=soul && soulV? (+r.v||0)*soulV : +r.v;
+    if(r.t==='WEAP'){
+      const st=r.st|0, SK=[['sSkillShortblade', 'Short Blade'], ['sSkillLongblade', 'Long Blade'], ['sSkillLongblade', 'Long Blade'], ['sSkillBluntweapon', 'Blunt Weapon'],
+        ['sSkillBluntweapon', 'Blunt Weapon'], ['sSkillBluntweapon', 'Blunt Weapon'], ['sSkillSpear', 'Spear'], ['sSkillAxe', 'Axe'], ['sSkillAxe', 'Axe'],
+        ['sSkillMarksman', 'Marksman'], ['sSkillMarksman', 'Marksman'], ['sSkillMarksman', 'Marksman'], ['sSkillMarksman', 'Marksman'], ['sSkillMarksman', 'Marksman']][st];
+      const melee=st<=8, two=[2, 4, 5, 6, 8].includes(st);
+      if(SK) out.push(W('sType', 'Type')+': '+W(SK[0], SK[1])+(melee? ', '+(two? W('sTwoHanded', 'Two Handed') : W('sOneHanded', 'One Handed')) : ''));
+      if(r.dmg){
+        if(st>=9) out.push(W('sAttack', 'Attack')+': '+r.dmg[0]+' - '+r.dmg[1]);
+        else [['sChop','Chop',0], ['sSlash','Slash',2], ['sThrust','Thrust',4]].forEach(([k, d, i])=>out.push(W(k, d)+': '+r.dmg[i]+' - '+r.dmg[i+1]));
+      }
+      if(r.health>0 && st<11) out.push(W('sCondition', 'Condition')+': '+Math.floor(this.condition(P, id, r.health))+'/'+r.health);
     }
     if(r.t==='ARMO'){
-      out.push(W('sArmorRating', 'Armor Rating')+': '+Math.floor(this.rating(A||this.player(), r)));
-      out.push(W(['sLight','sMedium','sHeavy'][this.armorClass(r).cls], ['Light','Medium','Heavy'][this.armorClass(r).cls]));
+      out.push(W('sArmorRating', 'Armor Rating')+': '+Math.floor(this.rating(P, r)));
+      if(r.health>0) out.push(W('sCondition', 'Condition')+': '+Math.floor(this.condition(P, id, r.health))+'/'+r.health);
     }
-    if((r.t==='WEAP' || r.t==='ARMO') && r.health>0) out.push(W('sCondition', 'Condition')+': '+Math.floor(this.condition(A||this.player(), id, r.health))+'/'+r.health);
-    if(r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'){ const P=A||this.player(), used=P && P._tools && P._tools.get(String(id).toLowerCase()); out.push(W('sUses', 'Uses')+': '+(used!=null? used : r.health|0)); out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))); }
-    out.push(W('sWeight', 'Weight')+': '+(+(+r.w||0).toFixed(2)));
-    if(r.v!=null) out.push(W('sValue', 'Value')+': '+r.v);
-    const soul=A && A._soul && A._soul.get(String(id).toLowerCase());
-    if(soul) out.push(W('sSoulGem', 'Soul')+': '+this.nameOf(soul, soul)+(typeof WgPlayCraft==='object'? ' ('+WgPlayCraft.soulOf(soul)+')' : ''));
+    if(r.t==='LOCK' || r.t==='PROB' || r.t==='REPA'){ const used=P && P._tools && P._tools.get(String(id).toLowerCase()); out.push(W('sUses', 'Uses')+': '+(used!=null? used : r.health|0)); out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2))); }
+    if(r.t==='APPA') out.push(W('sQuality', 'Quality')+': '+(+(+r.quality||0).toFixed(2)));
+    // The weight only over 0, a potion's always (r89 8).
+    if(wt>0 || r.t==='ALCH'){
+      const cls=r.t==='ARMO'? ' ('+W(['sLight','sMedium','sHeavy'][this.armorClass(r).cls], ['Light','Medium','Heavy'][this.armorClass(r).cls])+')' : '';
+      out.push(W('sWeight', 'Weight')+': '+(+wt.toFixed(2))+cls);
+    }
+    if(val>0 && wt>0) out.push(W('sValue', 'Value')+': '+val);
     // A potion shows its first 2, 4, 6 or 8 effects by the player's Alchemy, '?' for the rest (0x590d90, fWortChanceValue).
     if(r.t==='ALCH'){ const P=this.player(), n=P? 2*Math.floor(this.skill(P, 16)/(this.gm('fWortChanceValue', 15)||15)) : 8; (r.fx||[]).forEach((e, i)=>out.push(i<n? this.effectText(e) : W('sQuestionMark', '?'))); }
     if(r.t==='INGR' && typeof WgPlayCraft==='object') out.push(...WgPlayCraft.ingredientTip(this.player(), id));
@@ -812,11 +831,18 @@ body:has([data-dlg=MenuOptions],[data-dlg=MenuPrefs],[data-dlg=MenuSave],[data-d
    *  25th character of its name (cs-ghidra/archive/r117_open_rows.md 3). A name of up to 24 characters reads 0, a short blade, and the
    *  off hand stays; a longer one reads a letter, no one-handed group, and the shield or light comes off (the game's accident). */
   dollPath(A){
-    const worn=[...((A && A.equipped)||[])], wid=worn.find(id=>this.slotOf(this.item(id))==='weapon'), w=wid? this.item(wid) : null;
+    const w=this.readied(A);
+    return this.figurePath(A, !!w, this.offHandDrop(A));
+  },
+  /** The readied thing in the weapon slot (a weapon, lockpick or probe), or null. */
+  readied(A){ const wid=[...((A && A.equipped)||[])].find(id=>this.slotOf(this.item(id))==='weapon'); return wid? this.item(wid) : null; },
+  /** What comes off the off hand for the readied thing (`dollPath`, and the drawn stance in the world, 0x52d5b0, which reads the
+   *  same type byte: cs-ghidra/archive/r117_open_rows.md 3): the worn shield and light when it leaves the off hand busy, else null. */
+  offHandDrop(A){
+    const w=this.readied(A), worn=[...((A && A.equipped)||[])];
     const tool=!!w && (w.t==='LOCK' || w.t==='PROB'), kind=w && w.t==='WEAP'? w.st|0 : -1;
     const free=!w || (tool? String(w.n==null? '' : w.n).length<=24 : w.t!=='WEAP' || [0, 1, 3, 7, 11].includes(kind));
-    const drop=free? null : new Set(worn.filter(id=>this.slotOf(this.item(id))==='shield'));
-    return this.figurePath(A, !!w, drop);
+    return free? null : new Set(worn.filter(id=>this.slotOf(this.item(id))==='shield'));
   },
   /** The player standing in the inventory's box, drawn by the Preview's renderer: as tall as the box, half as wide. */
   figure(A){

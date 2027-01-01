@@ -719,6 +719,9 @@ Sources: [r74_todo_guesses](archive/r74_todo_guesses.md), [r6](archive/r6.md), [
   night or indoors in the dark is not the game's. [open (M) for OpenMW's side; r52_misc §8, r29 §6]
 - App (as of r52): `viewcore/src/npc.rs` uses OpenMW's night-torch rule and shows the shield regardless of the weapon;
   `anim.rs` should put Torch on Special. [settled; r29 §6, r39_backlog §S10, r52_misc §8]
+- App (5.0.11): Play's world body takes the shield and light off while a weapon that leaves the off hand busy is held, the
+  drawn stance's rule, with a lockpick or probe read as that same type byte, the 25th character of its name
+  (`95_wg_play_body.js` `path`, `95_wg_play_menus.js` `offHandDrop`). [settled; r117 §3]
 
 ### 8.5 Spellcasting
 

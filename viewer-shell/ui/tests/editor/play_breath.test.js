@@ -1,6 +1,6 @@
 /* Play's breath under water (src/71_wg_walk.js `breathe`, `breathBar`; 95_wg_play.js `drawBreath`; cs-ghidra/archive/r70_open_rows.md, H):
    with the head under water (the feet + 133 x the race's height, r74 6.1) the breath runs down from fHoldBreathTime, at 0
-   every frame takes fSuffocationDamage x the frame's time (r74 6.2) with the Drowning Damage sound once a second (Drown when it kills), Water Breathing stops it (a spell's counter, an ability's slot), a knockdown,
+   every frame takes fSuffocationDamage x the frame's time (r74 6.2) with the Drowning Damage sound end to end, each as the last ends (r87 5; Drown when it kills), Water Breathing stops it (a spell's counter, an ability's slot), a knockdown,
    a knockout or fatigue under 0 empties it at once, surfacing fills it, and the bar shows only under water, in a window of its own (r74 6.5). */
 'use strict';
 const { page } = require('./harness');
@@ -20,8 +20,11 @@ module.exports = async (t) => {
   t.ok(W.holdMax() === 10 && W.breathGm('fSuffocationDamage') === 4, 'the load order\'s fHoldBreathTime and fSuffocationDamage');
 
   const sounds = [], hurts = [];
+  // r87 5: a sound plays end to end, 1.5 s here; Drowning Damage starts again only when it is not playing.
+  let clock = 0; const until = new Map();
+  { const real = W.breathe.bind(W); W.breathe = (S2, A2, dt) => { clock += dt > 0 ? dt : 0; return real(S2, A2, dt); }; }
   const S = {
-    sound(id) { sounds.push(id); }, say() {},
+    sound(id) { sounds.push(id); until.set(id, clock + 1.5); }, say() {}, soundOn(t, id) { return clock < (until.get(id) || 0); },
     hurt(A, n) { hurts.push(n); A.hp -= n; if (A.hp <= 1) { A.hp = 0; A.dead = true; } },
   };
   const A = { key: 'player', id: 'player', hp: 100, mp: 50, fp: 100, max: [100, 50, 100], down: 0, out: false, fight: { resist: new Array(24).fill(0) } };
@@ -73,7 +76,7 @@ module.exports = async (t) => {
   run(0.9, 0.01);
   t.ok(near(A.hp, 96.12, 1e-6) && sounds.filter(x => x === 'Drowning Damage').length === 1, 'within the second: rate x time, one sound: ' + A.hp + ' ' + sounds);
   run(2);
-  t.ok(near(A.hp, 88.12, 1e-6) && sounds.filter(x => x === 'Drowning Damage').length === 3 && !hurts.length, 'two seconds more: 8 more, a sound a second, no hit: ' + A.hp + ' ' + sounds);
+  t.ok(near(A.hp, 88.12, 1e-6) && sounds.filter(x => x === 'Drowning Damage').length === 2 && !hurts.length, 'two seconds more: 8 more, the sound again only as the last one ends (end to end), no hit: ' + A.hp + ' ' + sounds);
 
   // Surfacing: the breath is full again, the bar gone.
   W.headUnder = false;

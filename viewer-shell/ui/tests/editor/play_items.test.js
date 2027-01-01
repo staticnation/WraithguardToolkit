@@ -96,7 +96,15 @@ module.exports = async (t) => {
   V.combat = { key: 'guard1' };
   t.ok(M.open_(o) === true && said[0] === 'This character is in combat.', 'one fighting someone else: refused all the same');
   V.combat = null; said.length = 0;
-  t.ok(!I.inCombat(S.actorOf({ key: 'r1', id: 'rat' })), 'a creature is not refused this way');
+  // r95 1, r90 3: a living creature in a fight is in combat with no score asked, knocked out or not; a calm one is not; the
+  // menu's score takes no flee veto and no sneak or sight test.
+  const rat = S.actorOf({ key: 'r1', id: 'rat' }); w.aiAsked.length = 0; w.WgAI.score = 120;
+  t.ok(!I.inCombat(rat) && !w.aiAsked.length, 'a calm creature: no score asked, not in combat');
+  rat.combat = { key: 'guard1' }; rat.out = true;
+  t.ok(I.inCombat(rat), 'a creature in a fight, knocked out too: in combat');
+  rat.combat = null; rat.out = false; w.WgAI.score = 0;
+  w.eval(`WgAI.fightFor=function(S, A, B, T, d, l, o){ aiAsked.push([A.key, !!(o && o.asked)]); return 0; }`); w.aiAsked.length = 0; I.wouldAttack(V);
+  t.ok(w.aiAsked.length === 1 && w.aiAsked[0][1] === true, 'the menu asks the score without the flee veto: ' + J(w.aiAsked));
   M.say = say0; w.WgAI = undefined; w.App.R._sneaking = true;
   t.ok(M.open_(o) === true, 'sneaking: the Activate is taken');
   await new Promise(r => setTimeout(r, 0));

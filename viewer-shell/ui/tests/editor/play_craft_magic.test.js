@@ -103,7 +103,9 @@ module.exports = async (t) => {
   t.ok(C.gemFor(A, 10) === 'misc_soulgem_petty' && C.gemFor(A, 100) === 'misc_soulgem_common' && C.gemFor(A, 400) === null, 'petty holds 30, common 180');
   t.ok(C.trap(S, rat, { by: A }) === true && J(C.gems(A).map(g => [g.id, g.soul, g.value])) === '[["misc_soulgem_petty","rat",10]]', 'a rat\'s soul in the petty gem');
   t.ok(C.trap(S, { id: 'golden_saint', tag: 'CREA' }, { by: A }) === false && w.sounds.includes('conjuration hit'), 'no gem holds a golden saint here');
-  t.ok(M.itemTip('misc_soulgem_petty', 1, w.WgCopies.view(A, 'misc_soulgem_petty', { s: 'rat' })).some(l => /Rat \(10\)/.test(l)), 'the filled gem\'s tooltip names its soul');
+  { const tip = M.itemTip('misc_soulgem_petty', 1, w.WgCopies.view(A, 'misc_soulgem_petty', { s: 'rat' })), gem = M.item('misc_soulgem_petty');
+    // r89 8: the soul's name in brackets in the gem's name, its value times the soul's (when it has weight).
+    t.ok(/\(Rat\)$/.test(tip[0]) && (!(gem.w > 0) || tip.some(l => l === 'Value: ' + (gem.v * 10))), 'the filled gem\'s tooltip names its soul and values it: ' + JSON.stringify(tip)); }
 
   // ---- one's own enchanting: the checks, the chance, the roll
   A.items.set('dagger', 1);

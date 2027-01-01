@@ -110,6 +110,16 @@ const WgAnimSound={
       }
     }
   },
+  /** Whether a step is skipped for a werewolf (0x46f4e0; cs-ghidra/archive/r113_combat_magic_sound_animation.md 4): the mobile
+   *  flag's bit 10, the werewolf bit (the player in werewolf form, `WgAI.playerWerewolf`; an actor's `_werewolf`), running,
+   *  with no weapon drawn. */
+  wolfRun(A, running){
+    if(!A) return false;
+    const me=A.key==='player', wolf=me? !!(typeof WgAI==='object' && WgAI.playerWerewolf) : !!A._werewolf;
+    if(!wolf || !running) return false;
+    const F=typeof WgPlayFight==='object' && WgPlayFight.player? WgPlayFight : null, B=me && F? F.player()||A : A;
+    return !(B && B._cb && B._cb.drawn);
+  },
   /** Whether an actor's feet are in the water the Preview draws: its water level above its z. */
   wading(S, at){
     const R=typeof App==='object' && App.R, w=R && R.water;
@@ -124,9 +134,10 @@ const WgAnimSound={
     const at=S.inst.get(key) || {key, id:A? A.id : ''};
     const s=this.sound(k, npc, gens, npc? {boots:A && A.boots, wading:this.wading(S, at)} : null);
     if(!s) return;
+    if(s.foot && this.wolfRun(A, !!(A && A._running))) return;
     const d=await S.rec(s.id); if(!d) return;
-    const me=S.posOf({player:true}), pos=S.posOf(at);
-    if(Math.hypot(pos[0]-me[0], pos[1]-me[1], pos[2]-me[2])>Math.max(500, d.max||0)) return;   // out of earshot
+    // No distance silences a key: only the slot's own "do not animate" bit does (0x46f4e0;
+    // cs-ghidra/archive/r113_combat_magic_sound_animation.md 4). The sound's own fall-off is the panner's.
     const foot=s.foot && typeof WgWalk==='object'? (WgWalk.footLevel? WgWalk.footLevel() : Math.max(0, WgWalk.st.footVol)/100) : 1;
     // With the eye under the water of a cell that has some, the pitch x NearWaterUnderwaterFreq (Morrowind.ini [Water]; r113 §4).
     const Wd=typeof WgSound==='object'? WgSound : null, under=!!(Wd && Wd.place && Wd.place.under);

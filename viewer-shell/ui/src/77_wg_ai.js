@@ -509,8 +509,11 @@ const WgAI={
    *  (`fightScore`); then only a target on the player's side (the player, its followers and escorts) is scored, by Fight,
    *  distance and disposition, and only with "fight on sight" on (`fightNear`), and not when its flee would win (the
    *  Preview's, as `startsFight`). `lists`: A's ally group and the player's side, when the caller has them. */
-  fightFor(S, A, B, T, d, lists){
-    if(this.hiddenFrom(T.player? T : B)) return 0;
+  /** `o.asked`: the score as a menu asks it (sActorInCombat, 95_wg_play_items.js `wouldAttack`): no flee veto and no
+   *  sneak or sight test (cs-ghidra/archive/r95_would_attack_music_ripples_drain.md 1, r90_magic_and_player.md 3). */
+  fightFor(S, A, B, T, d, lists, o){
+    const asked=!!(o && o.asked);
+    if(!asked && this.hiddenFrom(T.player? T : B)) return 0;
     const L=lists||{group:S.allies(A.t), pcSide:S.allies({player:true})};
     for(const M of L.group){
       if(M===A) continue;
@@ -525,7 +528,7 @@ const WgAI={
     if(!T.player && !L.pcSide.includes(B)) return 0;
     if(!this.fightNear) return 0;
     const sc=this.fightScore((A.rates && A.rates[1])||0, d, this.dispOf(A), npc, x);
-    return sc>=100 && !this.flees(A, d, x)? sc : 0;
+    return sc>=100 && (asked || !this.flees(A, d, x))? sc : 0;
   },
   /** The step-away score (0x531d70, `MACT::aiActionLookAtWeighting` in MWSE's IDA names; cs-ghidra/archive/r42_fight.md 1.4): 100 when A is
    *  not in combat and its idle flag (+0xc0, set as its own fight ended: 73_wg_scripts.js `combatEnd`) is clear, T is seen,

@@ -113,7 +113,7 @@ Sources: [r43_script](archive/r43_script.md), [r44_anim](archive/r44_anim.md), [
 - Changing the active cell (0x489050) tears down the old cell's sounds with its 3D. Looping sounds are stopped at a change
   of cell (0x48c720 with its loops-only switch); a script starts its own again. [settled; r44_cells, r67_teleports §4] Not at a
   walk into the next square, and not the player's own (world_and_cells 4). [settled; Play 2026-12-28]
-- Distance does not silence an animation's sound keys (0x46c860, 0x46f4e0): only the slot's own skip bit does. [corrected; r113 §4 over r44_anim §1f]
+- Distance does not silence an animation's sound keys (0x46c860, 0x46f4e0): only the slot's own skip bit does. [corrected; r113 §4 over r44_anim §1f] App (5.0.11): in, `91_wg_animsound.js` `play` (it cut them past 500 units or the record's maximum).
 - 0x48c720 is fix 116 (the near-water loop's pointer stays set after the sound is deleted). 0x60ee80 and 0x5620d0 are no
   sound picks: a soul gem's recharge (`game_rechargeWithSoulgem`) and an actor meeting the water (`waterImpact`, which
   plays the world controller's sound +0x31c when it was falling or jumping). [corrected; Play 2026-12-28 over r40_mcp_a
@@ -163,7 +163,7 @@ Sources: [r43_script](archive/r43_script.md), [r46_mwse](archive/r46_mwse.md), [
   <= base x fMedMaxMod Medium, else Heavy; no boots, the Bare pair. A weightless piece counts as Light.
   [settled; r16 §5d, r44_anim §1f, r58_open §27, r55_weapon_sounds] (The water test was M in r16, H in r58_open.)
 - A foot sound is skipped when the actor has actor+0x10 bit 10 (the werewolf flag), is running and has no weapon drawn.
-  The same bit gives the actor the beast animations (0x4e6220), so it is the werewolf's. App: not done.
+  The same bit gives the actor the beast animations (0x4e6220), so it is the werewolf's. App (5.0.11): in, `91_wg_animsound.js` `wolfRun` (the player's steps in `71_wg_walk.js` `step` too).
   [settled; r113 §4, r44_anim §1f over r16 §5d]
 - Volume: a step is (master x footsteps)/250; x 0.95 when sneaking (0x74761c); the player's also x PC Footstep Volume.
   Other key sounds use the effects volume; a creature's SoundGen sound is scaled by the actor. [settled; r58_open §27,
