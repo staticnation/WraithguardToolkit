@@ -882,7 +882,7 @@ the case; where r43 marked a callee as not decoded the fact is open (M).
   (`scene_scripts` `statics`). As of r74 a spot is worked out for each copy: a static's earlier copies (their model box, turned
   as placed, front faces only) block the later ones' level ray; a non-static's copies share the first spot (`placeCopyHit`).
   As of 5.0.11 (r105 §3) an earlier copy whose mesh is loaded is met by its triangles (the renderer's own test, front faces
-  only), the box only when it is not. Left: TODO.md "PlaceAtMe's spot".
+  only), the box only when it is not. Left: TODO.md "r105's changes".
 - The level ray meets triangles, front faces only, of statics, earlier copies included; the anchor is not left out. The ground ray starts at the anchor's z + the camera's height and is fFallDamageDistanceMin long, statics only. The last ray is
   the drop's (0x590560): items, statics and land, so later copies can land on earlier ones. [settled; r105_blight_heights_placeatme §3]
 - The new ref copies the anchor's whole rotation vector (three floats at anchor+0x2c); no facing is derived from the

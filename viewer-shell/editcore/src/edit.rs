@@ -583,9 +583,8 @@ impl Editor {
             record["ai_data"][field] = json!(value);
         }
         record["ai_packages"] = json!([cs_new_wander()]);
-        // TODO(guess): "first in their lists" is taken as first by id, case-insensitive, as a
-        // sorted combo shows them; read how the NPC dialog fills its race and class combos and
-        // which index it selects (TODO.md, "New NPCs").
+        // "First in their lists" is the first by id, case-insensitive: the NPC dialog's race and
+        // class combos are sorted and a new NPC gets entry 0 (`cs-ghidra/archive/r99_new_npc_dialog.md` 1).
         record["race"] = json!(self.first_id("RACE"));
         record["class"] = json!(self.first_id("CLAS"));
         let race = pyval::str_of(&record["race"]);
@@ -605,9 +604,8 @@ impl Editor {
         let mut keys = self.session.plugin_ids("BODY");
         keys.extend(self.queue.new_records().filter(|n| n.record_type == "Bodypart").map(|n| n.key.to_lowercase()));
         let mut keys: Vec<String> = keys.into_iter().collect();
-        // TODO(guess): the parts are taken in id order and drawn as `rand() % count`; read in
-        // what order the dialog lists the race's parts and how it turns `rand` into one
-        // (TODO.md, "New NPCs").
+        // The parts are taken in id order and drawn as `rand() % count`: the dialog's head and hair
+        // lists are sorted, each with its own `rand` call (`cs-ghidra/archive/r99_new_npc_dialog.md` 1).
         keys.sort();
         let fits: Vec<String> = keys
             .iter()
