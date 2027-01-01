@@ -148,7 +148,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   `editcore/src/dialogue_graph.rs`, `dialogue_game.rs`). The game's window (`95_wg_play_talk.js`, `WgTalk`): Activate on
   an actor, ForceGreeting, the greeting, the topics the player knows, links that teach topics, Choice, Goodbye, the
   disposition bar, the services the speaker offers. Result scripts through `73_wg_scripts.js` with the speaker's
-  locals, run at once after their text (r52_dialogue 3). The player's factions and ranks go to the engine
+  locals, run at once after their text (r52_dialogue 3); one with a mistake cut at a line that starts with no function or
+  refused whole, as the engine's check reads it, said in the Log (r112_dialogue_leftovers §6). The player's factions and ranks go to the engine
   (`SameFaction`, rank, `FactionRankDifference`), with expulsion and the reputation in each (PC Expelled, Reaction Low and
   High, Rank Requirement, the disposition's faction term). Text macros as the game fills them, rank names too (r66 1). The arrest from the data (Go to jail, Pay fine, Resist arrest) and
   jail: days, skill changes, the sentence's recovery (the player's as sleep, so Stunted Magicka gives none; others' magicka not if Stunted: crime_and_stealth 9.3) and confiscation (r52_dialogue 7, r61). Voice lines picked as the game picks them, and the

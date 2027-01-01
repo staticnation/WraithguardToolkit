@@ -335,7 +335,7 @@ const WgTalk={
     this.draw();
     const before=new Map((typeof WgScripts==='object' && WgScripts.state)? WgScripts.state.journal : []);
     this._lineTopic=line.topic||'';
-    this.runResult(line.script, this.who, line.id);
+    this.runResult(line.script, this.who, line.id, line.fate);
     // A quest's index raised by the result: the notice line under the response (`sJournalEntry`, r52 3).
     const J=typeof WgScripts==='object' && WgScripts.state? WgScripts.state.journal : null;
     if(J && [...J].some(([q, i])=>i>(before.get(q)||0))) this.log.push({notice:this.word('sJournalEntry', 'Your journal has been updated.')});
@@ -483,12 +483,29 @@ const WgTalk={
   /* ---- result scripts --------------------------------------------------------------------- */
 
   /** A response's result, compiled from its source and run at once, with the speaker as its reference and the speaker's script
-   *  locals (`DialogueInfo::runScript` 0x4b1e40). */
-  runResult(src, who, id){
+   *  locals (`DialogueInfo::runScript` 0x4b1e40). `fate`: what the game does with a result that has a mistake, as the engine's
+   *  check of it answers (`editcore` `mwscript::Fate`, the same one Script Edit words its errors by; r112_dialogue_leftovers §6):
+   *  a line that starts with no function ends the compile, so the lines before it run and it and the rest do not (on the first
+   *  line nothing does); any other mistake refuses the whole result, not one line of it runs. Either is said in the Log first,
+   *  as the game shows its error before anything runs. */
+  runResult(src, who, id, fate){
     const S=typeof WgScripts==='object'? WgScripts : null;
     if(!S || !src || !String(src).trim() || !who) return false;
     const name='(dialogue '+(id||who.id)+')';
-    const sc=S.parse(String(src));
+    let text=String(src);
+    if(fate && fate.line>0){
+      // The result's lines as the check numbers them: CR LF, CR and LF each end one.
+      const lines=text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n'), at=fate.line|0;
+      const here=' (line '+at+' of the result: '+(lines[at-1]||'').trim()+'; '+String(fate.why||'')+')';
+      if(fate.kind==='refused'){ S.say(name, 'error', 'the game refuses this result: not one line of it runs'+here); return true; }
+      if(fate.kind==='cut'){
+        S.say(name, 'error', 'the game stops compiling this result at a line that starts with no function: '
+          +(fate.runs==='before'? 'the lines before it run, it and the rest do not' : 'no line comes before it, so nothing runs')+here);
+        text=lines.slice(0, at-1).join('\n');
+        if(!text.trim()) return true;
+      }
+    }
+    const sc=S.parse(text);
     const run={script:name, locals:(who.inst && who.inst.locals) || new Map()};
     const ctx={run, self:who.inst || who.t, sc, steps:0, line:0, dialogue:true};
     // PlayBink (cs-ghidra/archive/r50_play_research.md 1.2) returns when its video ends: the result then goes on from the next statement,
@@ -675,7 +692,7 @@ const WgTalk={
     catch(e){ return {missing:String(e && e.message || e)}; }
     const line=r && r.line; if(!line) return null;
     if(line.text && this.subtitles() && typeof WgPlay==='object') WgPlay.say(line.text, 4000);
-    this.runResult(line.script, who, line.id);
+    this.runResult(line.script, who, line.id, line.fate);
     if(line.sound) this.lipLoad(A, line.sound);
     return {info:{id:line.id}, file:String(line.sound||''), text:String(line.text||'')};
   },

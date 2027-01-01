@@ -608,11 +608,12 @@ const WgWalk={
    *  06_gl.js `_floorAt` find it - as {z} or null. No slope test on a corner (r74 4.1): the slope rule is the one on the
    *  step ahead (`wallIn`, 06_gl.js `_wall`: going up a face needs under 46 degrees), not on where the corners land. The
    *  corners are those of the actor's own box (`BOX`, r74 3.4), turned with its heading `h` (radians, clockwise from +Y,
-   *  as an actor's z rotation) and scaled by `s` (its reference's scale, 1 if not given). Null when no ray has a floor. */
+   *  as an actor's z rotation) and scaled by `s` (its reference's scale, 1 if not given); `box` a creature's own half-widths
+   *  [across, along] (73_wg_scripts.js `bodyBox`, r89 1), else `BOX`. Null when no ray has a floor. */
   FOOT:[[1, 1], [1, -1], [-1, 1], [-1, -1]],
   /** The body box's half-widths (r74 3.4, H: the collision box is counter-scaled by race, so every race has the same one,
-   *  29.28 and 28.48 half wide): [across, along the heading]. Which half-width lies across and which along, and that a
-   *  creature's box is the same, are guesses (TODO.md "The floor from the body's corners"). */
+   *  29.28 and 28.48 half wide): [across (x), along the heading (y)] (cs-ghidra/archive/r89_play_guesses.md 1, H). The
+   *  player's and every NPC's; a creature has its own (`bodyFloor`'s `box`). */
   BOX:[29.28, 28.48],
   /** How far the middle ray's floor may be from the feet before the corners are asked (r74 4.1, H). */
   FOOT_ASK:2,
@@ -622,12 +623,12 @@ const WgWalk={
   /** What the last `bodyFloor` found when a corner won over the middle: {mid (the middle's floor, null for none), z (the
    *  corner's), w (the box's width, scaled)}; null when the middle's floor stood. */
   held:null,
-  bodyFloor(at, x, y, feet, h, s){
+  bodyFloor(at, x, y, feet, h, s, box){
     this.held=null;
     const m=at(x, y, true);
     let best=m && isFinite(m.z)? m.z : null;
     if(best!=null && !(Math.abs(best-feet)>this.FOOT_ASK)) return best;
-    const mid=best, k=(s>0? s : 1), hx=this.BOX[0]*k, hy=this.BOX[1]*k, c=Math.cos(h||0), n=Math.sin(h||0);
+    const mid=best, k=(s>0? s : 1), B=box && box[0]>0 && box[1]>0? box : this.BOX, hx=B[0]*k, hy=B[1]*k, c=Math.cos(h||0), n=Math.sin(h||0);
     let corner=false;
     for(const [a, b] of this.FOOT){
       // The box's corner (a across, b along the heading), turned: across is (cos h, -sin h), along is (sin h, cos h).
@@ -635,17 +636,22 @@ const WgWalk={
       if(!f || !isFinite(f.z)) continue;
       if(best==null || f.z>best){ best=f.z; corner=true; }
     }
-    if(corner) this.held={mid, z:best, w:2*hx};
+    // The edge stop's width: the larger of the box's two sizes, as the game keeps them (r89 2; TODO.md "The edge stop").
+    if(corner) this.held={mid, z:best, w:Math.max(hx, hy)};
     return best;
   },
-  /** Whether the body `bodyFloor` just stood (its feet at `feet`) is held only by a corner over a drop: the middle's floor
-   *  more than max(`EDGE_DROP`, its width) under the feet, or none under it (r74 4.2, H; the exemptions are the caller's,
-   *  73_wg_scripts.js `stepTo`). The width taken (the box's across, 2 x 29.28 x its scale), the feet as what the drop is
-   *  measured from, and no floor under the middle counting as a drop are guesses (TODO.md "The edge stop"). */
+  /** Whether the body `bodyFloor` just stood is held only by a corner over a drop: the middle's floor more than
+   *  max(`EDGE_DROP`, the larger of the box's sizes) under the new height, the corner's floor + 2 (r74 4.2, r89 2, H; the
+   *  exemptions are the caller's, 73_wg_scripts.js `edgeFree`). No floor under the middle is no stop. The sizes taken as the
+   *  box's half-widths (29.28 and 28.48, scaled) are a guess (TODO.md "The edge stop"). `feet` is not read. */
   edgeStop(feet){
     const H=this.held;
     if(!H) return false;
-    return H.mid==null || feet-H.mid>Math.max(this.EDGE_DROP, H.w);
+    // No floor at all under the middle is no edge stop: the actor is simply placed (cs-ghidra/archive/r89_play_guesses.md 2,
+    // H). The drop is from the new height (the winning floor + 2) to the middle's floor; the winning floor is a corner's, an
+    // object's (the corners ask no land).
+    if(H.mid==null) return false;
+    return H.z+2-H.mid>Math.max(this.EDGE_DROP, H.w);
   },
   /** Where an actor standing at (x, y) with its feet at `feet` (renderer units) stands: as
    *  the walking camera finds its floor (06_gl.js `_floorAt`), the higher of the land and
@@ -655,8 +661,9 @@ const WgWalk={
    *  found (the world not built yet, Collision shapes off, nothing under it). `body`: the
    *  floor under the body's footprint, its middle and, when that is over 2 from the feet, its box's four corners
    *  (`bodyFloor`, r71, r74 4.1), not only under (x, y) - for a walking actor; a spot asked for something else stays one
-   *  point. `h`, `s`: the actor's heading and scale, which turn and scale its box (`bodyFloor`). */
-  aiFloor(x, y, feet, gz, body, h, s){
+   *  point. `h`, `s`, `box`: the actor's heading, scale and (a creature's) own box, which turn, scale and size its box
+   *  (`bodyFloor`). */
+  aiFloor(x, y, feet, gz, body, h, s, box){
     const top=feet+WALK.step, R=App.R;
     let W=null;
     if(this.st.collide){
@@ -664,14 +671,15 @@ const WgWalk={
       if(c) this.watch([c.tx, c.ty], this._ai);
       W=this.worldOf(this._ai);
     }
+    // The land is asked once, under the middle; the corners ask the objects alone (cs-ghidra/archive/r89_play_guesses.md 2, H).
     const at=(px, py, mid)=>{
-      const g=mid? gz : R && R.groundZ? R.groundZ(px, py) : null;
+      const g=mid? gz : null;
       let best=null;
       if(g!=null && isFinite(g) && g<=top+0.5) best={z:g};
       if(W){ const r=this.rayIn(W, [px, py, top], [0, 0, -1], 4096); if(r && isFinite(r.t)){ const z=top-r.t; if(best==null || z>best.z) best={z}; } }
       return best;
     };
-    if(body) return this.bodyFloor(at, x, y, feet, h, s);
+    if(body) return this.bodyFloor(at, x, y, feet, h, s, box);
     const f=at(x, y, true);
     return f? f.z : null;
   },

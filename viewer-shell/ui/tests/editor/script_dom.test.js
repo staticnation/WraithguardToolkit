@@ -76,4 +76,11 @@ module.exports = async (t) => {
   }
   A.result = { messages: H.HOSTILE.map((h, i) => ({ line: i, level: i % 2 ? 'warn' : 'error', message: h.text })), speaker_script: false };
   golden('scr_result_hostile', G.sigOf(await check('say x'), L));
+  // What the game does with it for its first mistake (r112_dialogue_leftovers §6): said above the messages.
+  const fateSaid = async (fate) => { A.result = { messages: [{ line: fate.line, level: 'error', message: 'm' }], speaker_script: false, fate }; return (await check('a\nb')).textContent; };
+  t.ok((await fateSaid({ line: 2, kind: 'cut', runs: 'before', why: 'm' })).includes('In the game: its compile ends at line 2: the lines before it run, it and the rest do not'), 'a cut said');
+  t.ok((await fateSaid({ line: 1, kind: 'cut', runs: 'nothing', why: 'm' })).includes('In the game: its compile ends at line 1, with no line before it: nothing runs'), 'a cut on the first line said');
+  t.ok((await fateSaid({ line: 2, kind: 'refused', runs: 'nothing', why: 'm' })).includes('In the game: the whole result is refused for line 2, not one line of it runs'), 'a refusal said');
+  A.result = { messages: [], speaker_script: false, fate: null };
+  t.ok(!(await check('a')).textContent.includes('In the game'), 'no fate, nothing said');
 };

@@ -499,6 +499,84 @@ pub fn default_custom() -> &'static CustomFunctions {
     })
 }
 
+/// GetSquareRoot with a parenthesis in an `if`, `elseif`, `while` or `set` line, written as the Construction Set
+/// compiles it (cs-ghidra/archive/r108_compiler_leftovers.md §3, H; script_compiler.md §7.3). The CS puts the
+/// expression through its infix converter (0x486b60), which drops the parentheses and stores the values first, so
+/// `GetSquareRoot ( ( luck / 10 ) + 1 )` is stored as the function, then `luck 10 / 1 +`: the game (0x4790e0, case
+/// 0x11ac) takes `luck` as the root's operand and works the rest out on the root. MWEdit's grammar wants the operand
+/// right after the name and refused the form ("Missing required argument(s)"); here the line is read as the same
+/// values in the same order, the name moved inside the parenthesis before its first value
+/// (`( ( GetSquareRoot luck / 10 ) + 1 )`), which stores those bytes. The line keeps its length where the name had
+/// a space after it, so messages keep their columns. Quoted text and a comment are left alone; a parenthesis whose
+/// first value is not a word or a number (`GetSquareRoot ( )`, `( -x )`) is left as written, still refused.
+/// Guessed: the CS's bytes for the operand and the rest are those MWEdit writes for `GetSquareRoot luck / 10 + 1`,
+/// read from the stored order, not from a CS-compiled script (TODO.md "GetSquareRoot with a parenthesis").
+fn square_root_paren(line: &[u8]) -> Option<Vec<u8>> {
+    const NAME: &[u8] = b"getsquareroot";
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let start = line.iter().position(|c| !c.is_ascii_whitespace())?;
+    let key_end = start + line[start..].iter().position(|&c| !c.is_ascii_alphabetic()).unwrap_or(line.len() - start);
+    let key = &line[start..key_end];
+    if !["set", "if", "elseif", "while"].iter().any(|k| key.eq_ignore_ascii_case(k.as_bytes())) {
+        return None;
+    }
+    let mut out = line.to_vec();
+    let mut changed = false;
+    let mut quoted = false;
+    let mut i = key_end;
+    while i < out.len() {
+        let c = out[i];
+        if c == b'"' {
+            quoted = !quoted;
+        } else if !quoted && c == b';' {
+            break;
+        } else if !quoted
+            && (i == 0 || !word(out[i - 1]))
+            && out.len() >= i + NAME.len()
+            && out[i..i + NAME.len()].eq_ignore_ascii_case(NAME)
+            && out.get(i + NAME.len()).is_none_or(|&c| !word(c))
+        {
+            let mut j = i + NAME.len();
+            while out.get(j).is_some_and(|c| *c == b' ' || *c == b'\t') {
+                j += 1;
+            }
+            if out.get(j) == Some(&b'(') {
+                let mut opens = 0;
+                while let Some(&c) = out.get(j) {
+                    if c == b'(' {
+                        opens += 1;
+                    } else if c != b' ' && c != b'\t' {
+                        break;
+                    }
+                    j += 1;
+                }
+                if out.get(j).is_some_and(|&c| word(c) || c == b'.') {
+                    let spelt = out[i..i + NAME.len()].to_vec();
+                    let mut moved = vec![b'('; opens];
+                    moved.extend_from_slice(&spelt);
+                    moved.push(b' ');
+                    let gap = (j - i).saturating_sub(moved.len());
+                    let mut with = vec![b' '; gap];
+                    with.extend_from_slice(&moved);
+                    out.splice(i..j, with.iter().copied());
+                    changed = true;
+                    i += gap + moved.len();
+                    continue;
+                }
+            }
+            i += NAME.len();
+            continue;
+        }
+        i += 1;
+    }
+    changed.then_some(out)
+}
+
+/// Whether the text names GetSquareRoot anywhere (any case), before a line-by-line look.
+fn names_square_root(text: &[u8]) -> bool {
+    text.windows(13).any(|w| w.eq_ignore_ascii_case(b"getsquareroot"))
+}
+
 /// FindESMEffectID: a magic effect's index from its ID (`sEffectJump`).
 fn find_effect(name: &[u8]) -> i32 {
     data::EFFECT_IDS.iter().position(|e| e.eq_ignore_ascii_case(name)).map_or(-1, |i| i as i32)
@@ -830,6 +908,20 @@ impl<'r> Compiler<'r> {
                 c => norm.push(c),
             }
             i += 1;
+        }
+        // GetSquareRoot with a parenthesis, in the order the Construction Set stores it (`square_root_paren`).
+        if names_square_root(&norm) {
+            let mut fixed = Vec::with_capacity(norm.len() + 8);
+            for (n, line) in norm.split(|&c| c == b'\n').enumerate() {
+                if n > 0 {
+                    fixed.push(b'\n');
+                }
+                match square_root_paren(line) {
+                    Some(l) => fixed.extend_from_slice(&l),
+                    None => fixed.extend_from_slice(line),
+                }
+            }
+            norm = fixed;
         }
         self.text = norm;
         self.pos = 0;

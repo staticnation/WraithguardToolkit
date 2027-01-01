@@ -163,6 +163,33 @@ module.exports = async (t) => {
     t.ok(Math.abs(Wk.aiFloor(40, 0, 100, null, true)) < 1e-3, 'wholly past it, square to it: drops to the floor below, ' + Wk.aiFloor(40, 0, 100, null, true));
     // Turned 45 degrees, a corner reaches 41 out along x (29.28 and 28.48 on the diagonal): at 35 past the edge it still holds the body up.
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4) - 100) < 1e-3, 'a body turned 45 degrees, 35 past the edge: a corner still over the ledge, up, ' + Wk.aiFloor(35, 0, 100, null, true, Math.PI / 4));
+    // r89 1: a creature has its own box, half its model's in x (across) and y (along): a rat's 10 wide steps off the ledge
+    // where a person's 29.28 still holds it up; a big one's 60 holds it up further out.
+    t.ok(Math.abs(Wk.aiFloor(20, 0, 100, null, true, 0, 1, [10, 10])) < 1e-3, 'a small creature\'s box, 20 past the edge: it drops, ' + Wk.aiFloor(20, 0, 100, null, true, 0, 1, [10, 10]));
+    t.ok(Math.abs(Wk.aiFloor(50, 0, 100, null, true, 0, 1, [60, 20]) - 100) < 1e-3, 'a wide creature\'s box, 50 past the edge: still up, ' + Wk.aiFloor(50, 0, 100, null, true, 0, 1, [60, 20]));
+    // r89 4: the land is sampled every 128 from the observer, then at the target; a sample with no land ends the test.
+    {
+      const keepG = ctx.App.R.groundZ, keepSc = ctx.App._scene.centre;
+      ctx.App._scene.centre = { kind: 'ext' };
+      ctx.App.R.groundZ = (x) => (x >= 60 && x < 120 ? 100 : 0);
+      t.ok(S.landIn([0, 0, 50], [300, 0, 50]) === false, 'a ridge between two samples (60 to 120): not seen, as the game misses it');
+      ctx.App.R.groundZ = (x) => (x >= 100 && x < 160 ? 100 : 0);
+      t.ok(S.landIn([0, 0, 50], [300, 0, 50]) === true, 'a ridge under the sample at 128: it blocks');
+      ctx.App.R.groundZ = (x) => (x >= 200 ? null : x >= 250 ? 100 : 0);
+      t.ok(S.landIn([0, 0, 50], [300, 0, 50]) === false, 'no land at a sample: the land test ends');
+      ctx.App.R.groundZ = (x) => (x >= 290 ? 100 : 0);
+      t.ok(S.landIn([0, 0, 50], [300, 0, 50]) === true, 'the target itself under the land: blocked');
+      ctx.App.R.groundZ = keepG; ctx.App._scene.centre = keepSc;
+    }
+    {
+      const keepL = ctx.App._liveRefs;
+      ctx.App._liveRefs = new Map([['cr1', { vis: { x0: -40, x1: 40, y0: -15, y1: 25, z0: 0, z1: 50 } }], ['cr2', { vis: { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 60 } }]]);
+      S.actorDefs.set('test_beast', { tag: 'CREA' }); S.actorDefs.set('test_person', { tag: 'NPC_' });
+      t.ok(JSON.stringify(S.bodyBox({ key: 'cr1', id: 'test_beast' })) === '[40,20]', 'a creature\'s box: half its model\'s in x and y: ' + JSON.stringify(S.bodyBox({ key: 'cr1', id: 'test_beast' })));
+      t.ok(JSON.stringify(S.bodyBox({ key: 'cr2', id: 'test_beast' })) === '[30,30]', 'a box with no width: the bounding radius each way');
+      t.ok(S.bodyBox({ key: 'cr1', id: 'test_person' }) === null && S.bodyBox({ player: true }) === null, 'an NPC and the player keep the shared box');
+      ctx.App._liveRefs = keepL; S.actorDefs.delete('test_beast'); S.actorDefs.delete('test_person');
+    }
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0)) < 1e-3, '(square to it, the same spot drops)');
     t.ok(Math.abs(Wk.aiFloor(35, 0, 100, null, true, 0, 1.3) - 100) < 1e-3, 'a body scaled 1.3, square to it: its bigger box still over the ledge, up');
     // The edge stop (r74 4.2, 0x552290): only a corner holding it, its middle's floor 100 down (over max(64, its width)),
@@ -183,13 +210,18 @@ module.exports = async (t) => {
     const down = walk(low, [-300, 0, 50], [400, 0, 0], 120);
     ctx.App.R.groundZ = () => 0;
     t.ok(down[down.length - 1][0] > 300 && down[down.length - 1][2] < 1, 'a 50 drop is walked off: ' + JSON.stringify(down[down.length - 1].map(r)));
-    // The rule itself: the drop over max(64, the box's width), or no floor under the middle; following is exempt.
-    Wk.held = { mid: 30, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === true, '70 down: a stop');
-    Wk.held = { mid: 40, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === false, '60 down: none');
-    Wk.held = { mid: 30, z: 100, w: 2 * 29.28 * 1.5 }; t.ok(Wk.edgeStop(100) === false, '70 down for a body scaled 1.5 (88 wide): none, its width is the limit');
-    Wk.held = { mid: null, z: 100, w: 58.56 }; t.ok(Wk.edgeStop(100) === true, 'no floor under the middle: a stop');
+    // The rule itself (r89 2): the drop from the new height (the corner's floor + 2) over max(64, the larger of the box's
+    // sizes); no floor under the middle is no stop; Follow is exempt, and a package on the path planner that is not Wander.
+    Wk.held = { mid: 30, z: 100, w: 29.28 }; t.ok(Wk.edgeStop(100) === true, '72 down: a stop');
+    Wk.held = { mid: 40, z: 100, w: 29.28 }; t.ok(Wk.edgeStop(100) === false, '62 down: none');
+    Wk.held = { mid: 38.5, z: 100, w: 29.28 }; t.ok(Wk.edgeStop(100) === false && (Wk.held.mid = 37, Wk.edgeStop(100)) === true, 'the 2 over the floor counts: 63.5 down is none, 65 a stop');
+    Wk.held = { mid: 30, z: 100, w: 80 }; t.ok(Wk.edgeStop(100) === false, '72 down for a creature 80 its larger size: none, its size is the limit');
+    Wk.held = { mid: null, z: 100, w: 29.28 }; t.ok(Wk.edgeStop(100) === false, 'no floor at all under the middle: no stop, it is simply placed');
     Wk.held = null;
     A.ai = { kind: 'follow', done: false }; t.ok(S.edgeFree(walker) === true, 'a follower is exempt');
+    A.ai = { kind: 'escort', done: false }; A._route = null; t.ok(S.edgeFree(walker) === false, 'an escort off a path is not');
+    A._route = { path: true }; t.ok(S.edgeFree(walker) === true, 'an escort on a path is');
+    A.ai = { kind: 'wander', done: false }; t.ok(S.edgeFree(walker) === false, 'a wander on a path is not');
     A.ai = null; A._route = null; t.ok(S.edgeFree(walker) === false && S.edgeFree({ player: true }) === true, 'one walking on its own is not; the player is');
   }
 };

@@ -230,13 +230,15 @@ const VAMPIRISM: i64 = 133;
 /// The spells in force on the player (`SPLM`, written by 0x4544e0, read by 0x4545b0; each spell 0x513560 and 0x513c00;
 /// cs-ghidra/records_and_files.md 11.5). Each: `NAME` a number; `SPDT`, 160 bytes: the source's kind +0 (1 a spell, 2 an
 /// enchantment, 3 a potion), its id +4, the cast chance +36, Corprus hours +40, the cast time +44, the state +48, the
-/// caster's id +52, the item's id +84, its charge +116, the place of the item's data +120 (-1 none), the item's id again
-/// +124, ignore resistances +159 (a byte; +156 to +158 padding); `TNAM` a reference. Then for each effect on each target `NPDT`, 56 bytes: the target's id
+/// caster's id +52, the item's id +84, its charge +116, the place of the item's data +120 (-1 none), the source item's own
+/// name +124, ignore resistances +159 (a byte; +156 to +158 padding); `TNAM` a reference, only for a spell aimed at one. Then for each effect on each target `NPDT`, 56 bytes: the target's id
 /// +0, the effect's index +32, the share resisted +36, the magnitude +40, the time +44, the sum so far +48, the state +52;
 /// `VNAM` (4) for Vampirism; `NAM0` after each and `XNAM` after the spell, one byte of 0 each (the game reads one:
 /// cs-ghidra/archive/r97_saved_effects.md 2). Every working effect is in state 5 (r97 1). The ids are 32 bytes each, as the offsets leave
 /// them (+4 to +36, +52 to +84, +84 to +116, +124 to +156; the target's +0 to +32). The player is the caster and the only
 /// target. A worn thing's data is its worn copy's place in its stack (`copy_data`). None with nothing in force.
+/// r116 1 (cs-ghidra/archive/r116_unread_leftovers.md): +36 overrides the cast's roll and is 0 as a rule; +44 is the game's
+/// clock, (year x 365 + the days before the month + the day) x 24 + the hour (the page's `cast`); +124 is the item's name.
 // TODO.md "Play's .ess export": the order, the cast chance, cast time and spell state, TNAM's contents and VNAM's payload are
 // guesses (read 0x4544e0, 0x4545b0, 0x513560, 0x513c00). r97 settled NAME from 0, NAM0 and XNAM as one byte, and no SPLM when empty.
 fn splm(p: &Value, items: &[Stack]) -> Option<Vec<u8>> {
@@ -260,20 +262,24 @@ fn splm(p: &Value, items: &[Stack]) -> Option<Vec<u8>> {
         let mut at = |o: usize, v: &[u8]| spdt[o..o + v.len()].copy_from_slice(v);
         at(0, &(kind as i32).to_le_bytes());
         at(4, &fixed(id, 32));
-        at(36, &f(sp, "chance").unwrap_or(100.0).to_le_bytes());
+        at(36, &f(sp, "chance").unwrap_or(0.0).to_le_bytes()); // no override of the cast's roll (r116 1)
         at(40, &0f32.to_le_bytes()); // Corprus hours: Play keeps none
         at(44, &f(sp, "cast").unwrap_or(0.0).to_le_bytes());
         at(48, &5i32.to_le_bytes()); // working
         at(52, &fixed(PLAYER_REF, 32));
         if let Some(st) = stack {
             at(84, &fixed(&st.id, 32));
-            at(124, &fixed(&st.id, 32));
+            let name = s(sp, "name");
+            at(124, &fixed(if name.is_empty() { &st.id } else { name }, 32));
         }
         at(116, &copy.and_then(|(_, c)| c.charge).unwrap_or(0.0).to_le_bytes());
         at(120, &copy.map_or(-1i32, |(i, _)| i as i32).to_le_bytes());
         sub(&mut b, b"NAME", &n.to_le_bytes());
         sub(&mut b, b"SPDT", &spdt);
-        sub(&mut b, b"TNAM", &zstr(PLAYER_REF));
+        // Only a spell aimed at a reference names it (r116 1); what Play writes is on the player itself.
+        if yes(sp, "aimed") {
+            sub(&mut b, b"TNAM", &zstr(PLAYER_REF));
+        }
         for e in effects {
             let num = |k: &str| e.get(k).and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(0.0);
             let mut npdt = fixed(PLAYER_REF, 32);
@@ -819,9 +825,9 @@ mod tests {
         snap["player"]["now"] = json!({"attributes": [54, 50, 40, 60, 55, 45, 35, 30], "skills": (0..27).map(|i| if i == 8 { 20 } else { 5 + i }).collect::<Vec<_>>()});
         snap["player"]["active"] = json!([
             {"kind": 1, "id": "Argonian Breathing", "cast": 300.0, "effects": [{"index": 0, "effect": 0, "magnitude": 1, "state": 5}, {"index": 1, "effect": 79, "magnitude": 10, "state": 5}]},
-            {"kind": 2, "id": "dagger_en", "item": "Iron Dagger", "cast": 300.0, "effects": [{"index": 0, "effect": 90, "magnitude": 20, "state": 5}]},
+            {"kind": 2, "id": "dagger_en", "item": "Iron Dagger", "name": "Iron Dagger", "cast": 300.0, "effects": [{"index": 0, "effect": 90, "magnitude": 20, "state": 5}]},
             {"kind": 2, "id": "ring_en", "item": "ring_x", "effects": [{"index": 2, "effect": 133, "magnitude": 0, "state": 5}]},
-            {"kind": 3, "id": "p_fortify_strength_s", "cast": 299.5, "effects": [{"index": 0, "effect": 79, "magnitude": 10, "time": 12.5, "resisted": 25, "sum": 10, "state": 5}]},
+            {"kind": 3, "id": "p_fortify_strength_s", "cast": 299.5, "aimed": true, "effects": [{"index": 0, "effect": 79, "magnitude": 10, "time": 12.5, "resisted": 25, "sum": 10, "state": 5}]},
             {"kind": 2, "id": "lost_en", "item": "not carried", "effects": [{"index": 0, "effect": 3}]},
             {"kind": 0, "id": "nothing", "effects": [{"index": 0}]},
             {"kind": 1, "id": "no effects", "effects": []}
@@ -838,22 +844,24 @@ mod tests {
         assert_eq!(splm.spells.iter().map(|s| s.source_item()).collect::<Vec<_>>(), [None, Some("iron dagger".into()), Some("ring_x".into()), None]);
         assert_eq!(splm.spells[0].affected().collect::<Vec<_>>(), [("PlayerSaveGame".to_string(), 1), ("PlayerSaveGame".to_string(), 10)]);
         let tag = |i: usize| splm.spells[i].subrecords.iter().map(|s| String::from_utf8_lossy(&s.tag).into_owned()).collect::<Vec<_>>();
-        assert_eq!(tag(0), ["SPDT", "TNAM", "NPDT", "NAM0", "NPDT", "NAM0", "XNAM"]);
-        assert_eq!(tag(2), ["SPDT", "TNAM", "NPDT", "VNAM", "NAM0", "XNAM"]);
+        // TNAM only for a spell aimed at a reference (r116 1).
+        assert_eq!(tag(0), ["SPDT", "NPDT", "NAM0", "NPDT", "NAM0", "XNAM"]);
+        assert_eq!(tag(2), ["SPDT", "NPDT", "VNAM", "NAM0", "XNAM"]);
+        assert_eq!(tag(3), ["SPDT", "TNAM", "NPDT", "NAM0", "XNAM"]);
         let part_of = |i: usize, t: &[u8; 4]| splm.spells[i].subrecords.iter().find(|s| &s.tag == t).unwrap().data.clone();
         // SPDT: kind, id, chance, Corprus hours, cast time, state, caster, item, charge, the item's data, the item again, ignore resistances.
         let a = part_of(0, b"SPDT");
-        assert_eq!((a.len(), int(&a, 0), &a[4..23], [36, 40, 44].map(|o| fl(&a, o)), int(&a, 48), &a[52..67]), (160, 1, &b"Argonian Breathing\0"[..], [100.0, 0.0, 300.0], 5, &b"PlayerSaveGame\0"[..]));
+        assert_eq!((a.len(), int(&a, 0), &a[4..23], [36, 40, 44].map(|o| fl(&a, o)), int(&a, 48), &a[52..67]), (160, 1, &b"Argonian Breathing\0"[..], [0.0, 0.0, 300.0], 5, &b"PlayerSaveGame\0"[..]));
         assert_eq!((a[84], int(&a, 120), a[124], int(&a, 156)), (0, -1, 0, 0));
         let d = part_of(1, b"SPDT");
-        assert_eq!((int(&d, 0), &d[84..96], fl(&d, 116), int(&d, 120), &d[124..136]), (2, &b"iron dagger\0"[..], 12.5, 0, &b"iron dagger\0"[..]));
+        assert_eq!((int(&d, 0), &d[84..96], fl(&d, 116), int(&d, 120), &d[124..136]), (2, &b"iron dagger\0"[..], 12.5, 0, &b"Iron Dagger\0"[..]));
         // The ring has no data of its own: none, and no charge.
         let r = part_of(2, b"SPDT");
         assert_eq!((fl(&r, 116), int(&r, 120), &r[84..91]), (0.0, -1, &b"ring_x\0"[..]));
         // NPDT: the target, the effect's index, resisted, magnitude, time, the sum, the state.
         let e = part_of(3, b"NPDT");
         assert_eq!((e.len(), &e[0..15], int(&e, 32), fl(&e, 36), int(&e, 40), fl(&e, 44), fl(&e, 48), int(&e, 52)), (56, &b"PlayerSaveGame\0"[..], 0, 25.0, 10, 12.5, 10.0, 5));
-        assert_eq!((fl(&part_of(3, b"SPDT"), 44), part_of(0, b"TNAM"), part_of(0, b"NAM0").len(), part_of(0, b"XNAM").len()), (299.5, b"PlayerSaveGame\0".to_vec(), 1, 1));
+        assert_eq!((fl(&part_of(3, b"SPDT"), 44), part_of(3, b"TNAM"), part_of(0, b"NAM0").len(), part_of(0, b"XNAM").len()), (299.5, b"PlayerSaveGame\0".to_vec(), 1, 1));
         assert_eq!(int(&splm.spells[1].subrecords.iter().find(|s| &s.tag == b"NPDT").unwrap().data, 32), 0);
         assert_eq!(int(&part_of(2, b"NPDT"), 32), 2);
         // The current numbers keep what those put on; the base is the record's.

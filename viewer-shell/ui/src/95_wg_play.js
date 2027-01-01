@@ -1825,6 +1825,7 @@ body.wg-tm #vpwrap,body.wg-tm #vpwrap *{cursor:none!important}
 #wgPlayHud .npc{position:absolute;left:8px;bottom:52px;width:65px;height:12px;box-sizing:border-box;border:1px solid rgba(223,201,159,.55);background:rgba(0,0,0,.55)}
 #wgPlayHud .npc i{position:absolute;left:0;top:0;bottom:0}
 #wgPlayHud .breath{position:absolute;left:50%;top:5%;transform:translate(-50%,-50%);border:5px solid rgba(223,201,159,.55);padding:2px;background:rgba(0,0,0,.55);text-align:center}
+:root[data-gm~="thick"] #wgPlayHud .breath{border:4px solid #8b7a4f;border-image:var(--gm-thick) 4 repeat;padding:5px}
 #wgPlayHud .breath[hidden]{display:none}
 #wgPlayHud .breath b{display:block;font-weight:normal;margin-bottom:2px}
 #wgPlayHud .breath span{display:block;position:relative;width:200px;height:10px}
@@ -2000,7 +2001,9 @@ body.wg-tm #vpwrap,body.wg-tm #vpwrap *{cursor:none!important}
     win.hidden=!b;
     if(!b){ this._breathOut=null; return; }
     const M=typeof WgMenus==='object' && WgMenus.word? WgMenus : null, B=this.BREATH, bar=win.querySelector('i');
-    // TODO(r74 6.5): the label's color (color_normal here) and the window's frame (a plain 5 border here) are guesses: TODO.md "Breath under water".
+    // The window's frame is the game's fixed frame art (`ui_createFixedFrame`: menu_thick_border, 4; cs-ghidra/archive/
+    // r87_storm_breath_witnesses.md 5, H), as the other fixed frames have it (95_wg_play_look.js), a plain line until the art is
+    // read. TODO(r104 4 guess): the label's color is color_normal: TODO.md "Breath under water".
     win.firstChild.textContent=M? M.word('sBreath', 'Breath') : 'Breath';
     win.firstChild.style.color=this.css(this.colors().normal);
     const t=(now!=null? now : performance.now())/1000;

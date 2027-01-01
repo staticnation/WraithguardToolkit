@@ -358,6 +358,8 @@ const WgPlaySvc={
     if(!d) return value;
     if(d.s && typeof WgPlayCraft==='object' && WgPlayCraft.soulOf(d.s)>0) return Math.trunc(value*WgPlayCraft.soulOf(d.s));
     if(this.isTool(x)) return d.u!=null? share(d.u, +x.uses||+x.health||1) : value;
+    // A light: trunc(time left / light time x value) (`ui_getInventoryTileBarterValue` 0x5a46e0, cs-ghidra/items_services_and_lists.md).
+    if(x.tag==='LIGH') return d.c!=null && +x.time>0? share(d.c, +x.time) : value;
     return d.c!=null && x.health>0 && (x.tag==='WEAP' || x.tag==='ARMO')? share(d.c, x.health) : value;
   },
   /** `n` of a row; of an id alone, those as new go first and the one in use last. */

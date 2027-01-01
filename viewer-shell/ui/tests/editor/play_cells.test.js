@@ -139,6 +139,12 @@ module.exports = async (t) => {
     t.ok(B.items.get('iron_dagger') === 1 && B.items.get('gold_001') === 7 && S.disabled.has('d3') && S.disabled.has('d4') && !S.disabled.has('d1') && !S.disabled.has('box'), 'in it with their counts, gone from the world: ' + JSON.stringify([...B.items]));
     S.moved.set('d1', { pos: [10, 0, 5] }); S.disabled.delete('d1');
     t.ok(L.unload('7,7', { refs }) === 1 && S.placed.filter(p => p.id === 'LootBag').length === 1, 'once there is a bag, every changed loose item goes in at each unload, into the same bag');
+    // r116 5: changed is any setter of the reference, not only a move: d2, never moved, disabled and enabled again by a script.
+    const self = { key: 'd2', id: 'iron_dagger' }, run = fn => S.call({ fn, args: [], ref: null, raw: fn }, { run: { script: 'x', locals: new Map() }, self });
+    run('disable'); run('enable');
+    t.ok(S._changed.has('d2') && !S.moved.has('d2') && !S.disabled.has('d2'), 'Disable and Enable mark it changed');
+    t.ok(L.unload('7,7', { refs }) === 1 && S.disabled.has('d2'), 'an item a script disabled and enabled again, never moved, goes in too');
+    S._changed.clear(); S.disabled.delete('d2');
     L.MAX = keepMax; S.placed = []; S.moved.clear(); for (const k of ['d1', 'd3', 'd4']) { S.disabled.delete(k); S.deleted.delete(k); } C.clear(); delete ctx.WgMenus;
   }
 

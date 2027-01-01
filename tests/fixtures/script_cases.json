@@ -604,14 +604,21 @@
        {
         "line": 2,
         "level": "error",
-        "message": "Unknown object ID 'nothing' found!"
+        "message": "Unknown object ID 'nothing' found! The game refuses the whole result for this: not one line of it runs, not even those before it."
        }
       ],
-      "speaker_script": true
+      "speaker_script": true,
+      "fate": {
+       "line": 2,
+       "kind": "refused",
+       "runs": "nothing",
+       "why": "Unknown object ID 'nothing' found!"
+      }
      },
      {
       "messages": [],
-      "speaker_script": true
+      "speaker_script": true,
+      "fate": null
      },
      {
       "messages": [
@@ -621,7 +628,8 @@
         "message": "1 line(s) end in LF, not CRLF: a line ending in a comment can swallow the next one in the game. An edit saved here stores CRLF."
        }
       ],
-      "speaker_script": false
+      "speaker_script": false,
+      "fate": null
      },
      {
       "functions": [

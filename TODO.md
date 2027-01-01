@@ -185,12 +185,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     The spells in force (`save_ess_write.rs` `splm`, `95_wg_play_save.js` `essActive`;
     `cs-ghidra/archive/r116_unread_leftovers.md` 1). r116 (H) settled the kind (1 for any SPEL, so a disease, blight and
     curse too) and the order (by serial number, lowest first, as written):
-    - Still to do (r116 1, H): a worn thing as new is written with place -1 and charge 0, which the load turns into data no
-      stack has, so its effect never ends: give it its own data (XIDX and XHLT, WIDX and +120 its place).
-    - Still to do (r116 1, H): +36 is an override of the cast's roll, 0 as a rule (Play: 100); +44 is the game's clock,
-      (year x 365 + the days before the month + the day) x 24 + the hour (Play: DaysPassed x 24); +124 is the source's own
-      item name, not the item's id (+84 is); TNAM is written only when the spell was aimed at a reference (Play: always);
-      VNAM is the number of the head the actor had before Vampirism (Play: 0).
+    - Still to do (r116 1, H): VNAM is the number of the head the actor had before Vampirism (Play: 0); Play keeps no such
+      number yet.
+    - Guess (M): a spell Play writes (cast on itself, drunk, worn, or the player's own ability, disease or curse) is not
+      "aimed at a reference", so none has TNAM; and the day added is the Day global as it stands (from 1). Read 0x4544e0
+      for when TNAM is written and whether the day counts from 0.
     - Field types still to read: +40 Corprus hours, +48 the state, +116 the charge, and NPDT +36 resisted, +44 time, +48 the
       sum so far, +40 the magnitude, as `splm` writes them; and what id the game writes for the player as caster (+52) and as
       the target (NPDT +0).
@@ -269,7 +268,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   as killed (OnDeath, OnMurder, the hour of death), only once the script lets go; (H, later) an export that writes dead actors
   writes ACSC with state 19, or each dies again (`save_ess_write.rs`). Guesses (M):
   - A placed stack of several with data gives each copy the same data (`95_wg_play_menus.js` `placedData`).
-  - Still to do (r104 3, H): INTV on a light is its time left, and it reaches the copy; Play keeps no light time.
+  - A carried light's time left is kept and priced (r104 3), but Play burns no light down: read how the game lowers the
+    time left of a light that is worn (how fast, only while equipped, what happens at 0) before it is coded.
     (r86 1 settled what holds an actor, and r116 3 that mobile flag bit 9 is Slow Fall's.)
 - **Guesses to confirm or correct in Ghidra (r106's changes)** (`cs-ghidra/archive/r106_replaced_refs_cell_cache_loot_bag.md`): the two
   readers of a cell record, a move to a cell no plugin has, and the cell cache's order are in (Gardenfell patch 0047,
@@ -280,9 +280,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - A ring cell put into a full list with no cell of the 5x5 to unload: the last one falls off the end (`WgCellCache.put`).
     r116 5: 0x48fa00's caller does not look whether a place was freed (M: the new cell is then not in the buffer); the
     write into it was not read.
-  - Still to do (r116 5, H): the overflow loot bag (`95_wg_play_spawn.js` `WgLootBag`) counts every changed item, record
-    flag bit 1, which every setter of a reference shares, not only a move (`WgScripts.moved`). The temporary list's order is
-    kept, as here.
+  - The loot bag counts an item moved, turned, scaled, enabled or disabled (r116 5). Guesses (M): Enable on a reference
+    already enabled (and Disable on one disabled) marks nothing, as Play does; a script's locals written on an item's own
+    instance mark nothing; a disabled loose item is left out, not put in the bag. Read which setters reach 0x4e5a40 and
+    whether 0x4ddde0 skips the disabled flag as it skips the deleted one.
 - **Guesses to confirm or correct in the game (r106 5)**: Write the patch warns that a master's temporary reference the patch
   moves stands twice when that master's place in the patch's list is not its load place (`editcore/src/build.rs`
   `moved_twice_warnings`). The code is read (r106 2, H); the doubling itself was not seen in the game (M). Load such a patch
@@ -350,9 +351,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - **Guesses to confirm or correct in Ghidra (The same cell test beyond crimes)** (`viewer-shell/ui/src/73_wg_scripts.js` `cellHere`; `cs-ghidra/archive/r86_r74_leftovers.md` 4):
   r97 4 and r101 (H) settle the callers: `detectPresence`'s nine callers, Detect on the map, the head turn, the idle lines and
   the spacing all match `cellHere`.
-  - Still to do (r86 4, H): GetDetected walks the active actors with no 2000-unit limit (sight already ends at the view
-    distance), answers 0 for a creature, dead or disabled subject, and gives the player a sneak roll (`73_wg_scripts.js`
-    GetDetected).
   - The Preview (not Play) loads several cells: an actor of an interior other than the scene's centre now neither walks nor
     blocks there. That is the game's one interior, not an editor need; if it gets in the way, it wants a switch.
 - **Guesses to confirm or correct in the game (rain and snow over walls, r77 7)**: rain and snow are drawn with no depth test,
@@ -433,9 +431,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `floorAt`; `cs-ghidra/archive/r71_theft_and_stairs.md`, `cs-ghidra/archive/r74_todo_guesses.md` 4.1, 3.4): r74 (H) settled that the
   corners are asked only when the middle's floor is over 2 from the feet, win only when higher, have no slope test, and
   are the actor's own box turned and scaled. Guesses (M):
-  - Still to do (`cs-ghidra/archive/r89_play_guesses.md` 1, H): x is across and y along (29.28 and 28.48, as here), but a
-    creature has its own box, half its model's "Bounding Box" in x and y, else its bounding radius, centred on the actor.
-    M: the reference's scale is in it, the race's taken out.
+  - A creature's own box is in (r89 1). Guesses (M): the box is the drawn model's, not the mesh's "Bounding Box" node
+    (0x4eefc0) when it has one; a creature not drawn yet keeps the shared box; the bounding radius is the model box's half
+    diagonal; the reference's scale is in it, the race's taken out (`73_wg_scripts.js` `bodyBox`).
   - The player's box turns with the look (or with `walkAz` during Play's camera swing). r89 1 (H): the box turns with the
     actor's own drawn body, the player's too; check that Play's heading is the drawn body's.
   - Still to do (r89 2, H): the slope test is on the normal of whichever ray won, a corner's too (rising under 64 on a
@@ -479,7 +477,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     of the box's x and y sizes), and only when the winning floor is an object. Exempt: the player, AI state 6, and an active
     package that is Follow, or uses the path planner and is not Wander, unless the actor is in combat and making an arrest;
     so an escort is exempt only while on a path. A stop gives the actor a collision away from the edge, met like a wall.
-  - Still to do (r89 5, H): taking a disease or curse off the actor's own spell list restarts the walk too (0x4556c0).
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
 - **Weapon choice, left** (`viewer-shell/ui/src/92_wg_combat.js` `weaponPick`,
@@ -487,9 +484,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   r70 (H) says an NPC picks no ranged weapon while it is swimming or deep enough under water itself, and never a weapon
   at condition 0; r74 §7.4 (H, 0x5375a0) settles that only the best-scoring weapon's copies with data of their own are
   tested, and when all of them are at 0 no weapon is chosen, not the next best (coded). Guesses (M):
-  - Still to do (`cs-ghidra/archive/r89_play_guesses.md` 6, H): of the best weapon's copies the one in the best condition is
-    taken and those at 0 are passed over, so a broken NPC weapon's 0 and the wear of one put away (`takePick`) are to be kept
-    per copy, not by the id (`A._cond`). r89 6 settled the water test's height, ThrowWeapon and a stack with no copy data.
+  - Guess (M): of copies in equal condition the active one is kept, then the first of the others (`92_wg_combat.js`
+    `bestCopy`). Read 0x5375a0's copy loop for which of equals wins.
   - Equipping a new pick (0x52c770) chooses no shield and a two-hander, bow or crossbow takes off only a light, as here
     (r89 6, r109 2). The NPC's mesh still shows the weapon the auto-equip pass gave it (the engine builds it); the shown
     weapon needs the engine to rebuild the hand model.
@@ -497,11 +493,6 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `viewer-shell/ui/src/95_wg_play.js` `lockLine`, `tipFor`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/ui_menus_and_video.md`
   6.2): r70 (H) says an item aimed at in the world shows its full tooltip, and a door or container reads "Lock Level: N"
   locked and "Lock Level: Unlocked" unlocked. Left (r89 8, H, to change):
-  - Gold in the world: a single gold_001 shows no number (Play: "Gold (1)"); gold has no weight or value row; a pile of
-    gold_005 to gold_100 with no data shows 5 to 100, and one with data and a count of 2 or more shows the count, not
-    multiplied. The theft value of a stack is one item's, as here.
-  - The world item's condition, uses, charge and soul are the reference's own when it has them: INTV, XCHG and XSOL, as
-    `placedData` reads them (r104 3; XHLT is not a reference's tag).
   - The weapon's type row is written "Type: <skill>, <One Handed|Two Handed>" (sType, sSkill*, sOneHanded, sTwoHanded;
     `95_wg_play_menus.js` `itemTip`); r89 8 gives the order, not the punctuation. Read the tooltip builder's weapon branch
     (r89 8's) for how the three strings are joined.
@@ -691,6 +682,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   local, a global or a number the CS compiles it as that (script_compiler.md §8.2), not as a faction ('t'): read what the
   game's cases 0x50b299 (GetPCRank) and 0x50871a (PCExpelled) do with such an operand inside the evaluator 0x4790e0 (error
   6, or the value read as a faction).
+- GetSquareRoot with a parenthesis (Script Edit's warning, `editcore` `mwscript/check.rs` `square_root_reads`; the
+  compiler's `mwscript/compiler.rs` `square_root_paren`; Play's Runner, `73_wg_scripts.js` `unary`;
+  r108_compiler_leftovers §3). Guesses to read in Ghidra: (1) the rest of the parenthesis is worked out on the root
+  (`GetSquareRoot ( ( luck / 10 ) + 1 )` is sqrt(luck) / 10 + 1), taken from the order the infix converter (CS 0x486b60)
+  stores the values; read what the evaluator 0x4790e0, case 0x11ac, does with the values after its operand. (2) The CS's
+  bytes for the form are MWEdit's for `GetSquareRoot luck / 10 + 1` (`X ac 11`, ` f 02 00 00`, ` 10 / 1 +`), trailing 00
+  after the local included; read the SCDT of Tamriel Rebuilt's TR_m3_q_OE_Ulka_gamble_p_sc, or what FUN_0055fb60 writes
+  for a local after 'X' 0x11ac.
+- A comma in an expression: `check.rs` `breaking_comma` stays silent on a comma at the end of an expression, one before
+  an operator or a parenthesis (`a ,< 5`, `,(`), and a spaced comma after a variable or a number (r108 §4 read only a
+  comma after a function's name, before a space). Read in the game (0x4790e0 expression reader, InfixToPostfix 0x486b60
+  / 0x55fb60 output) whether these forms also fail the expression (error 5 or 6) and stop the script.
 - A bare name that is only another script's local (Script Edit's warning, `editcore` `mwscript/check.rs` `advice`;
   r108_compiler_leftovers §1, which read a condition and a `set`'s target). Guess to read in Ghidra: such a name in a
   `set`'s value (`set a to state + 1`, compiled `V 01 00`) is taken to stop the script for good, as in a condition; read
@@ -718,6 +721,18 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   `ref.var`, and a line Script Edit does not judge (a second `->`, `<>`, a minus glued to the word before it: `rcJudged`),
   are run as written (a minus glued to the value after it with a value before it stops the script, `gluedStop`); read
   what 0x478c95 writes out for a remote variable, and the converter on those lines.
+- **Guesses to confirm or correct in Ghidra (a result's mistake in the game)** (`viewer-shell/editcore/src/mwscript/mod.rs`
+  `starts_with_no_function`, `result_fate`, `game_reads`; `viewer-shell/ui/src/95_wg_play_talk.js` `runResult`;
+  `cs-ghidra/archive/r112_dialogue_leftovers.md` §6). r112 (H): a line that starts with no function ends the compile (the lines
+  before it run), a bad argument or an unknown word in an `if` or `while` refuses the whole result. Guesses (M), read in the
+  result compiler 0x4f7350, 0x4f73e0, 0x4fcd10 (CS 0x559e70):
+  - A `ref->Function` line is judged by the function after the arrow: a missing reference refuses the result, an unknown
+    function after the arrow is a cut.
+  - Each other error of Wraithguard's compiler (MWEdit's) stands for a refusal at its line: an unknown word in a `set`, a
+    missing argument, an `if` or `while` left open.
+  - A cut inside an open `if` or `while` still runs the lines before it (Play runs them with the block left open).
+  - Words after a known function's last argument are dropped and the line runs (script_compiler.md 6.1); Play's check takes the
+    longest start of the line that compiles, where the game may read a stray word as an optional trailing argument.
 
 ## Animation against the game (`cs-ghidra/archive/r44_anim.md`, ranked at its end)
 

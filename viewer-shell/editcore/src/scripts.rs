@@ -348,12 +348,14 @@ impl Editor {
     }
 
     /// A dialogue response's result script compiled for its errors: `{messages,
-    /// speaker_script}` - `speaker_script` whether the speaker carries a script whose
-    /// locals the result reads. `stored`: the text as the plugin stores it (a result with
+    /// speaker_script, fate}` - `speaker_script` whether the speaker carries a script whose
+    /// locals the result reads, `fate` what the game does with a result that has a mistake
+    /// (`mwscript::Fate::to_json`, null when it compiles). `stored`: the text as the plugin stores it (a result with
     /// bare LFs is warned about).
     pub fn result_check(&self, text: &str, speaker: &str, stored: bool) -> Value {
         let compiler = self.script_compiler();
-        let mut messages = messages_json(&compiler.check_result(text, speaker));
+        let (checked, fate) = compiler.check_result_fate(text, speaker);
+        let mut messages = messages_json(&checked);
         // The unpatched game's script bugs, as Script Edit notes them in a script (cs-ghidra/archive/r37.md 2: a result runs the same way).
         let locals = (!speaker.is_empty()).then(|| compiler.script_locals(speaker)).flatten();
         let locals: [Vec<String>; 3] = locals.map_or_else(Default::default, |l| l.map(|names| names.iter().map(|n| crate::mwscript::records::from_bytes(n)).collect()));
@@ -366,7 +368,11 @@ impl Editor {
             messages.push(lf);
             messages.sort_by_key(|m| m["line"].as_u64().unwrap_or(0));
         }
-        json!({"messages": messages, "speaker_script": !speaker.is_empty() && compiler.script_locals(speaker).is_some()})
+        json!({
+            "messages": messages,
+            "speaker_script": !speaker.is_empty() && compiler.script_locals(speaker).is_some(),
+            "fate": fate.map(|f| f.to_json()),
+        })
     }
 
     /// `editResult`: the response's result (the text typed, else as the patch leaves it)

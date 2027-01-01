@@ -355,7 +355,7 @@ r1_compiler §Q1, q4_q5_script_runtime §Q4b]
 | g57 | AddToLevCreature, RemoveFromLevCreature | first must be a LEVC; second must be CREA, NPC_ or LEVC; PC level by atof | "Object %s on line %d must be a LeveledCreature" (0x6c65e8) / "LeveledCreature %s was not found" (0x6c6650); second 0x6c6458; "You need to enter a PC level" (0x6c63f8) |
 | g58 | AddToLevItem, RemoveFromLevItem | first must be a LEVI (0x6c62bc, 0x6c6320); second refused if DOOR, ENCH, CREA, LEVC, ACTI, SPEL, BODY, STAT, CONT or NPC_; everything else, a LEVI included, passes; PC level | "Object %s on line %d is invalid type" (0x6c6194) |
 | g59 | SetDelete | literal 0 or 1 | "You need to enter a 1 or 0" (0x6c55d8) |
-| g60 | GetSquareRoot | `val` | |
+| g60 | GetSquareRoot | `val` (statement form; inside an expression the CS lets anything through, r108 §3, §7.3) | |
 | g21 | Choice | the rest of the line: text and quoted buttons copied as is | |
 | 0x1000 | MessageBox | see §6.4 | |
 
@@ -434,6 +434,12 @@ Sources: [r1_compiler](archive/r1_compiler.md), [q4_q5_script_runtime](archive/q
   function's name and before a space it is harmless (300 vanilla lines have one). Glued to the next word
   (`GetDistance,Player`) or inside a number (`1,000`) the game fails the expression and stops the script. [settled;
   r108 §4]
+  - App (5.0.11): `check.rs` `breaking_comma` warns only for those two forms, in an `if`, `elseif`, `while` or a `set`'s
+    value, that the game fails it (error 5 or 6) and stops the script for good; a comma before a space (`GetDistance,
+    Player`, `GetItemCount gold_001, 5`) and one inside quotes get no warning. [settled; r108_compiler_leftovers §4]
+    Guessed alike (silent): a comma at the end of an expression or before an operator or a parenthesis, and a spaced
+    comma after a variable or a number rather than a function's name (TODO.md "A comma in an expression"). The Runner
+    (`73_wg_scripts.js` `tokens`) still skips every comma as a space, so it runs such a script on.
 - A hyphen glued to a name does NOT stay in the word: the infix converter runs first and its tokenizer (0x401221) ends a
   word before a `-`. So `a-1`, `a -1` and `(a)-1` compile in silence to two values with no operator between them, and
   `1-a` to `1` and a `-` glued to the variable; the game then fails the expression (error 5) and stops the script, in a
@@ -467,6 +473,14 @@ r1_compiler §Q1, r11 rows 34, 36, 37, r7 §1, q4_q5_script_runtime §Q4b]:
   own text as its faction (M: a crash), GetPCRank and PCExpelled fail with no faction, and GetSquareRoot takes only a
   local of 0 or more (with a parenthesis, the first value in it alone). All but the last form stop the script.
   [settled; r108 §3]
+  - App (5.0.11): the compiler stores GetSquareRoot with a parenthesis as the CS does, the function then the values in
+    the order the infix converter leaves them (`GetSquareRoot ( ( luck / 10 ) + 1 )` as `X ac 11`, the local luck, ` 10 / 1
+    +`, the bytes of `GetSquareRoot luck / 10 + 1`), where MWEdit's grammar refused it ("Missing required argument(s)";
+    compiler.rs `square_root_paren`, a rewrite of the line before it is read). `check.rs` `square_root_reads` warns on
+    GetSquareRoot in an `if`, `elseif`, `while` or `set`'s value whose operand is anything but a local (a number, a global,
+    `ref.var`, a function, a sign, nothing) and on every parenthesis, saying what the game does. [settled;
+    r108_compiler_leftovers §3] Guessed: the CS's bytes for the operand and the rest are MWEdit's for the plain form, read
+    from the stored order and not from a CS-compiled script (TODO.md "GetSquareRoot with a parenthesis").
   - App (5.0.11): `check.rs` `faction_reads` (from `game_bugs`, so dialogue results too) warns on GetFactionReaction and
     GetPCFacRep anywhere in an `if`, `elseif` or `while` condition or a `set`'s value, and on GetPCRank and PCExpelled
     there with no faction, and says the script stops; the Code Patch changes none of it. [settled; r108_compiler_leftovers §3]

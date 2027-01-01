@@ -29,7 +29,10 @@ const WgCopies={
   norm(id, d){
     if(!d) return null;
     const r=WgMenus.item(id), en=r.ench && WgMenus.rec('ench', r.ench), out={};
-    if(d.c!=null && !(+r.health>0 && d.c>=+r.health)) out.c=Math.max(0, d.c);
+    // A light's `c` is its time left (INTV, XHLT; cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md 3), as new at its
+    // record's light time.
+    const most=r.t==='LIGH'? +r.time : +r.health;
+    if(d.c!=null && !(most>0 && d.c>=most)) out.c=Math.max(0, d.c);
     if(d.u!=null && !(+r.health>0 && d.u>=+r.health)) out.u=d.u;
     if(d.q!=null && !(en && +en.charge>0 && d.q>=+en.charge)) out.q=d.q;
     if(d.s) out.s=String(d.s).toLowerCase();   // a soul gem's soul: the creature's id (Soultrap, 95_wg_play_craft.js)

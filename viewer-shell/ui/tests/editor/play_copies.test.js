@@ -102,4 +102,10 @@ module.exports = async (t) => {
   A.items.set('ring', 2); A._charge.set('ring', 12);
   t.ok(J(K.list(A, 'ring').map(x => [x.n, x.d && x.d.q])) === '[[1,12],[1,null]]', 'the used ring beside the full one');
   t.ok(M.itemTip('ring', 1, K.view(A, 'ring', { q: 12 })).some(l => /12\/40/.test(l)) && M.itemTip('ring', 1, K.view(A, 'ring', null)).some(l => /40\/40/.test(l)), 'each tooltip its own');
+
+  // ---- r104 3: a light's time left (INTV, XHLT) is its copy's data, as new at the record's light time, and prices it.
+  M.D.items.torch = { id: 'torch', n: 'Torch', t: 'LIGH', w: 4, v: 20, time: 600, carry: true };
+  t.ok(J(K.norm('torch', { c: 150 })) === '{"c":150}' && K.norm('torch', { c: 600 }) === null, 'time left under the light time is kept; at it, as new');
+  V.data.items.torch = { tag: 'LIGH', name: 'Torch', value: 20, time: 600 };
+  t.ok(V.worthWith('torch', { c: 150 }) === 5 && V.worthWith('torch', null) === 20, 'trunc(150 / 600 x 20) = 5, a new one 20 (0x5a46e0)');
 };

@@ -68,6 +68,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
+| r112_dialogue_leftovers §6 | A result's mistakes the note does not name: is a `ref->Function` line judged by its function (a missing reference refusing the result, an unknown function after the arrow a cut)? Does an unknown word in a `set` refuse the result as one in an `if` does? Which of the CS compiler's other errors (a missing argument, an `if` left open) refuse it, and does a cut inside an open `if` still run the lines before it? Read the result compiler 0x4f7350, 0x4f73e0 and 0x4fcd10. | M | `editcore/src/mwscript/mod.rs` `starts_with_no_function`, `result_fate`; `95_wg_play_talk.js` `runResult` | M |
 
 ## NPC and creature AI ([ai_and_actors.md](ai_and_actors.md))
 

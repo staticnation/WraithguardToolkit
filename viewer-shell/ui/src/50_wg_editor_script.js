@@ -81,7 +81,12 @@ Object.assign(WgEditor, {
     catch(e){ wgHint(box, String(e.message||e)); return; }
     if(!this.dlg.contains(box)) return;
     const msgs=r.messages||[];
-    wgSet(box, wgEl('div',{class:'k'},'Result script'+(r.speaker_script? ' (with its speaker\'s script\'s locals)' : '')),
+    // What the game does with it for its first mistake (editcore `mwscript::Fate`; r112_dialogue_leftovers §6).
+    const fr=r.fate, fate=fr && fr.line>0? wgEl('div',{class:'it bad'},'In the game: '+(fr.kind==='refused'
+      ? 'the whole result is refused for line '+fr.line+', not one line of it runs'
+      : fr.runs==='before'? 'its compile ends at line '+fr.line+': the lines before it run, it and the rest do not'
+      : 'its compile ends at line '+fr.line+', with no line before it: nothing runs')) : null;
+    wgSet(box, wgEl('div',{class:'k'},'Result script'+(r.speaker_script? ' (with its speaker\'s script\'s locals)' : '')), fate,
       msgs.length
         ? msgs.map(m=>wgEl('div',{class:'it '+(m.level==='error'?'bad':'')},wgEl('span',{class:'k'},m.line),' '+m.message))
         : wgEl('div',{class:'hint'},'It compiles.'));

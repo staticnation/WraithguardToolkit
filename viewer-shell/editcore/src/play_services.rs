@@ -425,7 +425,7 @@ impl Editor {
         let kind = |k: &str| text(d.and_then(|d| d.get(k))).to_string();
         Some(json!({
             "tag": tag, "name": text(r.get("name")), "value": get("value"), "weight": get("weight"), "health": get("health"),
-            "uses": get("uses"), "quality": get("quality"), "enchanted": !text(r.get("enchanting")).is_empty(),
+            "time": get("time"), "uses": get("uses"), "quality": get("quality"), "enchanted": !text(r.get("enchanting")).is_empty(),
             "key": flags(d.and_then(|d| d.get("flags"))).iter().any(|f| f == "KEY"),
             "type": if tag == "WEAP" { kind("weapon_type") } else if tag == "ARMO" { kind("armor_type") } else { String::new() },
         }))

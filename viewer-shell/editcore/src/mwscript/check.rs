@@ -199,6 +199,34 @@ fn float_exact(text: &str) -> bool {
     text.parse::<f64>().is_ok_and(|v| f64::from(v as f32) == v)
 }
 
+/// A comma in an expression that stops the script (cs-ghidra/archive/r108_compiler_leftovers.md §4): the CS copies every
+/// comma of an expression into the compiled form in silence. One after a function's name and before a space is harmless
+/// (`GetDistance, Player < 512`; 300 vanilla lines have one). One glued to the next word (`GetDistance,Player`) or inside a
+/// number (`1,000`) makes the game fail the expression (error 5 or 6) and stop the script for good. `expr` is the text
+/// after the statement's first word and `u` the same text with its quoted parts blanked (char for char). The first such
+/// comma of the line only.
+fn breaking_comma(expr: &str, u: &str, first: &str) -> Option<String> {
+    let text: Vec<char> = expr.chars().collect();
+    let blank: Vec<char> = u.chars().collect();
+    // TODO.md "A comma in an expression": a comma at the end of an expression, before an operator or a parenthesis
+    // (`a ,< 5`, `,(`) and a spaced comma after a variable or a number rather than a function's name were not read:
+    // guessed harmless, no warning.
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '"';
+    let at = blank.iter().enumerate().find(|&(i, c)| *c == ',' && text.get(i + 1).is_some_and(|n| word(*n)))?.0;
+    let next = text[at + 1];
+    let statement = if first == "set" { "set's value" } else { "condition" };
+    let stops = format!("the CS copies it into the compiled expression in silence, and the game fails this {statement} (error 5 or 6) and stops the script for good");
+    if next.is_ascii_digit() && at > 0 && text[at - 1].is_ascii_digit() {
+        let start = text[..at].iter().rposition(|c| !(c.is_ascii_digit() || *c == '.')).map_or(0, |p| p + 1);
+        let end = text[at + 1..].iter().position(|c| !(c.is_ascii_digit() || *c == '.')).map_or(text.len(), |p| at + 1 + p);
+        let number: String = text[start..end].iter().collect();
+        return Some(format!("a comma inside a number ({number}): {stops}; write the number without it"));
+    }
+    let end = text[at + 1..].iter().position(|c| !word(*c) && *c != '.').map_or(text.len(), |p| at + 1 + p);
+    let glued: String = text[at..end].iter().collect();
+    Some(format!("a comma glued to the next word ('{glued}'): {stops}; put a space after the comma or drop it"))
+}
+
 /// The checks on an expression line (`if`, `elseif`, `while`, `set`): the Construction Set's compiler (cs-ghidra/archive/r11.md) and
 /// the game's evaluator (cs-ghidra/archive/r12.md). `types` maps a local to `short`, `long` or `float`.
 fn cs_expression(code: &str, first: &str, types: &HashMap<String, &'static str>, scope: Scope<'_>) -> Vec<String> {
@@ -231,8 +259,8 @@ fn cs_expression(code: &str, first: &str, types: &HashMap<String, &'static str>,
     if open != close && unquoted(code).matches('(').count() == unquoted(code).matches(')').count() {
         out.push("a parenthesis inside a string on this line: the CS counts every '(' and ')' of the line, quoted text too ('Miss mached parenthesis')".to_string());
     }
-    if u.contains(',') {
-        out.push("a comma in an expression: the CS does not skip it as it does elsewhere, it is copied into the compiled expression".to_string());
+    if let Some(found) = breaking_comma(expr, &u, first) {
+        out.push(found);
     }
     // Random and GetArmorType: a literal integer within two characters of the name.
     let chars: Vec<char> = expr.chars().collect();
@@ -1022,6 +1050,77 @@ fn faction_reads(code: &str, first: &str, types: &HashMap<String, &'static str>)
     out
 }
 
+/// GetSquareRoot inside an expression, an `if`, `elseif` or `while` condition or a `set`'s value, on anything but a local
+/// (cs-ghidra/archive/r108_compiler_leftovers.md §3, H; script_runtime.md §3.1; the evaluator 0x4790e0, case 0x11ac). The
+/// CS compiles any operand in silence; the game takes only a short, long or float local of this script, of 0 or more, and
+/// anything else (a number, a global, another script's variable, `ref.var`, a function, a signed value, nothing) is
+/// expression error 5, which stops the script for good. With a parenthesis (`GetSquareRoot ( ( luck / 10 ) + 1 )`, seen in
+/// Tamriel Rebuilt) the game takes the root of the first value in it alone and works the rest out on that root; that
+/// value is judged as a bare operand is. A negative local is found only when the script runs (Play's Runner stops there).
+/// The Code Patch changes none of it. Guessed: the rest of a parenthesis is worked out on the root (`sqrt(luck) / 10 + 1`),
+/// from the stored order of the values (TODO.md "GetSquareRoot with a parenthesis").
+fn square_root_reads(code: &str, first: &str, types: &HashMap<String, &'static str>, globals: &HashSet<String>) -> Vec<String> {
+    static SET_TO: OnceLock<Regex> = OnceLock::new();
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    static OPERAND: OnceLock<Regex> = OnceLock::new();
+    let (place, text) = match first {
+        "if" => ("an if", code.get(2..).unwrap_or("")),
+        "elseif" => ("an elseif", code.get(6..).unwrap_or("")),
+        "while" => ("a while", code.get(5..).unwrap_or("")),
+        "set" => match re(&SET_TO, r"(?i)^\s*set\s+.+?\s+to\b").find(code) {
+            Some(m) => ("a set's value", &code[m.end()..]),
+            None => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    if types.contains_key("getsquareroot") {
+        return Vec::new();
+    }
+    let u = unquoted(text);
+    let tail = "an expression error that stops the script for good; set a local to the value first and take the root of the local (the Morrowind Code Patch does not change this)";
+    let mut out = Vec::new();
+    for m in re(&NAME, r"(?i)\bgetsquareroot\b").find_iter(&u) {
+        let after = &u[m.end()..];
+        let rest = after.trim_start_matches([' ', '\t', ',']);
+        let paren = rest.starts_with('(');
+        let inner = if paren { rest.trim_start_matches(|c: char| c == '(' || c.is_whitespace()) } else { rest };
+        // The operand as the game meets it: a word (with a `.var` or `->` after it), a number, a sign, or nothing.
+        let c = re(&OPERAND, r"^(?:([A-Za-z_]\w*)(\s*\.\s*\w*|\s*->\s*\w*)?|(-)|([0-9.]))").captures(inner);
+        let word = c.as_ref().and_then(|c| c.get(1)).map(|w| w.as_str());
+        let dotted = c.as_ref().and_then(|c| c.get(2)).map(|d| d.as_str());
+        let local = word.is_some_and(|w| types.contains_key(&w.to_lowercase())) && dotted.is_none();
+        let what = match (word, dotted) {
+            _ if local => String::new(),
+            (Some(w), Some(d)) => {
+                let whole: String = format!("{w}{d}").chars().filter(|ch| !ch.is_whitespace()).collect();
+                if d.contains("->") { format!("{whole} is a reference's function") } else { format!("{whole} is another record's variable") }
+            }
+            (Some(w), None) if globals.contains(&w.to_lowercase()) => format!("{w} is a global"),
+            (Some(w), None) if known().contains(&w.to_lowercase()) => format!("{w} is a function"),
+            (Some(w), None) => format!("{w} is no local of this script"),
+            (None, _) if c.as_ref().is_some_and(|c| c.get(3).is_some()) => "a signed value is not a plain local".to_string(),
+            (None, _) if c.is_some() => "a number is not a local".to_string(),
+            (None, _) => "there is no value after it".to_string(),
+        };
+        let shown = word.unwrap_or("");
+        let message = if paren {
+            let on = if shown.is_empty() { "the first value in it".to_string() } else { format!("the first value in it, {shown},") };
+            if local {
+                format!("GetSquareRoot with a parenthesis in {place}: the CS compiles it, but the game takes the root of {on} alone and works the rest of the parenthesis out on that root, not the root of the whole; set a local to the value first and take the root of the local (the Morrowind Code Patch does not change this)")
+            } else {
+                format!("GetSquareRoot with a parenthesis in {place}: the CS compiles it, but the game takes the root of {on} alone, and only a short, long or float local of 0 or more: {what}, {tail}")
+            }
+        } else if local {
+            continue;
+        } else {
+            format!("GetSquareRoot in {place}: the CS compiles it, but the game takes only a short, long or float local of 0 or more here: {what}, {tail}")
+        };
+        out.push(message);
+        break;
+    }
+    out
+}
+
 /// Bugs of the unpatched game that a line runs into, from the Morrowind Code Patch's list of what it fixes (its
 /// numbers 103, 120, 132, 141, 143, 158, 164, 174, 175; cs-ghidra/archive/r32.md, cs-ghidra/archive/r33.md, cs-ghidra/archive/r34.md, cs-ghidra/archive/r37.md). The script compiles and the CS is silent; the game then goes wrong
 /// unless the player has the Code Patch, so these are warnings when the game may crash, infos otherwise. Not
@@ -1151,6 +1250,9 @@ fn game_bugs(code: &str, first: &str, name: &str, place: &HashMap<String, usize>
         out.push(("info", format!("{what}: the unpatched game changes the rank on the NPC's base record, not on this reference, and does not save it: the change is lost when a save is loaded and, until then, applies to every copy of that NPC; the Morrowind Code Patch changes this function (fix 173). PCRaiseRank and PCLowerRank are the player's own and are kept")));
     }
     for message in faction_reads(code, first, types) {
+        out.push(("warning", message));
+    }
+    for message in square_root_reads(code, first, types, globals) {
         out.push(("warning", message));
     }
     // Arithmetic in an if, elseif or while: converted a second time by the condition reader (r110 §1); the Code Patch
@@ -1431,7 +1533,7 @@ fn known() -> &'static HashSet<String> {
 }
 
 /// A line without its comment (`;` outside quotes), trimmed.
-fn code_of(line: &str) -> &str {
+pub(crate) fn code_of(line: &str) -> &str {
     let mut quoted = false;
     for (i, ch) in line.char_indices() {
         if ch == '"' {
@@ -2591,9 +2693,17 @@ mod tests {
         // A parenthesis inside a string on an expression line.
         assert_eq!(n("if ( GetSoundPlaying \"a (b\" == 1 )\nendif", "a parenthesis inside a string"), 1);
         assert_eq!(n("if ( GetSoundPlaying \"a (b)\" == 1 )\nendif", "a parenthesis inside a string"), 0);
-        // A comma in an expression.
-        assert_eq!(n("set a to GetItemCount gold_001, 5", "a comma in an expression"), 1);
-        assert_eq!(n("set a to GetItemCount \"a,b\"\nPlaySoundVP \"s\", 1, 1", "a comma in an expression"), 0);
+        // A comma in an expression (r108 §4): harmless before a space, the script stops when it is glued to the next
+        // word or inside a number.
+        let comma = "stops the script for good";
+        assert_eq!(n("if ( GetDistance, Player < 512 )\nendif\nset a to GetItemCount gold_001, 5", comma), 0);
+        assert_eq!(n("set a to GetItemCount \"a,b\"\nPlaySoundVP \"s\", 1, 1\nif ( a == 1, )\nendif", comma), 0);
+        assert_eq!(n("if ( GetDistance,Player < 512 )\nendif", "a comma glued to the next word (',Player')"), 1);
+        assert_eq!(n("while ( GetDistance ,\"Player\" < 512 )\nendwhile", "a comma glued to the next word (',\"Player\"')"), 1);
+        assert_eq!(n("set a to GetItemCount,gold_001", "this set's value (error 5 or 6) and stops the script for good"), 1);
+        assert_eq!(n("if ( a > 1,000 )\nendif", "a comma inside a number (1,000): the CS copies it into the compiled expression in silence, and the game fails this condition"), 1);
+        assert_eq!(n("set a to 1,5 * b", "a comma inside a number (1,5)"), 1);
+        assert_eq!(n("if ( a > 1,000,000 )\nendif", comma), 1, "one warning a line");
         // Division by a literal zero.
         let zero = "division by a literal 0";
         assert_eq!(n("set a to 5 / 0\nset a to 5 / 0.0\nif ( a / 0 > 1 )\nendif", zero), 3);
@@ -2849,6 +2959,56 @@ mod tests {
         let got = result_game_bugs("Goodbye\r\nif ( GetPCRank > 2 )\r\nendif\r\nset a to GetPCFacRep Redoran", &[vec!["a".to_string()], Vec::new(), Vec::new()], &[], &none, &|_| None);
         let lines: Vec<usize> = got.iter().filter(|f| f.2.contains("inside an expression")).map(|f| f.0).collect();
         assert_eq!(lines, vec![2, 4], "{got:?}");
+    }
+    /// cs-ghidra/archive/r108_compiler_leftovers.md §3: GetSquareRoot in an expression takes only a local of 0 or more; with a
+    /// parenthesis, the root of the first value in it alone. The CS compiles every form in silence.
+    #[test]
+    fn square_root_reads_in_an_expression() {
+        let said = |body: &str| -> Vec<(usize, String, String)> {
+            check_script_full(&format!("begin t\nfloat r\nfloat luck\n{body}\nend\n"), "t", &["gx".to_string()], &OtherLocals::new(), &|_| None)
+                .into_iter()
+                .filter(|f| f.2.starts_with("GetSquareRoot"))
+                .map(|f| (f.0, f.1.to_string(), f.2))
+                .collect()
+        };
+        // A local: nothing to say, in a set, an if, an elseif or a while, and with arithmetic after it.
+        for src in ["set r to GetSquareRoot luck", "set r to GetSquareRoot luck + 1", "if ( GetSquareRoot luck > 2 )\nendif", "while ( 2 * GetSquareRoot luck < 9 )\nendwhile", "set r to GetSquareRoot, luck"] {
+            assert!(said(src).is_empty(), "{src}: {:?}", said(src));
+        }
+        // Anything else: a warning that says what it is and that the script stops.
+        for (src, what) in [
+            ("set r to GetSquareRoot 16", "a number is not a local"),
+            ("set r to GetSquareRoot gx", "gx is a global"),
+            ("if ( GetSquareRoot player.luck > 2 )\nendif", "player.luck is another record's variable"),
+            ("set r to GetSquareRoot player->GetLuck", "player->GetLuck is a reference's function"),
+            ("set r to GetSquareRoot GetLuck", "GetLuck is a function"),
+            ("set r to GetSquareRoot nobody", "nobody is no local of this script"),
+            ("set r to GetSquareRoot -luck", "a signed value"),
+            ("set r to GetSquareRoot", "there is no value after it"),
+        ] {
+            let got = said(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert_eq!(got[0].1, "warning", "{src}");
+            assert!(got[0].2.contains(what) && got[0].2.contains("stops the script for good") && got[0].2.contains("short, long or float local of 0 or more"), "{src}: {}", got[0].2);
+        }
+        assert!(said("set r to GetSquareRoot 16")[0].2.starts_with("GetSquareRoot in a set's value: the CS compiles it"));
+        // A parenthesis: the root of the first value alone, the rest worked out on it (Tamriel Rebuilt's line).
+        let got = said("set r to GetSquareRoot ( ( luck / 10 ) + 1 )");
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].2.starts_with("GetSquareRoot with a parenthesis in a set's value:") && got[0].2.contains("the first value in it, luck, alone") && got[0].2.contains("not the root of the whole"), "{}", got[0].2);
+        let got = said("if ( GetSquareRoot ( gx ) > 1 )\nendif");
+        assert!(got.len() == 1 && got[0].2.contains("gx is a global") && got[0].2.contains("stops the script"), "{got:?}");
+        assert_eq!(said("set r to GetSquareRoot(luck)").len(), 1, "a parenthesis glued to the name");
+        // Not an expression, quoted, a comment; a local of the name is the local; once a line.
+        for src in ["GetSquareRoot 16", "MessageBox \"GetSquareRoot 16\"", "set r to luck ; GetSquareRoot 16", "set r to \"GetSquareRoot\""] {
+            assert!(said(src).is_empty(), "{src}: {:?}", said(src));
+        }
+        let own = check_script_full("begin t\nfloat getsquareroot\nfloat r\nset r to getsquareroot\nend\n", "t", &[], &OtherLocals::new(), &|_| None);
+        assert!(!own.iter().any(|f| f.2.starts_with("GetSquareRoot")), "{own:?}");
+        assert_eq!(said("set r to GetSquareRoot 4 + GetSquareRoot 9").len(), 1);
+        // A dialogue result: the same warning on its own line.
+        let got = result_game_bugs("Goodbye\r\nset r to GetSquareRoot 16", &[Vec::new(), Vec::new(), vec!["r".to_string()]], &[], &|_| None, &|_| None);
+        assert_eq!(got.iter().filter(|f| f.2.starts_with("GetSquareRoot")).map(|f| f.0).collect::<Vec<_>>(), vec![2], "{got:?}");
     }
     /// cs-ghidra/archive/r110_condition_reconversion.md §1: arithmetic in an if, elseif or while is converted a second time
     /// by the game; the table's three classes (a, b locals; f, g globals; GetHealth a function).

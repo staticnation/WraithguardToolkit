@@ -8401,7 +8401,12 @@ class Renderer{
     if(!(B && B.bodyFloor)) return this._floorAt(x, y, feet);
     const az=this.walkAz!=null? this.walkAz : (this.cam && isFinite(this.cam.az)? this.cam.az : null);
     const h=az==null? 0 : Math.atan2(-Math.cos(az), -Math.sin(az));
-    return B.bodyFloor((px, py)=>{ const z=this._floorAt(px, py, feet); return z==null? null : {z}; }, x, y, feet, h, 1);
+    // The land is asked once, under the middle; a corner asks the objects alone (cs-ghidra/archive/r89_play_guesses.md 2, H).
+    const top=feet+WALK.step;
+    return B.bodyFloor((px, py, mid)=>{
+      if(mid){ const z=this._floorAt(px, py, feet); return z==null? null : {z}; }
+      const r=this._walkRay([px, py, top], [0, 0, -1]); return r && isFinite(r.t)? {z:top-r.t} : null;
+    }, x, y, feet, h, 1);
   }
   /** A ray against what the body collides with: the objects' collision shapes when the
    *  body has them (`walkBody.ray`, 71_wg_walk.js: a RootCollisionNode, else the drawn

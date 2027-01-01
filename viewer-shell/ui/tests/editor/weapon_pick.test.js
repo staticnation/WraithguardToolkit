@@ -152,6 +152,29 @@ module.exports = async (t) => {
   C.takePick(S, B, { id: 'iron longsword' });
   t.ok(B.fight.gear.weapon === 'iron longsword' && B.fight.gear.cond === 150, 'a longsword swapped away and back keeps its condition: ' + JSON.stringify(B.fight.gear));
 
+  // ---- r89 6 (0x5375a0): of the best weapon's copies the one in the best condition is taken, those at 0 passed over.
+  {
+    const worn = [];
+    vm.runInContext('var WgCopies={ wear(A, id, at){ this.log.push([id, at]); } };', ctx);
+    ctx.WgCopies.log = worn;
+    B.items.delete('iron throwing knife'); B.items.set('iron dagger', 1);
+    B.fight.gear.weapon = ''; B.fight.gear.cond = null; B._cond = new Map([['iron longsword', 0]]); B._spare = null;
+    B.items.set('iron longsword', 2);
+    p = C.weaponPick(S, B);
+    t.ok(p && p.id === 'iron longsword' && p.at === 'f', 'two longswords, the active one broken: the one as new is taken: ' + JSON.stringify(p));
+    B.items.set('iron longsword', 2); B._spare = new Map([['iron longsword', [{ c: 120 }]]]);
+    p = C.weaponPick(S, B);
+    t.ok(p && p.id === 'iron longsword' && p.at === 0, 'a broken one and one worn to 120: the worn one is taken, not bare hands: ' + JSON.stringify(p));
+    C.takePick(S, B, p);
+    t.ok(worn.length === 1 && worn[0][0] === 'iron longsword' && worn[0][1] === 0 && B.fight.gear.weapon === 'iron longsword',
+      'taking it makes that copy the active one: ' + JSON.stringify(worn));
+    B.fight.gear.weapon = ''; B.fight.gear.cond = null; B._cond = new Map([['iron longsword', 0]]);
+    B._spare = new Map([['iron longsword', [{ c: 0 }]]]);
+    p = C.weaponPick(S, B);
+    t.ok(p && p.id === '', 'every copy at 0: no weapon (r74 7.4): ' + JSON.stringify(p));
+    B._spare = null; B._cond = null; B.items.set('iron longsword', 1); ctx.WgCopies = undefined;
+  }
+
   // ---- creatures and the player choose nothing.
   t.ok(C.weaponPick(S, M) === null, 'a creature picks no weapon');
   t.ok(C.weaponPick(S, S.actorOf({ player: true }, true)) === null, 'the player is not picked for');

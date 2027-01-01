@@ -68,6 +68,17 @@ module.exports = async (t) => {
   S.state.globals.set('gx', { v: 9, kind: 'f' });
   learn('sq4', 'float r\nset r to GetSquareRoot gx');
   run('sq4'); t.ok(S.dead.has('sq4'), 'a global kills the script (not a local)');
+  // With a parenthesis (r108 §3, Tamriel Rebuilt's line): the root of the first value in it alone, the rest worked out on the root.
+  learn('sq5', 'float r\nfloat luck\nset luck to 400\nset r to GetSquareRoot ( ( luck / 10 ) + 1 )');
+  g = run('sq5'); t.ok(L(g, 'r') === 3 && !S.dead.has('sq5'), 'GetSquareRoot ( ( luck / 10 ) + 1 ) of 400 is sqrt(400) / 10 + 1 = 3, not sqrt(41): ' + L(g, 'r'));
+  learn('sq6', 'float r\nfloat luck\nset luck to 9\nset r to 2 * GetSquareRoot ( luck + 1 )');
+  g = run('sq6'); t.ok(L(g, 'r') === 8, 'the grouping stays: 2 * ( sqrt(9) + 1 ) = 8: ' + L(g, 'r'));
+  learn('sq7', 'float r\nfloat luck\nset luck to 16\nset r to GetSquareRoot(luck)\nif ( GetSquareRoot ( luck ) > 3 )\nset r to r + 1\nendif');
+  g = run('sq7'); t.ok(L(g, 'r') === 5 && !S.dead.has('sq7'), 'glued to the name, and in a condition: ' + L(g, 'r'));
+  learn('sq8', 'float r\nset r to GetSquareRoot ( gx + 1 )');
+  run('sq8'); t.ok(S.dead.has('sq8'), 'a parenthesis whose first value is a global kills the script');
+  learn('sq9', 'float r\nfloat luck\nset luck to 0 - 4\nset r to GetSquareRoot ( luck + 20 )');
+  run('sq9'); t.ok(S.dead.has('sq9'), 'a negative first value kills the script, whatever the rest adds');
 
   // 3. Random: n = 0 is a divide fault; n above 32767 never reaches the top; negative n gives 0..|n|-1.
   learn('rz', 'short r\nset r to Random 0');

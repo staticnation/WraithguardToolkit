@@ -289,6 +289,13 @@ module.exports = async (t) => {
   rolls = [0, 0.5]; cast('rc', B); t.ok(M.afflictions(S, B).length === 2, 'Remove Curse 10, rolled 50: the curse stays');
   rolls = [0, 0.15]; cast('rc', B);
   t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus' && M.removeCurseChance === 20, 'a second Remove Curse 10 rolled 15: its own shared number is 20, the curse off');
+  // r89 5 (0x4556c0): a spell taken off the actor's own list starts the walk again, so one rolled before it is rolled again.
+  {
+    const ill = M.afflictions(S, B); ill.push(['hexa', 4, 0], ['hexb', 4, 0]);
+    rolls = [0.5, 0.1, 0.1]; M.removeType(S, B, 4, 30, { id: 100 });
+    t.ok(M.afflictions(S, B).map(a => a[0]).join() === 'corprus' && rolls.length === 0,
+      'Remove Curse at 30: hexa rolled 50 and kept, hexb rolled 10 and off, the walk again: hexa rolled 10 and off');
+  }
 
   // ---- Calm, Frenzy, Demoralize, Rally and Turn Undead (cs-ghidra/archive/r52_magic.md): Fight and Flee, the kind tests.
   spell('calmh', 0, [49, -1, 1, 0, 2, 20, 20]); spell('calmc', 0, [50, -1, 1, 0, 2, 20, 20]); spell('frenzyc', 0, [52, -1, 1, 0, 2, 15, 15]);

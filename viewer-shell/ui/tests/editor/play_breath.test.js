@@ -56,6 +56,8 @@ module.exports = async (t) => {
   t.ok(/#wgPlayHud \.breath\{position:absolute;left:50%;top:5%;transform:translate\(-50%,-50%\);border:5px solid [^;]+;padding:2px;/.test(sheet),
     'the window\'s center at x = 0.5 width, y = height / 20, border 5, padding 2');
   t.ok(/#wgPlayHud \.breath span\{[^}]*width:200px;height:10px\}/.test(sheet), 'the bar 200 x 10');
+  t.ok(/:root\[data-gm~="thick"\] #wgPlayHud \.breath\{border:4px solid [^;]+;border-image:var\(--gm-thick\) 4 repeat;padding:5px\}/.test(sheet),
+    'with the game\'s art read, the fixed frame\'s (menu_thick_border, 4) and the layout\'s border 5 inside it (r87 5)');
   t.ok(P.BREATH.size[0] === 200 && P.BREATH.size[1] === 10 && P.BREATH.border === 5 && P.BREATH.pad === 2, 'the sizes as r74 6.5');
   t.ok(fill().style.background === 'rgba(0, 204, 204, 0.8)', 'the bar 0, 0.8, 0.8 at alpha 0.8: ' + fill().style.background);
   t.ok(!/\d/.test(bar().textContent), 'no numbers: ' + bar().textContent);

@@ -192,6 +192,13 @@ Sources: [r75_play_plan_and_open_rows](archive/r75_play_plan_and_open_rows.md), 
   is tested; a literal, a global or `ref.var` fails) whose value is >= 0; anything else is expression error 5 and kills
   the script. [corrected; r22 §6 over r12 row 10 (r12 read it from the decompile only, medium-low)] The CS lets anything
   through. With a parenthesis it takes the root of the first value in it alone. [settled; r108 §3]
+  - App (5.0.11): Play's Runner reads `GetSquareRoot ( ... )` as the CS stores it: the root of the first value in the
+    parenthesis, that value judged as any operand (a local of 0 or more, else the script stops), and the rest of the
+    parenthesis worked out on the root (`GetSquareRoot ( ( luck / 10 ) + 1 )` is sqrt(luck) / 10 + 1), the grouping kept
+    with what is outside it (`73_wg_scripts.js` `unary`). Script Edit warns on any operand but a local and on every
+    parenthesis (check.rs `square_root_reads`, in `game_bugs`, so dialogue results too), and the compiler stores the form
+    as the CS does (compiler.rs `square_root_paren`). Guessed: the rest is worked out on the root, read from the stored
+    order (TODO.md "GetSquareRoot with a parenthesis"). [settled; r108_compiler_leftovers §3]
 
 ### 3.2 Storing into variables
 

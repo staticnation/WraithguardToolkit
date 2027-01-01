@@ -40,7 +40,7 @@ const WgScripts={
   _liveWant:new Set(),   // keys of statics/activators to draw live (`liveWanted`)
   objScript:new Map(),   // lowercased object id -> lowercased script id
   // What the scripts did to the scene: by ref key.
-  disabled:new Set(), _seeded:new Set(), deleted:new Set(), deadCount:new Map(), locks:new Map(), controlsOff:false, moved:new Map(), placed:[], _placeN:0,
+  disabled:new Set(), _changed:new Set(), _seeded:new Set(), deleted:new Set(), deadCount:new Map(), locks:new Map(), controlsOff:false, moved:new Map(), placed:[], _placeN:0,
   // A reference's stored placement as Position, PositionCell and SetPos rewrite it (GetStartingPos / Angle): key -> {pos, rot}.
   // The levels SetLevel gives, by the actor's id (the game keeps it on the base record).
   _startAt:new Map(), _levelSet:new Map(), _held:new Map(), _away:new Map(),   // _away: references PositionCell sent to another interior (F-03); _held: a reference's stored angles while RotateWorld has turned it (F-04)
@@ -273,6 +273,19 @@ const WgScripts={
     if(p.toks[p.i] && p.toks[p.i].v==='->' && p.toks[p.i+1]){ ref=name; s=p.toks[p.i+1].v; name=s.toLowerCase(); p.i+=2; }
     else if(p.toks[p.i] && p.toks[p.i].v==='.' && p.toks[p.i+1]){ const v=p.toks[p.i+1].v.toLowerCase(); p.i+=2; return {k:'remote', ref:name, name:v}; }
     const n=this.EXPR[name];
+    // GetSquareRoot with a parenthesis (`GetSquareRoot ( ( luck / 10 ) + 1 )`, Tamriel Rebuilt), as the CS stores it and the game
+    // reads it (cs-ghidra/archive/r108_compiler_leftovers.md §3, H; script_runtime.md §3.1): the infix converter drops the
+    // parentheses and stores the values first, so the game takes the root of the FIRST value in it alone and works the rest
+    // out on that root (sqrt(luck) / 10 + 1); the grouping stays with what is outside it. That first value is then judged as
+    // any operand is (`fn` below: a local of 0 or more, else an expression error). Guessed: the rest is worked out on the
+    // root, from the stored order (TODO.md "GetSquareRoot with a parenthesis"). Script Edit warns (check.rs `square_root_reads`).
+    if(name==='getsquareroot' && p.toks[p.i] && p.toks[p.i].v==='('){
+      const g=this.unary(p);
+      const first=x=>x && x.k==='bin'? first(x.a) : x;
+      const put=(x, leaf)=>{ if(x && x.k==='bin'){ x.a=put(x.a, leaf); return x; } return leaf; };
+      const sq=v=>({k:'fn', ref, name, args:v? [v] : [], s});
+      return g && g.k==='bin'? put(g, sq(first(g))) : sq(g);
+    }
     if(n!=null){
       const args=[];
       for(let j=0;j<n && p.i<p.toks.length;j++){
@@ -1306,13 +1319,22 @@ const WgScripts={
       // Whether anyone notices the subject named (cs-ghidra/archive/r46_todo.md 3): any non-allied living NPC (never a creature) within
       // sight. A non-player subject is noticed at once; the player too, as the Preview's player does not sneak.
       case 'getdetected': {
+        // `detectPresence` 0x570a60 (cs-ghidra/archive/r86_r74_leftovers.md 4): the subject must be active, enabled, no creature and
+        // not dead; the observers are the active NPCs not on its side, with no distance limit (sight ends at the view distance),
+        // and the player as the subject gets each one's sneak roll.
         const o=this.target(String(a[0]).toLowerCase(), ctx) || t; if(!o) return 0;
+        const me=!!o.player, V=me? null : this.actorOf(o);
+        if(!me && (!V || V.dead || V.tag==='CREA' || (o.key && this.disabled && this.disabled.has(o.key)))) return 0;
+        const W=typeof WgAI==='object'? WgAI : null;
         const mine=new Set(this.allies(o).map(B=>B.t && B.t.key));
         for(const B of this.actors.values()){
           // Only an observer of the loaded cells, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
           if(B.dead || !B.t || this.sameRef(B.t, o) || mine.has(B.t.key) || !this.cellHere(B)) continue;
+          if(B.t.key && this.disabled && this.disabled.has(B.t.key)) continue;
           const d=this.actorDefs.get(String(B.id||'').toLowerCase()); if(!d || d.tag!=='NPC_') continue;
-          if(this.dist(B.t, o)<2000 && this.los(B.t, o)) return 1;
+          if(this.los && !this.los(B.t, o)) continue;
+          if(me && W && W.sneakNoticed && !W.sneakNoticed(this, B, o)) continue;
+          return 1;
         }
         return 0;
       }
@@ -1396,8 +1418,10 @@ const WgScripts={
       this._idOff.set(s.ref, fn==='disable'); did((fn==='enable'? 'Enable ' : 'Disable ')+s.ref+' (not loaded: kept for when its cell is)'); return;
     }
     switch(fn){
-      case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._dirtyScene=true; did('Enable'); } return;
-      case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._dirtyScene=true; did('Disable'); } return;
+      // Either marks the reference changed, as every setter of one does (record flag bit 1, `setModified` 0x4e5a40;
+      // cs-ghidra/archive/r116_unread_leftovers.md 5): the loot bag counts it (95_wg_play_spawn.js `WgLootBag`).
+      case 'enable': if(t && t.key && this.disabled.delete(t.key)){ this._changed.add(t.key); this._dirtyScene=true; did('Enable'); } return;
+      case 'disable': if(t && t.key && !this.disabled.has(t.key)){ this._seeded.delete(t.key); this.disabled.add(t.key); this._changed.add(t.key); this._dirtyScene=true; did('Disable'); } return;
       // SetDelete 1 deletes; SetDelete 0 brings a deleted reference back (cs-ghidra/archive/r43_script.md 2).
       case 'setdelete': if(t && t.key){
         if(this.num(a[0])){ this.disabled.add(t.key); this.deleted.add(t.key); this._dirtyScene=true; did('SetDelete 1'); }
@@ -1972,21 +1996,21 @@ const WgScripts={
     const k=hit.obj && hit.obj.refKey;
     return !!k && (k===b.key || k===a.key);
   },
-  /** How far apart `landIn` takes the land's height along the ray: half a land square (128). The game tests the ray against the
-   *  land itself; sampling its heights is Play's, M (TODO.md "Line of sight"). */
-  LAND_STEP:64,
-  /** Whether the land stands in the way between `a` and `b` (renderer units) out of doors: some point along the ray, its
-   *  ends too, lies under the land's height there (App.R `groundZ`). Indoors there is no land and nothing is asked
-   *  (cs-ghidra/archive/r74_todo_guesses.md 3.2, H). */
+  /** How far apart `landIn` takes the land's height along the ray (cs-ghidra/archive/r89_play_guesses.md 4, H, 0x53b200): every
+   *  128 units from the observer, then at the target. */
+  LAND_STEP:128,
+  /** Whether the land stands in the way between `a` and `b` (renderer units) out of doors: a sample of the land's height
+   *  (App.R `groundZ`) every `LAND_STEP` from `a`, then at `b`, lies over the ray there; a sample with no land ends the test
+   *  (r89 4, H: the game samples, it does not test the land as a surface). Indoors there is no land and nothing is asked
+   *  (cs-ghidra/archive/r74_todo_guesses.md 3.2, H). TODO(r89 4 guess): the steps are along the ray in 3D, the first at the
+   *  observer itself. */
   landIn(a, b){
     const sc=App._scene, R=App.R;
     if(!sc || (sc.centre && sc.centre.kind==='int') || !R || typeof R.groundZ!=='function') return false;
-    const d=[b[0]-a[0], b[1]-a[1], b[2]-a[2]], len=Math.hypot(d[0], d[1]), n=Math.max(1, Math.ceil(len/this.LAND_STEP));
-    for(let i=0; i<=n; i++){
-      const f=i/n, x=a[0]+d[0]*f, y=a[1]+d[1]*f, z=a[2]+d[2]*f, g=R.groundZ(x, y);
-      if(g!=null && isFinite(g) && z<g) return true;
-    }
-    return false;
+    const d=[b[0]-a[0], b[1]-a[1], b[2]-a[2]], len=Math.hypot(d[0], d[1], d[2]);
+    const under=f=>{ const g=R.groundZ(a[0]+d[0]*f, a[1]+d[1]*f); if(g==null || !isFinite(g)) return null; return a[2]+d[2]*f<g; };
+    for(let s=0; s<len; s+=this.LAND_STEP){ const u=under(len>0? s/len : 0); if(u==null) return false; if(u) return true; }
+    return under(1)===true;
   },
   /** An AI package for an actor: `AiWander range, duration, time, idles…`, `AiTravel x, y,
    *  z`, `AiFollow target, duration, x, y, z`, `AiEscort target, duration, x, y, z`,
@@ -3211,15 +3235,18 @@ const WgScripts={
     if(held){ const A=this.actors.get(t.key); if(A) A._heldBy=held; return 'blocked'; }
     return false;
   },
-  /** Who walks off an edge a corner still holds it at (`stepTo`'s edge stop; r74 4.2, H: the player, and those on a path or
-   *  following). "On a path" is taken as a walk the path grid or the navmesh routed (its route had points before the
-   *  goal: `_route.path`), and following as an AiFollow or AiEscort it is carrying out: guesses (TODO.md "The edge stop"). */
+  /** Who walks off an edge a corner still holds it at (`stepTo`'s edge stop; cs-ghidra/archive/r89_play_guesses.md 2, H): the
+   *  player, and an actor whose active, unfinished package is Follow, or uses the path planner and is not Wander, so an
+   *  escort only while on a path. "Uses the path planner" is taken as a walk the path grid or the navmesh routed (its route
+   *  had points before the goal: `_route.path`); AI state 6 and the combat-and-arrest exception are not kept in Play (TODO.md
+   *  "The edge stop"). */
   edgeFree(t){
     if(!t || t.player || t.key==='player') return true;
     const A=this.actors.get(t.key);
     if(!A) return true;
-    if(A._route && A._route.path) return true;
-    return !!(A.ai && !A.ai.done && (A.ai.kind==='follow' || A.ai.kind==='escort'));
+    const pk=A.ai && !A.ai.done? A.ai.kind : null;
+    if(pk==='follow') return true;
+    return !!(pk && pk!=='wander' && A._route && A._route.path);
   },
   /** The land's height at `p` (world units), NaN for none. */
   landAt(p){ const R=App.R, o=(App._scene && App._scene.origin)||[0,0], z=R && R.groundZ? R.groundZ(p[0]-o[0], p[1]-o[1]) : null; return z==null? NaN : z; },
@@ -3236,7 +3263,7 @@ const WgScripts={
       let sc=1;
       if(t && !t.player){ const m=this.moved.get(t.key), r=this.refOf(t); sc=(m && m.scale!=null? m.scale : (r && r.scale)) || 1; }
       if(h==null && t) h=this.rotOf(t)[2];
-      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz, true, h||0, sc);
+      const f=WgWalk.aiFloor(p[0]-o[0], p[1]-o[1], p[2], gz, true, h||0, sc, t? this.bodyBox(t) : null);
       // In Play no one steps down onto the sea bed under a dock that has not come in.
       if(typeof WgPlay==='object' && WgPlay.on && WgWalk.floorUnknown && WgWalk.floorUnknown(p[0]-o[0], p[1]-o[1])) return p[2];
       if(f!=null) return f;
@@ -4277,6 +4304,23 @@ const WgScripts={
     const pk=L? null : ((App.R && App.R.pickables)||[]).find(o=>o.refKey===t.key), v=(L && L.vis) || (pk && pk.visAabb), h=v? v.z1-v.z0 : 0;
     return h>0 && isFinite(h)? h : (this.BOLT_BODY && this.BOLT_BODY.h) || 128;
   },
+  /** A creature's own body box, half-widths [across (x), along (y)], centred on it and unscaled (the caller scales it by the
+   *  reference's scale): half its model's box in x and y, else its bounding radius each way (cs-ghidra/archive/r89_play_guesses.md
+   *  1, H). Null for the player and an NPC (they share `WgWalk.BOX`) and for a creature not drawn yet. TODO(r89 1, r105 guess):
+   *  the box is the drawn model's, where the game takes the mesh's "Bounding Box" node when it has one, and the bounding radius
+   *  is the box's half diagonal. */
+  bodyBox(t){
+    if(!t || t.player || t.key==='player') return null;
+    const r=this.refOf(t), d=this.actorDefs.get(String(t.id||(r && r.id)||'').toLowerCase());
+    if(!d || d.tag==='NPC_') return null;
+    // The model's own box (`vis`, before the reference's place and turn), as a drawn actor keeps it.
+    const L=typeof App==='object' && App._liveRefs && t.key? App._liveRefs.get(t.key) : null, v=L && L.vis;
+    if(!v) return null;
+    const hx=(v.x1-v.x0)/2, hy=(v.y1-v.y0)/2;
+    if(hx>0 && hy>0 && isFinite(hx) && isFinite(hy)) return [hx, hy];
+    const rad=Math.hypot(hx||0, hy||0, ((v.z1-v.z0)||0)/2);
+    return rad>0 && isFinite(rad)? [rad, rad] : null;
+  },
   /** The middle of an actor's body: where a bolt or an arrow that hit it is taken to have hit. */
   midBody(t){ const p=this.posOf(t); return [p[0], p[1], p[2]+this.bodyHeight(t)/2]; },
   areaActors(hit, area, caster){
@@ -5009,7 +5053,7 @@ const WgScripts={
     }
     if(rebuild) App._scene=null;
     if(typeof WgPlaySpawn==='object') WgPlaySpawn.forget();
-    this.disabled.clear(); this._idOff.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
+    this.disabled.clear(); if(this._changed) this._changed.clear(); this._idOff.clear(); this._seeded.clear(); this.deleted.clear(); this.deadCount.clear(); this.locks.clear(); this.controlsOff=false; this.moved.clear(); this._liveWant.clear(); this._needLive=false; this.anims.clear(); this.placed=[]; this.boltPool.clear(); this.inst.clear(); this._bound.clear(); this._instV++; this.globalRun.clear(); this.dead.clear(); this._kept.clear();
     for(const k of [...this.loops.keys()]) this.loopStop(k);
     this._globalsRead=false; this._asked=null; this._packed=null; this._warming=null; this._warmList=[]; this._warmWant=null; this.objScript.clear(); this.state.globals.clear(); this.state.journal.clear(); this.state.entries=[]; this.state.heard=[]; this.state.pcLevel=0; this.state.pcBounty=0; this.state.pcBountySuspended=false; this._logged.clear(); this.log=[];
     this.actors.clear(); this.actorDefs.clear(); this.staticIds.clear(); this.itemWeights.clear(); this.abilityConsts.clear(); this.spellEffects.clear(); this.spellBolts.clear(); this.weapons.clear(); this.itemEnch.clear(); this.armorDefs.clear(); this.armorRules={base:30, bare:0.0065}; this.spellDefs.clear(); this.mgefInfo.clear(); this.potionDefs.clear(); this.spellFx.clear(); this._startAt.clear(); this._levelSet.clear(); this._held.clear(); this._away.clear(); this._cellNow.clear(); this._homeRef.clear(); this._onSeen=null; this.clearBolts(true); this.playing.clear(); this.topics.clear(); this.msg=null; this.drawMsg();

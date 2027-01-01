@@ -241,6 +241,8 @@ fn parse(tag: Tag, body: &[u8]) -> Option<(String, Value)> {
             (b"LIGH", b"LHDT") => {
                 o.insert("w".into(), json!(f32at(d, 0)));
                 o.insert("v".into(), json!(i32at(d, 4)));
+                // Its light time (LHDT +8): the most a copy's time left (INTV, XHLT) can be (r104 3).
+                o.insert("time".into(), json!(i32at(d, 8)));
                 o.insert("carry".into(), json!(u32at(d, 20) & 0x2 != 0));
             }
             (b"SPEL", b"SPDT") => {

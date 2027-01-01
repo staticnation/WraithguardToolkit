@@ -620,15 +620,18 @@ const WgCellCache={
    body part or creature list), none deleted, and those already in its persistent list (what was dropped or placed) too.
    Up to 2048 stay as they are; the next one makes the container LootBag on its spot, standing on the same ground, and goes
    into it with its count and its data, and from then on every changed loose item of the cell's temporary list goes into
-   that bag at each unload, whatever the count. What lies in the persistent list is counted, never put in. In Play a
-   plugin's item is changed when a script or the physics moved it (`WgScripts.moved`); what was dropped or placed is
-   `WgScripts.placed`. TODO(r106 guess): the temporary list's order is the cell's references' order. */
+   that bag at each unload, whatever the count. What lies in the persistent list is counted, never put in. "Changed" is record
+   flag bit 1, which every setter of a reference shares, not only a move (cs-ghidra/archive/r116_unread_leftovers.md 5): in
+   Play a plugin's item is changed when a script or the physics moved, turned or scaled it (`WgScripts.moved`) or a script
+   enabled or disabled it (`WgScripts._changed`); what was dropped or placed is `WgScripts.placed`. TODO(r106 guess): the temporary list's order is the cell's references' order. */
 const WgLootBag={
   MAX:2048,
   ID:'LootBag',
   bags:new Map(),        // cell key -> the bag's placed reference key
   S(){ return typeof WgScripts==='object'? WgScripts : null; },
   loose(id){ const M=typeof WgMenus==='object'? WgMenus : null; return !!(M && M.rec && M.rec('items', String(id||'').toLowerCase())); },
+  /** Changed: moved, turned or scaled, or enabled or disabled (record flag bit 1, r116 5). */
+  changed(S, k){ return !!k && (S.moved.has(k) || !!(S._changed && S._changed.has(k))); },
   gone(S, k){ return !!k && ((S.deleted && S.deleted.has(k)) || (S.disabled && S.disabled.has(k))); },
   /** The cell `key` (WgCellCache's: "gx,gy", "i:name") unloaded with its record `rec`: its changed loose items past the
    *  2048th, or all of them once it has a bag, go into the bag. Answers how many went in. */
@@ -641,7 +644,7 @@ const WgLootBag={
     let n=(S.placed||[]).filter(p=>here(p) && !this.gone(S, p.key) && this.loose(p.id)).length;
     let bag=this.bagOf(S, key), put=0;
     for(const r of rec.refs){
-      if(!r.key || !S.moved.has(r.key) || this.gone(S, r.key) || !this.loose(r.id)) continue;
+      if(!r.key || !this.changed(S, r.key) || this.gone(S, r.key) || !this.loose(r.id)) continue;
       if(!bag && n<this.MAX){ n++; continue; }
       if(!bag) bag=this.make(S, key, cell, r);
       this.into(S, bag, r); put++;

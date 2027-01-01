@@ -136,7 +136,7 @@ const WgPlaySave={
   /** The Scripts' fields a save keeps: their world as the scripts and the AI have left it. Not kept: what is read again from
    *  the load order (records, parsed scripts, the actors' definitions), what is drawn (animations, bolts in flight, sounds),
    *  the scripts that errored (a load gives each a new start) and the log. */
-  SCRIPT_KEYS:['state', 'inst', 'globalRun', 'disabled', '_seeded', 'deleted', 'deadCount', 'locks', 'controlsOff', 'moved', 'placed', '_placeN',
+  SCRIPT_KEYS:['state', 'inst', 'globalRun', 'disabled', '_changed', '_seeded', 'deleted', 'deadCount', 'locks', 'controlsOff', 'moved', 'placed', '_placeN',
     '_startAt', '_levelSet', '_held', '_away', '_cellNow', '_homeRef', 'actors', '_kept', 'topics', '_packed', '_castN', 'msg', '_idOff'],
   /** The spawns' own (95_wg_play_spawn.js): which list gave what, and what each roll gave. What the scene drew is not kept. */
   SPAWN_KEYS:['points', 'rolls', 'kept', 'states'],
@@ -384,7 +384,7 @@ const WgPlaySave={
     // What a cleared world starts with, where the save had none.
     for(const k of ['inst', 'globalRun', 'moved', 'locks', 'deadCount', '_startAt', '_levelSet', '_held', '_away', '_cellNow', '_homeRef', 'actors', '_kept'])
       if(!(S[k] instanceof Map)) S[k]=new Map();
-    for(const k of ['disabled', '_seeded', 'deleted', 'topics']) if(!(S[k] instanceof Set)) S[k]=new Set();
+    for(const k of ['disabled', '_changed', '_seeded', 'deleted', 'topics']) if(!(S[k] instanceof Set)) S[k]=new Set();
     if(!Array.isArray(S.placed)) S.placed=[];
     if(!(S._packed instanceof Set)) S._packed=new Set();
     if(!S.state || !(S.state.globals instanceof Map)) S.state=Object.assign({day:16, month:7, year:427, entries:[], heard:[], pcBountySuspended:false}, S.state||{}, {globals:new Map()});
@@ -625,8 +625,15 @@ const WgPlaySave={
    *  write, and the game drops a spell whose caster or target it does not know. Left out: a source the load order has not
    *  (made in Play, a Lua mod's), an eaten ingredient, and the effects that need more than Play keeps (`essExtra`).
    *  Answers {list, kept, slots}: `kept` what of the numbers stays with it (`essMods`), `slots` what it adds to the effect
-   *  slots beyond the abilities'. `carried` the ids written (lower case), `made(id)` one made in Play, `stamp` the hours
-   *  passed now (DaysPassed x 24 + the hour), `scale` the timescale. */
+   *  slots beyond the abilities'. `carried` the ids written (lower case), `made(id)` one made in Play, `stamp` the game's
+   *  clock now in hours (`essClock`), `scale` the timescale. None is aimed at a reference, so none names one (TNAM, r116 1). */
+  /** The game's clock in hours, as a spell in force keeps its cast time (SPDT +44; cs-ghidra/archive/r116_unread_leftovers.md 1):
+   *  (year x 365 + the days before the month + the day) x 24 + the hour. The month counts from 0, as the Month global does. */
+  ESS_MONTH_DAYS:[31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31],
+  essClock(year, month, day, hour){
+    const m=Math.max(0, Math.min(11, month|0)), before=this.ESS_MONTH_DAYS.slice(0, m).reduce((a, b)=>a+b, 0);
+    return ((year|0)*365+before+(day|0))*24+(+hour||0);
+  },
   essActive(A, row, carried, made, stamp, scale){
     const list=[], kept={dots:new Set(), attr:new Array(8).fill(0), skill:new Array(27).fill(0), hp:0, mp:0, fp:0}, slots=new Array(24).fill(0);
     const lc=x=>String(x).toLowerCase(), held=A._held1 instanceof Map? A._held1 : new Map(), fxOf=r=>Array.isArray(r && r.fx)? r.fx : [];
@@ -667,7 +674,8 @@ const WgPlaySave={
         slot(e, m);
         effects.push({index:i, effect:e, magnitude:m, time:0, resisted:0, sum:0, state:state(e)});
       }
-      if(effects.length) list.push({kind:2, id:lc(r.ench), item:String(id), cast:stamp, effects});
+      // +124 is the item's own name (r116 1).
+      if(effects.length) list.push({kind:2, id:lc(r.ench), item:String(id), name:String(r.n||id), cast:stamp, effects});
     }
     // What it cast on itself or drank that still runs: one spell in force a cast (`src` and `cast`, 92_wg_combat.js `effects`).
     const groups=new Map();
@@ -706,7 +714,7 @@ const WgPlaySave={
       }
       if(!effects.length) continue;
       const out={kind, id, cast:stamp-ran*scale/3600, effects};
-      if(item) out.item=String(item);
+      if(item){ const ir=row('items', item); out.item=String(item); out.name=String((ir && ir.n)||item); }
       list.push(out);
     }
     return {list, kept, slots};
@@ -727,7 +735,8 @@ const WgPlaySave={
   essCopies(A, id, n, row){
     const r=row('items', id)||{}, en=r.ench? row('ench', r.ench) : null, k=String(id).toLowerCase(), f=A.fight||{};
     if(r.t==='WEAP' && (r.st|0)>=11) return [];
-    const best=+r.health>0? +r.health : 0, full=en && +en.charge>0? +en.charge : null;
+    // A light's time left is its copy's `c`, at most the record's light time (r104 3).
+    const most=r.t==='LIGH'? +r.time : +r.health, best=most>0? most : 0, full=en && +en.charge>0? +en.charge : null;
     // What is not as new (`WgCopies.norm`).
     const norm=d=>{
       if(!d) return null;
@@ -747,8 +756,13 @@ const WgPlaySave={
     const worn=!gone && [...(A.equipped instanceof Set || Array.isArray(A.equipped)? A.equipped : [])].some(e=>String(e).split('\u0001')[0].toLowerCase()===k);
     const act=gone? null : norm(d0), spare=(A._spare instanceof Map && A._spare.get(k))||[];
     // TODO.md "Play's .ess export": the worn (active) copy first, then the others as Play holds them.
-    const list=(act? [[act, worn]] : []).concat(spare.map(d=>[norm(d), false]).filter(x=>x[0]));
+    // A worn enchanted thing as new gets data of its own, so that a spell in force names it (SPLM +120) and the load finds it:
+    // with none the game makes data no stack has and the spell never ends (cs-ghidra/archive/r116_unread_leftovers.md 1).
+    const own=!act && worn && !!en? {} : act;
+    const list=(own? [[own, worn]] : []).concat(spare.map(d=>[norm(d), false]).filter(x=>x[0]));
     return list.slice(0, Math.max(0, n)).map(([d, w])=>{
+      // A light's XHLT is its time left, a float (r104 3).
+      if(r.t==='LIGH'){ const out={time:d.c!=null? +d.c : best}; if(w) out.worn=true; return out; }
       const out={health:d.c!=null? Math.trunc(d.c) : d.u!=null? Math.trunc(d.u) : best};
       if(d.s) out.soul=d.s;
       else if(full!=null) out.charge=d.q!=null? d.q : full;
@@ -800,7 +814,7 @@ const WgPlaySave={
     const attr=(Array.isArray(A.attr)? A.attr : plan.attr||[]).slice(0, 8).map(x=>n(x, 0)), skills=(Array.isArray(A.pcSkills)? A.pcSkills : plan.pcSkills||[]).slice(0, 27).map(x=>n(x, 0));
     // The spells in force (SPLM): what goes with them stays on the current numbers and in the effect slots, the game taking it
     // back as each ends; the rest comes off (`essMods`).
-    const active=this.essActive(A, row, new Set(items.map(x=>String(x[0]).toLowerCase())), own, val('dayspassed')*24+n(hour, 0), n(val('timescale'), 0)||30);
+    const active=this.essActive(A, row, new Set(items.map(x=>String(x[0]).toLowerCase())), own, this.essClock(n(val('year'), 427), n(val('month'), 0), n(val('day'), 1), n(hour, 0)), n(val('timescale'), 0)||30);
     const now=this.essMods(A, actors, active.kept);
     let resist=arr(A.fight && A.fight.resist).map(x=>n(x, 0));
     if(active.slots.some(v=>v)){ resist=resist.concat(new Array(Math.max(0, 24-resist.length)).fill(0)).map((v, i)=>v+(active.slots[i]||0)); }

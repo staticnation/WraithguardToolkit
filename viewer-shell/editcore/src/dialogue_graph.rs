@@ -1653,6 +1653,14 @@ impl Editor {
         let index = self.dialogue_index();
         let index_ms = started.elapsed().as_millis() as u64 - found_ms;
         let mut out = index.play(&checked, topic, choice, st);
+        // Play runs the line's result itself: what the game runs of one with a mistake, compiled here as the game compiles
+        // it when the line is said, with the speaker's locals (r112 §6; `95_wg_play_talk.js` `runResult`).
+        let result = out["line"].get("script").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_string);
+        if let Some(result) = result
+            && let Some(fate) = self.script_compiler().check_result_fate(&result, who).1
+        {
+            out["line"]["fate"] = fate.to_json();
+        }
         let ms = started.elapsed().as_millis() as u64;
         // Where a slow answer's time went, for the Log.
         if st.game.is_some() && ms >= 500 {

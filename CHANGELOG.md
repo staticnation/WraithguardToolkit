@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Script Edit warns when GetSquareRoot in an `if`, `elseif`, `while` or `set` is given anything but a local** (a
+  number, a global, ref.var, a function), or a parenthesis, and says what the game does: it takes only a local of 0 or
+  more, and with a parenthesis the root of its first value alone.
 - **Play and the Preview stop a script, as the game does, on two forms Script Edit warns of** (`73_wg_scripts.js`
   `gluedStop`, `bareStop`; `cs-ghidra/archive/r108_compiler_leftovers.md` 1, 2). A minus glued to the value after it, with a
   value before it (`a-1`, `a -1`, `(a)-1`, `1-a`), in an `if`, `elseif` or `while` condition or a `set`'s value: the
@@ -191,6 +194,19 @@
 
 ### Changed
 
+- **Script Edit and Play: a dialogue result with a mistake does what the game does with it** (`editcore/src/mwscript/mod.rs`
+  `check_result_fate`, `result_fate`; `95_wg_play_talk.js` `runResult`; `cs-ghidra/archive/r112_dialogue_leftovers.md` 6). A
+  line that starts with no function the game knows (an extended function included) ends the game's compile: the lines before
+  it run, it and the rest do not, and on the first line nothing runs. Any other mistake, a bad argument or an unknown word in
+  an `if` or `while`, refuses the whole result. Script Edit's result check ends each error with which of the two happens
+  (and says so above the messages); words after a function's last argument are no longer counted as a mistake, as the game
+  drops them. Play cuts the result there or runs none of it, with a Log line saying which.
+- **The script compiler now compiles GetSquareRoot with a parenthesis** (`GetSquareRoot ( ( luck / 10 ) + 1 )`) as the
+  Construction Set does, and Play's Runner takes the root of the first value in it, as the game does, instead of
+  refusing it.
+- **Script Edit warns about a comma in an expression only when it is glued to the next word** (`GetDistance,Player`) or
+  inside a number (`1,000`), and says that the game then fails the condition or set and stops the script for good; a
+  comma before a space (`GetDistance, Player`) no longer warns (cs-ghidra r108 §4).
 - **Script Edit: a second `->` in one line no longer claims the Construction Set refuses it** (it compiles); the warning
   now says what the game does: in a condition with the comparator first, the value after the second arrow reads as
   negative and comes from the line's first reference, and in a `set` the script stops for good.
@@ -484,6 +500,52 @@
 
 ### Fixed
 
+- **Play: a light's time left** (`cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md` 3). A placed light's INTV is
+  its time left and reaches the copy taken; a copy is as new at its record's light time (LHDT), is priced trunc(time left /
+  light time x value) as the game's tile value does (0x5a46e0), and the .ess export writes its time left. Play read a
+  light's INTV as a condition with no most, so a used torch never counted as new and sold at the full price. The item
+  records now carry the light time (`viewcore/src/playdata.rs`, `editcore/src/play_services.rs` `play_item`;
+  `95_wg_play_menus.js` `WgCopies.norm`, `95_wg_play_services.js` `worthWith`, `95_wg_play_save.js` `essCopies`). Test:
+  `play_copies`.
+- **Play: the loot bag's "changed"** (`cs-ghidra/archive/r116_unread_leftovers.md` 5). A cell's loose item counts toward the
+  overflow loot bag when any setter of the reference changed it (record flag bit 1, `setModified` 0x4e5a40), not only a
+  move: an item a script disabled and enabled again now counts and goes into the bag. Play keeps which references a script
+  enabled or disabled (`WgScripts._changed`, saved with the game) beside those it moved, turned or scaled
+  (`73_wg_scripts.js` enable, disable; `95_wg_play_spawn.js` `WgLootBag.changed`; `95_wg_play_save.js`). Test: `play_cells`.
+- **Play's .ess export: the spells in force as the game writes them** (`cs-ghidra/archive/r116_unread_leftovers.md` 1). A
+  worn enchanted thing as new is written with data of its own (XIDX, XCHG, XHLT), so WIDX and its spell's +120 name it; with
+  none the game's load made data no stack has and the spell never ended. SPDT +36, an override of the cast's roll, is 0 (was
+  100); +44 is the game's clock, (year x 365 + the days before the month + the day) x 24 + the hour (was DaysPassed x 24 +
+  the hour); +124 is the source item's own name (was its id); TNAM is written only for a spell aimed at a reference, and
+  none of Play's is (was always). A light's XHLT is its time left as a float (r104 3) (`toolscore/src/save_ess_write.rs`
+  `splm`; `95_wg_play_save.js` `essClock`, `essActive`, `essCopies`). Tests: `save_ess_write` (toolscore),
+  `play_save_ess`.
+- **Walking: a creature's own body box** (`cs-ghidra/archive/r89_play_guesses.md` 1). The corners a walking body's floor is
+  asked at, and the width the edge stop measures, are a creature's own box: half its model's box in x (across) and y
+  (along), else its bounding radius, centred on it and scaled by the reference; the player and NPCs keep the shared 29.28 by
+  28.48. Play gave every creature a person's box, so a rat stood on a ledge's edge as a person does and a big creature
+  dropped off it too soon (`73_wg_scripts.js` `bodyBox`, `floorAt`; `71_wg_walk.js` `bodyFloor`, `aiFloor`). Test:
+  `walls_slopes_steps_r71`.
+- **Play: gold and a world item's own data in the tooltip** (`cs-ghidra/archive/r89_play_guesses.md` 8, `r104_held_actors_dead_saves_placed_items.md`
+  3). A single gold_001 shows no number, a pile of gold_005 to gold_100 with no count of its own its size, one with a
+  count of 2 or more the count, not multiplied, and gold has no weight or value row; a world item's condition, uses,
+  charge and soul are its reference's own (INTV, XCHG, XSOL) when it has them (`95_wg_play_menus.js` `tipFor`). Test:
+  `play_tooltips`.
+- **Scripts: GetDetected as the game asks it** (`cs-ghidra/archive/r86_r74_leftovers.md` 4). `detectPresence` (0x570a60) asks
+  every active NPC not on the subject's side, with no distance limit (sight ends at the view distance), answers 0 for a
+  creature, dead or disabled subject, and gives the player as the subject each observer's sneak roll. The Preview and
+  Play stopped at 2000 units, answered for a creature or dead subject and gave the player no roll (`73_wg_scripts.js`
+  `fn` getdetected). Test: `crime_expel_r85`.
+- **Magic: a cure starts its walk again after taking a spell off the actor's own list**
+  (`cs-ghidra/archive/r89_play_guesses.md` 5). The cures and Remove Curse (0x4556c0) start again at the first spell after
+  each one they take off, so a spell that rolled too high before it is rolled again; the Preview and Play did that only
+  for a removed effect, not for a disease or curse on the actor's own list or the player's (`93_wg_magic.js`
+  `removeType`). Test: `magic`.
+- **Combat: an NPC takes its best weapon's copy in the best condition** (`cs-ghidra/archive/r89_play_guesses.md` 6). Of the
+  best-scoring weapon's copies the one in the best condition is taken and those at 0 passed over (0x5375a0), so an NPC with
+  a broken sword and a sound one takes the sound one; no weapon is chosen only when every copy is at 0. Play read one
+  condition per id, so a broken copy stood for all (`92_wg_combat.js` `bestCopy`, `weaponPick`, `takePick`, with Play's
+  `WgCopies`). Test: `weapon_pick`.
 - **Play: a werewolf running with no weapon drawn makes no footstep** (`cs-ghidra/archive/r113_combat_magic_sound_animation.md` 4).
   The game skips a foot sound for an actor with the werewolf bit (the mobile flag's bit 10) that runs with no weapon
   drawn (0x46f4e0); Play now does for the player in werewolf form and for any actor marked as one (`91_wg_animsound.js`

@@ -769,6 +769,19 @@ const WgCombat={
     if(gr && gr.weapon===id && gr.cond!=null) return gr.cond;
     return A._cond && A._cond.has(id)? +A._cond.get(id) : w.health;
   },
+  /** The copy of a weapon in the best condition (0x5375a0; cs-ghidra/archive/r89_play_guesses.md 6): the one in hand or kept
+   *  (`condNow`), the others not as new (`A._spare`, Play's `WgCopies`) and, when some are left as new, one of those.
+   *  {c, at}: `at` null for the active copy, a number for one of the others, 'f' for one as new; c null for a weapon with
+   *  no condition data. A tie keeps the active copy, then the first (a guess, TODO.md "Weapon choice"). */
+  bestCopy(A, id, w){
+    const cur=this.condNow(A, id, w), out={c:cur, at:null};
+    if(cur==null || typeof WgCopies!=='object' || !A.items) return out;
+    const n=Math.abs(A.items.get(id)|0), sp=(A._spare && A._spare.get(id))||[], gr=A.fight && A.fight.gear;
+    const act=(gr && gr.weapon===id && gr.cond!=null) || !!(A._cond && A._cond.has(id));
+    sp.forEach((d, i)=>{ const c=d && d.c!=null? +d.c : w.health; if(c>out.c){ out.c=c; out.at=i; } });
+    if(n-(act? 1 : 0)-sp.length>0 && w.health>out.c){ out.c=w.health; out.at='f'; }
+    return out;
+  },
   /** The NPC's choice of weapon at each decision (`ChooseCombatAction` 0x538f00 scoring each inventory weapon, 0x5375a0;
    *  cs-ghidra/combat.md 14.2, cs-ghidra/archive/r70_open_rows.md): what it carries and what it holds, scored as `weaponScore` (a
    *  bow or crossbow with arrows or bolts of its class in the inventory, the first such stack's chop most added, x
@@ -777,7 +790,9 @@ const WgCombat={
    *  weapon is chosen at all, not the next best (cs-ghidra/archive/r74_todo_guesses.md 7.4, 0x5375a0). No bow, crossbow or
    *  thrown weapon in the water (`tooWet`, r74 7.1). A bow or crossbow scores with the first stack of its ammunition in the
    *  inventory's order, not the quiver's (r74 7.3, 0x5374d0); a thrown weapon needs no ammunition, and its model the
-   *  ThrowWeapon group (r74 7.2). Creatures and the player choose nothing: null. `{id, score}`, id '' for none. */
+   *  ThrowWeapon group (r74 7.2). Of the best weapon's copies the one in the best condition is taken, those at 0 passed
+   *  over (`bestCopy`, r89 6). Creatures and the player choose nothing: null. `{id, score, at}`, id '' for none, `at` the
+   *  copy (`bestCopy`). */
   weaponPick(S, A){
     if(!A || A.key==='player' || this.creature(A) || !A.fight || typeof WgScripts!=='object') return null;
     const W=WgScripts.weapons, gr=A.fight.gear, items=A.items||new Map(), sk=A.fight.skills;
@@ -792,12 +807,12 @@ const WgCombat={
     for(const [id, n] of items) if(n>0 && W.has(id) && !(W.get(id).kind>=12)) ids.push(id);
     const ammoOf=k=>{ for(const [id, n] of items){ const x=n>0 && W.get(id); if(x && x.kind===k) return x; } return null; };
     const armor=this.g('fAIMeleeArmorMult')*this.armorRating(A);
-    let best='', bestS=-Infinity, bestC=null;
+    let best='', bestS=-Infinity, bestC=null, bestAt=null;
     for(const id of ids){
       const w=W.get(id); if(!w) continue;
       // Its condition is scored with it, and tested only once the best is known (r74 7.4). Guess (TODO.md "Weapon
       // choice"): only a weapon with condition data (health above 0) carries copies with data of their own.
-      const c=this.condNow(A, id, w);
+      const cp=this.bestCopy(A, id, w), c=cp.c;
       const ranged=w.kind===9 || w.kind===10 || w.kind===11;
       if(ranged && wet) continue;
       let most, mult='fAIMeleeWeaponMult';
@@ -813,12 +828,11 @@ const WgCombat={
       else most=Math.max(+w.attack[1]||0, +w.attack[3]||0, +w.attack[5]||0);
       const skill=sk? +sk[this.skillOf(w.kind)]||0 : (A.fight.attack||35);
       const sc=skill/100*most*this.g(mult)+armor;
-      if(sc>=bestS){ bestS=sc; best=id; bestC=c; }
+      if(sc>=bestS){ bestS=sc; best=id; bestC=c; bestAt=cp.at; }
     }
-    // Every copy of the best at 0 (r74 7.4, 0x5375a0): no weapon, not the next best. Play keeps one condition per id
-    // (`A._cond`, a guess in TODO.md "Weapon choice"), so the id's 0 stands for all its copies.
+    // Every copy of the best at 0 (r74 7.4, 0x5375a0): no weapon, not the next best. `bestCopy` is the best of its copies.
     if(best && bestC!=null && !(bestC>0)) best='';
-    return {id:best, score:best? bestS : armor};
+    return {id:best, score:best? bestS : armor, at:best? bestAt : null};
   },
   /** The water test of the weapon score (cs-ghidra/archive/r74_todo_guesses.md 7.1, H, 0x5376f9 to 0x537728): no ranged weapon
    *  when the shooter swims (WgAI `swimming`), or its feet are under the water and the water's level is over `WET_RANGED`
@@ -843,6 +857,9 @@ const WgCombat={
     if(same && !(w && (w.kind===9 || w.kind===10) && !(gr.ammoCount>0))) return false;
     // The weapon put away keeps its wear (`A._cond`, what `condNow` reads), so taking it back later does not mend it.
     if(!same && gr.weapon && gr.cond!=null) (A._cond||(A._cond=new Map())).set(gr.weapon, gr.cond);
+    // The copy picked is the one taken (`bestCopy`, r89 6): it becomes the active copy, the one active before goes among the
+    // others (Play's `WgCopies.wear`).
+    if(!same && pick.at!=null && typeof WgCopies==='object' && WgCopies.wear && A.items) WgCopies.wear(A, pick.id, pick.at);
     // The new one's condition read before it is in hand (`condNow` reads the hand's own for the weapon in hand).
     if(!same){ const c=w && w.health>0? this.condNow(A, pick.id, w) : null; gr.weapon=pick.id; gr.cond=c; }
     if(w && (w.kind===9 || w.kind===10)){

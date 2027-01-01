@@ -472,14 +472,22 @@ const WgMagic={
     }
     const gone=[];
     if(type>=2 && type<=4){
+      // A spell taken off the actor's own list starts the walk again at the first, as a removed effect does (0x4556c0;
+      // cs-ghidra/archive/r89_play_guesses.md 5): those rolled before it are rolled again.
       const ill=this.afflictions(S, D), had=new Set(ill.map(a=>a[0]));
-      for(const a of ill.slice()) if(a[1]===type && !(type===2 && a[2]) && C.r100()<=chance){ ill.splice(ill.indexOf(a), 1); gone.push(a[0]); }
+      for(let i=0; i<ill.length; ){
+        const a=ill[i];
+        if(a[1]===type && !(type===2 && a[2]) && C.r100()<=chance){ ill.splice(i, 1); gone.push(a[0]); i=0; }
+        else i++;
+      }
       // The player's own list is Play's (`A.spells`, 95_wg_play_fight.js), a storm's blight with nothing started among them:
-      // each of its spells of the type is rolled the same way and taken out of it.
-      if(D.key==='player' && D.spells) for(const k of [...D.spells]){
-        if(had.has(k)) continue;
-        const t=this.spellType(S, k); if(!t || t.type!==type || (type===2 && t.corprus)) continue;
-        if(C.r100()<=chance){ D.spells.delete(k); gone.push(k); }
+      // each of its spells of the type is rolled the same way and taken out of it, the walk starting again after each.
+      if(D.key==='player' && D.spells){
+        const mine=[...D.spells].filter(k=>{ if(had.has(k)) return false; const t=this.spellType(S, k); return !!t && t.type===type && !(type===2 && t.corprus); });
+        for(let i=0; i<mine.length; ){
+          if(C.r100()<=chance){ const k=mine.splice(i, 1)[0]; D.spells.delete(k); gone.push(k); i=0; }
+          else i++;
+        }
       }
     }
     if(n || gone.length) S.say(D.id, 'do', this.label(e)+': '+(n? n+' spell'+(n>1? 's' : '')+' ended' : '')+(n && gone.length? ', ' : '')+(gone.length? gone.join(', ')+' cured' : '')+' on '+this.name(D));

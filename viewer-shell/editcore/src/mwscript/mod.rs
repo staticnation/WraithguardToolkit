@@ -139,7 +139,57 @@ impl ScriptCompiler {
     /// A dialogue response's result script compiled for its errors, as the Construction
     /// Set checks one on save: the body of a script with the speaker's script's locals
     /// (a result reads and sets them by bare name); the messages' lines are the result's.
+    /// Each error also says what the game does with the result for it (`result_fate`).
     pub fn check_result(&self, text: &str, speaker: &str) -> Vec<Message> {
+        self.check_result_fate(text, speaker).0
+    }
+
+    /// `check_result` with what the game does with the result (`result_fate`; `None` when it
+    /// compiles), which Play runs of it by (`95_wg_play_talk.js` `runResult`).
+    pub fn check_result_fate(&self, text: &str, speaker: &str) -> (Vec<Message>, Option<Fate>) {
+        let messages = self.compile_result(text, speaker);
+        let (fate, stray) = self.game_reads(text, speaker, &messages);
+        (told_fate(messages, fate.as_ref(), &stray), fate)
+    }
+
+    /// The result as the game's compiler reads it: what it does with it (`result_fate`), and the
+    /// lines where it drops words after the last argument. Nothing checks a line's end there
+    /// (script_compiler.md 6.1: `AddItem gold_001 10 20` compiles), where the compiler here
+    /// errors: a known function's line whose error goes once words at its end are dropped is
+    /// read without them, and the rest of the result checked again.
+    fn game_reads(&self, text: &str, speaker: &str, messages: &[Message]) -> (Option<Fate>, Vec<usize>) {
+        let mut lines = result_lines(text);
+        let mut messages = messages.to_vec();
+        let mut stray = Vec::new();
+        loop {
+            let fate = result_fate(&lines.join("\n"), &messages);
+            let Some(f) = fate.as_ref().filter(|f| !f.cut && !stray.contains(&f.line)) else { return (fate, stray) };
+            let line = &lines[f.line - 1];
+            let code = check::code_of(line);
+            let first = code.split(|c: char| c.is_whitespace() || c == ',' || c == '(').next().unwrap_or("").to_ascii_lowercase();
+            if check::KEYWORDS.contains(&first.as_str()) {
+                return (fate, stray);
+            }
+            let ends = word_ends(code);
+            // The longest start of the line that compiles, with the lines before it (and an open `if` or `while` closed
+            // after it, as the lines after would).
+            let shorter = ends.iter().rev().skip(1).find_map(|&end| {
+                let mut tried = lines.clone();
+                tried[f.line - 1] = code[..end].to_string();
+                let upto = tried[..f.line].join("\n");
+                let errors = |t: &str| self.compile_result(t, speaker).iter().any(|m| m.level == "error" && m.line <= f.line);
+                let ok = !errors(&upto) || !errors(&format!("{upto}\n{}", closers(&tried[..f.line])));
+                ok.then_some(tried)
+            });
+            let Some(tried) = shorter else { return (fate, stray) };
+            stray.push(f.line);
+            messages = self.compile_result(&tried.join("\n"), speaker);
+            lines = tried;
+        }
+    }
+
+    /// The compiler's own messages for a result, lines the result's.
+    fn compile_result(&self, text: &str, speaker: &str) -> Vec<Message> {
         let locals = if speaker.is_empty() { None } else { self.script_locals(speaker) };
         let mut head: Vec<String> = vec!["begin _dialogue_result".into()];
         if let Some(locals) = &locals {
@@ -147,10 +197,9 @@ impl ScriptCompiler {
                 head.extend(names.iter().map(|n| format!("{kind} {}", records::from_bytes(n))));
             }
         }
-        let body = text.replace("\r\n", "\n").replace('\r', "\n");
-        let body = body.trim_end_matches('\n');
+        let body = result_lines(text).join("\n");
         let mut lines = head.clone();
-        lines.extend([body.to_string(), "end".into(), String::new()]);
+        lines.extend([body.clone(), "end".into(), String::new()]);
         let result = self.compile_text(&lines.join("\n"));
         let (offset, last) = (head.len(), head.len() + body.matches('\n').count() + 1);
         result
@@ -160,6 +209,176 @@ impl ScriptCompiler {
             .map(|m| Message { line: m.line.min(last) - offset, ..m })
             .collect()
     }
+}
+
+/// A result's lines as its check numbers them: CR LF, CR and LF each end one; the empty
+/// lines at its end dropped.
+pub fn result_lines(text: &str) -> Vec<String> {
+    let body = text.replace("\r\n", "\n").replace('\r', "\n");
+    body.trim_end_matches('\n').split('\n').map(str::to_string).collect()
+}
+
+/// The `endif` and `endwhile` lines that close what `lines` leaves open.
+fn closers(lines: &[String]) -> String {
+    let mut open: Vec<&str> = Vec::new();
+    for l in lines {
+        let first = check::code_of(l).split(|c: char| c.is_whitespace() || c == '(').next().unwrap_or("").to_ascii_lowercase();
+        match first.as_str() {
+            "if" => open.push("endif"),
+            "while" => open.push("endwhile"),
+            "endif" | "endwhile" => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    open.iter().rev().copied().collect::<Vec<_>>().join("\n")
+}
+
+/// Where each word of a line's code ends (a quoted name is one word; spaces and commas part them).
+fn word_ends(code: &str) -> Vec<usize> {
+    let mut ends = Vec::new();
+    let (mut quoted, mut inside) = (false, false);
+    for (i, ch) in code.char_indices() {
+        let parts = !quoted && (ch.is_whitespace() || ch == ',');
+        if parts {
+            if inside {
+                ends.push(i);
+            }
+            inside = false;
+        } else {
+            inside = true;
+            if ch == '"' {
+                quoted = !quoted;
+            }
+        }
+    }
+    if inside {
+        ends.push(code.len());
+    }
+    ends
+}
+
+/// What the game does with a dialogue result that has a mistake (`DialogueInfo::runScript`
+/// 0x4b1e40 compiles it from its text each time it is said, 0x4f7350; cs-ghidra/archive/r112_dialogue_leftovers.md §6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fate {
+    /// The result's line of the mistake (from 1).
+    pub line: usize,
+    /// `true`: the line starts with no function the game knows, so its compile ends there and
+    /// the lines before it run, it and the rest do not. `false`: any other mistake (a bad
+    /// argument to a known function, an unknown word in an `if` or `while`): the whole result
+    /// is refused, not one line of it runs.
+    pub cut: bool,
+    /// Whether any line with code comes before it (a cut on the first line runs nothing).
+    pub before: bool,
+    /// The mistake, as the check words it.
+    pub why: String,
+}
+
+impl Fate {
+    /// `{line, kind: "cut" | "refused", runs: "before" | "nothing", why}`, as Play's answer carries it.
+    pub fn to_json(&self) -> Value {
+        let runs = if self.cut && self.before { "before" } else { "nothing" };
+        serde_json::json!({"line": self.line, "kind": if self.cut { "cut" } else { "refused" }, "runs": runs, "why": self.why})
+    }
+
+    /// What the game does, in a sentence, for a message at its line.
+    pub fn said(&self) -> String {
+        match (self.cut, self.before) {
+            (true, true) => "In the game this line ends the result's compile: the lines before it run, this one and the rest do not.".into(),
+            (true, false) => "In the game this line ends the result's compile, and no line comes before it: nothing in the result runs.".into(),
+            (false, _) => "The game refuses the whole result for this: not one line of it runs, not even those before it.".into(),
+        }
+    }
+}
+
+/// A result line's first word as the game's result compiler reads it, when it is no
+/// function of the game's and no keyword: `ref->Function` is read by the word after the
+/// arrow. `None` for a line that starts with a keyword or a function (or has no code).
+pub fn starts_with_no_function(line: &str) -> Option<String> {
+    let code = check::code_of(line);
+    if code.is_empty() {
+        return None;
+    }
+    // The first word: a quoted name whole, else up to a space, a comma, a parenthesis or an arrow.
+    let (first, rest) = if let Some(quoted) = code.strip_prefix('"') {
+        let end = quoted.find('"').map_or(quoted.len(), |i| i + 1);
+        (&code[..end + 1], &quoted[end..])
+    } else {
+        let end = code.find(|c: char| c.is_whitespace() || c == ',' || c == '(').unwrap_or(code.len());
+        let end = code[..end].find("->").unwrap_or(end);
+        (&code[..end], &code[end..])
+    };
+    // A reference's function: the word after the arrow. Guessed (TODO.md "A result's mistake in the game"): the game's
+    // result compiler judges such a line by its function, the reference as an argument (a missing one refuses the result).
+    let word = match rest.trim_start().strip_prefix("->") {
+        Some(after) => {
+            let after = after.trim_start();
+            let end = after.find(|c: char| c.is_whitespace() || c == ',' || c == '(').unwrap_or(after.len());
+            &after[..end]
+        }
+        None => first,
+    };
+    let low = word.to_ascii_lowercase();
+    if check::KEYWORDS.contains(&low.as_str()) || compiler::find_function(word.as_bytes()).is_some() {
+        return None;
+    }
+    Some(word.to_string())
+}
+
+/// What the game does with a result, from its text and its check's messages (r112 §6): the
+/// first line that starts with no function ends the compile, unless an error comes before
+/// it, which refuses the whole result. `None` when neither is in it. Guessed (TODO.md "A
+/// result's mistake in the game"): each error of the compiler (MWEdit's) stands for one the
+/// game's result compiler refuses the result for, at the same line.
+pub fn result_fate(text: &str, messages: &[Message]) -> Option<Fate> {
+    let lines = result_lines(text);
+    let cut = lines.iter().enumerate().find_map(|(i, l)| starts_with_no_function(l).map(|w| (i + 1, w)));
+    let error = messages.iter().filter(|m| m.level == "error").min_by_key(|m| m.line);
+    let before = |line: usize| lines.iter().take(line.saturating_sub(1)).any(|l| !check::code_of(l).is_empty());
+    match (cut, error) {
+        (Some((line, word)), e) if e.is_none_or(|e| line <= e.line) => {
+            let why = match e.filter(|e| e.line == line) {
+                Some(e) => e.text.clone(),
+                None => format!("'{word}' is no function the game knows"),
+            };
+            Some(Fate { line, cut: true, before: before(line), why })
+        }
+        (_, Some(e)) => Some(Fate { line: e.line, cut: false, before: before(e.line), why: e.text.clone() }),
+        _ => None,
+    }
+}
+
+/// The check's messages with the game's consequence said: each error at the mistake's line
+/// says what the game does, one after it that the game never reads says so, one at a line
+/// whose words at its end the game drops (`stray`) says that, and a line that starts with
+/// no function the compiler here took (an extended function) gets an error of its own.
+fn told_fate(mut messages: Vec<Message>, fate: Option<&Fate>, stray: &[usize]) -> Vec<Message> {
+    let mut said = fate.is_none();
+    for m in messages.iter_mut().filter(|m| m.level == "error") {
+        match fate {
+            Some(fate) if m.line == fate.line => {
+                m.text = format!("{} {}", m.text, fate.said());
+                said = true;
+            }
+            Some(fate) if m.line > fate.line => {
+                m.text = format!("{} (The game never reads this far: its compile of the result ends at line {}.)", m.text, fate.line);
+            }
+            _ if stray.contains(&m.line) => {
+                m.text = format!(
+                    "{} The game drops the words after the last argument (nothing checks a line's end there) and runs the line without them.",
+                    m.text
+                );
+            }
+            _ => {}
+        }
+    }
+    if let Some(fate) = fate.filter(|_| !said) {
+        messages.push(Message { line: fate.line, column: 1, level: "error", text: format!("{}. {}", fate.why, fate.said()) });
+        messages.sort_by_key(|m| m.line);
+    }
+    messages
 }
 
 /// A compile's messages as the Editor answers them: `{line, level, message}`.
@@ -320,6 +539,77 @@ mod tests {
         assert_eq!(bad.first().map(|m| m.line), Some(2));
     }
 
+    /// cs-ghidra/archive/r112_dialogue_leftovers.md §6: a line that starts with no function ends the game's compile of a
+    /// result (the lines before it run, on the first line nothing does); any other mistake refuses the whole result.
+    /// Each error says which, and `check_result_fate` tells Play.
+    #[test]
+    fn a_results_mistake_says_what_the_game_runs() {
+        let mut c = ScriptCompiler::new(&[], &[], None);
+        c.index.add(Record::new(b"MISC", b"misc_ok"));
+        let fate = |src: &str| c.check_result_fate(src, "");
+        let cut = "In the game this line ends the result's compile: the lines before it run, this one and the rest do not.";
+        let none = "In the game this line ends the result's compile, and no line comes before it: nothing in the result runs.";
+        let refused = "The game refuses the whole result for this: not one line of it runs, not even those before it.";
+        // No function first (LGNPC_PaxRedoran's `CLEAN?`, a lone word, a quoted string): cut there.
+        for src in ["Goodbye\nCLEAN?\nGoodbye", "Goodbye\r\nnothing_here\r\nGoodbye", "Goodbye\n\"CLEAN?\""] {
+            let (m, f) = fate(src);
+            let f = f.expect(src);
+            assert_eq!((f.line, f.cut, f.before), (2, true, true), "{src:?}");
+            assert_eq!(f.to_json()["runs"], "before");
+            assert!(m.iter().any(|m| m.line == 2 && m.level == "error" && m.text.ends_with(cut)), "{m:?}");
+        }
+        // On the first line (a comment before it is no line), nothing runs.
+        for src in ["CLEAN?\nGoodbye", "; a note\nCLEAN?\nGoodbye"] {
+            let (m, f) = fate(src);
+            let f = f.unwrap();
+            assert!(f.cut && !f.before, "{src:?}");
+            assert_eq!((f.to_json()["kind"].as_str(), f.to_json()["runs"].as_str()), (Some("cut"), Some("nothing")));
+            assert!(m.iter().any(|m| m.text.ends_with(none)), "{m:?}");
+        }
+        // A bad argument to a known function, an unknown word in an if or a while: the whole result is refused.
+        for (src, line) in [
+            ("Goodbye\nAddItem nothing_item 1\nGoodbye", 2),
+            ("Goodbye\nif ( nobody == 1 )\nGoodbye\nendif", 2),
+            ("Goodbye\nwhile ( nobody == 1 )\nGoodbye\nendwhile", 2),
+            ("AddItem nothing_item 1\nCLEAN?", 1),
+        ] {
+            let (m, f) = fate(src);
+            let f = f.expect(src);
+            assert_eq!((f.line, f.cut), (line, false), "{src:?}");
+            assert_eq!(f.to_json()["kind"], "refused");
+            assert_eq!(f.to_json()["runs"], "nothing");
+            assert!(m.iter().any(|m| m.line == line && m.text.ends_with(refused)), "{m:?}");
+        }
+        // Words after the last argument: the game drops them (nothing checks a line's end), so they are no mistake there;
+        // the lines after are checked again.
+        let dropped = "The game drops the words after the last argument (nothing checks a line's end there) and runs the line without them.";
+        for src in ["Goodbye\nAddItem misc_ok 1 CLEAN?\nGoodbye", "Goodbye 5\nGoodbye", "misc_ok->Disable 5", "AddItem, misc_ok, 1, 2", "if ( 1 == 1 )\nAddItem misc_ok 1 20\nendif"] {
+            let (m, f) = fate(src);
+            assert!(f.is_none(), "{src:?}: {f:?}");
+            assert!(m.iter().any(|m| m.level == "error" && m.text.ends_with(dropped)), "{m:?}");
+        }
+        let (m, f) = fate("Goodbye\nAddItem misc_ok 1 20\nAddItem nothing_item 1");
+        assert!(f.as_ref().is_some_and(|f| !f.cut && f.line == 3), "{f:?}");
+        assert!(m.iter().any(|m| m.line == 2 && m.text.ends_with(dropped)) && m.iter().any(|m| m.line == 3 && m.text.ends_with(refused)), "{m:?}");
+        // The first mistake decides: a cut before a bad argument is a cut.
+        let (_, f) = fate("Goodbye\nCLEAN?\nAddItem nothing_item 1");
+        assert!(f.is_some_and(|f| f.cut && f.line == 2));
+        // An extended function compiles here, but the game's result compiler does not know it: cut, with an error of its own.
+        let (m, f) = fate("Goodbye\nShowSceneGraph\nGoodbye");
+        assert!(f.as_ref().is_some_and(|f| f.cut && f.line == 2), "{f:?}");
+        assert!(m.iter().any(|m| m.line == 2 && m.level == "error" && m.text.starts_with("'ShowSceneGraph' is no function the game knows.") && m.text.ends_with(cut)), "{m:?}");
+        // A reference's line goes by its function (TODO.md "A result's mistake in the game").
+        assert!(fate("Goodbye\nmisc_ok->Nothingfn").1.is_some_and(|f| f.cut));
+        assert!(fate("Goodbye\nnobody->Disable").1.is_some_and(|f| !f.cut));
+        // A result that compiles: nothing said, no fate.
+        let (m, f) = fate("Goodbye\nif(1 == 1)\nmisc_ok->Disable\nendif");
+        assert!(m.is_empty() && f.is_none(), "{m:?}");
+        assert_eq!(starts_with_no_function("Goodbye, ; bye"), None);
+        assert_eq!(starts_with_no_function("\"my ref\" -> Disable"), None);
+        assert_eq!(starts_with_no_function("  CLEAN? ; gone").as_deref(), Some("CLEAN?"));
+        assert_eq!(starts_with_no_function("; only a note"), None);
+    }
+
     /// cs-ghidra/archive/r7.md: the Construction Set writes GetFactionReaction's amount (an i16) in the statement form and the game's reader
     /// consumes it; in the expression form (`if`, `set`) there is none. MWEdit's grammar refused the amount.
     #[test]
@@ -419,5 +709,42 @@ mod tests {
         }
         // `TA` was never the CS's alias for ToggleAI; the CS reads `TAI`.
         assert!(!compile(b"begin t\nTA\nend\n", &index, Levels::Default, true, true).ok);
+    }
+
+    /// cs-ghidra/archive/r108_compiler_leftovers.md §3: the CS compiles GetSquareRoot with a parenthesis (seen in Tamriel
+    /// Rebuilt, `GetSquareRoot ( ( luck / 10 ) + 1 )`); its infix converter drops the parentheses and stores the values
+    /// first, so the function is followed by `luck 10 / 1 +` and the game takes the root of `luck` alone. MWEdit's
+    /// grammar refused the form ("Missing required argument(s)").
+    #[test]
+    fn get_square_root_with_a_parenthesis_compiles_as_the_cs_does() {
+        let index = RecordIndex::default();
+        let run = |body: &str| compile(format!("begin p\nfloat r\nfloat luck\n{body}\nend\n").as_bytes(), &index, Levels::Default, true, true);
+        // set r (float 1) to: X 0x11AC, the local luck (float 2) as the operand, then ` 10 / 1 +` as the CS stores them.
+        let mut want = vec![0x05, 0x01, b'f', 0x01, 0x00, 0x12];
+        want.extend_from_slice(b" X\xac\x11 f\x02\x00\x00 10 / 1 +");
+        want.extend_from_slice(&[0x01, 0x01]);
+        for form in ["GetSquareRoot ( ( luck / 10 ) + 1 )", "getsquareroot((luck/10)+1)", "GetSquareRoot luck / 10 + 1"] {
+            let r = run(&format!("set r to {form}"));
+            assert!(r.ok && r.messages.is_empty(), "{form}: {:?}", r.messages);
+            assert_eq!(r.data, want, "{form}");
+        }
+        // The parenthesis's grouping stays with what is outside it: 2 * ( root + 1 ), not 2 * root + 1.
+        let r = run("set r to 2 * GetSquareRoot ( luck + 1 )");
+        assert_eq!(r.data, run("set r to 2 * ( GetSquareRoot luck + 1 )").data);
+        assert_ne!(r.data, run("set r to 2 * GetSquareRoot luck + 1").data);
+        // In a condition, and with one value alone.
+        let a = run("if ( GetSquareRoot ( luck ) > 2 )\nendif");
+        assert!(a.ok && a.data == run("if ( GetSquareRoot luck > 2 )\nendif").data, "{:?}", a.messages);
+        // Quoted text and a comment are left alone; an empty parenthesis is still refused; columns stay where a space was.
+        let m = run("MessageBox \"GetSquareRoot ( luck )\"");
+        assert!(m.ok && m.data.windows(20).any(|w| w == b"GetSquareRoot ( luck"));
+        assert!(run("set r to luck ; GetSquareRoot ( luck )").ok);
+        assert!(!run("set r to GetSquareRoot ( )").ok);
+        let c = run("set r to GetSquareRoot ( luck ) + nothing_here");
+        let at = c.messages.iter().find(|m| m.text.contains("nothing_here")).map(|m| m.column);
+        let plain = run("set r to GetSquareRoot luck + nothing_here");
+        let shift = "GetSquareRoot ( luck ) + ".len() - "GetSquareRoot luck + ".len();
+        assert!(at.is_some(), "{:?}", c.messages);
+        assert_eq!(at, plain.messages.iter().find(|m| m.text.contains("nothing_here")).map(|m| m.column + shift), "{:?}", c.messages);
     }
 }

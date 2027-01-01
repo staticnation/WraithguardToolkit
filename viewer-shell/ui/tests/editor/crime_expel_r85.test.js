@@ -134,6 +134,22 @@ module.exports = async (t) => {
   t.ok(PF.facOut.has('mages guild') && S.bounty() === 0, 'a hidden werewolf\'s crime: expelled, no bounty');
   W.setPlayerWerewolf(keepW.pw); W.playerKnownWerewolf = keepW.known;
 
+  // ---- r86 4: GetDetected: no distance limit, 0 for a creature or dead subject, the player's sneak roll.
+  {
+    const gd = (who) => S.fn({ name: 'getdetected', args: [{ k: 'str', v: who }], ref: null }, { run: { script: 'x', locals: new Map() }, self: null });
+    const keepLos = S.los, keepSn = W.sneakNoticed; S.los = () => true;
+    W.sneakNoticed = () => false;
+    t.ok(gd('player') === 0, 'the player unnoticed by every sneak roll: not detected');
+    W.sneakNoticed = () => true;
+    t.ok(gd('player') === 1, 'noticed: detected');
+    t.ok(gd('rat') === 0, 'a creature subject: 0');
+    const far = cells[0].refs[2].pos.slice(); cells[0].refs[2].pos = [60000, 0, 0]; S.moved.clear();
+    t.ok(gd('squire') === 1, 'a subject far from everyone, in sight: detected (no 2000-unit limit)');
+    cells[0].refs[2].pos = far; S.moved.clear();
+    Q.dead = true; t.ok(gd('squire') === 0, 'a dead subject: 0'); Q.dead = false;
+    S.los = keepLos; W.sneakNoticed = keepSn;
+  }
+
   // ---- 6. fAlarmRadius with no setting in the load order is the masters' 2000.
   t.ok(W.gs.crime.fAlarmRadius === 2000, 'fAlarmRadius falls back to 2000: ' + W.gs.crime.fAlarmRadius);
   join();
