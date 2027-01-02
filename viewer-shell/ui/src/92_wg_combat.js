@@ -1398,14 +1398,19 @@ const WgCombat={
     A._lastP=p.slice();
   },
   /** The arrows' flight each frame: falling, the first enemy of the shooter whose body it enters is hit (another actor: it
-   *  is gone), the ground ends it. */
+   *  is gone); the water, the ground, or a wall, door, rock or floor it flies into ends it (every contact ends a shot,
+   *  0x573820; cs-ghidra/archive/r127_shots_and_targets.md 1): each step of its bent path is asked of the collision world the
+   *  actors walk in (71_wg_walk.js `aiWorld`, `rayIn`), the land still by its height. */
   arrowsFrame(S, dt){
     // The player's speed (the actors' is taken at their tick), for the lead of a shot at it.
     const P=S.actors && S.actors.get('player'); if(P) this.track(S, P, dt);
     if(!this.arrows.length) return;
-    const R=App.R, o=(App._scene && App._scene.origin)||[0, 0];
+    const R=App.R, o=(App._scene && App._scene.origin)||[0, 0], Wk=typeof WgWalk==='object'? WgWalk : null;
     for(const a of this.arrows.slice()){
       let left=dt, end=null;
+      // TODO(r127 1 guess): the actors' collision world stands in for the game's (an AvoidNode's shape, which a shot flies
+      // through in the game, is not told apart), and it is the one round the camera: TODO.md "Shots through walls".
+      const W=Wk && Wk.aiWorld? Wk.aiWorld([a.p[0]-o[0], a.p[1]-o[1]]) : null;
       while(left>1e-9 && !end){
         const t=Math.min(left, 0.02); left-=t;
         a.v[2]-=22.5*t;
@@ -1414,6 +1419,11 @@ const WgCombat={
         a.flown+=Math.hypot(a.v[0], a.v[1], a.v[2])*t;
         // The water's surface takes it (`onWaterCollision` 0x573790).
         if(S.meetsWater && S.meetsWater(was, a.p[2])){ end={water:true}; break; }
+        if(W && Wk.rayIn){
+          const q=[a.p[0]-a.v[0]*t, a.p[1]-a.v[1]*t, was], d=[a.p[0]-q[0], a.p[1]-q[1], a.p[2]-q[2]], l=Math.hypot(d[0], d[1], d[2]);
+          const h=l>1e-9? Wk.rayIn(W, [q[0]-o[0], q[1]-o[1], q[2]], d.map(x=>x/l), l) : null;
+          if(h && isFinite(h.t) && h.t<=l){ a.p=q.map((x, i)=>x+d[i]/l*h.t); end={wall:true}; break; }
+        }
         const gz=R && R.groundZ? R.groundZ(a.p[0]-o[0], a.p[1]-o[1]) : null;
         if(gz!=null && a.p[2]<gz){ end={ground:true}; break; }
         for(const B of S.actors.values()){
@@ -1432,10 +1442,10 @@ const WgCombat={
   arrowLands(S, a, end){
     const A=a.shooter, who=A.id;
     if(!end.hit){
-      S.say(who, 'do', who+'\'s arrow '+(end.water? 'hits the water' : end.ground? 'hits the ground' : 'is gone'));
-      // The land or the water: its cast-on-strike enchantment goes off there, area and all (0x573670 -> 0x5175c0,
-      // `onWaterCollision` 0x573790; cs-ghidra/combat.md 15).
-      if(end.water || end.ground) this.shotAt(S, A, a.p.slice(), a.ammo);
+      S.say(who, 'do', who+'\'s arrow '+(end.water? 'hits the water' : end.ground? 'hits the ground' : end.wall? 'hits a wall' : 'is gone'));
+      // An object, the land or the water: its cast-on-strike enchantment goes off there, area and all (0x573820, 0x573670 ->
+      // 0x5175c0, `onWaterCollision` 0x573790; cs-ghidra/combat.md 15, r127 1).
+      if(end.water || end.ground || end.wall) this.shotAt(S, A, a.p.slice(), a.ammo);
       return;
     }
     const D=end.hit;

@@ -83,6 +83,21 @@ module.exports = async (t) => {
     t.ok(Math.abs(iron - 5) < 0.11 && Math.abs(silverShot - 10) < 0.11, 'an iron arrow halved by Resist Normal Weapons 50, a silver one whole: ' + [iron, silverShot]);
     B.fight.resist[12] = keepR; B.fight.armor = keepA; A.enemies = keepE; B.hp = 100; B.dead = false;
   }
+  // r127 1: every contact ends a shot, a wall too: each step of the flight is asked of the collision world.
+  {
+    const keepW = ctx.WgWalk;
+    const flyAt = wall => {
+      ctx.WgWalk = wall ? { aiWorld: () => ({}), rayIn: (W, o, d, max) => (o[0] < 100 && o[0] + d[0] * max >= 100 ? { t: (100 - o[0]) / d[0] } : null) } : undefined;
+      C.arrows.length = 0; logged.length = 0;
+      const a = { p: [0, 5000, 100], v: [1000, 0, 0], shooter: A, dmg: 10, s: 1, ammo: 'iron arrow', bow: 'long bow', trail: [[0, 5000, 100]], flown: 0 };
+      C.arrows.push(a); C.arrowsFrame(S, 0.2);
+      return { x: a.p[0], gone: !C.arrows.includes(a), said: logged.join(' | ') };
+    };
+    const open = flyAt(false), hit = flyAt(true);
+    t.ok(!open.gone && open.x > 190, 'nothing in the way: it flies on: ' + JSON.stringify(open));
+    t.ok(hit.gone && Math.abs(hit.x - 100) < 1e-6 && /hits a wall/.test(hit.said), 'a wall at x = 100: it ends there: ' + JSON.stringify(hit));
+    ctx.WgWalk = keepW; C.arrows.length = 0;
+  }
   S.combatEnd(B);
   t.ok(C.resist(B, 12) === 0, 'the fight over: the ring comes off (unpatched)');
   S.enemyAdd(B, ta); t.ok(C.resist(B, 12) === 50, 'the next fight: it is back'); S.combatEnd(B);

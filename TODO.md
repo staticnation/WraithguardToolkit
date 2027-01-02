@@ -516,6 +516,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (`stepTo`).
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
+- **Shots through walls, guesses** (`viewer-shell/ui/src/92_wg_combat.js` `arrowsFrame`; `cs-ghidra/archive/r127_shots_and_targets.md`
+  1): a shot ends at the first thing in the collision world (H). Guesses (M): the actors' collision world stands in for the
+  game's, so an object with an AvoidNode collision (which a shot flies through in the game) is not told apart, and a shot far
+  from the camera, past the world built round it, still flies through; Play's 32768 flight limit is unchanged (r127 4).
 - **Resist Normal Weapons, guesses** (`viewer-shell/ui/src/92_wg_combat.js` `damage`, `arrowLands`, `beatsNormal`;
   `cs-ghidra/archive/r126_blow_against_play.md` 1): the flag and the bow-and-arrow rule are in (H). Guesses (M): the player's
   sMagicTargetResistsWeapons is said for a blow alone, not for a shot; the resistance is taken before the critical strike

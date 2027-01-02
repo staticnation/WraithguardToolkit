@@ -11,6 +11,11 @@
 
 ### Fixed
 
+- **Combat: arrows and thrown weapons stop at walls, doors, rocks and floors** (`cs-ghidra/archive/r127_shots_and_targets.md`
+  1). Every contact ends a shot in the game (0x573820 at an object), and its cast-on-strike enchantment goes off there. Play
+  tested only the water, the land's height and the actors, so a shot flew through walls, and indoors through the floor,
+  until it met an actor. Each step of the flight is now asked of the collision world the actors walk in (`92_wg_combat.js`
+  `arrowsFrame`, `arrowLands`; `71_wg_walk.js` `aiWorld`, `rayIn`). Test: `resist`.
 - **A follower of the player eases its legs toward the player's, and a werewolf's run plays faster**
   (`cs-ghidra/archive/r130_animation.md` 2, 3). The game eases a follower's walk or run rate toward its leader's within 600
   units when the leader's is lower, the player too, its rate read from its own animation; Play's player led none
