@@ -11,6 +11,11 @@
 
 ### Fixed
 
+- **A step into the next cell builds the material groups once, not twice** (Static 2027-01-02, "hard to test at 5 fps").
+  Once the scene's objects stood, the distant objects joining them (`58_wg_distant_objects.js`) built the groups again,
+  every part's vertices copied and baked into the scene's buffers a second time, a stall at each step. The same grouped
+  batches in the same order now keep their groups, and only the ones drawn on their own are taken anew (`06_gl.js`
+  `setStatics`); anything else builds them as before. What is drawn is the same.
 - **Past a door, the collision under the player is asked for a few parts at once** (Static 2027-01-02: a door "took
   forever"). The walk's collision (`71_wg_walk.js` `make`, which the arrival waits on) asked the engine for a town's meshes
   150 at a time, each ask after the last came back; now up to four go out together (`ASKS_AT_ONCE`), and each answer is

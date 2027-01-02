@@ -4421,7 +4421,19 @@ class Renderer{
     // Round 18ag: and a skinned shape under an animated skeleton, the same way.
     this._anyUvAnim=this.statics.some(x=>x&&(x.uvAnim||x.uvAnim2||x.anim||x.skin));   // `skin` is any posed part (18au: morphs too)
     // Round 18cr: the still ones into material groups, the rest drawn one by one.
-    this._buildGroups(this.statics);
+    /* Wraithguard (Static 2027-01-02, "hard to test at 5 fps"): the same still ones as the groups were built from, in the
+       same order, keep the groups, and only the ones drawn on their own are taken anew: the distant objects joining a scene
+       (58_wg_distant_objects.js, their batches outside the groups) made every part's vertices be copied and baked into the
+       scene's buffers a second time, a stall at each step into the next cell. What the groups draw is the same. */
+    const able=[], legacy=[];
+    for(const x of this.statics){ if(this._groupable(x)) able.push(x); else legacy.push(x); }
+    const G=this._groups, same=G && G.able && G.able.length===able.length && G.noBake===!!this.noBake && G.able.every((x, i)=>x===able[i]);
+    // The occlusion test's last answer goes as it would with new groups (29_wg_occlusion.js: asked again).
+    if(same){ G.src=this.statics; this._legacyStatics=legacy; this._occEdits=(this._occEdits|0)+1; }
+    else{
+      this._buildGroups(this.statics);
+      if(this._groups){ this._groups.able=able; this._groups.noBake=!!this.noBake; }
+    }
     /* And the lamps go with the objects they belong to. Cleared here rather than at each
        of the six places that swap the statics out, so a mesh being inspected on its own -
        or an empty viewport - never lights by the cell you were looking at before. The
