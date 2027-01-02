@@ -94,7 +94,7 @@ address	name	topic	wg_location	status	source	note
 0x40ff20	getMobilePlayer	code_patch.md				unread
 0x40ff50	GUESS_AdvanceGameDate	code_patch.md	viewer-shell/ui/src/95_wg_play_rest.js:245			unread
 0x4100d0	updateEnvironmentLightingWeather	sky_weather_and_render.md				unread
-0x410790	rechargerAddItem	magic.md				unread
+0x410790	rechargerAddItem	magic.md	viewer-shell/ui/src/92_wg_combat.js:480	differs	magic.md 12.3; r60_enchanted_items §3	an NPC's used enchanted item recharges too; unpatched only its cast-on-strike weapon does
 0x4107f0	rechargeMagicItems	magic.md	viewer-shell/ui/src/92_wg_combat.js:479	matches	r58_open §14	
 0x410b00	applyEnchantEffect	code_patch.md				unread
 0x410ea0	selectNextMusicTrack	(none)	viewer-shell/ui/src/63_wg_sound.js:613	matches	r95 §2	the pick, with the shuffle switch off
@@ -274,7 +274,7 @@ address	name	topic	wg_location	status	source	note
 0x44c1a0	WeatherStorm_deleting_dtor	(none)				unread
 0x44c1c0	WeatherStorm_dtor	(none)				unread
 0x44c360	WeatherStorm_transition	sound.md	viewer-shell/ui/src/25_sky.js:626	differs	r129 §2	pitch under water
-0x44c760	WeatherStorm_simulate	sound.md	viewer-shell/ui/src/25_sky.js:546			unread
+0x44c760	WeatherStorm_simulate	sound.md	viewer-shell/ui/src/25_sky.js:555	matches	sky_weather_and_render; r52_sky §4-5	
 0x44d2b0	WeatherAshstorm_ctor	(none)				unread
 0x44dcf0	WeatherAshstorm_deleting_dtor	(none)				unread
 0x44dd10	WeatherAshstorm_dtor	(none)				unread
@@ -341,7 +341,7 @@ address	name	topic	wg_location	status	source	note
 0x45e5c0	getReferenceData	(none)				unread
 0x45f170	waterBreathing	magic.md	viewer-shell/ui/src/93_wg_magic.js:56	matches	r125 §4	slot, sign and resistance
 0x45f1d0	swiftSwim	magic.md	viewer-shell/ui/src/93_wg_magic.js:56	matches	r125 §4	slot, sign and resistance
-0x45f230	waterWalking	magic.md				unread
+0x45f230	waterWalking	magic.md	viewer-shell/ui/src/93_wg_magic.js:105	matches	magic.md; r45_magic §2-3	
 0x45f2b0	shieldSpell	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x45f310	GUESS_EffectHandlerFireShield	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x45f390	GUESS_EffectHandlerFrostShield	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
@@ -354,14 +354,14 @@ address	name	topic	wg_location	status	source	note
 0x45f9a0	GUESS_EffectHandlerLock	magic.md	viewer-shell/ui/src/93_wg_magic.js:410	differs	r52_followups §3	no Open Lock sound or success message
 0x45fb40	EffectHandlerOpen	magic.md	viewer-shell/ui/src/93_wg_magic.js:410	differs	r52_followups §3	no Open Lock sound or success message
 0x45ff20	fireDamage	ghidra_project_names.md				unread
-0x45ff80	shockDamage	magic.md				unread
+0x45ff80	shockDamage	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md; r45_magic §2	
 0x45ffe0	frostDamage	code_patch.md				unread
 0x460040	GUESS_EffectHandlerDrainAttributeAndDamageAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x460120	drainDmgHealth	magic.md				unread
 0x460180	drainDmgMagicka	magic.md				unread
 0x460240	GUESS_EffectHandlerDrainSkillAndDamageSkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x460300	drainDmgFatigue	magic.md	viewer-shell/ui/src/92_wg_combat.js:1872	matches	r73_reading_list §3	
-0x4603c0	PoisonEffectHandler	magic.md				unread
+0x4603c0	PoisonEffectHandler	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md; r45_magic §2	
 0x460420	weaknessFire	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x460480	weaknessFrost	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x4604e0	weaknessShock	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
@@ -374,7 +374,7 @@ address	name	topic	wg_location	status	source	note
 0x460780	GUESS_EffectHandlerDisintegrateArmor	magic.md	viewer-shell/ui/src/92_wg_combat.js:1288	matches	magic.md 8.11; r40_combat §1.3	
 0x4608c0	GUESS_EffectHandlerDisintegrateWeapon	magic.md	viewer-shell/ui/src/92_wg_combat.js:1288	matches	magic.md 8.11; r72_guesses_and_rows §8	
 0x460be0	GUESS_EffectHandlerChameleon	magic.md	viewer-shell/ui/src/93_wg_magic.js:129	differs	r58_open §7	alpha is worked out, nothing draws it
-0x460d30	GUESS_EffectHandlerInvisibility	magic.md	viewer-shell/ui/src/93_wg_magic.js:338			unread
+0x460d30	GUESS_EffectHandlerInvisibility	magic.md	viewer-shell/ui/src/93_wg_magic.js:384	differs	magic.md 8.4; r52_followups §4	the model is not faded (0.25 player, 0.05 others); the ending rules and unseen tests agree
 0x460e70	ApplySanctuaryEffect	magic.md	viewer-shell/ui/src/93_wg_magic.js:56	matches	r125 §4	slot, sign and resistance
 0x460ed0	GUESS_EffectHandlerLight	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x4610f0	GUESS_EffectHandlerNightEye	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
@@ -392,15 +392,15 @@ address	name	topic	wg_location	status	source	note
 0x461ae0	rallyCreature	magic.md	viewer-shell/ui/src/93_wg_magic.js:231	matches	r128 What agrees	
 0x461b50	demoralizeCreature	magic.md	viewer-shell/ui/src/93_wg_magic.js:231	matches	r128 What agrees	
 0x461bc0	cureCommonDisease	magic.md	viewer-shell/ui/src/93_wg_magic.js:175	matches	r128 What agrees	
-0x461c40	cureBlightDisease	magic.md				unread
+0x461c40	cureBlightDisease	magic.md	viewer-shell/ui/src/93_wg_magic.js:459	matches	magic.md; r45_magic §2-3	
 0x461cc0	dispelEffect	magic.md	viewer-shell/ui/src/93_wg_magic.js:192	differs	r89 §5	with no duration it rolls in two frames, the app in one
 0x461d40	removeCurse	magic.md	viewer-shell/ui/src/93_wg_magic.js:192	differs	r89 §5	with no duration it rolls in two frames, the app in one
-0x461dc0	cureCorprus	magic.md				unread
+0x461dc0	cureCorprus	magic.md		not_ported	magic.md; r45_magic §2-3	Cure Corprus does nothing
 0x461e40	cureParalyzation	magic.md	viewer-shell/ui/src/93_wg_magic.js:175	matches	r128 What agrees	
-0x461ec0	curePoison	magic.md				unread
+0x461ec0	curePoison	magic.md	viewer-shell/ui/src/93_wg_magic.js:504	matches	magic.md; r45_magic §2-3	
 0x461f40	GUESS_EffectHandlerRestoreAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
-0x462030	restoreHealth	magic.md				unread
-0x4620b0	restoreMagicka	magic.md				unread
+0x462030	restoreHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r39_spells §3	
+0x4620b0	restoreMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r39_spells §3	
 0x462180	restoreFatigue	code_patch.md				unread
 0x462250	GUESS_EffectHandlerRestoreSkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x462330	GUESS_EffectHandlerFortifyAttribute	magic.md				unread
@@ -409,9 +409,9 @@ address	name	topic	wg_location	status	source	note
 0x462530	fortifyFatigue	magic.md				unread
 0x4625f0	GUESS_EffectHandlerFortifySkill	magic.md				unread
 0x4626e0	GUESS_EffectHandlerFortifyMaximumMagicka	magic.md	viewer-shell/ui/src/95_wg_play_chargen.js:72	differs	r109 §7	counted at character creation only; not from a spell, potion or worn enchantment
-0x4627f0	absorbAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1839			unread
-0x462940	absorbHealth	magic.md				unread
-0x462a00	absorbMagicka	magic.md				unread
+0x4627f0	absorbAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1892	matches	magic.md 8.1; r40_combat §5	
+0x462940	absorbHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
+0x462a00	absorbMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
 0x462b60	absorbFatigue	magic.md				unread
 0x462cc0	absorbSkill	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1839			unread
 0x462e00	resistFire	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
@@ -430,14 +430,14 @@ address	name	topic	wg_location	status	source	note
 0x4634b0	GUESS_EffectHandlerCommandHumanoid	magic.md	viewer-shell/ui/src/93_wg_magic.js:216	differs	r128 §3	others' fights go on
 0x4634d0	GUESS_EffectHandlerTelekinesis	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x463580	GUESS_EffectHandlerMark	magic.md	viewer-shell/ui/src/93_wg_magic.js:172	matches	r128 What agrees	
-0x463650	GUESS_EffectHandlerRecall	magic.md	viewer-shell/ui/src/95_wg_play.js:669			unread
+0x463650	GUESS_EffectHandlerRecall	magic.md	viewer-shell/ui/src/95_wg_play.js:758	matches	magic.md; r67_teleports §1-2	
 0x463740	GUESS_TeleportPlayerToInterventionMarker	code_patch.md				unread
-0x463820	GUESS_EffectHandlerDivineIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:669			unread
-0x463900	GUESS_EffectHandlerAlmsiviIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:669			unread
+0x463820	GUESS_EffectHandlerDivineIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:758	matches	magic.md; r67_teleports §1-2	
+0x463900	GUESS_EffectHandlerAlmsiviIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:758	matches	magic.md; r67_teleports §1-2	
 0x4639e0	GUESS_EffectHandlerDetectAnimal	magic.md				unread
 0x463a90	GUESS_EffectHandlerDetectEnchantment	magic.md				unread
 0x463b10	GUESS_EffectHandlerDetectKey	magic.md				unread
-0x463b90	spellAbsorptionReflect	magic.md				unread
+0x463b90	spellAbsorptionReflect	magic.md	viewer-shell/ui/src/92_wg_combat.js:1808	matches	magic.md 4.1; r58_open §3	
 0x463be0	GUESS_EffectHandlerBoundDagger	magic.md				unread
 0x463c10	GUESS_EffectHandlerBoundLongsword	magic.md				unread
 0x463c40	GUESS_EffectHandlerBoundMace	magic.md				unread
@@ -449,42 +449,42 @@ address	name	topic	wg_location	status	source	note
 0x463d60	GUESS_EffectHandlerBoundBoots	magic.md				unread
 0x463d90	GUESS_EffectHandlerBoundShield	magic.md				unread
 0x463dc0	GUESS_EffectHandlerBoundGloves	magic.md				unread
-0x463e00	GUESS_EffectHandlerSummonScamp	magic.md				unread
-0x463e30	GUESS_EffectHandlerSummonClannfear	magic.md				unread
-0x463e60	GUESS_EffectHandlerSummonDaedroth	magic.md				unread
-0x463e90	GUESS_EffectHandlerSummonDremora	magic.md				unread
-0x463ec0	GUESS_EffectHandlerSummonAncestralGhost	magic.md				unread
-0x463ef0	GUESS_EffectHandlerSummonSkeletalMinion	magic.md				unread
-0x463f20	GUESS_EffectHandlerSummonLeastBonewalker	magic.md				unread
-0x463f50	GUESS_EffectHandlerSummonGreaterBonewalker	magic.md				unread
-0x463f80	GUESS_EffectHandlerSummonBonelord	magic.md				unread
-0x463fb0	GUESS_EffectHandlerSummonWingedTwilight	magic.md				unread
-0x463fe0	GUESS_EffectHandlerSummonHunger	magic.md				unread
-0x464010	GUESS_EffectHandlerSummonGoldenSaint	magic.md				unread
-0x464040	GUESS_EffectHandlerSummonFlameAtronach	magic.md				unread
-0x464070	GUESS_EffectHandlerSummonFrostAtronach	magic.md				unread
-0x4640a0	GUESS_EffectHandlerSummonStormAtronach	magic.md				unread
-0x4640d0	GUESS_EffectHandlerSummonCenturionSphere	magic.md				unread
-0x464100	GUESS_EffectHandlerSummonFabricant	magic.md				unread
-0x464130	GUESS_EffectHandlerSummonCreature01	magic.md				unread
-0x464160	GUESS_EffectHandlerSummonCreature02	magic.md				unread
-0x464190	GUESS_EffectHandlerSummonCreature03	magic.md				unread
-0x4641c0	GUESS_EffectHandlerSummonCreature04	magic.md				unread
-0x4641f0	GUESS_EffectHandlerSummonCreature05	magic.md				unread
-0x464220	fortifyAttackBonus	magic.md				unread
-0x464280	GUESS_EffectHandlerVampirism	magic.md				unread
-0x464490	GUESS_EffectHandlerCorprus	magic.md				unread
+0x463e00	GUESS_EffectHandlerSummonScamp	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463e30	GUESS_EffectHandlerSummonClannfear	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463e60	GUESS_EffectHandlerSummonDaedroth	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463e90	GUESS_EffectHandlerSummonDremora	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463ec0	GUESS_EffectHandlerSummonAncestralGhost	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463ef0	GUESS_EffectHandlerSummonSkeletalMinion	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463f20	GUESS_EffectHandlerSummonLeastBonewalker	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463f50	GUESS_EffectHandlerSummonGreaterBonewalker	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463f80	GUESS_EffectHandlerSummonBonelord	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463fb0	GUESS_EffectHandlerSummonWingedTwilight	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x463fe0	GUESS_EffectHandlerSummonHunger	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464010	GUESS_EffectHandlerSummonGoldenSaint	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464040	GUESS_EffectHandlerSummonFlameAtronach	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464070	GUESS_EffectHandlerSummonFrostAtronach	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x4640a0	GUESS_EffectHandlerSummonStormAtronach	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x4640d0	GUESS_EffectHandlerSummonCenturionSphere	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464100	GUESS_EffectHandlerSummonFabricant	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464130	GUESS_EffectHandlerSummonCreature01	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464160	GUESS_EffectHandlerSummonCreature02	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464190	GUESS_EffectHandlerSummonCreature03	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x4641c0	GUESS_EffectHandlerSummonCreature04	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x4641f0	GUESS_EffectHandlerSummonCreature05	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
+0x464220	fortifyAttackBonus	magic.md	viewer-shell/ui/src/92_wg_combat.js:178	matches	magic.md; r45_magic §2; r48_combat_stats §2	
+0x464280	GUESS_EffectHandlerVampirism	magic.md		not_ported	magic.md 8.12; r52_magic	the Vampirism effect does nothing
+0x464490	GUESS_EffectHandlerCorprus	magic.md		not_ported	magic.md 8.12; r52_magic	the Corprus effect does nothing
 0x464bb0	GUESS_EffectHandlerSunDamage	magic.md	viewer-shell/ui/src/93_wg_magic.js:147	matches	magic.md 8.12; r52_magic	
 0x464c90	GUESS_EffectHandlerExtraSpell	magic.md				unread
-0x464f20	GUESS_EffectHandlerStuntedMagicka	magic.md				unread
+0x464f20	GUESS_EffectHandlerStuntedMagicka	magic.md	viewer-shell/ui/src/95_wg_play_rest.js:292	differs	magic.md 8.12; r52_misc §5	the game keeps one flag that any source clears; Play keeps each source apart
 0x4651c0	commandActor	magic.md	viewer-shell/ui/src/93_wg_magic.js:216	differs	r128 §3	others' fights go on
-0x4652c0	GUESS_UpdateDetectEffectOnPlayer	code_patch.md				unread
+0x4652c0	GUESS_UpdateDetectEffectOnPlayer	code_patch.md	viewer-shell/ui/src/95_wg_play_map.js:322	matches	magic.md 8.12; r64_maps §3	
 0x465420	canonicalCopy	(none)	viewer-shell/ui/src/92_wg_combat.js:1261			unread
 0x465b70	boundWeapon	magic.md	viewer-shell/ui/src/93_wg_magic.js:287	differs	r128 §2	what comes off, what goes back, stance
 0x465de0	game_swapBoundArmor	code_patch.md	viewer-shell/ui/src/92_wg_combat.js:1189			unread
 0x466270	boundArmor	magic.md	viewer-shell/ui/src/93_wg_magic.js:287	differs	r128 §2	what comes off, what goes back, stance
 0x4664c0	GUESS_SummonCreatureStart	code_patch.md	viewer-shell/ui/src/93_wg_magic.js:257			unread
-0x466760	GUESS_SummonCreatureEnd	code_patch.md				unread
+0x466760	GUESS_SummonCreatureEnd	code_patch.md	viewer-shell/ui/src/93_wg_magic.js:313	matches	magic.md 9.1; r45_magic §2	
 0x466950	summonCreature	magic.md				unread
 0x467850	WorldController_LoadLanguageFromINI	(none)				unread
 0x468370	VFXManager_createForReference	(none)				unread
@@ -635,7 +635,7 @@ address	name	topic	wg_location	status	source	note
 0x4872a0	GUESS_ShiftGridSlots	ghidra_project_names.md				unread
 0x4873d0	GUESS_LoadGridEdgeAfterShift	world_and_cells.md				unread
 0x488950	updateCollisionGroupsForActiveCells	script_runtime.md				unread
-0x489050	cellChangeToInterior	sound.md	viewer-shell/ui/src/73_wg_scripts.js:1639			unread
+0x489050	cellChangeToInterior	sound.md	viewer-shell/ui/src/73_wg_scripts.js:2146	matches	r67_teleports §4	compared: the sounds stopped
 0x489ec0	GUESS_CacheExteriorCell	world_and_cells.md	viewer-shell/ui/src/95_wg_play_spawn.js:567	differs	r106 §4	newest first; the app keeps the first load's place
 0x48a2d0	GUESS_ApplyCellLightingAndFog	sky_weather_and_render.md				unread
 0x48a560	GUESS_UpdateNearWaterAmbientSound	sound.md	viewer-shell/ui/src/63_wg_sound.js:425	not_ported	r129 §2	
@@ -775,7 +775,7 @@ address	name	topic	wg_location	status	source	note
 0x4a06c0	loadRecordSpecific_004a06c0	records_and_files.md				unread
 0x4a09c0	saveRecordSpecific_004a09c0	records_and_files.md				unread
 0x4a0bf0	GUESS_Armor_CopyFrom	records_and_files.md				unread
-0x4a0f30	getWeightClass	combat.md	viewer-shell/ui/src/92_wg_combat.js:1175			unread
+0x4a0f30	getWeightClass	combat.md	viewer-shell/ui/src/95_wg_play_menus.js:373	matches	combat.md; r58_open §27	
 0x4a0fd0	calcItemARWithNPCBase	ghidra_project_names.md	viewer-shell/src/cellviewer/commands.rs:4466			unread
 0x4a1120	calcActorARWithMACT	combat.md				unread
 0x4a1270	GUESS_Armor_GetTypeName	ghidra_project_names.md				unread
@@ -908,8 +908,8 @@ address	name	topic	wg_location	status	source	note
 0x4aa360	loadRecordSpecific_004aa360	records_and_files.md				unread
 0x4aa700	game_calcSingleEffectCost	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1419			unread
 0x4aa7b0	GUESS_Spell_CopyFrom	records_and_files.md	viewer-shell/editcore/src/verify.rs:166	guess	r122 §7	no check for a spell sharing an object id
-0x4aa850	getLeastProficientEffect	ai_and_actors.md				unread
-0x4aa910	getLeastProficientSchool	ai_and_actors.md				unread
+0x4aa850	getLeastProficientEffect	ai_and_actors.md	viewer-shell/ordercore/src/autocalc.rs:179	matches	r52_services §11	
+0x4aa910	getLeastProficientSchool	ai_and_actors.md	viewer-shell/ordercore/src/autocalc.rs:179	matches	r52_services §11	
 0x4aa950	calcCastChance	magic.md	viewer-shell/ui/src/92_wg_combat.js:1455	differs	r125 §2	no Sound term
 0x4aada0	Enchantment_ctor	records_and_files.md				unread
 0x4aae80	Enchanting_DeletingDtor	(none)				unread
@@ -934,7 +934,7 @@ address	name	topic	wg_location	status	source	note
 0x4ac8f0	SpellList_save	(none)				unread
 0x4aca60	SpellList_clone	(none)				unread
 0x4acb50	containsSpell	(none)				unread
-0x4acb90	getMinCostSpell	ai_and_actors.md				unread
+0x4acb90	getMinCostSpell	ai_and_actors.md	viewer-shell/ordercore/src/autocalc.rs:179	matches	r52_services §11	
 0x4acbe0	removeSpell	(none)				unread
 0x4acc20	Faction_ctor	records_and_files.md				unread
 0x4accd0	Faction_DeletingDtor	(none)				unread
@@ -1042,7 +1042,7 @@ address	name	topic	wg_location	status	source	note
 0x4b8f50	findFirstInstanceOfObjectId	(none)	viewer-shell/ui/src/73_wg_scripts.js:959			unread
 0x4b90f0	findBaseObjectInWorld	ghidra_project_names.md				unread
 0x4b9180	resolveReferenceBySourceID	(none)				unread
-0x4b96f0	findClosestReferenceOfObject	magic.md	viewer-shell/viewcore/src/usage.rs:88			unread
+0x4b96f0	findClosestReferenceOfObject	magic.md	viewer-shell/viewcore/src/usage.rs:91	matches	r67_teleports §2	
 0x4ba570	getSkill	(none)				unread
 0x4ba5c0	getRaceData	(none)				unread
 0x4ba610	getRegion	world_and_cells.md				unread
@@ -1145,7 +1145,7 @@ address	name	topic	wg_location	status	source	note
 0x4d5cc0	GUESS_Npc_GetClassId	(none)				unread
 0x4d5cf0	GUESS_Npc_GetFactionId	(none)				unread
 0x4d5d20	GUESS_Npc_Slot32_Query	code_patch.md	viewer-shell/ui/src/95_wg_play_talk.js:523			unread
-0x4d5df0	getModelPath_004d5df0	animation_and_nif.md	viewer-shell/viewcore/src/npc.rs:920			unread
+0x4d5df0	getModelPath_004d5df0	animation_and_nif.md	viewer-shell/viewcore/src/npc.rs:920	differs	r44_anim §3b	no werewolf first-person skeleton (Wolf_Skin.1st.nif)
 0x4d5ed0	NPCBase_getSpellList	(none)				unread
 0x4d5ee0	GUESS_Object_TestFlagBit1	(none)				unread
 0x4d5ef0	GUESS_Npc_DoesRespawn	(none)				unread
@@ -1208,7 +1208,7 @@ address	name	topic	wg_location	status	source	note
 0x4e2890	GUESS_SetCellWaterHeight	script_runtime.md				unread
 0x4e28b0	GUESS_GetCellWaterHeight	code_patch.md				unread
 0x4e28d0	getRegion_004e28d0	sky_weather_and_render.md				unread
-0x4e29b0	GUESS_ProcessCellRespawnAndExpiry	world_and_cells.md	viewer-shell/ui/src/95_wg_play_spawn.js:372			unread
+0x4e29b0	GUESS_ProcessCellRespawnAndExpiry	world_and_cells.md	viewer-shell/ui/src/95_wg_play_spawn.js:372	matches	r65_leveled_spawns §3	
 0x4e3490	Cell_simulate	(none)				unread
 0x4e3730	addMapNote	(none)				unread
 0x4e44b0	ItemData_constructor	(none)				unread
@@ -1543,24 +1543,24 @@ address	name	topic	wg_location	status	source	note
 0x524070	MACT_simulate	player_and_progress.md				unread
 0x524c40	MACT_setPosition	(none)				unread
 0x524c50	GUESS_SetActorHeading	(none)				unread
-0x524d00	GUESS_IsActorInDarkness	items_services_and_lists.md	viewer-shell/src/cellviewer/commands.rs:1442			unread
+0x524d00	GUESS_IsActorInDarkness	items_services_and_lists.md	viewer-shell/ui/src/18_cellpreview.js:35	differs	r30 §5; r69_open_rows §4	no vision term: Night Eye and SetPCVisionBonus are not taken from the ambient sum
 0x524e40	aiUseTorchAtNight	items_services_and_lists.md	viewer-shell/ui/src/18_cellpreview.js:35	differs	r42_fight §1.1	one night-torch roll an NPC; the game rolls again about once a second
 0x525230	MACT_resolveCollisions	player_and_progress.md				unread
 0x5264b0	GUESS_GetActorAnimStateController	animation_and_nif.md				unread
 0x5264c0	getFacingDifferenceInDegrees	ghidra_project_names.md				unread
 0x5266d0	GUESS_TurnActorAwayFromPoint	ai_and_actors.md				unread
-0x5268f0	aiTurnWhileGreeting	ai_and_actors.md				unread
+0x5268f0	aiTurnWhileGreeting	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:870	matches	r8 §1; r52_dialogue §4	
 0x526f30	getBootsWeight	code_patch.md	viewer-shell/ui/src/95_wg_play_fight.js:632			unread
-0x526f70	calcNPCWalkSpeed	ai_and_actors.md				unread
-0x527050	calcRunSpeed	player_and_progress.md				unread
+0x526f70	calcNPCWalkSpeed	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:301	matches	r16 §2; r33	compared: the formula, with the race weight the scene matrix adds
+0x527050	calcRunSpeed	player_and_progress.md	viewer-shell/ui/src/77_wg_ai.js:301	matches	r45_magic §5.1; r69_open_rows §7	
 0x5270b0	calcSwimSpeed	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:298	matches	r69_open_rows §7	
-0x527130	calcSwimRunSpeed	player_and_progress.md				unread
-0x5271f0	calcFlySpeed	player_and_progress.md				unread
+0x527130	calcSwimRunSpeed	player_and_progress.md	viewer-shell/ui/src/77_wg_ai.js:301	matches	r45_magic §5.1; r69_open_rows §7	
+0x5271f0	calcFlySpeed	player_and_progress.md	viewer-shell/ui/src/77_wg_ai.js:301	matches	r45_magic §5.1; r69_open_rows §7	
 0x5272c0	recoverFatigue	ghidra_project_names.md				unread
 0x527580	isNotKnockedDownOrOut	combat.md	viewer-shell/ui/src/77_wg_ai.js:763			unread
 0x5275d0	isActorKnockedDown	combat.md	viewer-shell/ui/src/92_wg_combat.js:205	matches	r126 What agrees	
 0x5275f0	isActorKnockedOut	combat.md	viewer-shell/ui/src/92_wg_combat.js:205	matches	r126 What agrees	
-0x527610	getFatigueTerm	crime_and_stealth.md				unread
+0x527610	getFatigueTerm	crime_and_stealth.md	viewer-shell/ui/src/92_wg_combat.js:118	matches	combat.md; r16 §5a	
 0x527680	incurFatigue	combat.md	viewer-shell/ui/src/92_wg_combat.js:268	matches	r126 What agrees	
 0x527870	GUESS_ApplySwimFatigueCost	player_and_progress.md				unread
 0x527960	fatigueUseAttack	combat.md	viewer-shell/ui/src/92_wg_combat.js:235	differs	r126 §4	whole weight
@@ -1599,7 +1599,7 @@ address	name	topic	wg_location	status	source	note
 0x52c990	retireActorSpells	code_patch.md				unread
 0x52c9b0	activatePermanentAbilitiesDiseases	sky_weather_and_render.md	95_wg_play_fight.js idle, started	matches	r105 §1	never for the player after the start
 0x52cb70	setReadiedWeapon	combat.md				unread
-0x52cf40	applyEquippedConstantEffectEnchs	magic.md	viewer-shell/ui/src/92_wg_combat.js:1604			unread
+0x52cf40	applyEquippedConstantEffectEnchs	magic.md	viewer-shell/ui/src/73_wg_scripts.js:2785	matches	r52_followups §1	
 0x52d010	removeEquippedConstantEffectEnchs	items_services_and_lists.md				unread
 0x52d0e0	isAffectedBySpell	combat.md	viewer-shell/ui/src/92_wg_combat.js:875	differs	r124 §1	attack spells: called on the target
 0x52d140	isAffectedByEnchantment	(none)				unread
@@ -1675,7 +1675,7 @@ address	name	topic	wg_location	status	source	note
 0x537fc0	CombatSession_selectSpellSummonCreature	magic.md				unread
 0x5380a0	CombatSession_selectSpellAidFatigue	(none)				unread
 0x5380f0	CombatSession_selectSpellCounterStatDamage	ghidra_project_names.md				unread
-0x538140	GUESS_PickCounterEffectSpell	magic.md	viewer-shell/ui/src/92_wg_combat.js:905			unread
+0x538140	GUESS_PickCounterEffectSpell	magic.md	viewer-shell/ui/src/92_wg_combat.js:940	matches	combat.md; r40_combat §2.3	
 0x538240	CombatSession_selectSpellDefensive	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:941			unread
 0x538330	CombatSession_selectAlchWithEffect	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:973			unread
 0x538540	CombatSession_selectSummonAlchemy	combat.md	viewer-shell/ui/src/92_wg_combat.js:1002	matches	r131 §5	dead search
@@ -1739,7 +1739,7 @@ address	name	topic	wg_location	status	source	note
 0x549da0	UpdateFleeMovement	ai_and_actors.md	viewer-shell/ui/src/92_wg_combat.js:65	differs	r127 §3	turns to the foe while standing
 0x549fb0	selectAttackableHostile	combat.md	viewer-shell/ui/src/73_wg_scripts.js:2355	differs	r127 §2	goes on past 4000
 0x54a0b0	makeWeaponReady	combat.md	viewer-shell/ui/src/92_wg_combat.js:1099	matches	r126 What agrees	
-0x54a120	GUESS_IsWeaponAttackClass	combat.md	viewer-shell/ui/src/92_wg_combat.js:1009			unread
+0x54a120	GUESS_IsWeaponAttackClass	combat.md	viewer-shell/ui/src/92_wg_combat.js:1043	matches	combat.md; r40_combat §2.6	
 0x54a180	magicCastStance	combat.md				unread
 0x54a1e0	unreadyWeaponShield	combat.md				unread
 0x54a240	readyWeapon	combat.md				unread
@@ -1762,7 +1762,7 @@ address	name	topic	wg_location	status	source	note
 0x54dbf0	MACH_getDispositionRaw	(none)				unread
 0x54dc50	MACH_getReputation	(none)				unread
 0x54dc90	GUESS_ModifyNpcDispositionModifier	magic.md	viewer-shell/ui/src/93_wg_magic.js:213	matches	r128 What agrees	
-0x54dcb0	modFight	crime_and_stealth.md				unread
+0x54dcb0	modFight	crime_and_stealth.md	viewer-shell/ui/src/73_wg_scripts.js:2594	matches	crime_and_stealth.md; r48_crimes §4	
 0x54dd10	GUESS_ApplyWerewolfTransform	combat.md				unread
 0x552a40	GUESS_ClampActorToGround	code_patch.md				unread
 0x553b00	vec3_normalize	(none)				unread
@@ -1914,7 +1914,7 @@ address	name	topic	wg_location	status	source	note
 0x5702b0	findActorsInProximity	code_patch.md	viewer-shell/ui/src/73_wg_scripts.js:3667			unread
 0x570440	areActorsWithinDistance	ai_and_actors.md				unread
 0x5704b0	checkAlarmRadius	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:1960	matches	r109 §7, r74_todo_guesses	
-0x570600	detectSneak	combat.md	viewer-shell/ui/src/77_wg_ai.js:640			unread
+0x570600	detectSneak	combat.md	viewer-shell/ui/src/77_wg_ai.js:652	matches	combat.md; r50_stealth §1.2	
 0x570960	checkIfDetectedByActor	combat.md	viewer-shell/ui/src/95_wg_play_fight.js:625	matches	r132 §5	
 0x570a60	detectPresence	crime_and_stealth.md	viewer-shell/ui/src/73_wg_scripts.js:873	differs	r86 §4	the app stops at 2000 units, answers for a creature or dead subject, no sneak roll for the player
 0x570c60	detectAttack	crime_and_stealth.md	viewer-shell/ui/src/73_wg_scripts.js:1960	matches	r109 §7, r74_todo_guesses	
@@ -1939,7 +1939,7 @@ address	name	topic	wg_location	status	source	note
 0x573fd0	createLightIfUnderLimit	ghidra_project_names.md				unread
 0x574080	MobileSpellProjectile_deleting_dtor	(none)				unread
 0x574c20	onActorCollide	magic.md	viewer-shell/ui/src/73_wg_scripts.js:3979	differs	r128 §1	hits bystanders
-0x574da0	onWaterCollision_00574da0	magic.md	viewer-shell/ui/src/73_wg_scripts.js:3790			unread
+0x574da0	onWaterCollision_00574da0	magic.md	viewer-shell/ui/src/73_wg_scripts.js:4454	matches	r58_open §16	
 0x574e40	onTerrainCollision_00574e40	(none)				unread
 0x574eb0	onStaticCollision_00574eb0	(none)				unread
 0x575100	addMarksmanProjectile	combat.md				unread
@@ -2389,7 +2389,7 @@ address	name	topic	wg_location	status	source	note
 0x5c1890	ui_init_MenuEnchantment_list_text_layout	(none)				unread
 0x5c18b0	ui_init_MenuEnchantment_helptag	(none)	viewer-shell/ui/src/95_wg_play_craft.js:494			unread
 0x5c36d0	ui_MenuEnchantment_sortAvailableEffects	(none)				unread
-0x5c3840	ui_MenuEnchantment_updateEnchantingPrice	(none)	viewer-shell/ui/src/95_wg_play_craft.js:398			unread
+0x5c3840	ui_MenuEnchantment_updateEnchantingPrice	(none)	viewer-shell/ui/src/95_wg_play_craft.js:398	matches	items_services_and_lists §12	compared: the running sum
 0x5c5490	GUESS_UpdateEnchantingMenuCapacity	(none)	viewer-shell/ui/src/95_wg_play_craft.js:520	matches	items_services_and_lists §12	compared: the capacity
 0x5c7b90	ui_init_MenuInput	(none)				unread
 0x5c7bb0	ui_init_MenuInput_button	(none)				unread

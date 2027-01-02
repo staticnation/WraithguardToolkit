@@ -164,6 +164,33 @@ and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 - The first exterior load took 22 s in the recording of 2026-12-22 (NOTES_2026-12-23): nothing measured yet. Read the Log's load
   timings from a new game to the first exterior.
 
+**Suggested fixes from the parity checks** (2027-01-01; Play read against the `cs-ghidra` notes, not run in game or
+checked against the exe; rows are in `viewer-shell/cs-ghidra/PARITY_LEDGER.tsv`). The first five come first.
+- Target scan (0x558bc0, `77_wg_ai.js` `look`): run the attack, sight and notice tests on each candidate before comparing
+  scores, so one that fails does not hide the others.
+- `PositionCell` (0x50edd0, `73_wg_scripts.js` `fn`): find exteriors by cell or region name, not only interiors.
+- Ally merge (0x521b70, `ai`): clear the two from each other's enemy lists and share enemy lists.
+- Quick keys (0x6085c0, `95_wg_play_quick.js`): use repair tools and apparatus.
+- Mark on the map (0x5eb8c0, `95_wg_play_map.js` `markAt`): the Mark effect's color; a 4 x 4 fallback square.
+- Rest enemy check (0x564fa0, `95_wg_play_rest.js` `enemy`): add the friend-is-fighting rule; let the guard cases run at
+  Fight 0.
+- Reach test (0x528630, `canReach`): the deep-water and ran-into-static refusals and the slope test.
+- Rain (0x44ab50, `44_wg_precip.js` `_rainStep`): the per-frame chance, at least one drop when it succeeds.
+- Arrest cleanup (0x531c30, `arrestEnd`): clear the alert for the actor's whole group.
+- Skill increase (0x56bbe0, `skillUse`): the game's message settings (`sLevelUpMsg`) in place of Play's own English.
+- Invisibility (0x460d30): fade the model (0.25 player, 0.05 others).
+- Books and scrolls (0x5ac2a0, 0x6138a0): decide whether the 96% height cap and 0.5 floor stay.
+- Open Lock (0x45f9a0, 0x45fb40, `93_wg_magic.js`): the sound and the success message.
+- Chameleon (0x460be0): fade the model, with Invisibility's fade above.
+- Night torches (0x524e40, `18_cellpreview.js`): roll again about once a second, not once per NPC.
+- Werewolf (0x56a5d0, `95_wg_play_fight.js`): no experience while in werewolf form.
+- Cure Corprus (0x461dc0, `93_wg_magic.js` `BY_EFFECT`): end every effect 132. Not ported yet.
+- Recharging (0x410790, `92_wg_combat.js` `recharge`): an NPC's cast-when-used item should not recharge (Code Patch fix
+  134 changes this for self casts).
+- Stunted Magicka (0x464f20, `95_wg_play_rest.js` `stunted`): decide whether to copy the game's one shared flag, where a
+  timed effect ending also clears the Atronach's.
+- Vampirism (0x464280) and Corprus (0x464490) effects: not ported yet.
+
 ## The Editor beside the Construction Set
 
 Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with every address in
@@ -920,3 +947,145 @@ Open questions and Static's decisions, not gaps:
   real skinned fixture (Robin's `fixture/`).
 
 **Dialogue, left on 2026-12-23:** the "all topics" switch belongs in Play's options, not the dialogue window; the pressed colors of links and choices; `AF_SaveTarhielCheck` (AFFresh.esm) wrote its journal entry because `GetPos` of an object in no loaded cell answers 0 (likely; fixed only for objects a script has found once: `73_wg_scripts.js` `target`), and `Disable` on such an object, as the `Startup` script does by the dozen, is lost instead of kept for when its cell loads; clickable words in the journal; the book and scroll sounds; the barter gold's stamp and the window closing after an accepted offer (`cs-ghidra/archive/r52_services.md` 2).
+
+<!-- parity:begin -->
+## Parity findings from the ledger
+
+Every `differs` and `not_ported` row that nothing above names by address. Written by
+`python3 tools/parity.py --sync`; edit the ledger, not this block.
+
+- `0x590560` pickItemRaycast (differs; `95_wg_play_menus.js landing, settle`): the fall in the air, back faces, skinned shapes
+- `0x49b090` Inventory::dropItem (differs; `95_wg_play_menus.js drop, lift`): a stack is one reference; gold piles; the raise
+- `0x52c460` dropItemScriptCommand (differs; `73_wg_scripts.js drop`): screen ray, no test of carrying; fix 46 changes it
+- `0x542530` setVanityCameraState (differs; `95_wg_play.js vanityEnd`): the end waits for a swing
+- `0x6f3050` NiPick::PickObjects (differs; `06_gl.js pickRay`): front faces only, two-sided shapes included
+- `0x4029f0` AudioController_SetSoundBufferVolume (differs; `viewer-shell/viewcore/src/soundlist.rs:69`): sliders multiplied after the curve
+- `0x410fa0` PlayEventMusic (differs; `viewer-shell/ui/src/95_wg_play_fight.js:1166`): no death music
+- `0x411000` getSimulationTimestamp (differs; `viewer-shell/ui/src/95_wg_play_save.js:803`): the export sends DaysPassed x 24
+- `0x43c030` loadPrecipitationParticles (differs; `viewer-shell/ui/src/44_wg_precip.js`): a billboard root
+- `0x43d890` GUESS_BuildSunDiscGeometry (differs; `viewer-shell/ui/src/06_gl.js:2179`): the flash over the world
+- `0x43f5f0` updateSunCols (differs; `viewer-shell/ui/src/25_sky.js`): Clouds Maximum Percent
+- `0x440250` GUESS_UpdateSunGlareOcclusion (differs; `viewer-shell/ui/src/25_sky.js`): 0 under water, the 0.25 cut
+- `0x440af0` GUESS_UpdateCameraUnderwaterState (not_ported; `sound.md`): the Underwater loop
+- `0x445780` GUESS_ComputeMoonAlpha (differs; `viewer-shell/ui/src/25_sky.js:774`): only for ini fade hours that do not cross midnight
+- `0x446170` Weather_transition (differs; `viewer-shell/ui/src/25_sky.js:626`): pitch under water
+- `0x44a840` GUESS_UpdateRainSoundVolumes (differs; `viewer-shell/ui/src/25_sky.js:626`): pitch under water
+- `0x44c360` WeatherStorm_transition (differs; `viewer-shell/ui/src/25_sky.js:626`): pitch under water
+- `0x4556c0` clearSpellByCastType (differs; `viewer-shell/ui/src/93_wg_magic.js:475`): a disease or curse off the spell list restarts the walk; the app goes on
+- `0x45d960` GUESS_ComputePlacementOffset (differs; `73_wg_scripts.js placeSpot, placeFloor`): later copies land on earlier ones
+- `0x45f490` GUESS_EffectHandlerBurden (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x45f5c0` GUESS_EffectHandlerFeather (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x45f750` GUESS_EffectHandlerLevitate (differs; `viewer-shell/ui/src/93_wg_magic.js:56`): no DisableLevitation
+- `0x460040` GUESS_EffectHandlerDrainAttributeAndDamageAttribute (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x460240` GUESS_EffectHandlerDrainSkillAndDamageSkill (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x460ed0` GUESS_EffectHandlerLight (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x4610f0` GUESS_EffectHandlerNightEye (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x461690` GUESS_EffectHandlerSound (differs; `viewer-shell/ui/src/92_wg_combat.js:1455`): not in the cast chance
+- `0x461800` GUESS_EffectHandlerCalmHumanoid (differs; `viewer-shell/ui/src/93_wg_magic.js:205`): resisted Calm stops nothing
+- `0x461d40` removeCurse (differs; `viewer-shell/ui/src/93_wg_magic.js:192`): with no duration it rolls in two frames, the app in one
+- `0x461f40` GUESS_EffectHandlerRestoreAttribute (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x462250` GUESS_EffectHandlerRestoreSkill (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x4626e0` GUESS_EffectHandlerFortifyMaximumMagicka (differs; `viewer-shell/ui/src/95_wg_play_chargen.js:72`): counted at character creation only; not from a spell, potion or worn enchantment
+- `0x463270` GUESS_EffectHandlerSoultrap (differs; `viewer-shell/ui/src/93_wg_magic.js:235`): no gem test
+- `0x463490` GUESS_EffectHandlerCommandCreature (differs; `viewer-shell/ui/src/93_wg_magic.js:216`): others' fights go on
+- `0x4634b0` GUESS_EffectHandlerCommandHumanoid (differs; `viewer-shell/ui/src/93_wg_magic.js:216`): others' fights go on
+- `0x4634d0` GUESS_EffectHandlerTelekinesis (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
+- `0x4651c0` commandActor (differs; `viewer-shell/ui/src/93_wg_magic.js:216`): others' fights go on
+- `0x465b70` boundWeapon (differs; `viewer-shell/ui/src/93_wg_magic.js:287`): what comes off, what goes back, stance
+- `0x466270` boundArmor (differs; `viewer-shell/ui/src/93_wg_magic.js:287`): what comes off, what goes back, stance
+- `0x46bb50` ActorAnimationData_linkAnimationSequenceToBones (differs; `viewer-shell/viewcore/src/anim.rs:106`): no all-or-nothing rule
+- `0x46f4e0` updateSoundGenEvents (differs; `viewer-shell/ui/src/91_wg_animsound.js:130`): key volume unused, pitch used, werewolf steps
+- `0x4704b0` setHead (differs; `viewer-shell/gardenfell/crates/gardenfell-nif/src/nif.rs:687`): the colon form of the keys is not read
+- `0x470780` GUESS_UpdateEyeBlinkController (differs; `viewer-shell/ui/src/18_cellpreview.js:3150`): the mouth after a voice; Talk Start after a blink
+- `0x486330` GUESS_AttachReference3D (differs; `viewer-shell/ui/src/95_wg_play_spawn.js:446`): a disabled leveled list waits until it is enabled
+- `0x489ec0` GUESS_CacheExteriorCell (differs; `viewer-shell/ui/src/95_wg_play_spawn.js:567`): newest first; the app keeps the first load's place
+- `0x48ac30` executeReferenceScripts (differs; `viewer-shell/ui/src/73_wg_scripts.js:1067`): a placed copy can run in the same frame
+- `0x48bd40` addSound (differs; `viewer-shell/ui/src/73_wg_scripts.js:3528`): the same sound restarts, not layered
+- `0x48c2b0` addTemporarySound (differs; `viewer-shell/ui/src/73_wg_scripts.js:3518`): voices 200 to 3000 units
+- `0x48ee30` findClosestPrisonAndGoodsChest (differs; `viewer-shell/ui/src/95_wg_play_fight.js:723`): the jail asks before the move
+- `0x49a0f0` GUESS_Inventory_sortPass (not_ported; `viewer-shell/src/cellviewer/commands.rs:4539`): the stored list is sorted by type and slot; the app keeps the record order
+- `0x49a880` GUESS_Inventory_compareStacks (not_ported; `viewer-shell/src/cellviewer/commands.rs:4539`): the order itself: weapons, clothing, armor, then by tag, each highest first
+- `0x4aa950` calcCastChance (differs; `viewer-shell/ui/src/92_wg_combat.js:1455`): no Sound term
+- `0x4af490` DialogueInfo_loadDialogueInfo (differs; `viewer-shell/editcore/src/dialogue_graph.rs:1141`): a missing name drops the condition; FFFF
+- `0x4d5df0` getModelPath_004d5df0 (differs; `viewer-shell/viewcore/src/npc.rs:920`): no werewolf first-person skeleton (Wolf_Skin.1st.nif)
+- `0x4d9a20` equipBestItems_004d9a20 (differs; `viewer-shell/src/cellviewer/commands.rs:4539`): a second ring always goes on; a bracer is rated against a gauntlet; a two-hander takes the shield off
+- `0x4da330` getDisposition (differs; `viewer-shell/editcore/src/dialogue_game.rs:186`): a member takes the last entry of its own faction; the app the first
+- `0x4dc610` resolveMovedRefs (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:2251`): a missing destination cell is made up in the app
+- `0x4dcbb0` Cell_Load (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:388`): own references take a master's over in the app
+- `0x4dd6a0` loadTempRefsSingleMod (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:388`): own references take a master's over in the app
+- `0x4e7970` game_isItemDataStackable (differs; `viewer-shell/ui/src/95_wg_play_menus.js:29`): no script, light time or owner test
+- `0x4f40e0` loadData (differs; `viewer-shell/viewcore/src/world.rs:625`): links after one to a missing point
+- `0x4ff700` loadRecordSpecific_004ff700 (not_ported; `script_runtime.md`): a save's SCHD over the live script
+- `0x4ff9d0` GUESS_ReloadScriptHeader (not_ported; `script_runtime.md`): a load reloads each script and clears its locals
+- `0x5028a0` ScriptRecord_execute (differs; `viewer-shell/ui/src/73_wg_scripts.js:570`): globals are 32-bit floats of every kind
+- `0x50e5a0` CompileAndRun (differs; `viewer-shell/ui/src/95_wg_play_talk.js:468`): the Runner runs the lines before a bad one
+- `0x50f840` GUESS_SetActorScriptedAnimationFlag (differs; `viewer-shell/ui/src/77_wg_ai.js:1347`): held only while the group plays; the actor walks on
+- `0x5175c0` projectileHit (differs; `viewer-shell/ui/src/92_wg_combat.js:1573`): mixed spell at the land
+- `0x517e40` game_checkSpellResist (differs; `viewer-shell/ui/src/92_wg_combat.js:1674`): caster short of magicka
+- `0x523aa0` MACT_onDeath (differs; `viewer-shell/ui/src/18_cellpreview.js:3151`): the face at death; the rest is in combat.md
+- `0x524d00` GUESS_IsActorInDarkness (differs; `viewer-shell/ui/src/18_cellpreview.js:35`): no vision term: Night Eye and SetPCVisionBonus are not taken from the ambient sum
+- `0x527960` fatigueUseAttack (differs; `viewer-shell/ui/src/92_wg_combat.js:235`): whole weight
+- `0x5279e0` fatigueUseBlock (differs; `viewer-shell/ui/src/92_wg_combat.js:507`): whole weight
+- `0x52c010` GUESS_TestActivateActorTarget (differs; `viewer-shell/ui/src/95_wg_play_menus.js:1238`): no owner's faction on a theft
+- `0x52d0e0` isAffectedBySpell (differs; `viewer-shell/ui/src/92_wg_combat.js:875`): attack spells: called on the target
+- `0x52d5b0` updateOffhandVisual (differs; `viewer-shell/ui/src/92_wg_combat.js:1187`): the shield in hand does not follow the stance; one flag for the fight
+- `0x530a20` getActionWeightFight (differs; `viewer-shell/ui/src/95_wg_play_items.js:123`): the refusal asks nothing of fleeing; the app keeps the flee veto
+- `0x535a20` GUESS_SetChaseGoalToTarget (differs; `viewer-shell/ui/src/73_wg_scripts.js:2584`): differs, no note in the ledger
+- `0x538b80` CombatSession_nextActionCastWeighting (differs; `viewer-shell/ui/src/92_wg_combat.js:868`): in force is tested on the target
+- `0x538f00` CombatSession_determineNextAction (differs; `viewer-shell/ui/src/92_wg_combat.js:1068`): a summoner left with its fists flees
+- `0x53f120` selectDeathAnimation (not_ported; `combat.md`): no ACSC is written yet; the groups 0x1b to 0x28
+- `0x547e30` GUESS_StepTowardPointWithStuckRecovery (differs; `viewer-shell/ui/src/73_wg_scripts.js:2548`): no path, turn or path node tried before a leg is given up
+- `0x549b80` attackMoveStrafing (differs; `viewer-shell/ui/src/92_wg_combat.js:1131`): the target's reach, not its own
+- `0x549da0` UpdateFleeMovement (differs; `viewer-shell/ui/src/92_wg_combat.js:65`): turns to the foe while standing
+- `0x549fb0` selectAttackableHostile (differs; `viewer-shell/ui/src/73_wg_scripts.js:2355`): goes on past 4000
+- `0x54a290` checkAttackWithWeapon (differs; `viewer-shell/ui/src/92_wg_combat.js:713`): delay reset out of reach
+- `0x54ccc0` GUESS_InitNpcStatsFromRecord (differs; `viewer-shell/ui/src/95_wg_play_fight.js:784`): only a skill listed twice was compared
+- `0x54d3b0` calcOverallAR (differs; `viewer-shell/src/cellviewer/commands.rs:4060`): a shield worn behind a two-hander is not counted
+- `0x54d820` applyAR_0054d820 (differs; `viewer-shell/ui/src/92_wg_combat.js:1199`): taken before the floor of 1; fix 38
+- `0x5557f0` game_blockCheck (differs; `viewer-shell/ui/src/92_wg_combat.js:365`): a readied spell does not stop the block
+- `0x5567d0` isInAttackAnim (differs; `viewer-shell/ui/src/95_wg_play_body.js:136`): no lockpick or probe animation
+- `0x5568f0` applyPhysicalHit (differs; `viewer-shell/ui/src/92_wg_combat.js:205`): weapon flag not read
+- `0x556f40` combatWeaponStrike (differs; `viewer-shell/ui/src/92_wg_combat.js:492`): wear counts the critical strike
+- `0x5577f0` GUESS_ApplyNonWeaponDamage (differs; `viewer-shell/ui/src/92_wg_combat.js:1844`): no knockdown or stagger from spells
+- `0x557840` knockdownTestAndReportCrime (differs; `viewer-shell/ui/src/92_wg_combat.js:522`): no hit animation test
+- `0x557cf0` applyHealthDamage (differs; `viewer-shell/ui/src/71_wg_walk.js:268`): Drowning Damage starts again when it has ended; the app once a second
+- `0x5581b0` applyFatigueDamage (differs; `viewer-shell/ui/src/92_wg_combat.js:522`): knocks down, no stagger
+- `0x5583d0` weaponConditionWear (differs; `viewer-shell/ui/src/92_wg_combat.js:1144`): counts the critical strike
+- `0x558660` GUESS_ArmorStubCreature (differs; `viewer-shell/ui/src/92_wg_combat.js:224`): no least of 1
+- `0x5588f0` isTargetAttackable (differs; `viewer-shell/ui/src/73_wg_scripts.js:2272`): no swimmer or flyer water tests
+- `0x559120` aiActorCombat (differs; `viewer-shell/ui/src/92_wg_combat.js:698`): the choice again in the same step
+- `0x55ffc0` MobileObject_enterLeaveSimulationByDistance (differs; `viewer-shell/ui/src/73_wg_scripts.js:2000`): no distance limit, max(4912, view distance); the cell half is there
+- `0x561020` MobileObject_resolveCollisions (differs; `viewer-shell/ui/src/73_wg_scripts.js:2620`): one pass over all contacts; the app takes actors and walls apart
+- `0x568910` playerGameInputHandler (differs; `viewer-shell/ui/src/95_wg_play.js:144`): X Turns: X still sets pace and Run; Slide keys do not turn
+- `0x570a60` detectPresence (differs; `viewer-shell/ui/src/73_wg_scripts.js:873`): the app stops at 2000 units, answers for a creature or dead subject, no sneak roll for the player
+- `0x5731c0` MobileProjectile_updateScenegraph (differs; `viewer-shell/ui/src/92_wg_combat.js:1372`): range
+- `0x573670` standardCollision (differs; `viewer-shell/ui/src/92_wg_combat.js:1402`): not at objects
+- `0x573860` MobileProjectile_onActorCollision (differs; `viewer-shell/ui/src/92_wg_combat.js:1402`): spell before the blow
+- `0x574c20` onActorCollide (differs; `viewer-shell/ui/src/73_wg_scripts.js:3979`): hits bystanders
+- `0x5b7330` ui_MenuContents_closeMenu (differs; `viewer-shell/ui/src/95_wg_play_items.js:166`): no victim faction on a pickpocket
+- `0x5ded20` ui_showLoadingMenu (differs; `viewer-shell/ui/src/95_wg_play.js:720`): one place; the game has three
+- `0x632fc0` mergeTile (differs; `viewer-shell/ui/src/95_wg_play_menus.js:100`): the app joins copies that are alike
+- `0x50ba10` AddSpell (case) (differs; `73_wg_scripts.js addspell`): nothing for a spell carried
+- `0x52b9d0` MACT::setupCollision (differs; `73_wg_scripts.js bodyHeight`): height without scale
+- `0x45dc60` PlaceAtMe try (differs; `73_wg_scripts.js placeBlocked, placeGround`): ground ray start; triangles
+- `0x4e2590` Cell::getID (differs; `viewer-shell/ui/src/95_wg_play_talk.js:159`): an unnamed exterior is its region's name (M for the app)
+- `0x402b50` SetSoundBufferPosition (differs; `viewer-shell/ui/src/73_wg_scripts.js:3541`): inverse distance; the software drop not done
+- `0x5b7c50` game_checkForTheftWitnesses (differs; `viewer-shell/ui/src/95_wg_play_menus.js:1490`): no owner's faction on a theft
+- `0x4502a0` WeatherSnow_simulate (differs; `viewer-shell/ui/src/44_wg_precip.js:308`): the count is rounded up
+- `0x4525d0`  (differs; `viewer-shell/ui/src/44_wg_precip.js:366`): 15 s more, not a new life
+- `0x5511d0`  (differs; `viewer-shell/ui/src/77_wg_ai.js:1088`): no side step for a follower
+- `0x5536a0` ActorCollisionResolver_WalkingVsActorWhileFollowing (not_ported; `viewer-shell/ui/src/77_wg_ai.js:1088`): no side step for a follower
+- `0x513560` MagicSourceInstance_saveRecordSpecific (differs; `viewer-shell/toolscore/src/save_ess_write.rs:242`): place -1 with charge 0, chance, TNAM, +124, VNAM
+- `0x56f8b0` getDetectedCount (differs; `viewer-shell/ui/src/95_wg_play.js:962`): one who notices beyond 500 units does not hide the icon
+- `0x4dbbc0` Cell_findReferenceOfObjectId (differs; `viewer-shell/viewcore/src/usage.rs:126`): a chest deleted by a script in play still counts
+- `0x6d3c00` NiBillboardNode_RotateToCamera (differs; `viewer-shell/ui/src/44_wg_precip.js`): mode 2 takes the camera's axes
+- `0x565380` resetMobileGroundCollision (differs; `viewer-shell/ui/src/73_wg_scripts.js:1838`): fliers and swimmers put on the floor
+- `0x552de0` ActorCollisionResolver_Flying (differs; `viewer-shell/ui/src/73_wg_scripts.js:1838`): only the player is put down
+- `0x55aa70` MACR_getRdyWeaponAnimGroup (differs; `viewer-shell/ui/src/92_wg_combat.js:143`): an unarmed Biped uses HandToHand
+- `0x55a8c0` MACR_getWeaponAttackMin (differs; `viewer-shell/ui/src/92_wg_combat.js:157`): an unarmed Biped by fMinHandToHandMult
+- `0x55a950` MACR_getWeaponAttackMax (differs; `viewer-shell/ui/src/92_wg_combat.js:157`): an unarmed Biped by fMaxHandToHandMult
+- `0x5357f0` AIPackageFollow_Initialize (differs; `viewer-shell/ui/src/73_wg_scripts.js:2584`): differs, no note in the ledger
+- `0x534da0` AIPackageEscort_Initialize (differs; `viewer-shell/ui/src/73_wg_scripts.js:2584`): differs, no note in the ledger
+- `0x535330` AIPackageEscort_Simulate (differs; `viewer-shell/ui/src/73_wg_scripts.js:2552`): differs, no note in the ledger
+- `0x5340f0` AIPackageWander_Simulate (differs; `viewer-shell/ui/src/73_wg_scripts.js:2552`): differs, no note in the ledger
+<!-- parity:end -->

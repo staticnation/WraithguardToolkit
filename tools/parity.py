@@ -52,6 +52,11 @@ It also counts two kinds of open work elsewhere, by these rules:
   differs from what ``report`` would write. CI runs ``--check`` alone, since the TODO.md
   and OPEN.md counts move with most patches; run ``report`` when the ledger changes.
 
+``--sync`` first rebuilds a marked block at the end of TODO.md (``differs`` and
+``not_ported`` rows) and of OPEN.md (``guess`` rows) with every such row not already
+named by address elsewhere in either file, then writes the report. Run it after every
+research or parity round.
+
 A missing ledger is not an error: it prints that the ledger is not seeded yet and exits
 0 (``--require-ledger`` makes it exit 1). Missing TODO.md or OPEN.md count as 0, said in
 the summary. Standard library only.
@@ -356,6 +361,61 @@ def render(
     return "\n".join(out)
 
 
+BEGIN: Final = "<!-- parity:begin -->"
+END: Final = "<!-- parity:end -->"
+TODO_HEAD: Final = (
+    "## Parity findings from the ledger\n\n"
+    "Every `differs` and `not_ported` row that nothing above names by address. Written by\n"
+    "`python3 tools/parity.py --sync`; edit the ledger, not this block.\n"
+)
+OPEN_HEAD: Final = (
+    "## From the parity ledger\n\n"
+    "Every `guess` row that nothing above names by address. Written by\n"
+    "`python3 tools/parity.py --sync`; edit the ledger, not this block.\n"
+)
+
+
+def _without_block(text: str) -> str:
+    """The text less the generated block, ending in one newline."""
+    text = re.sub(rf"{BEGIN}.*?{END}\n?", "", text, flags=re.DOTALL)
+    return text.rstrip("\n") + "\n"
+
+
+def sync_lists(rows: list[Row], todo: Path, open_md: Path) -> None:
+    """Put each open ledger row into TODO.md or OPEN.md, rebuilding the generated blocks.
+
+    A row already named by address outside the blocks is left to that text. A row that
+    has since been settled drops out. Line ends are kept as the file had them.
+    """
+    texts = {p: p.read_bytes().decode("utf-8") for p in (todo, open_md)}
+    ends = {p: "\r\n" if "\r\n" in t else "\n" for p, t in texts.items()}
+    base = {p: _without_block(t.replace("\r\n", "\n")) for p, t in texts.items()}
+    named = {int(a, 16) for t in base.values() for a in re.findall(_HEX, t)}
+
+    def missing(*statuses: str) -> list[Row]:
+        return [
+            r for r in rows
+            if r.status in statuses
+            and not (r.address and _address_key(r.address)[0] in named)
+        ]
+
+    def what(r: Row) -> str:
+        return r.note or f"{r.status}, no note in the ledger"
+
+    bullets = "".join(
+        f"- `{r.address}` {r.name} ({r.status}; `{r.wg_location or r.topic}`): {what(r)}\n"
+        for r in missing("differs", "not_ported")
+    )
+    table = "| Source | Question | Conf. | App | Pri. |\n|---|---|---|---|---|\n" + "".join(
+        f"| parity `{r.address}` {r.source} | {what(r).replace('|', '/')} | open "
+        f"| {r.wg_location} |  |\n"
+        for r in missing("guess")
+    )
+    for path, head, body in ((todo, TODO_HEAD, bullets), (open_md, OPEN_HEAD, table)):
+        text = f"{base[path]}\n{BEGIN}\n{head}\n{body}{END}\n"
+        path.write_bytes(text.replace("\n", ends[path]).encode("utf-8"))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run a mode.
 
@@ -372,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="validate the ledger only; exit 1 on any problem")
     parser.add_argument("--check-fresh", action="store_true",
                         help="as --check, and fail when the report is missing or stale")
+    parser.add_argument("--sync", action="store_true",
+                        help="put open ledger rows into TODO.md and OPEN.md, then report")
     parser.add_argument("--require-ledger", action="store_true",
                         help="exit 1 when the ledger does not exist")
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER, help="the ledger (.tsv)")
@@ -396,6 +458,16 @@ def main(argv: list[str] | None = None) -> int:
             print(problem)
         print(f"parity: {len(ledger.problems)} problem(s) in {args.ledger}")
         return 1
+
+    if args.sync:
+        if args.check or args.check_fresh:
+            parser.error("--sync writes files; run it without --check")
+        if not (args.todo.is_file() and args.open_md.is_file()):
+            print("parity: --sync needs both TODO.md and OPEN.md")
+            return 1
+        sync_lists(ledger.rows, args.todo, args.open_md)
+        guesses = count_todo_guesses(args.todo)
+        open_rows = count_open_rows(args.open_md)
 
     text = render(ledger.rows, guesses, open_rows, args.ledger, args.todo, args.open_md)
     print(summary(ledger.rows, guesses, open_rows))

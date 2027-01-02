@@ -69,6 +69,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
 | r112_dialogue_leftovers §6 | A result's mistakes the note does not name: is a `ref->Function` line judged by its function (a missing reference refusing the result, an unknown function after the arrow a cut)? Does an unknown word in a `set` refuse the result as one in an `if` does? Which of the CS compiler's other errors (a missing argument, an `if` left open) refuse it, and does a cut inside an open `if` still run the lines before it? Read the result compiler 0x4f7350, 0x4f73e0 and 0x4fcd10. | M | `editcore/src/mwscript/mod.rs` `starts_with_no_function`, `result_fate`; `95_wg_play_talk.js` `runResult` | M |
+| parity 2027-01-01 | `NextPCRank` at the top rank: is "the ninth stays" index 8 or index 9? | open | 95_wg_play_talk.js `fill` |  |
 
 ## NPC and creature AI ([ai_and_actors.md](ai_and_actors.md))
 
@@ -76,6 +77,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 |---|---|---|---|---|
 | r71_theft_and_stairs §5 | What held up the NPCs Static saw on stairs (the path-grid replay finds no fault in the rays; `room`'s push is suspected): needs a look in Play | M | 77_wg_ai.js `room`, 73_wg_scripts.js `stepTo` | H |
 | r42_fight §2.4 | Needs a run (r117 §6): how the flee endings (fFleeDistance without sight, Flee 0 drop, 3 s re-decision) combine in play | M | 77_wg_ai.js `flees` | |
+| parity 2027-01-01 | Stepping away from a fight (0x531f20): is sight tested before or after the nearest fighter is picked? | open | 73_wg_scripts.js `nearFighter` |  |
+| parity 2027-01-01 | Wander (0x533be0): what is the package +5 flag that skips the idle roll, and does Play need it? | open | 77_wg_ai.js `wanderTick` |  |
 
 ## Combat ([combat.md](combat.md))
 
@@ -99,6 +102,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r124 §2 | App: with no armor worn the rating is the bare skin's (inventory, AI weapon score) but blows are not reduced, Shield effect or not; the app has the Shield effect alone for both | H | 92_wg_combat.js `armorRating` | |
 | r40_combat 2.4; r58_open 17 | Needs a run (r117 §6): with the 3 s re-decision pulse, how often do the mode-specific buffs (Levitate, Sanctuary, Shield, Chameleon, Invisibility) actually fire? | M | 92_wg_combat.js pulse |  |
 | r39_backlog U7 | Book text bytes 0x80-0xFF: valid only if the CRT's isalnum accepts them (locale dependent) | unresolved | verify.rs:795 |  |
+| parity 2027-01-01 | Friendly fire (0x556ed0): when does the gate reset the hit count? | open | 73_wg_scripts.js `struck` |  |
 
 ## Crime, guards and stealth ([crime_and_stealth.md](crime_and_stealth.md))
 
@@ -118,6 +122,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r125 §1 | App: Telekinesis (59) does not lengthen the reach | H | 95_wg_play.js `reach` | L |
 | r109 §7 | App: Fortify Maximum Magicka (84) from a spell, potion or worn enchantment does nothing; the game raises the maximum by 0.1 x magnitude x Intelligence while it lasts | H | 92_wg_combat.js `effects`, 95_wg_play_fight.js `constants` | |
 | r30 §1; r124 §3 | App: a script Cast goes off at once; the game waits for the release key of the cast animation, and a caster dead or dying before it ends the spell | H | 73_wg_scripts.js Cast | L |
+| parity 2027-01-01 | Drain and Fortify Health, Magicka, Fatigue from a spell: the maximum and current, or current only (magic.md 8.1 against 0x519850)? | open | 92_wg_combat.js `onceOn` |  |
 
 ## The player: movement, cameras, skills and character creation ([player_and_progress.md](player_and_progress.md))
 
@@ -134,6 +139,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r119 §4 | App: the inventory joins copies that are alike into one row, and all copies of a scripted item; the game has a tile for each | H | 95_wg_play_menus.js `WgCopies.list` | L |
 | r109 §3 | A leveled creature list that is disabled when its cell loads spawns at once (H in the code): seen in the game? App: it waits until enabled | M | 95_wg_play_spawn.js `lists` | |
 | r73_reading_list §2.5; r90_magic_and_player §1 | Enchanting a worn item (settled: worn things are offered with the worn mark, the very copy goes with its data, and the game takes nothing off; done in `enchantable`, `makeEnchantment`: by default the worn entry stays with nothing carried behind it, `WgCopies.leaveWorn`; Options > Wraithguard "Enchanting takes a worn piece off" is Play's fix). Left: what the game does with the worn entry left on the freed copy (the figure, the armor rating, the weapon in hand and their condition, a copy still carried, what takes it off, a save written then; 0x4958b0, 0x4a0fd0, 0x5d46b0, 0x4998e0) (TODO.md "Enchanting a worn item") | M | 95_wg_play_craft.js `makeEnchantment`; 95_wg_play_menus.js `WgCopies.wornGone`; 95_wg_play_save.js `essGone` | L |
+| parity 2027-01-01 | Travel price (0x619170): barter before or after multiplying by the followers? Play's listed price and charge differ in order | open | 95_wg_play_services.js `fare` |  |
 
 ## Animation and NIF models ([animation_and_nif.md](animation_and_nif.md))
 
@@ -160,6 +166,8 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r77_open_rows §7 | Rain and snow have no depth test and are drawn after everything solid: do they show over nearer walls and roofs in the game (look at it)? (5.0.11 draws them so, the old look behind a switch) | M | 44_wg_precip.js `depthAsGame` | L |
 | r23 §4 | The pixel-shader "NVWater" water path | unread | 26_water.js | L |
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
+| parity 2027-01-01 | Secunda's fade angles (0x43ce50): Play takes Masser's. What are the game's? | open | 25_sky.js `moonParams` |  |
+| parity 2027-01-01 | Moon update (0x444e20): which frame does the arc start from? | open | 25_sky.js `moons` |  |
 
 ## Menus, HUD, load screens and videos ([ui_menus_and_video.md](ui_menus_and_video.md))
 
@@ -230,3 +238,27 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r57_names §How the CS's, §batch 1-3 | Classes of the r57 `GUESS_` names (13 game, 18 CS functions, 2 CS globals; e.g. 0x5a6a40 `GUESS_NiDX8SourceCubeMapData_dtor`, a dtor of a class with a resource at +0x68) and of the plain names ending in an address | L | | L |
 | r57_names §Existing names | CS names that look wrong, not changed: 0x56a0e0 `SoundGen_dtor` (a tree node's destructor?), 0x4d6340 `getAttributeBonus` / 0x4d6310 `getSkillBonus` (the race's weight and height by sex?), 0x52c770 `vanilla_NPCBase_getRaceId` (reads the head, `BNAM`) | open | | L |
 | r57_names §disc | `GUESS_CDAPFN_*` 0x411b80-0x411c90: is the copy protection kit SafeDisc? | M | none | L |
+
+<!-- parity:begin -->
+## From the parity ledger
+
+Every `guess` row that nothing above names by address. Written by
+`python3 tools/parity.py --sync`; edit the ledger, not this block.
+
+| Source | Question | Conf. | App | Pri. |
+|---|---|---|---|---|
+| parity `0x40be50` dialogue_and_journal §11; r66_books §1 | NextPCRank at the top: the notes say the ninth stays, Play clamps at index 9 | open | viewer-shell/ui/src/95_wg_play_talk.js:356 |  |
+| parity `0x43d5f0` r120 §5 | the app side not looked up | open |  |  |
+| parity `0x444250` r120 §5 | the app side not compared | open | viewer-shell/ui/src/25_sky.js |  |
+| parity `0x4a7ea0` r121 §9 | no guard on 0 or less; the app side not compared | open |  |  |
+| parity `0x4a7ec0` r121 §9 | no guard on 0 or less; the app side not compared | open |  |  |
+| parity `0x4aa7b0` r122 §7 | no check for a spell sharing an object id | open | viewer-shell/editcore/src/verify.rs:166 |  |
+| parity `0x4e25e0` r118 §5 | the last loaded spelling; the app side not looked up | open |  |  |
+| parity `0x4f0ea0` r124 §5 | the app side not compared | open |  |  |
+| parity `0x5239c0` r122 §2 | clamp tries; the app places at once | open | viewer-shell/ui/src/73_wg_scripts.js:1838 |  |
+| parity `0x541c30` r124 §3 | the script Cast has no delay in Play | open |  |  |
+| parity `0x459a10` r122 §8 | each picture twice; the app side not compared | open |  |  |
+| parity `0x6d0c90` r123 §5 | the app side not compared | open |  |  |
+| parity `0x6d19a0` r123 §5 | the app side not compared | open |  |  |
+| parity `0x40e8a0` r124 §5 | the app side not compared | open |  |  |
+<!-- parity:end -->

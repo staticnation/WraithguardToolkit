@@ -39,6 +39,28 @@ class ParityTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def test_sync_lists_open_rows_once_and_drops_settled_ones(self) -> None:
+        todo, open_md = self.tmp / "TODO.md", self.tmp / "OPEN.md"
+        todo.write_text("# To do\n\n- Already here: 0x20\n", encoding="utf-8")
+        open_md.write_text("# Open\n", encoding="utf-8")
+        rows = (
+            "0x10\ta\tm.md\t\tdiffers\ts\tone\n"
+            "0x20\tb\tm.md\t\tdiffers\ts\ttwo\n"
+            "0x30\tc\tm.md\t\tguess\ts\tthree\n"
+        )
+        argv = ["--sync", "--ledger", str(self.ledger(HEADER + rows)), "--todo", str(todo),
+                "--open", str(open_md), "--out", str(self.tmp / "PARITY.md")]
+        self.assertEqual(run(*argv)[0], 0)
+        first = todo.read_bytes(), open_md.read_bytes()
+        run(*argv)
+        self.assertEqual(first, (todo.read_bytes(), open_md.read_bytes()))
+        self.assertIn(b"`0x10` a", first[0])
+        self.assertNotIn(b"`0x20` b", first[0])
+        self.assertIn(b"three", first[1])
+        self.ledger(HEADER + "0x10\ta\tm.md\t\tmatches\ts\t\n")
+        run(*argv)
+        self.assertNotIn(b"`0x10` a", todo.read_bytes())
+
     def paths(self, ledger: Path) -> list[str]:
         return [
             "--ledger", str(ledger),
