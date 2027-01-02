@@ -124,6 +124,10 @@ a real hold (warming or route state) that shows in Play as a one-frame stall. To
 - Scripts of carried items do not run (only a repaired one's, for `OnPCRepair`).
 
 **Fight, magic and crime**
+- A caster's mode checked each step (`92_wg_combat.js` `modeDropped`; `cs-ghidra/archive/r131_combat_functions.md` 4,
+  coded). Guesses: the target's swim height is 0.9 x 128, as `WgAI.swimming` has it, not its own height x its scale;
+  and a cast or swing under way finishes before the mode is asked. Read 0x539410's callers for the height and whether a cast
+  in progress is cut.
 - Confiscation chest (`95_wg_play_fight.js` `goodsChestKey`, viewcore `usage.rs` `prison_chest`;
   `cs-ghidra/archive/r115_todo_guesses_2.md` 2, `r117_open_rows.md` 4, H): a marker with no destination ends the search
   with no chest, and a disabled chest counts, as here. Still to do: the marker and chest are found before the player is moved

@@ -712,6 +712,11 @@ const WgCombat={
     const st=A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0});
     if(A.down || A.out) return true;
     if(!st.mode) this.decide(S, A, fa);
+    /* The mode is checked before each step (0x539410; cs-ghidra/archive/r131_combat_functions.md 4, H): a Target spell, or a
+       summon's approach, is dropped while a summon of its own is out, and a Target spell also when the target is under
+       water past its swim height and 64; the whole choice is then made again at once (potions, the heal or buff roll, the
+       attack spell), so a caster with its summon beside it chooses again each step. */
+    if(st.mode && !st.cast && !st.swing && this.modeDropped(S, A, foe)){ st.mode=null; this.decide(S, A, fa); }
     const p=S.posOf(A.t), q=S.posOf(foe), dx=q[0]-p[0], dy=q[1]-p[1], dz=q[2]-p[2];
     const across=Math.hypot(dx, dy), d3=Math.hypot(across, dz), R=this.reachFor(A);
     const ranged=st.mode==='ranged' || st.mode==='spell' || st.mode==='util';
@@ -1123,6 +1128,22 @@ const WgCombat={
     if(was===st.mode && drawnWas) st.drawn=true;
     st._was=st.mode;
     S.say(A.id, 'do', A.id+' fights with '+(st.mode==='spell'? 'the spell '+st.spell : st.mode==='ranged'? 'its '+A.fight.gear.weapon : this.weapon(A)? 'its '+A.fight.gear.weapon : 'its fists'));
+  },
+
+  /** Whether A's mode ends before this step (`step`; 0x539410, r131 4): mode 5, a Target spell, and mode 6, a summon's
+   *  approach (`util` with the 1024 reach), while an effect of A's is a summon (`_mg` with a reference, as `summonPick`
+   *  asks); mode 5 too while the target is deeper than its swim height (fSwimHeightScale x 128, as `WgAI.swimming`) and 64.
+   *  TODO(r131 4): the swim height is the target's own (its height x the scale), here 128 as `swimming` has it; and whether a
+   *  cast or a swing under way ends with its mode was not read: here it finishes (TODO.md). */
+  modeDropped(S, A, foe){
+    const st=A._cb, target=st.mode==='spell' && this.spellRange(st.spell)===2, summon=st.mode==='util' && st.reach===1024;
+    if(!target && !summon) return false;
+    if((A._mg||[]).some(x=>x.ref)) return true;
+    if(!target || !foe) return false;
+    const R=typeof App==='object' && App.R, w=R && R.water, W=typeof WgAI==='object'? WgAI : null;
+    if(!w || !(w.z>-Infinity)) return false;
+    const swim=(W && W.gs && +W.gs.ai.fSwimHeightScale) || 0.9;
+    return w.z-S.posOf(foe)[2]>swim*128+64;
   },
 
   /* ---- drawing and putting away (r39.md 4) ---- */

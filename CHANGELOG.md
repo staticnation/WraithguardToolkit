@@ -11,6 +11,11 @@
 
 ### Fixed
 
+- **A caster drops its Target spell while its summon is out, or while its target is deep, and chooses again**
+  (`92_wg_combat.js` `step`, `modeDropped`; `cs-ghidra/archive/r131_combat_functions.md` 4). Before each step the game drops
+  a Target spell, and a summon's approach, while a summon of the caster's is out, and a Target spell also while the target
+  is under water past its swim height and 64; the whole choice is made again at once (potions, the heal or buff roll, the
+  attack spell). Play chose once and kept it until the cast or the 3-second pulse.
 - **Combat: arrows and thrown weapons stop at walls, doors, rocks and floors** (`cs-ghidra/archive/r127_shots_and_targets.md`
   1). Every contact ends a shot in the game (0x573820 at an object), and its cast-on-strike enchantment goes off there. Play
   tested only the water, the land's height and the actors, so a shot flew through walls, and indoors through the floor,

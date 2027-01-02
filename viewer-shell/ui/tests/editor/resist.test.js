@@ -213,6 +213,22 @@ module.exports = async (t) => {
   t.ok(A._cb.spell === 'bound_dagger' && C.reachFor(A) === Infinity, 'its scamp already out: the Bound Dagger, at any distance');
   A._mg = []; A.mp = 5; t.ok(C.summonPick(S, A) === null && C.boundPick(S, A) === null, 'magicka 5: neither affordable');
   A.mp = 50;
+  // ---- the mode checked before each step (0x539410; cs-ghidra/archive/r131_combat_functions.md 4): a Target spell or a summon's
+  // approach is dropped while a summon is out, a Target spell also when the target is deep.
+  S.spellDefs.set('fire_dart', { kind: 0, cost: 6, flags: 0, effects: [[14, 0, 2, 0, 0, 5, 5]] });
+  A._cb = { timer: 0, th: 0, mode: 'spell', spell: 'fire_dart', drawn: true };
+  t.ok(!C.modeDropped(S, A, B.t), 'a Target spell, no summon out, the target dry: kept');
+  A._mg = [{ e: 102, ref: { key: 'scr:1' }, left: 60 }];
+  t.ok(C.modeDropped(S, A, B.t), 'its scamp out: dropped, chosen again');
+  A._cb = { timer: 0, th: 0, mode: 'util', spell: 'summon_scamp', reach: 1024, drawn: true };
+  t.ok(C.modeDropped(S, A, B.t), 'a summon\'s approach with one out: dropped (mode 6 ends once it is there)');
+  A._cb = { timer: 0, th: 0, mode: 'spell', spell: 'fire_bite', drawn: true };
+  t.ok(!C.modeDropped(S, A, B.t), 'a Touch spell: not asked');
+  A._mg = []; A._cb = { timer: 0, th: 0, mode: 'spell', spell: 'fire_dart', drawn: true };
+  ctx.App.R.water = { z: 100 + 0.9 * 128 + 64 + 1 }; const bz = S.posOf(B.t)[2];
+  ctx.App.R.water.z = bz + 0.9 * 128 + 64 + 1; t.ok(C.modeDropped(S, A, B.t), 'the target past its swim height and 64: dropped');
+  ctx.App.R.water.z = bz + 0.9 * 128 + 64 - 1; t.ok(!C.modeDropped(S, A, B.t), 'just under it: kept');
+  delete ctx.App.R.water; A._cb = { timer: 0, th: 0, mode: null, drawn: false };
 
   // ---- potions (2.6): before the spells, no roll, no magicka; the highest value; one drunk, then decided again.
   S.potionDefs.set('p_heal', { value: 35, effects: [[75, 0, 0, 0, 0, 20, 20]] });
