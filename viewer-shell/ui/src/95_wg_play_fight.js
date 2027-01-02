@@ -291,13 +291,14 @@ const WgPlayFight={
       const kind=this.WEAR_FX[e[0]]; if(!kind) continue;
       const i=kind==='attr'? +e[2] : +e[1]; if(!(i>=0 && i<(kind==='attr'? 8 : 27))) continue;
       const x={k:src+'#'+n, kind, i, lo:+e[6]||0, hi:Math.max(+e[6]||0, +e[7]||0)}; now.push(x);
-      if(!had.has(x.k) && !A._numbersHold && !(+e[5]>0) && S.famSet) S.famSet({kind, i, op:'mod'}, A.t, -WgCombat.roll(x.lo, x.hi));
+      if(!had.has(x.k) && !A._numbersHold && !(+e[5]>0) && S.famSet) WgCombat.wearOn(S, A, {wear:{kind, i}, sign:-1}, WgCombat.roll(x.lo, x.hi));
     }
     A._wear=now;
   },
   wearStep(S, A, dt){
     if(!A._wear || !A._wear.length || !(dt>0) || A.dead || !S.famSet) return;
-    for(const x of A._wear){ const v=WgCombat.roll(x.lo, x.hi)*dt; if(v>=0.001) S.famSet({kind:x.kind, i:x.i, op:'mod'}, A.t, -v); }
+    // What it takes is kept as damage, so a Restore can give it back (92_wg_combat.js `wearOn`, r125 1).
+    for(const x of A._wear){ const v=WgCombat.roll(x.lo, x.hi)*dt; if(v>=0.001) WgCombat.wearOn(S, A, {wear:{kind:x.kind, i:x.i}, sign:-1}, v); }
   },
   state(A){ return A._cb||(A._cb={timer:0, th:0, swing:null, drawn:false, draw:null, mode:null, strafe:0}); },
 

@@ -11,6 +11,14 @@
 
 ### Fixed
 
+- **Magic: Damage and Restore Attribute and Skill, Burden and Feather do what the game's do**
+  (`cs-ghidra/archive/r125_effect_handlers.md` 1). From a spell, potion, ingredient, trap or enchantment they did nothing:
+  a Restore Strength potion was drunk for nothing and a Feather potion freed no weight. Damage Attribute and Skill (22, 26)
+  take a new roll x the frame's seconds off the number each frame while they last (one whole roll with no duration), never
+  under 0, after Resist Magicka; Restore (74, 78) gives back what was taken, no higher than the base (0x460040, 0x460240,
+  0x461f40, 0x462250). A disease's Damage counts as taken too. Burden and Feather (7, 8) move the carried weight while they
+  last and are taken back at the end (0x45f490, 0x45f5c0) (`92_wg_combat.js` `effects`, `wearOn`, `onceOn`, `dotOff`,
+  `dotsFrame`; `95_wg_play_fight.js` `wearing`, `wearStep`). Test: `magic`.
 - **A caster drops its Target spell while its summon is out, or while its target is deep, and chooses again**
   (`92_wg_combat.js` `step`, `modeDropped`; `cs-ghidra/archive/r131_combat_functions.md` 4). Before each step the game drops
   a Target spell, and a summon's approach, while a summon of the caster's is out, and a Target spell also while the target

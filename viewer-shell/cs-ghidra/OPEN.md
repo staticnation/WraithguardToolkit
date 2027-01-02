@@ -114,7 +114,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r125 §1 | App: Restore and Damage Attribute and Skill (74, 22, 78, 26), Burden and Feather (7, 8) from a spell, potion, ingredient, trap or enchantment do nothing (Burden and Feather land from a script's Cast and as constant effects) | H | 92_wg_combat.js `effects` | H |
 | r125 §2 | App: Sound (48) does not lower the cast chance | H | 92_wg_combat.js `castChance` | |
 | r125 §3 | App: a Detect potion shows no marks; `drink` and `eat` do not fill the list the map reads | H | 92_wg_combat.js `drink`, 95_wg_play_items.js `eat` | |
 | r125 §1 | App: Telekinesis (59) does not lengthen the reach | H | 95_wg_play.js `reach` | L |

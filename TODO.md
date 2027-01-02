@@ -520,6 +520,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (`stepTo`).
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
+- **Damage and Restore Attribute and Skill, guesses** (`viewer-shell/ui/src/92_wg_combat.js` `wearOn`;
+  `cs-ghidra/archive/r125_effect_handlers.md` 1): the effects land (H). Guesses (M): Play keeps no base apart from the
+  current number, so "no higher than its base" is kept as no more than what Damage effects took (`_dmg`): a script's
+  ModStrength or a level-up in between does not move that base, and a Restore does not undo a Drain or an Absorb. Read
+  0x461f40 for which base it caps at. Still to do (r125 1, H): after a Restore the derived values (the most health, magicka
+  and fatigue from the attributes) are worked out again, as 0x461f40 does; Play leaves them.
 - **Shots through walls, guesses** (`viewer-shell/ui/src/92_wg_combat.js` `arrowsFrame`; `cs-ghidra/archive/r127_shots_and_targets.md`
   1): a shot ends at the first thing in the collision world (H). Guesses (M): the actors' collision world stands in for the
   game's, so an object with an AvoidNode collision (which a shot flies through in the game) is not told apart, and a shot far

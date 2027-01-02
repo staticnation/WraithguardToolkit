@@ -1794,13 +1794,31 @@ const WgCombat={
       // Fortify and Drain of an attribute, a skill, health, magicka or fatigue for a time (79, 17, 83, 21, 80-82, 18-20): put
       // on once, rolled once, and taken back exactly at the end (AppliedOnce, cs-ghidra/magic.md 5.4-5.5). A spell's changes
       // the current value only, not the most (0x519850: the +4 modifier is an ability's); a Fortify has no cap.
+      // Damage and Restore of an attribute or a skill (22, 26, 74, 78; 0x460040, 0x460240, 0x461f40, 0x462250;
+      // cs-ghidra/archive/r125_effect_handlers.md 1, H): no AppliedOnce flag, so a new roll x the frame's seconds each frame while it
+      // lasts, one whole roll with no duration. Damage takes the number down, never under 0 (one already under stays), and
+      // what it took is kept (`_dmg`); Restore gives back no more than that, so no higher than the base. Damage meets Resist
+      // Magicka.
+      const wear=(e===22 || e===74)? {kind:'attr', i:+attr} : (e===26 || e===78)? {kind:'skill', i:skill==null? -1 : +skill} : null;
+      if(wear){
+        if(!(wear.i>=0 && wear.i<(wear.kind==='attr'? 8 : 27))) continue;
+        const r=this.resistRoll(A, D, e, k);
+        if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
+        const x={wear, sign:e===74 || e===78? 1 : -1, lo, hi, keep:1-r/100, left:dur, dur, by:A, e, spell:!!k, k};
+        if(!(dur>=1)){ this.wearOn(S, D, x, this.roll(lo, hi)*x.keep); continue; }
+        (D.dots=D.dots||[]).push(x);
+        continue;
+      }
+      // Burden and Feather (7, 8; 0x45f490, 0x45f5c0, r125 1, H): the carried weight up or down while it lasts, put on once and
+      // taken back at the end (`move.burdenMod`, as an ability's is); Burden meets Resist Magicka.
       const once=(e===79 || e===17)? {kind:'attr', i:+attr} : (e===83 || e===21)? {kind:'skill', i:skill==null? -1 : +skill}
-        : (e>=80 && e<=82)? {kind:'stat', k:['hp', 'mp', 'fp'][e-80]} : (e>=18 && e<=20)? {kind:'stat', k:['hp', 'mp', 'fp'][e-18]} : null;
+        : (e>=80 && e<=82)? {kind:'stat', k:['hp', 'mp', 'fp'][e-80]} : (e>=18 && e<=20)? {kind:'stat', k:['hp', 'mp', 'fp'][e-18]}
+        : (e===7 || e===8)? {kind:'burden'} : null;
       if(once){
         if(!(dur>=1)) continue;   // put on and taken off at once
         const r=this.resistRoll(A, D, e, k);
         if(Math.abs(r-100)<0.001){ S.say(D.id, 'do', D.id+' resists '+(k||'the effect')); continue; }
-        const up=e===79 || e===83 || (e>=80 && e<=82), m=this.roll(lo, hi)*(1-r/100);
+        const up=e===79 || e===83 || (e>=80 && e<=82) || e===7, m=this.roll(lo, hi)*(1-r/100);
         const v=this.onceOn(S, D, once, up? m : -m);
         if(v==null) continue;
         (D.dots=D.dots||[]).push({once, v, mag:m, left:dur, dur, by:A, e, spell:!!k, k});
@@ -1947,8 +1965,25 @@ const WgCombat={
    *  answers what it changed, for its end to take back, or null when there is nothing. A Drain has no floor: it can take
    *  any of them below 0 (cs-ghidra/archive/r73_reading_list.md); a negative attribute or skill is read as 0 (`attr`, `skill`,
    *  73_wg_scripts.js `famGet`), negative fatigue is real and knocks out. */
+  /** A Damage or Restore of an attribute or skill by `v` (the dot `x`): Damage down, never under 0, with what it took kept in
+   *  `D._dmg` (`{attr:[8], skill:[27]}`); Restore up by no more than what was taken (r125 1). Answers the change. */
+  wearOn(S, D, x, v){
+    if(!(v>=0.001) || D.dead || !S.famSet || !S.statsOf || !D.t) return 0;
+    const w=x.wear, dm=(D._dmg=D._dmg||{attr:new Array(8).fill(0), skill:new Array(27).fill(0)}), arr=()=>S.statsOf(D)[w.kind==='attr'? 'attr' : 'skill'];
+    const was=+arr()[w.i]||0;
+    if(x.sign<0){ if(!S.famSet({kind:w.kind, i:w.i, op:'mod'}, D.t, -v)) return 0; }
+    else{ const up=Math.min(v, +dm[w.kind][w.i]||0); if(!(up>0) || !S.famSet({kind:w.kind, i:w.i, op:'mod', floor:false}, D.t, up)) return 0; }
+    const d=(+arr()[w.i]||0)-was;
+    dm[w.kind][w.i]=Math.max(0, (+dm[w.kind][w.i]||0)-d);
+    return d;
+  },
   onceOn(S, D, once, v){
     if(!(Math.abs(v)>=0.001)) return null;
+    if(once.kind==='burden'){
+      if(!D.move) return null;
+      D.move.burdenMod=(+D.move.burdenMod||0)+v;
+      return v;
+    }
     if(once.kind==='stat'){
       if(D.dead) return null;
       D[once.k]=(+D[once.k]||0)+v;
@@ -1964,7 +1999,8 @@ const WgCombat={
     if(x.slot!=null && D._rs) D._rs[x.slot]-=x.v;
     // A Fortify or Drain for a time: exactly what it changed, taken back.
     if(x.once){
-      if(x.once.kind==='stat'){ if(!D.dead){ D[x.once.k]=(+D[x.once.k]||0)-x.v; if(x.once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null); } }
+      if(x.once.kind==='burden'){ if(D.move) D.move.burdenMod=(+D.move.burdenMod||0)-x.v; }
+      else if(x.once.kind==='stat'){ if(!D.dead){ D[x.once.k]=(+D[x.once.k]||0)-x.v; if(x.once.k==='hp' && D.hp<1) S.hurt(D, 0, null, null); } }
       else if(S.famSet) S.famSet({kind:x.once.kind, i:x.once.i, op:'mod'}, D.t, -x.v);
     }
     if(x.fam && S.famSet){
@@ -1985,6 +2021,12 @@ const WgCombat={
       // A Resist or Weakness: in the slot while it runs, taken back exactly at its end; an Absorb Attribute or Skill
       // given back at its end.
       if(x.slot!=null || x.fam || x.ward || x.once){ if(x.left<=0){ this.dotOff(S, A, x); A.dots.splice(A.dots.indexOf(x), 1); } continue; }
+      // Damage and Restore of an attribute or skill: a new roll x the frame's seconds (`wearOn`).
+      if(x.wear){
+        if(t>0 && !A.dead) this.wearOn(S, A, x, this.roll(x.lo, x.hi)*x.keep*t);
+        if(x.left<=0) A.dots.splice(A.dots.indexOf(x), 1);
+        continue;
+      }
       // Disintegrate: each frame's part cut to a whole number before it comes off; it ends with nothing to take it from.
       if(x.dis){
         const go=t>0 && !A.dead && this.disintegrateStep(S, A, x.e, (x.mag=this.roll(x.lo, x.hi))*t);

@@ -111,6 +111,38 @@ module.exports = async (t) => {
     t.ok(S.statsOf(A).attr[1] === int0 && S.statsOf(A).skill[5] === blade0 && Math.abs(R.hp - hp0) < 1e-9, 'off at the end, exactly as it was: ' + [S.statsOf(A).attr[1], S.statsOf(A).skill[5], R.hp]);
   }
 
+  // ---- r125 1 (0x460040, 0x461f40, 0x45f490, 0x45f5c0): Damage and Restore Attribute and Skill, Burden and Feather land
+  // from a spell or a potion: Damage a roll x the frame's seconds each frame, never under 0; Restore back up to what was taken;
+  // Burden and Feather on the carried weight while they last.
+  {
+    spell('dmgStr', 0, [22, 0, 0, 0, 4, 5, 5]); spell('dmgStrNow', 0, [22, 0, 0, 0, 0, 3, 3]); spell('rstStr', 0, [74, 0, 0, 0, 5, 10, 10]);
+    spell('dmgBlade', 0, [26, -1, 0, 0, 2, 4, 4, 5]); spell('rstBlade', 0, [78, -1, 0, 0, 0, 100, 100, 5]);
+    spell('burd', 0, [7, -1, 0, 0, 3, 40, 40]); spell('feath', 0, [8, -1, 0, 0, 3, 25, 25]);
+    S.statsOf(A).skill[5] = 30;
+    const st = () => S.statsOf(A), s0 = st().attr[0], b0 = st().skill[5];
+    rolls = [0, 0, 0, 0]; C.effects(S, A, A, S.spellDefs.get('dmgStr').effects, 'dmgStr');
+    C.dotsFrame(S, A, 2);
+    t.ok(Math.abs(st().attr[0] - (s0 - 10)) < 1e-9, 'Damage Strength 5 a second, 2 s: down 10: ' + st().attr[0]);
+    C.dotsFrame(S, A, 3);
+    t.ok(Math.abs(st().attr[0] - (s0 - 20)) < 1e-9 && !(A.dots || []).some(x => x.k === 'dmgStr'), 'ended at 4 s: down 20, and it stays: ' + st().attr[0]);
+    C.effects(S, A, A, S.spellDefs.get('dmgStrNow').effects, 'dmgStrNow');
+    t.ok(Math.abs(st().attr[0] - (s0 - 23)) < 1e-9, 'with no duration: one whole roll, 3');
+    rolls = [0]; C.effects(S, A, A, S.spellDefs.get('rstStr').effects, 'rstStr'); C.dotsFrame(S, A, 5);
+    t.ok(Math.abs(st().attr[0] - s0) < 1e-9, 'Restore Strength 10 a second for 5 s: back to what it was, no higher: ' + st().attr[0]);
+    C.effects(S, A, A, S.spellDefs.get('dmgBlade').effects, 'dmgBlade'); C.dotsFrame(S, A, 2);
+    t.ok(Math.abs(st().skill[5] - (b0 - 8)) < 1e-9, 'Damage Long Blade 4 a second, 2 s: down 8: ' + [b0, st().skill[5]]);
+    C.effects(S, A, A, S.spellDefs.get('rstBlade').effects, 'rstBlade');
+    t.ok(Math.abs(st().skill[5] - b0) < 1e-9, 'Restore Long Blade 100 at once: back to its base, not over: ' + st().skill[5]);
+    st().skill[5] = 2; C.effects(S, A, A, S.spellDefs.get('dmgBlade').effects, 'dmgBlade'); C.dotsFrame(S, A, 2);
+    t.ok(st().skill[5] === 0, 'never under 0: ' + st().skill[5]);
+    st().skill[5] = 0; A._dmg = null;
+    const w0 = A.move.burdenMod || 0;
+    C.effects(S, A, A, S.spellDefs.get('burd').effects, 'burd'); C.effects(S, A, A, S.spellDefs.get('feath').effects, 'feath');
+    t.ok(Math.abs((A.move.burdenMod || 0) - (w0 + 15)) < 1e-9, 'Burden 40 and Feather 25: the carried weight up by 15: ' + A.move.burdenMod);
+    C.dotsFrame(S, A, 3.5);
+    t.ok(Math.abs((A.move.burdenMod || 0) - w0) < 1e-9, 'at their end: taken back: ' + A.move.burdenMod);
+  }
+
   // ---- A script's Cast of Burden meets Spell Absorption, not Reflect (cs-ghidra/magic.md 4.1).
   {
     S.spellEffects.set('heavy', { others: 0, list: [[7, 20, 20, 30, 1, 0]] });   // Burden 20 on Touch, 30 s
