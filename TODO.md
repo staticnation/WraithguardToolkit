@@ -786,6 +786,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   clock while speaking, after the voice and after a blink is as the game's (`cs-ghidra/archive/r115_todo_guesses_2.md` 3,
   stack 220). Guess: the face before the first blink is Talk Start too (r115 read only what follows a blink); check the
   head morph clock's first value (+0x2f4) where `setHead` 0x4704b0 sets it.
+  Guess (r130 1, M): a body placed dead, or loaded dead from a save, holds the face between blinks (Talk Start) and never
+  blinks (`WgBlink.time`, no death seen); r130 did not read what the game sets then: read the load and placement paths'
+  head clock (0x4704b0's callers).
 
 ## Cells against the game (`cs-ghidra/archive/r44_cells.md`, ranked at its end)
 

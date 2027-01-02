@@ -11,6 +11,11 @@
 
 ### Fixed
 
+- **The dead stop blinking: the face is set once as the death animation ends** (`18_cellpreview.js` `WgBlink.time`,
+  `92_wg_combat.js` `die`; `cs-ghidra/archive/r130_animation.md` 1). As the game, a roll of rand % 100 sets the face's clock
+  to Talk Stop - f x Talk Start (odd) or Blink Stop - f x Blink Start (even), f the roll over 100, and it never blinks again;
+  until the death animation ends it blinks on. Play's corpses blinked every 2 to 5 seconds. The face is kept on the actor,
+  so a scene built again shows the same one, and one raised from the dead blinks again.
 - **The mouth moves as the game's between words and blinks** (`18_cellpreview.js` `WgBlink.time`;
   `cs-ghidra/archive/r115_todo_guesses_2.md` 3). When the voice ends the mouth keeps its last pose until the next blink
   starts, and after a blink the face goes back to Talk Start, the closed mouth; Play went to Blink Start at once after both.

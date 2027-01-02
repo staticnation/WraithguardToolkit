@@ -649,7 +649,7 @@ const WgCombat={
     L.hold=false;
     const ok=WgAnimPool.set(L, [s, s, s, s], false, 'react:'+group+'@'+now);
     // A hit plays through once; its next step sets the stance again (`anim`). A knockdown lies until `down` runs out.
-    if(ok) D._reactUntil=hold? Infinity : now+len;
+    if(ok){ D._reactUntil=hold? Infinity : now+len; D._reactLen=len; }
     return ok;
   },
   /** A death (73_wg_scripts.js `hurt`): its group held on its last frame, and the actor left lying in it. False when the
@@ -658,6 +658,8 @@ const WgCombat={
     const g=D._deathGroup || this.deathGroup(D);
     D._deathGroup=null; D._lie=g; D._laid=false;
     const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(D.key), ok=this.react(S, D, g, true);
+    // The face is set once, as the death animation ends (18_cellpreview.js `WgBlink.time`; cs-ghidra/archive/r130_animation.md 1).
+    if(ok) D._faceAt=((App.R && App.R._uvSecs)||0)+(+D._reactLen||0);
     if(ok){ D._fell=g; if(L){ L.hold=true; if(typeof previewLieBox==='function') previewLieBox(D.key, D._reactUntil); } S.say(D.id, 'do', D.id+' falls ('+g+')'); }
     // Drawn, but its animations not in yet: `keep` lays it down once they are.
     else if(L && !L.pool && typeof WgAnimPool==='object' && WgAnimPool.on && !WgAnimPool.ready.has(L.base)){ L._kept=false; return true; }

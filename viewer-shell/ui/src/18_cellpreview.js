@@ -3172,6 +3172,21 @@ const WgBlink={
        not Blink Start; and when the voice ends the mouth keeps its last pose until the next blink starts (`b.held`). A
        file with no Talk Start rests at the controller's start, as before. */
     const rest=fc? num(fc[2], +c.start||0) : +c.start||0;
+    /* The dead (cs-ghidra/archive/r130_animation.md 1, H): when the death animation has ended the game sets the face's clock
+       once, with r = rand % 100 and f = r / 100, to Talk Stop - f x Talk Start when r is odd, Blink Stop - f x Blink Start
+       when it is even, and the face never blinks again. Until then it blinks on. The face is kept on the actor (`_face`),
+       so a scene built again shows the same one. */
+    const A=b.key && typeof WgScripts==='object' && WgScripts.actors? WgScripts.actors.get(b.key) : null;
+    if(A && A.dead){
+      if(A._face!=null) return A._face;
+      // TODO(r130 1, M guess): a body placed dead or loaded from a save holds the face between blinks; not read (TODO.md).
+      if(A._faceAt==null) return (A._face=rest);
+      if(secs>=A._faceAt){
+        const r=Math.floor((b.rand||Math.random)()*32768)%100, k=r/100;
+        const v=(r&1)? num(fc && fc[3], NaN)-k*num(fc && fc[2], NaN) : stop-k*start;
+        return (A._face=Number.isFinite(v)? v : rest);
+      }
+    }
     const lv=this.level(b);
     if(lv>0 && fc && Number.isFinite(fc[2]) && Number.isFinite(fc[3])){
       b.from=null; if(b.until==null || b.until<secs+0.1) b.until=secs+0.1;

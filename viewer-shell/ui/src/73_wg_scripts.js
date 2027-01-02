@@ -1768,7 +1768,7 @@ const WgScripts={
         if(which===0) this.hurt(A, 0, null, ctx);
         this.drawState(); return;
       }
-      case 'resurrect': { const A=this.actorOf(t); if(A && A.dead){ A.dead=false; A.hp=A.max[0]; A.ondeathSeen=false; A._ev=0; A._lie=null; A._laid=false; A._reactUntil=0; { const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); if(L) L.hold=false; } const r=this.rotOf(t); r[0]=0; this.place(t, {rot:r}); did('Resurrect'); } return; }
+      case 'resurrect': { const A=this.actorOf(t); if(A && A.dead){ A.dead=false; A.hp=A.max[0]; A.ondeathSeen=false; A._ev=0; A._lie=null; A._laid=false; A._reactUntil=0; A._face=null; A._faceAt=null; { const L=typeof App==='object' && App._liveRefs && App._liveRefs.get(A.key); if(L) L.hold=false; } const r=this.rotOf(t); r[0]=0; this.place(t, {rot:r}); did('Resurrect'); } return; }
       case 'aiwander': case 'aitravel': case 'aifollow': case 'aiescort': case 'aiactivate': this.ai(t, fn.slice(2), a, ctx); did(s.raw); return;
       // StartCombat adds the foe to the actor's enemies (the first one is its target); the foe is not told: it fights
       // back once struck, or when its own fight score says so (cs-ghidra/archive/r38.md 1).
@@ -3344,6 +3344,8 @@ const WgScripts={
       // reaches it, a script's damage (no striker) does not.
       if(murder && by) this.commitCrime('Killing', {victim:A.t});
       A.hp=0; A.dead=true; this.combatEnd(A); if(A.ai) A.ai.done=true;
+      // Its face is set once its death animation has ended (18_cellpreview.js `WgBlink.time`; `die` puts that time later).
+      A._face=null; A._faceAt=(typeof App==='object' && App.R && App.R._uvSecs)||0;
       this.deadCount.set(A.id, (this.deadCount.get(A.id)||0)+1);   // GetDeadCount's tally
       // Out of every list; each hunter takes its next enemy (or its fight ends) on its next step.
       for(const B of this.actors.values()) if(B.enemies && B.enemies.length) B.enemies=B.enemies.filter(e=>!this.sameRef(e, A.t));

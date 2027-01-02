@@ -38,6 +38,21 @@ module.exports = async (t) => {
     t.ok(Math.abs(B.time(c, 10.06) - 0.8) < 1e-9 && Math.abs(B.time(c, 10.14) - 0.8) < 1e-9, 'silent again: the mouth keeps its last pose until the next blink (r115 3)');
     t.ok(Math.abs(B.time(c, 10.16) - 1.01) < 1e-6, 'the blink starts from Blink Start: ' + B.time(c, 10.16));
     t.ok(B.time(c, 10.5) === 0.0, 'and after it Talk Start: the mouth closed');
+    // The dead (cs-ghidra/archive/r130_animation.md 1): blinking on until the death animation ends, then one face, kept.
+    ctx.WgScripts = { actors: new Map() };
+    const A = { key: 'k1', dead: true, _faceAt: 20 };
+    ctx.WgScripts.actors.set('k1', A);
+    let roll = 37 / 32768;   // rand % 100 = 37: odd, Talk Stop - 0.37 x Talk Start
+    c.blink.rand = () => roll; c.blink.until = 19; c.blink.from = null; c.blink.held = null; c.face[2] = 0.1;
+    t.ok(Math.abs(B.time(c, 19.1) - 1.1) < 1e-9, 'dying: it blinks on until the death animation ends');
+    t.ok(Math.abs(B.time(c, 20) - (0.8 - 0.37 * 0.1)) < 1e-9 && B.time(c, 30) === A._face && B.time(c, 99) === A._face, 'then one face, odd: Talk Stop - f x Talk Start, and never a blink: ' + A._face);
+    const D = { key: 'k1', dead: true, _faceAt: 0 }; ctx.WgScripts.actors.set('k1', D); roll = 42 / 32768;
+    t.ok(Math.abs(B.time(c, 1) - (1.25 - 0.42 * 1.0)) < 1e-9, 'even: Blink Stop - f x Blink Start: ' + D._face);
+    const P = { key: 'k1', dead: true }; ctx.WgScripts.actors.set('k1', P);
+    t.ok(B.time(c, 5) === 0.1 && B.time(c, 50) === 0.1, 'placed dead (no death seen): the face between blinks, held (a guess, TODO)');
+    P.dead = false; P._face = null; c.blink.from = null; c.blink.until = 60;
+    t.ok(B.time(c, 55) === 0.1 && Math.abs(B.time(c, 60.1) - 1.1) < 1e-9, 'alive again: it blinks');
+    delete ctx.WgScripts; c.face[2] = 0.0;
     const other = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3, targets: [] }, () => 0, 'k2');
     t.ok(B.time(other, 1) === 0, 'a head with no text keys keeps the controller\'s window and is not moved by another\'s voice');
   }

@@ -265,6 +265,7 @@ module.exports = async (t) => {
   const n0 = sets.length; C.anim(S, A); t.ok(sets.length === n0, 'and the stance waits for it to end');
   A._deathGroup = 'Death2';
   t.ok(C.die(S, A) && LA.hold && sets[sets.length - 1][1].startsWith('react:Death2'), 'a death: Death2, held');
+  t.ok(A._faceAt === (ctx.App.R._uvSecs || 0) + A._reactLen && A._reactLen >= 0, 'its face is set once Death2 has played through (r130 1): at ' + A._faceAt);
   const n1 = sets.length; C.anim(S, A, true); t.ok(sets.length === n1, 'nothing plays over a body');
   delete ctx.WgAnimPool; ctx.App._liveRefs = new Map(); A._cb = null; A._reactUntil = 0;
 
