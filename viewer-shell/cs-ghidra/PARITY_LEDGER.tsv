@@ -57,9 +57,9 @@ address	name	topic	wg_location	status	source	note
 0x408b30	constantZero	ghidra_project_names.md				unread
 0x4091b0	Fader_ctor	(none)				unread
 0x409210	Fader_dtor	(none)				unread
-0x409290	GUESS_ScreenFaderFadeTo	script_runtime.md				unread
-0x4092b0	GUESS_ScreenFaderFadeIn	script_runtime.md				unread
-0x4092d0	GUESS_ScreenFaderFadeOut	script_runtime.md				unread
+0x409290	GUESS_ScreenFaderFadeTo	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:3955	matches	script_runtime; r43_script §3	
+0x4092b0	GUESS_ScreenFaderFadeIn	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:3955	matches	script_runtime; r43_script §3	
+0x4092d0	GUESS_ScreenFaderFadeOut	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:3955	matches	script_runtime; r43_script §3	
 0x409590	Fader_updateForFrame	(none)				unread
 0x4096b0	setFadeout	(none)				unread
 0x409890	Fader_activate	(none)				unread
@@ -227,11 +227,11 @@ address	name	topic	wg_location	status	source	note
 0x4415e0	GUESS_EnterCellSetCurrentWeather	sky_weather_and_render.md	viewer-shell/ui/src/95_wg_play_fight.js:253			unread
 0x441990	checkWeatherCycle	ghidra_project_names.md	viewer-shell/ui/src/25_sky.js:428			unread
 0x441a10	StartWeatherTransition	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:451	matches	sky_weather_and_render; r43_sky §1	
-0x441c40	SetWeatherImmediate	sky_weather_and_render.md				unread
+0x441c40	SetWeatherImmediate	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:450	guess	sky_weather_and_render; r43_sky §1	Play drops a transition under way; the notes say it retargets the next weather
 0x4420e0	GUESS_GetWindSpeed	sky_weather_and_render.md				unread
 0x442350	lerpPrecipitationRotationAxis	(none)				unread
 0x442460	lerpPrecipitationRotationAngle	(none)				unread
-0x4424e0	getCurrentWeatherIndex	sky_weather_and_render.md				unread
+0x4424e0	getCurrentWeatherIndex	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js:1312	matches	sky_weather_and_render; r43_script §2.2	
 0x4424f0	getNextWeatherIndex	(none)				unread
 0x442500	GUESS_GetMoonPhase	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js:3352	matches	r69_open_rows §3	
 0x442570	WeatherController_getSunGlareStrength	(none)				unread
@@ -350,12 +350,12 @@ address	name	topic	wg_location	status	source	note
 0x45f5c0	GUESS_EffectHandlerFeather	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x45f6f0	EffectHandlerJump	magic.md	viewer-shell/ui/src/93_wg_magic.js:56	matches	r125 §4	slot, sign and resistance
 0x45f750	GUESS_EffectHandlerLevitate	magic.md	viewer-shell/ui/src/93_wg_magic.js:56	differs	r124 §5	no DisableLevitation
-0x45f840	GUESS_EffectHandlerSlowFall	magic.md				unread
+0x45f840	GUESS_EffectHandlerSlowFall	magic.md	viewer-shell/ui/src/71_wg_walk.js:187	matches	magic.md 8.2; r52_magic	
 0x45f9a0	GUESS_EffectHandlerLock	magic.md	viewer-shell/ui/src/93_wg_magic.js:410	differs	r52_followups §3	no Open Lock sound or success message
 0x45fb40	EffectHandlerOpen	magic.md	viewer-shell/ui/src/93_wg_magic.js:410	differs	r52_followups §3	no Open Lock sound or success message
-0x45ff20	fireDamage	ghidra_project_names.md				unread
+0x45ff20	fireDamage	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x45ff80	shockDamage	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md; r45_magic §2	
-0x45ffe0	frostDamage	code_patch.md				unread
+0x45ffe0	frostDamage	code_patch.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x460040	GUESS_EffectHandlerDrainAttributeAndDamageAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x460120	drainDmgHealth	magic.md				unread
 0x460180	drainDmgMagicka	magic.md				unread
@@ -401,19 +401,19 @@ address	name	topic	wg_location	status	source	note
 0x461f40	GUESS_EffectHandlerRestoreAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x462030	restoreHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r39_spells §3	
 0x4620b0	restoreMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r39_spells §3	
-0x462180	restoreFatigue	code_patch.md				unread
+0x462180	restoreFatigue	code_patch.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x462250	GUESS_EffectHandlerRestoreSkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
-0x462330	GUESS_EffectHandlerFortifyAttribute	magic.md				unread
+0x462330	GUESS_EffectHandlerFortifyAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x462410	fortifyHealth	magic.md				unread
 0x462470	fortifyMagicka	magic.md				unread
 0x462530	fortifyFatigue	magic.md				unread
-0x4625f0	GUESS_EffectHandlerFortifySkill	magic.md				unread
+0x4625f0	GUESS_EffectHandlerFortifySkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x4626e0	GUESS_EffectHandlerFortifyMaximumMagicka	magic.md	viewer-shell/ui/src/95_wg_play_chargen.js:72	differs	r109 §7	counted at character creation only; not from a spell, potion or worn enchantment
 0x4627f0	absorbAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1892	matches	magic.md 8.1; r40_combat §5	
 0x462940	absorbHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
 0x462a00	absorbMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
 0x462b60	absorbFatigue	magic.md				unread
-0x462cc0	absorbSkill	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1839			unread
+0x462cc0	absorbSkill	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md 8.1; r40_combat §5	
 0x462e00	resistFire	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x462e60	resistFrost	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x462ec0	resistShock	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
@@ -434,21 +434,21 @@ address	name	topic	wg_location	status	source	note
 0x463740	GUESS_TeleportPlayerToInterventionMarker	code_patch.md				unread
 0x463820	GUESS_EffectHandlerDivineIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:758	matches	magic.md; r67_teleports §1-2	
 0x463900	GUESS_EffectHandlerAlmsiviIntervention	magic.md	viewer-shell/ui/src/95_wg_play.js:758	matches	magic.md; r67_teleports §1-2	
-0x4639e0	GUESS_EffectHandlerDetectAnimal	magic.md				unread
-0x463a90	GUESS_EffectHandlerDetectEnchantment	magic.md				unread
-0x463b10	GUESS_EffectHandlerDetectKey	magic.md				unread
+0x4639e0	GUESS_EffectHandlerDetectAnimal	magic.md	viewer-shell/ui/src/95_wg_play_map.js:322	matches	magic.md 8.12; r64_maps §3	
+0x463a90	GUESS_EffectHandlerDetectEnchantment	magic.md	viewer-shell/ui/src/95_wg_play_map.js:322	matches	magic.md 8.12; r64_maps §3	
+0x463b10	GUESS_EffectHandlerDetectKey	magic.md	viewer-shell/ui/src/95_wg_play_map.js:322	matches	magic.md 8.12; r64_maps §3	
 0x463b90	spellAbsorptionReflect	magic.md	viewer-shell/ui/src/92_wg_combat.js:1808	matches	magic.md 4.1; r58_open §3	
-0x463be0	GUESS_EffectHandlerBoundDagger	magic.md				unread
-0x463c10	GUESS_EffectHandlerBoundLongsword	magic.md				unread
-0x463c40	GUESS_EffectHandlerBoundMace	magic.md				unread
-0x463c70	GUESS_EffectHandlerBoundBattleAxe	magic.md				unread
-0x463ca0	GUESS_EffectHandlerBoundSpear	magic.md				unread
-0x463cd0	GUESS_EffectHandlerBoundLongbow	magic.md				unread
-0x463d00	GUESS_EffectHandlerBoundCuirass	magic.md				unread
-0x463d30	GUESS_EffectHandlerBoundHelm	magic.md				unread
-0x463d60	GUESS_EffectHandlerBoundBoots	magic.md				unread
-0x463d90	GUESS_EffectHandlerBoundShield	magic.md				unread
-0x463dc0	GUESS_EffectHandlerBoundGloves	magic.md				unread
+0x463be0	GUESS_EffectHandlerBoundDagger	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463c10	GUESS_EffectHandlerBoundLongsword	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463c40	GUESS_EffectHandlerBoundMace	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463c70	GUESS_EffectHandlerBoundBattleAxe	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463ca0	GUESS_EffectHandlerBoundSpear	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463cd0	GUESS_EffectHandlerBoundLongbow	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463d00	GUESS_EffectHandlerBoundCuirass	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463d30	GUESS_EffectHandlerBoundHelm	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463d60	GUESS_EffectHandlerBoundBoots	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463d90	GUESS_EffectHandlerBoundShield	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
+0x463dc0	GUESS_EffectHandlerBoundGloves	magic.md	viewer-shell/ui/src/92_wg_combat.js:1269	matches	magic.md 9.2; r45_magic §2	
 0x463e00	GUESS_EffectHandlerSummonScamp	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
 0x463e30	GUESS_EffectHandlerSummonClannfear	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
 0x463e60	GUESS_EffectHandlerSummonDaedroth	magic.md	viewer-shell/ui/src/93_wg_magic.js:279	matches	magic.md 9.1; r45_magic §2	
@@ -602,7 +602,7 @@ address	name	topic	wg_location	status	source	note
 0x480d10	Region_dtor	records_and_files.md				unread
 0x480e10	Region_copyBaseObject	(none)				unread
 0x480fc0	loadRecordSpecific_00480fc0	records_and_files.md				unread
-0x481230	modWeather	sky_weather_and_render.md				unread
+0x481230	modWeather	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:532	matches	sky_weather_and_render; r43_sky §1	
 0x4812a0	chooseNewWeather	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:377	matches	r43_sky §1	
 0x4812f0	setWeather	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js:1553	matches	r43_sky §1	
 0x481c60	HashMap_BaseObjectId_ctor	(none)				unread
@@ -946,7 +946,7 @@ address	name	topic	wg_location	status	source	note
 0x4ad5e0	getLowestJoinedReaction	(none)	viewer-shell/editcore/src/dialogue_game.rs:171	matches	r91 §2	
 0x4ad650	getHighestJoinedReaction	(none)	viewer-shell/editcore/src/dialogue_game.rs:171	matches	r91 §2	
 0x4ad6c0	getReactionTo	ghidra_project_names.md				unread
-0x4ad720	setReaction	script_runtime.md				unread
+0x4ad720	setReaction	script_runtime.md		not_ported	script_runtime; r43_script §3	SetFactionReaction and its Get and Mod are not implemented
 0x4ad7c0	modReaction	ghidra_project_names.md				unread
 0x4ad980	GlobalVar_ctor	records_and_files.md				unread
 0x4ad9d0	GlobalVariable_DeletingDtor	(none)				unread
@@ -1101,8 +1101,8 @@ address	name	topic	wg_location	status	source	note
 0x4cf420	loadRecordSpecific_004cf420	records_and_files.md				unread
 0x4cf5c0	GUESS_LeveledCreature_CopyFrom	records_and_files.md				unread
 0x4cf870	pickFrom	items_services_and_lists.md	viewer-shell/ui/src/95_wg_play_menus.js:1343	matches	r65_leveled_spawns §2	
-0x4cfc40	removeFromList	script_runtime.md				unread
-0x4cfcc0	addToList	script_runtime.md				unread
+0x4cfc40	removeFromList	script_runtime.md		not_ported	script_runtime; r43_script §3	AddTo/RemoveFromLevCreature and LevItem are not implemented
+0x4cfcc0	addToList	script_runtime.md		not_ported	script_runtime; r43_script §3	AddTo/RemoveFromLevCreature and LevItem are not implemented
 0x4d0500	LeveledItem_ctor	records_and_files.md				unread
 0x4d0590	LeveledItem_deleting_dtor	(none)				unread
 0x4d05b0	GUESS_LeveledItem_dtor	records_and_files.md				unread
@@ -1110,8 +1110,8 @@ address	name	topic	wg_location	status	source	note
 0x4d0780	LeveledItem_loadRecordSpecific	records_and_files.md				unread
 0x4d0920	GUESS_LeveledItem_CopyFrom	records_and_files.md				unread
 0x4d0bd0	LeveledItem_pickFrom	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_menus.js:1183			unread
-0x4d0e60	LeveledItem_removeFromList	script_runtime.md				unread
-0x4d0ee0	LeveledItem_addToList	script_runtime.md				unread
+0x4d0e60	LeveledItem_removeFromList	script_runtime.md		not_ported	script_runtime; r43_script §3	AddTo/RemoveFromLevCreature and LevItem are not implemented
+0x4d0ee0	LeveledItem_addToList	script_runtime.md		not_ported	script_runtime; r43_script §3	AddTo/RemoveFromLevCreature and LevItem are not implemented
 0x4d1ba0	Light_ctor	records_and_files.md				unread
 0x4d1c70	Light_deleting_dtor	(none)				unread
 0x4d1c90	Light_dtor	ghidra_project_names.md				unread
@@ -1296,7 +1296,7 @@ address	name	topic	wg_location	status	source	note
 0x4ef8d0	GUESS_Object_CreateSceneInstance	(none)				unread
 0x4efc80	GUESS_Object_ReleaseSceneNode	(none)				unread
 0x4efd70	GUESS_Object_ReplaceSceneNodeModel	(none)				unread
-0x4efeb0	PhysicalObject_crimeCheckStolenFlag	crime_and_stealth.md				unread
+0x4efeb0	PhysicalObject_crimeCheckStolenFlag	crime_and_stealth.md	viewer-shell/ui/src/95_wg_play_fight.js:718	matches	crime_and_stealth §10.1; r61_stolen_goods §1	
 0x4efee0	PhysicalObject_crimeAddStolenFlag	crime_and_stealth.md	viewer-shell/ui/src/95_wg_play_fight.js:710	matches	crime_and_stealth §10.1; r61_stolen_goods §1	
 0x4eff10	PhysicalObject_removeStolenFlag	crime_and_stealth.md				unread
 0x4eff30	GUESS_Object_SaveStolenList	records_and_files.md				unread
@@ -1415,19 +1415,19 @@ address	name	topic	wg_location	status	source	note
 0x50f560	GUESS_GetActorVoicePosition	sound.md				unread
 0x50f570	getGlobalVarValue	(none)				unread
 0x50f580	GetReferenceBaseObject	(none)				unread
-0x50f590	getDeltaTime	ghidra_project_names.md				unread
-0x50f5a0	GUESS_GetPlayerSneakFlag	script_runtime.md				unread
+0x50f590	getDeltaTime	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:1280	matches	script_runtime; r22 §1	
+0x50f5a0	GUESS_GetPlayerSneakFlag	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1381	not_ported	script_runtime; r43_script §3	GetPCSneaking always returns 0
 0x50f5f0	isMobileActorActive	magic.md				unread
 0x50f620	ScriptHelpers_Actor_getInventory	script_runtime.md				unread
-0x50f630	ScriptHelpers_ActionData_getTargetActor	script_runtime.md				unread
+0x50f630	ScriptHelpers_ActionData_getTargetActor	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1391	matches	script_runtime; r43_script §3	
 0x50f640	ScriptHelpers_ActionData_setAIBehaviourState	(none)				unread
 0x50f650	ScriptHelpers_ActionData_setAnimStateAttack	(none)				unread
-0x50f660	getFlagActorAttacked	script_runtime.md				unread
-0x50f670	setAttackedFlag	script_runtime.md				unread
+0x50f660	getFlagActorAttacked	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1390	matches	script_runtime; r43_script §3	
+0x50f670	setAttackedFlag	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1783	matches	script_runtime; r43_script §3	
 0x50f6a0	ScriptHelpers_MACT_getIsWerewolf	script_runtime.md				unread
 0x50f6b0	ScriptHelpers_MACT_getFlagGroundCollision	(none)				unread
-0x50f6c0	ScriptHelpers_MACT_getActorCollidingRef	script_runtime.md				unread
-0x50f6d0	ScriptHelpers_MACT_GetCollidingReferenceAtIndex	script_runtime.md				unread
+0x50f6c0	ScriptHelpers_MACT_getActorCollidingRef	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1379	differs	script_runtime; r43_script §3	always 0 in Play, except 1 while the player sleeps (the case labels fall through to GetPCSleep)
+0x50f6d0	ScriptHelpers_MACT_GetCollidingReferenceAtIndex	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1379	differs	script_runtime; r43_script §3	always 0 in Play, except 1 while the player sleeps (the case labels fall through to GetPCSleep)
 0x50f6e0	ScriptHelpers_MACT_isDeadOrDying	(none)				unread
 0x50f700	ScriptHelpers_MACT_getActorType	(none)				unread
 0x50f710	ScriptHelpers_MACT_getFlagInCombat	combat.md				unread
@@ -1435,27 +1435,27 @@ address	name	topic	wg_location	status	source	note
 0x50f740	health_accessor	(none)				unread
 0x50f750	GUESS_GetActorMagickaStat	(none)				unread
 0x50f760	GUESS_GetActorFatigueStat	(none)				unread
-0x50f770	ScriptHelpers_MACT_getFight	script_runtime.md				unread
+0x50f770	ScriptHelpers_MACT_getFight	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:146	matches	script_runtime; r43_script §3	
 0x50f780	GUESS_GetActorFleeValue	(none)				unread
-0x50f790	ScriptHelpers_MACT_getHello	(none)				unread
+0x50f790	ScriptHelpers_MACT_getHello	(none)	viewer-shell/ui/src/73_wg_scripts.js:1370	matches	script_runtime; r43_script §3	
 0x50f7a0	GUESS_GetActorAlarmValue	(none)				unread
-0x50f7b0	getEffectAttribute	magic.md				unread
-0x50f7c0	setEffectAttribute	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:795			unread
-0x50f7e0	ScriptHelpers_MACT_setFight	script_runtime.md				unread
-0x50f7f0	ScriptHelpers_MACT_setFlee	(none)				unread
+0x50f7b0	getEffectAttribute	magic.md	viewer-shell/ui/src/73_wg_scripts.js:1254	matches	script_runtime; r43_script §3	
+0x50f7c0	setEffectAttribute	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:1254	matches	script_runtime; r43_script §3	
+0x50f7e0	ScriptHelpers_MACT_setFight	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1810	matches	script_runtime; r43_script §3	
+0x50f7f0	ScriptHelpers_MACT_setFlee	(none)	viewer-shell/ui/src/73_wg_scripts.js:1810	matches	script_runtime; r43_script §3	
 0x50f800	GUESS_SetActorHelloValue	script_runtime.md				unread
 0x50f810	GUESS_SetActorAlarmValue	(none)				unread
 0x50f840	GUESS_SetActorScriptedAnimationFlag	script_runtime.md	viewer-shell/ui/src/77_wg_ai.js:1347	differs	r86 §1, r104 §1	held only while the group plays; the actor walks on
-0x50f8b0	journalSetIndex	script_runtime.md				unread
+0x50f8b0	journalSetIndex	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1585	matches	script_runtime; r43_script §3	
 0x50f8c0	setFOV	(none)				unread
 0x50f8f0	GUESS_IsSubtitleOptionOn	(none)				unread
 0x50f900	getMenuModeFlag	ghidra_project_names.md				unread
 0x50f920	GUESS_GetDetectionManager	script_runtime.md				unread
 0x50f940	GUESS_GetActorFactionData	(none)				unread
 0x50f950	GUESS_GetPlayerBaseObject	(none)				unread
-0x50fa00	GUESS_GetPlayerSleepState	script_runtime.md				unread
-0x50fb60	ScriptHelpers_Faction_setReputation	script_runtime.md				unread
-0x50fb70	ScriptHelpers_Faction_modReputation	script_runtime.md				unread
+0x50fa00	GUESS_GetPlayerSleepState	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1380	matches	script_runtime; r43_script §3	
+0x50fb60	ScriptHelpers_Faction_setReputation	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:2456	matches	script_runtime; r43_script §3	
+0x50fb70	ScriptHelpers_Faction_modReputation	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:2457	matches	script_runtime; r43_script §3	
 0x50fbb0	updateHealthFillBar	ghidra_project_names.md				unread
 0x50fbd0	updateMagicFillBar	ghidra_project_names.md				unread
 0x50fbf0	updateFatigueFillBar	(none)				unread
@@ -1562,7 +1562,7 @@ address	name	topic	wg_location	status	source	note
 0x5275f0	isActorKnockedOut	combat.md	viewer-shell/ui/src/92_wg_combat.js:205	matches	r126 What agrees	
 0x527610	getFatigueTerm	crime_and_stealth.md	viewer-shell/ui/src/92_wg_combat.js:118	matches	combat.md; r16 §5a	
 0x527680	incurFatigue	combat.md	viewer-shell/ui/src/92_wg_combat.js:268	matches	r126 What agrees	
-0x527870	GUESS_ApplySwimFatigueCost	player_and_progress.md				unread
+0x527870	GUESS_ApplySwimFatigueCost	player_and_progress.md		not_ported	player_and_progress §6.3	swimming costs no fatigue
 0x527960	fatigueUseAttack	combat.md	viewer-shell/ui/src/92_wg_combat.js:235	differs	r126 §4	whole weight
 0x5279e0	fatigueUseBlock	combat.md	viewer-shell/ui/src/92_wg_combat.js:507	differs	r126 §4	whole weight
 0x527a60	fatigueUseJump	ghidra_project_names.md				unread
@@ -1576,7 +1576,7 @@ address	name	topic	wg_location	status	source	note
 0x5280f0	nockProjectile	ghidra_project_names.md				unread
 0x528200	consumeAmmo	combat.md	viewer-shell/ui/src/92_wg_combat.js:1313	matches	r127 What agrees	
 0x528630	GUESS_CanActorPathToTarget	crime_and_stealth.md	viewer-shell/ui/src/77_wg_ai.js:677	differs	ai_and_actors §11; r50_stealth §2	only a floor-below test: no deep-water or ran-into-static refusal, no slope test
-0x528f80	sayDialogueVoice	ai_and_actors.md	viewer-shell/ui/src/73_wg_scripts.js:3362			unread
+0x528f80	sayDialogueVoice	ai_and_actors.md	viewer-shell/ui/src/95_wg_play_talk.js:679	differs	dialogue_and_journal §8; r52_dialogue §4	an actor with its head under water still speaks
 0x529260	PickGreetingResponse	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_talk.js:6			unread
 0x5293b0	GUESS_IsActorNearWaterLevel	player_and_progress.md				unread
 0x529540	isFootpointUnderwater	ghidra_project_names.md				unread
@@ -1600,7 +1600,7 @@ address	name	topic	wg_location	status	source	note
 0x52c9b0	activatePermanentAbilitiesDiseases	sky_weather_and_render.md	95_wg_play_fight.js idle, started	matches	r105 §1	never for the player after the start
 0x52cb70	setReadiedWeapon	combat.md				unread
 0x52cf40	applyEquippedConstantEffectEnchs	magic.md	viewer-shell/ui/src/73_wg_scripts.js:2785	matches	r52_followups §1	
-0x52d010	removeEquippedConstantEffectEnchs	items_services_and_lists.md				unread
+0x52d010	removeEquippedConstantEffectEnchs	items_services_and_lists.md	viewer-shell/ui/src/73_wg_scripts.js:2866	matches	magic; r52_followups §1	
 0x52d0e0	isAffectedBySpell	combat.md	viewer-shell/ui/src/92_wg_combat.js:875	differs	r124 §1	attack spells: called on the target
 0x52d140	isAffectedByEnchantment	(none)				unread
 0x52d1a0	isAffectedByAlchemy	(none)				unread
@@ -1620,7 +1620,7 @@ address	name	topic	wg_location	status	source	note
 0x530470	startCombat	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:2200			unread
 0x530750	aiSelectActionByWeight	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:469			unread
 0x530a20	getActionWeightFight	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_items.js:123	differs	r95 §1	the refusal asks nothing of fleeing; the app keeps the flee veto
-0x530df0	aiActionGreetWeighting	ai_and_actors.md				unread
+0x530df0	aiActionGreetWeighting	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:898	differs	ai_and_actors §4; r58_open §9	a travelling NPC does not greet, and greet has no NPC-only test
 0x530fb0	crimeWitnessed	ai_and_actors.md	viewer-shell/ui/src/73_wg_scripts.js:2008			unread
 0x531870	aiActionAlarmWeighting	ghidra_project_names.md	viewer-shell/ui/src/77_wg_ai.js:552			unread
 0x531980	aiBeginStateArrest	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:1914			unread
@@ -1717,7 +1717,7 @@ address	name	topic	wg_location	status	source	note
 0x5415f0	swingAnimationStateMachine	sound.md	viewer-shell/ui/src/92_wg_combat.js:281			unread
 0x541a90	startCastAnimation	animation_and_nif.md				unread
 0x541c30	castAnimationStateMachine	magic.md		guess	r124 §3	the script Cast has no delay in Play
-0x541ca0	jumpActor	player_and_progress.md				unread
+0x541ca0	jumpActor	player_and_progress.md	viewer-shell/ui/src/71_wg_walk.js:175	matches	player_and_progress §4; r45_magic §5.2	
 0x542030	setOpacity	ghidra_project_names.md	viewer-shell/ui/src/93_wg_magic.js:125			unread
 0x542130	getOpacity	(none)				unread
 0x542290	PlayerAnimController_ctor	(none)				unread
@@ -1813,7 +1813,7 @@ address	name	topic	wg_location	status	source	note
 0x55d300	setValue	(none)				unread
 0x55d750	PlayerKillStats_ctor	(none)				unread
 0x55d7d0	PlayerKillStats_dtor	(none)				unread
-0x55d820	GUESS_RecordActorKill	script_runtime.md				unread
+0x55d820	GUESS_RecordActorKill	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:3349	matches	script_runtime; r43_script §2.4	
 0x55d900	getActorKillCount	code_patch.md				unread
 0x55d950	PlayerKillStats_save	(none)				unread
 0x55da90	PlayerKillStats_load	(none)				unread
@@ -1857,7 +1857,7 @@ address	name	topic	wg_location	status	source	note
 0x564cb0	movePackagesForward	ai_and_actors.md				unread
 0x564d10	addPackage	ai_and_actors.md				unread
 0x564d60	GUESS_AIPlanner_PushActivePackage	ai_and_actors.md				unread
-0x564df0	getActivePackage	ai_and_actors.md	viewer-shell/ui/src/77_wg_ai.js:532			unread
+0x564df0	getActivePackage	ai_and_actors.md	viewer-shell/ui/src/73_wg_scripts.js:1392	matches	ai_and_actors; r46_classes §2.2	
 0x564e10	GUESS_AIPlanner_IsActivePackageDone	ai_and_actors.md				unread
 0x564e40	assignMobileActor	ai_and_actors.md				unread
 0x564e70	GUESS_AIPlanner_DetachActor	ai_and_actors.md				unread
@@ -1879,18 +1879,18 @@ address	name	topic	wg_location	status	source	note
 0x567cb0	UpdatePlayerPerFrame	player_and_progress.md	viewer-shell/ui/src/71_wg_walk.js:247			unread
 0x5684e0	updateFirstPersonTransform	animation_and_nif.md	viewer-shell/ui/src/95_wg_play_body.js:136	matches	r130 What agrees	
 0x568780	GUESS_EndCombatOrClearEnemyLinks	combat.md				unread
-0x5688b0	getBounty	script_runtime.md				unread
-0x5688d0	setBounty	script_runtime.md				unread
-0x5688f0	modBounty_005688f0	script_runtime.md				unread
+0x5688b0	getBounty	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1384	matches	script_runtime; r43_script §3	
+0x5688d0	setBounty	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1821	guess	script_runtime; r43_script §3	Play holds the bounty at 0 or above; the notes do not say the game does
+0x5688f0	modBounty_005688f0	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1821	guess	script_runtime; r43_script §3	Play holds the bounty at 0 or above; the notes do not say the game does
 0x568910	playerGameInputHandler	player_and_progress.md	viewer-shell/ui/src/95_wg_play.js:144	differs	r122 §1	X Turns: X still sets pace and Run; Slide keys do not turn
 0x56a470	dialogueAddTopic	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_talk.js:90			unread
 0x56a520	getSkillProgressReq	player_and_progress.md	viewer-shell/ui/src/95_wg_play_fight.js:811	matches	r52_rest_level §4.1	
 0x56a5d0	exerciseSkill	player_and_progress.md	viewer-shell/ui/src/95_wg_play_fight.js:818	differs	r52_rest_level §4.2	a werewolf still gains experience
-0x56b710	GUESS_PlayerSetMark	magic.md				unread
-0x56b770	GUESS_PlayerRecallToMark	magic.md				unread
-0x56b810	GUESS_SetPlayerTelekinesisReach	magic.md				unread
-0x56b820	GUESS_GetPlayerTelekinesisReach	magic.md				unread
-0x56b8a0	GUESS_GetPlayerLightBonus	magic.md				unread
+0x56b710	GUESS_PlayerSetMark	magic.md	viewer-shell/ui/src/95_wg_play.js:762	matches	magic; r67_teleports §1	
+0x56b770	GUESS_PlayerRecallToMark	magic.md	viewer-shell/ui/src/95_wg_play.js:762	matches	magic; r67_teleports §1	
+0x56b810	GUESS_SetPlayerTelekinesisReach	magic.md		not_ported	magic.md 8.12	Telekinesis adds no activate reach
+0x56b820	GUESS_GetPlayerTelekinesisReach	magic.md		not_ported	magic.md 8.12	Telekinesis adds no activate reach
+0x56b8a0	GUESS_GetPlayerLightBonus	magic.md		not_ported	script_runtime; r43_script §3	GetPCVisionBonus and ModPCVisionBonus are not implemented
 0x56b8b0	GUESS_SetPlayerDetectRange	(none)				unread
 0x56bbb0	wakeUpPC	player_and_progress.md				unread
 0x56bbe0	levelSkill	player_and_progress.md	viewer-shell/ui/src/95_wg_play_fight.js:818	differs	player_and_progress §8.5; r52_rest_level §4.4	own English messages, not the game's settings (sLevelUpMsg)
@@ -1910,7 +1910,7 @@ address	name	topic	wg_location	status	source	note
 0x56f250	calculateMovement	ai_and_actors.md				unread
 0x56f4d0	GUESS_UpdateHeadTrackingForNearbyActors	code_patch.md	viewer-shell/ui/src/77_wg_ai.js:761	matches	r101	which actors turn to which
 0x56f730	checkPlayerDistance	(none)				unread
-0x56f810	checkNearbyEnemiesAllowRest	player_and_progress.md				unread
+0x56f810	checkNearbyEnemiesAllowRest	player_and_progress.md	viewer-shell/ui/src/95_wg_play_rest.js:78	matches	player_and_progress; r52_rest_level §2.1	
 0x5702b0	findActorsInProximity	code_patch.md	viewer-shell/ui/src/73_wg_scripts.js:3667			unread
 0x570440	areActorsWithinDistance	ai_and_actors.md				unread
 0x5704b0	checkAlarmRadius	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js:1960	matches	r109 §7, r74_todo_guesses	
@@ -2042,10 +2042,10 @@ address	name	topic	wg_location	status	source	note
 0x595a40	ui_buildTooltip	(none)				unread
 0x595e30	ui_clearAndHideHelpMenu	(none)				unread
 0x5966f0	hideCursor	(none)				unread
-0x5968d0	setInventoryMenuEnabled	script_runtime.md				unread
-0x5969b0	setStatsMenuEnabled	script_runtime.md				unread
-0x596a90	setMagicMenuEnabled	script_runtime.md				unread
-0x596b70	setMapMenuEnabled	script_runtime.md				unread
+0x5968d0	setInventoryMenuEnabled	script_runtime.md	viewer-shell/ui/src/95_wg_play_chargen.js:193	matches	script_runtime; r43_script §3	
+0x5969b0	setStatsMenuEnabled	script_runtime.md	viewer-shell/ui/src/95_wg_play_chargen.js:193	matches	script_runtime; r43_script §3	
+0x596a90	setMagicMenuEnabled	script_runtime.md	viewer-shell/ui/src/95_wg_play_chargen.js:193	matches	script_runtime; r43_script §3	
+0x596b70	setMapMenuEnabled	script_runtime.md	viewer-shell/ui/src/95_wg_play_chargen.js:193	matches	script_runtime; r43_script §3	
 0x596fa0	ui_saveMenuPosition	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_menus.js:1438			unread
 0x5972c0	ui_loadMenuPosition	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_menus.js:1439			unread
 0x598d00	ui_init_MenuAlchemy	ghidra_project_names.md	viewer-shell/ui/src/95_wg_play_craft.js:7			unread
@@ -2143,7 +2143,7 @@ address	name	topic	wg_location	status	source	note
 0x5a46e0	ui_getInventoryTileBarterValue	code_patch.md	viewer-shell/ui/src/95_wg_play_services.js:353			unread
 0x5a5430	ui_MenuBarter_filterItem	code_patch.md				unread
 0x5a5620	ui_MenuBarter_updateTiles	items_services_and_lists.md				unread
-0x5a66c0	game_barterOffer	player_and_progress.md				unread
+0x5a66c0	game_barterOffer	player_and_progress.md	viewer-shell/ui/src/95_wg_play_services.js:426	differs	items_services_and_lists §5.3; r52_services §2	the barter window stays open after an accepted offer
 0x5a73d0	GUESS_StepBarterHaggleAmount	code_patch.md				unread
 0x5a8860	ui_init_MenuBirthSign	(none)				unread
 0x5a8880	ui_init_MenuBirthSign_BirthSign	(none)				unread
@@ -2683,7 +2683,7 @@ address	name	topic	wg_location	status	source	note
 0x5f18a0	ui_init_MenuMessage_brick_frame	(none)				unread
 0x5f1aa0	ui_showChoiceMenu	script_runtime.md				unread
 0x5f2160	ui_getChoiceIndex	(none)				unread
-0x5f2170	ui_resetChoiceIndex	script_runtime.md				unread
+0x5f2170	ui_resetChoiceIndex	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1402	differs	script_runtime; r43_script §2.1	each script keeps its own button press; the game has one cell that the first script to read takes
 0x5f2950	ui_init_MenuMulti	(none)				unread
 0x5f2970	ui_init_MenuMulti_main	(none)				unread
 0x5f2990	ui_init_MenuMulti_help_box	(none)				unread
@@ -3087,7 +3087,7 @@ address	name	topic	wg_location	status	source	note
 0x6266d0	ui_updateStatsPane	ui_menus_and_video.md				unread
 0x627320	ui_setSkillUINeedsUpdate	(none)				unread
 0x6297f0	ui_buildSkillTooltip	(none)				unread
-0x629fc0	ui_messageOnSkillLevelUp	player_and_progress.md				unread
+0x629fc0	ui_messageOnSkillLevelUp	player_and_progress.md	viewer-shell/ui/src/95_wg_play_fight.js:819	differs	player_and_progress §8.5; r52_rest_level §4.4	Play writes its own English text, not the game's message
 0x62a880	ui_init_MenuStatReview	(none)				unread
 0x62a8a0	ui_init_MenuStatReview_title	(none)				unread
 0x62a8c0	ui_init_MenuStatReview_message	(none)				unread

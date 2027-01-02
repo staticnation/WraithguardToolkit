@@ -63,6 +63,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r12 row 13 | Is there any limit on the length of an elseif chain in the game? None was found (Left/Right eval are the condition errors); not tested in game. | M-L | check.rs warning at 20 elseifs ("very long chains are fragile") | |
 | r73_reading_list §2.2; r122 §8 | RemoveItem's copy (settled, with two alike worn: the first in the worn list goes; Play keeps one worn per id). Left: where a worn copy's data stands in the stack's list (Play: the active copy first, then the others in the order they came; 0x499370, 0x4958b0); whether MWSE's tes3.removeItem goes through 0x4965d0 (TODO.md "RemoveItem copy order") | M | 95_wg_play_menus.js `WgCopies.remove`, 73_wg_scripts.js `removeitem` | L |
 | q4_q5_script_runtime §Q5 | Where plugin INFO text, BOOK text and record names are loaded with a size (probably table-driven); no run-time limit was found. | M | verify.rs:429 (INFO 512), verify.rs:413 (BOOK 29000) | |
+| parity 2027-01-02 | SetPCCrimeLevel, ModPCCrimeLevel (0x5688d0, 0x5688f0): does the game hold the bounty at 0 or above? | open | 73_wg_scripts.js `fn` |  |
 
 ## Dialogue, the journal and books ([dialogue_and_journal.md](dialogue_and_journal.md))
 
@@ -165,6 +166,7 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 | r26 §4 | A shape with no vertex colours in its data under a NiVertexColorProperty (expected: nothing to use) | open |  | L |
 | parity 2027-01-01 | Secunda's fade angles (0x43ce50): Play takes Masser's. What are the game's? | open | 25_sky.js `moonParams` |  |
 | parity 2027-01-01 | Moon update (0x444e20): which frame does the arc start from? | open | 25_sky.js `moons` |  |
+| parity 2027-01-02 | SetWeatherImmediate (0x441c40) during a transition: is the next weather retargeted while the blend carries on? | open | 25_sky.js `setImmediate` |  |
 
 ## Menus, HUD, load screens and videos ([ui_menus_and_video.md](ui_menus_and_video.md))
 

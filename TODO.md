@@ -205,6 +205,21 @@ checked against the exe; rows are in `viewer-shell/cs-ghidra/PARITY_LEDGER.tsv`)
 - Stunted Magicka (0x464f20, `95_wg_play_rest.js` `stunted`): decide whether to copy the game's one shared flag, where a
   timed effect ending also clears the Atronach's.
 - Vampirism (0x464280) and Corprus (0x464490) effects: not ported yet.
+- Faction reactions (0x4ad720): `SetFactionReaction`, `GetFactionReaction` and `ModFactionReaction` are not ported
+  (`73_wg_scripts.js`).
+- Leveled list commands (0x4cfc40, 0x4cfcc0, 0x4d0e60, 0x4d0ee0): `AddToLevCreature`, `RemoveFromLevCreature`,
+  `AddToLevItem` and `RemoveFromLevItem` are not ported.
+- Barter (0x5a66c0, `95_wg_play_services.js` `makeOffer`): close the window after an accepted offer.
+- Skill message (0x629fc0, `skillUse`): use the game's setting, with the skill increase fix (0x56bbe0) above.
+- Bug (0x50f6c0, 0x50f6d0, `73_wg_scripts.js`): `GetStandingPC`, `GetStandingActor`, `GetCollidingPC`, `GetCollidingActor` and
+  `GetPCRunning` fall through to `GetPCSleep`, so all return 1 while the player sleeps and 0 otherwise.
+- `GetButtonPressed` (0x5f2170, `73_wg_scripts.js`): keep one shared press that the first script to read takes, not one per script.
+- Greeting (0x530df0, `73_wg_scripts.js` and `77_wg_ai.js` `greet`): let a travelling NPC greet, and stop creatures greeting.
+- Voice lines (0x528f80, `95_wg_play_talk.js` `canVoice`): refuse while the head is under water (`fSwimHeightScale`).
+- `GetPCSneaking` (0x50f5a0) always returns 0, as do `GetPCJumping`, `GetPCTraveling` and `GetPCInJail` (`73_wg_scripts.js`).
+- Telekinesis (0x56b810, 0x56b820): add its activate reach.
+- `GetPCVisionBonus` and `ModPCVisionBonus` (0x56b8a0): not ported.
+- Swimming fatigue (0x527870): not ported.
 
 ## The Editor beside the Construction Set
 
