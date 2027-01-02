@@ -900,7 +900,7 @@ async function _rebuildCellPreview(){
      depends on and skipped whenever those are unchanged. */
   const sceneKey=JSON.stringify([
     target.kind, target.x, target.y, target.kind==='int'? CellKey.foldName(target.name||'') : (target.name||''),
-    App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
+    adjacentNow()+':'+adjacentRings(), App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
     GameData.sig||'',
     /* The simplified patch is a cell whose *contents* change while its grid position
@@ -933,7 +933,7 @@ async function _rebuildCellPreview(){
   /* Round 17y: the same key with the target left out - what has to agree for a step to
      the next cell to keep what is already on the renderer (see `pan` below). */
   const panKey=JSON.stringify([
-    target.kind, App.showAdjacent, App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
+    target.kind, adjacentNow()+':'+adjacentRings(), App.showCorpses, App.showActors!==false, npcNightKey(), !!App.npcDrawn,
     App.avoidStatics, App.avoidPad, App.avoidMinSize, (App.avoidExclude||[]).join('|'),
     GameData.sig||'', App.mode==='cell'? '' : (App.patchSig||''), play? 'play' : '',
     typeof WgEditor==='object'? WgEditor.liveSig : '',
@@ -2753,9 +2753,26 @@ function paintStatsStar(){
 /** The rings of neighbours to load: 0..3. `true` (older profiles, tests) is one ring.
  *  Wraithguard: 'game' (`GameStream`) draws the game's 3x3, one ring. */
 function adjacentRings(){
-  const v=App.showAdjacent;
-  if(v==='game') return 1;
+  const v=adjacentNow();
+  if(v==='game') return playWideRings()||1;
   return v===true? 1 : Math.max(0, Math.min(3, (+v)||0));
+}
+/** Wraithguard: the cells the scene is built with now: the pill's value, but always the game's own ('game': the 3x3 and its
+ *  ring, `GameStream`) while Play runs (Static 2027-01-02, "hard to test at 5 fps"). The game loads, runs the scripts of and
+ *  moves the actors of its 3x3 alone (0x486620, 0x48ac30; cs-ghidra/world_and_cells.md 4), and a pill at 2 or 3 rings made
+ *  Play load, script and walk 25 or 49 cells, with no streaming at all as it walked. The pill keeps its own value for the
+ *  Preview, and is back in force once Play is left. */
+function adjacentNow(){
+  return (typeof WgPlay==='object' && WgPlay.on)? 'game' : App.showAdjacent;
+}
+/** Wraithguard: Options' "Wider view" in Play (95_wg_play_options.js `wideView`; Static 2027-01-02, "Add the wider view"):
+ *  the pill's rings (2 or 3) drawn about the game's 3x3, which still streams as the game's does (`GameStream`). 0 when it
+ *  is off, outside Play, or the pill asks for no more than the 3x3. Only the 3x3's scripts and actors run
+ *  (73_wg_scripts.js `scriptCells`, `cellHere`). */
+function playWideRings(){
+  if(!(typeof WgPlay==='object' && WgPlay.on) || !(typeof WgPlayOptions==='object' && WgPlayOptions.wideView && WgPlayOptions.wideView())) return 0;
+  const v=App.showAdjacent, n=v==='game' || v===true? 1 : Math.max(0, Math.min(3, (+v)||0));
+  return n>1? n : 0;
 }
 /** Wraithguard: the cells pill's value as kept and saved: 'game', or a ring count 0..3. */
 function adjacentSetting(v){
@@ -2816,7 +2833,7 @@ const GameStream={
   /** One look at the player: a recentre loads the new 3x3 (the camera stays where it is), and a changed ring mask
    *  loads the ring's cells into the cell cache. Only for an exterior scene built for the chosen cell. */
   tick(){
-    if(App.mode!=='cell' || App.showAdjacent!=='game' || !App.R || App.inspect) return null;   // the mesh editor's camera is about a mesh
+    if(App.mode!=='cell' || adjacentNow()!=='game' || !App.R || App.inspect) return null;   // the mesh editor's camera is about a mesh
     const sc=App._scene, sel=App.cellSel;
     if(!sc || !sc.centre || sc.centre.kind==='int' || !sel || sel.kind!=='ext') return null;
     const cx=sc.centre.gx, cy=sc.centre.gy;

@@ -1,5 +1,54 @@
 # Changelog
 
+## 5.0.12
+
+### Added
+
+- **Play's Wider view** (Options, the Wraithguard page; off at first; Static 2027-01-02, "Add the wider view"). Outdoors it
+  draws the Preview's cells setting (2 or 3 rings) about the game's own 3x3, which still streams as the game's does
+  (`18_cellpreview.js` `playWideRings`). Drawn only: the cells past the 3x3 run no scripts and their actors stand still, as
+  the game does not load them (`73_wg_scripts.js` `scriptCells`, `cellHere`, `wideNow`). Off, Play loads the 3x3 alone.
+
+### Fixed
+
+- **Past a door, the collision under the player is asked for a few parts at once** (Static 2027-01-02: a door "took
+  forever"). The walk's collision (`71_wg_walk.js` `make`, which the arrival waits on) asked the engine for a town's meshes
+  150 at a time, each ask after the last came back; now up to four go out together (`ASKS_AT_ONCE`), and each answer is
+  read in the order asked, so the same shapes are kept and a failure counts as before.
+- **The lamp grid is built once while the lamps stay the same, and the walk's rays look up their squares by number**
+  (Static 2027-01-02, "hard to test at 5 fps"). The grid that tells each spot of ground which lamps reach it was laid out
+  and its three textures specified anew every frame drawn; it is kept now until a lamp's place, radius, colour or falloff,
+  or the reach, changes (or, where a column holds more lamps than it can, the eye's height: `06_gl.js` `_lightGrid`). The
+  collision world's squares (`71_wg_walk.js` `make`, `rayIn`) are keyed by a number (`sq`), not a string made for every
+  square a ray passes, several rays a step of every walking actor. The same lamps and the same hits as before.
+- **Distant objects are drawn only where a pass can see them, and Play draws no distant land unless the install does**
+  (Static 2027-01-02, "hard to test at 5 fps"). Every far copy went whole into every pass, the camera's, the water's
+  reflection and each shadow cascade, behind the player too. Now each model's copies come by tile (4 cells a side), each a
+  run with its box, and a pass draws only the runs in its view, the same picture (`58_wg_distant_objects.js`; `noGroup`
+  keeps them out of the material groups, `06_gl.js` `_groupable`). In Play, where the install does not say (Morrowind.exe
+  with no MGE XE or OpenMW setting), no distant land or objects, as the unpatched game draws none (`57_wg_distant.js`
+  `wanted`). An install that draws distant land, and the Preview's own Distant land switch, still decide.
+- **Play always loads the game's own cells outdoors: the 3x3 about the player, streamed as the game does** (Static
+  2027-01-02, "hard to test at 5 fps"; `18_cellpreview.js` `adjacentNow`). Play followed the Preview's cells pill, so a
+  pill at 2 or 3 rings loaded 25 or 49 cells, ran their scripts and walked their actors, and did not stream as the player
+  walked. The game loads, scripts and moves its 3x3 alone (0x486620, 0x48ac30; `cs-ghidra/world_and_cells.md` 4). The pill
+  keeps its value for the Preview and is back in force once Play is left.
+- **Play outdoors spends far less time on the actors' crowd tests** (Static 2027-01-02: "hard to test at 5 fps"). Each
+  walking actor's spacing (`77_wg_ai.js` `room`), each head near the camera (`headFrame`) and each actor's once-a-second
+  look (`look`) tested every actor of the loaded cells, asking each one's cell, every frame: outdoors, with a few hundred
+  actors in the 3x3, that alone took most of a frame. Where the other stands is now asked first (`WgScripts.posAt`, no
+  copy), and the rest only of one close enough to count, so the answers and their order are as before (same end state
+  over a seeded run, `ai_crowd_cut` checks the edges). Measured on a made-up 3x3 with every actor wandering: 29 to 7 ms
+  a frame at 100 actors, 90 to 20 at 220, 335 to 65 at 430. The Report's page CPU line now splits the AI's spacing,
+  heads and look out of its time.
+- **Play holds the mouse inside the window while it looks** (Static 2027-01-01: "its possible for the mouse to leave the
+  app and limit mouselook"). The shell hid the pointer and put it back in the middle as it strayed, but a fast flick could
+  carry it out of the window between two moves: the turn then stopped at the edge and a click went to the window behind.
+  While Play's free look is on, the window now also holds the pointer inside itself (`cursor_park`'s new `grab`, Tauri's
+  `set_cursor_grab`; 06_gl.js `_confine`), and lets it go with the look: Shift+Esc, a menu or conversation, another
+  window, leaving Play. Esc still opens the game's main menu. No pointer lock, so no browser bubble. Windows only: Tauri has
+  no grab on Linux, and on macOS a grab pins the pointer, so both keep the re-centring alone as before.
+
 ## 5.0.11
 
 ### Added

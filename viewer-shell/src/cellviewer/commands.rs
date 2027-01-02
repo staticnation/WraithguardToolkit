@@ -1838,14 +1838,32 @@ pub mod granted {
 /// teleport. Same when revealed, but in reverse: Teleport to old position first while
 /// invisible, then reveal." Which is one rule rather than two: the pointer is never on
 /// screen while it is being moved, whichever direction the call is going.
+///
+/// **Held inside the window while Play looks (`grab`).** Static 2027-01-01: "its possible for
+/// the mouse to leave the app and limit mouselook". A park only happens on a move the page
+/// sees, and a fast flick can carry the hidden pointer out of the window between two moves:
+/// the page then stops hearing it, the turn stops at the edge, and a click there lands on
+/// whatever is behind. So Play's free look also asks the window to hold the pointer inside
+/// itself (`set_cursor_grab`: the client area, on Windows) for as long as the look is on, and
+/// lets it go with the look (Shift+Esc, a menu, another window). It is no pointer lock, so
+/// the browser still has nothing to announce. Not on macOS, where a grab pins the pointer in
+/// one place and the park could no longer move it, and Tauri has no grab on Linux: there the
+/// park alone holds it, as before.
+/// `grab` is left out on every call that only moves or shows the pointer. A grab that fails
+/// is not an error: the park still works, as it did before.
 #[tauri::command(async)]
 fn cursor_park(
     show: Option<bool>,
     x: Option<f64>,
     y: Option<f64>,
+    grab: Option<bool>,
     window: tauri::Window,
 ) -> Result<(), String> {
     let hiding = show == Some(false);
+    // Let go before anything else, held after the pointer is where it should be (below).
+    if grab == Some(false) {
+        cursor_grab(&window, false);
+    }
     if hiding {
         window.set_cursor_visible(false).map_err(|e| e.to_string())?;
     }
@@ -1856,12 +1874,23 @@ fn cursor_park(
                 .map_err(|e| e.to_string())?;
         }
     }
+    if grab == Some(true) {
+        cursor_grab(&window, true);
+    }
     if let Some(v) = show {
         if !hiding {
             window.set_cursor_visible(v).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
+}
+
+/// `cursor_park`'s hold on the pointer (see there): nothing on macOS, and a failure is let be.
+fn cursor_grab(window: &tauri::Window, grab: bool) {
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let _ = window.set_cursor_grab(grab);
 }
 
 /* ---- working outside the lock ------------------------------------------------------

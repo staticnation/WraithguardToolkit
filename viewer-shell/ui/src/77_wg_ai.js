@@ -480,8 +480,12 @@ const WgAI={
     const group=S.allies(A.t), mine=new Set(group), P=S.actorOf({player:true}, true), pcSide=S.allies({player:true}), lists={group, pcSide};
     const cands=[];
     if(P && !P.dead && !pcSide.includes(A)) cands.push({player:true});
+    /* One past FIGHT_RANGE is passed over below whatever else it is, so it is left out here first, before its cell is asked
+       (Static 2027-01-02, "hard to test at 5 fps"): the same candidates reach the scores, in the same order. */
+    const me=S.posAt? S.posAt(A.t) : S.posOf(A.t), FR=this.FIGHT_RANGE;
     for(const B of S.actors.values()){
       if(B===A || B.key==='player' || !B.t || B.dead || mine.has(B) || (B.tag!=='NPC_' && B.tag!=='CREA')) continue;
+      { const q=S.posAt? S.posAt(B.t) : S.posOf(B.t); if(!(Math.hypot(me[0]-q[0], me[1]-q[1], me[2]-q[2])<=FR)) continue; }
       if(B.t.key && S.disabled && S.disabled.has(B.t.key)) continue;
       // Only an actor of the loaded cells, the player's own interior indoors (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
       if(S.cellHere && !S.cellHere(B)) continue;
@@ -800,14 +804,23 @@ const WgAI={
       const sc=App._scene, cells=(sc && sc.cells)||[];
       const indoors=typeof roomIndoors==='function'? roomIndoors(cells) : false;
       const scaleOf=t=>{ const m=S.moved.get(t.key), r=S.refOf(t); return (m && m.scale!=null? m.scale : (r && r.scale)) || 1; };
+      const self={pos:S.posOf(A.t), yaw:S.rotOf(A.t)[2], scale:scaleOf(A.t), ref:null};
+      /* `headTarget`'s own range and front tests asked first, so only one it could pick is asked the rest (Static
+         2027-01-02, "hard to test at 5 fps": outdoors each actor near the camera tested every actor of the loaded cells,
+         each with its cell, every frame). One it would pass over is not handed to it, so what it picks is as before. */
+      const g=this.gs.ai, base=(+g.fMaxHeadTrackDistance||0)*(indoors? (+g.fInteriorHeadTrackMult||0) : 1);
+      const fx=Math.sin(self.yaw), fy=Math.cos(self.yaw), ss=self.scale||1, at=S.posAt? t=>S.posAt(t) : t=>S.posOf(t);
       const others=[];
       for(const B of S.actors.values()){
-        if(B===A || !B.t || B.key==='player' || (S.isBody && !S.isBody(B)) || !this.headCan(B) || this.hiddenFrom(B)) continue;
+        if(B===A || !B.t || B.key==='player') continue;
+        const q=at(B.t), dx=q[0]-self.pos[0], dy=q[1]-self.pos[1], sc=scaleOf(B.t);
+        if(!(Math.hypot(dx, dy, q[2]-self.pos[2])<=base*((sc||1)/ss)) || fx*dx+fy*dy<0) continue;
+        if((S.isBody && !S.isBody(B)) || !this.headCan(B) || this.hiddenFrom(B)) continue;
         if(S.cellHere && !S.cellHere(B)) continue;   // one of a cell left behind is not there to look at (cs-ghidra/archive/r71_theft_and_stairs.md)
-        others.push({pos:S.posOf(B.t), scale:scaleOf(B.t), key:B.key});
+        others.push({pos:q.slice(), scale:sc, key:B.key});
       }
       if(!this.playerUnseen()) others.push({pos:S.posOf({player:true}), scale:1, key:'player'});
-      to=this.headTarget({pos:S.posOf(A.t), yaw:S.rotOf(A.t)[2], scale:scaleOf(A.t), ref:null}, others, indoors);
+      to=this.headTarget(self, others, indoors);
     }
     if(!to && !st.yaw && !st.pitch) return;
     if(!(S.menuOpen && S.menuOpen())) this.headEase(st, to, dt);
@@ -1103,12 +1116,20 @@ const WgAI={
     // The player too, while the camera walks as the player's body (its feet under the eye); it is counted as standing.
     const R=App.R;
     if(R && R.walk) one(S.posOf({player:true}), {player:true, id:'player'});
+    /* Where the other stands is asked first, the rest only of one close enough to meet (Static 2027-01-02, "hard to test at
+       5 fps": outdoors every walker was tested against every actor of the loaded cells, each with its cell, every frame).
+       `one` changes nothing for a circle it does not meet (farther than ROOM across or 128 in height), so the answer and
+       the order of the ones met are as before. */
+    const RM=this.ROOM, pos=S.posAt? t=>S.posAt(t) : t=>S.posOf(t);
     for(const B of S.actors.values()){
-      if(B.key===key || B.key==='player' || B.dead || S.disabled.has(B.key) || (S.isBody && !S.isBody(B))) continue;
+      if(B.key===key || B.key==='player') continue;
+      const q=pos(B.t);
+      if(!(Math.abs(p[0]-q[0])<RM && Math.abs(p[1]-q[1])<RM && Math.abs(p[2]-q[2])<128)) continue;
+      if(B.dead || S.disabled.has(B.key) || (S.isBody && !S.isBody(B))) continue;
       // Only an actor of the loaded cells, the player's own interior indoors: one of a cell left behind stands at its own
       // cell's coordinates and takes no room here (`cellHere`; cs-ghidra/archive/r71_theft_and_stairs.md).
       if(S.cellHere && !S.cellHere(B)) continue;
-      one(S.posOf(B.t), {key:B.key, id:B.id});
+      one(q, {key:B.key, id:B.id});
     }
     return p;
   },

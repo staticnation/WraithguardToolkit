@@ -80,6 +80,11 @@ const WgWalk={
      around the camera and kept apart from the body's, which follows the body. */
   _ai:{_world:null, _picksRef:null, _building:false, _builtAt:null},
   CELL:256, NEAR:12000,
+  /** Collision asks out at once (`make`). */
+  ASKS_AT_ONCE:4,
+  /** A square's key in a world's grid (`make`, `rayIn`): a number, not a string made a step (Static 2027-01-02, "hard to
+   *  test at 5 fps": several rays a step of every actor walking). One for each square within 8 million units of 0. */
+  sq(gx, gy){ return (gx+32768)*65536+(gy+32768); },
 
   restore(){
     try{
@@ -330,7 +335,8 @@ const WgWalk={
        side: a triangle is in every square its box touches, so where the ray meets it is in one of them. This took the
        eight round each as well and tried every triangle in them, some thousands a ray in a town - several rays a step of
        the body, and three a step of every actor walking (Static, 2026-12-22: "bad fps in first person camera mode"). */
-    const T=W.tris, G=W.grid, C=this.CELL, ox=o[0], oy=o[1], oz=o[2], dx=d[0], dy=d[1], dz=d[2];
+    // `num`: a world `make` built keys its squares by number (`sq`); one put together by hand keeps "gx,gy".
+    const T=W.tris, G=W.grid, num=!!W.num, C=this.CELL, ox=o[0], oy=o[1], oz=o[2], dx=d[0], dy=d[1], dz=d[2];
     // Which ray last tried a triangle: one that spans squares is tried once.
     const n=T.length/9|0;
     if(!W._seen || W._seen.length<n){ W._seen=new Uint32Array(n); W._ray=0; }
@@ -343,7 +349,7 @@ const WgWalk={
     let tx=sx? ((sx>0? (gx+1)*C : gx*C)-ox)/dx : Infinity, ty=sy? ((sy>0? (gy+1)*C : gy*C)-oy)/dy : Infinity;
     const L=Math.min(max, 5.5*C), flat=dz===0;
     for(;;){
-      const out=Math.min(tx, ty), list=G.get(gx+','+gy);
+      const out=Math.min(tx, ty), list=G.get(num? this.sq(gx, gy) : gx+','+gy);
       if(list) for(let q=0;q<list.length;q++){
         const i=list[q];
         if(seen[i]===ray) continue;
@@ -713,12 +719,20 @@ const WgWalk={
       }else if(p.model && p.model!==(typeof CORPSE_SLAB==='string'? CORPSE_SLAB : '')) solid.push(p);
     }
     const want=[...new Set(solid.map(p=>p.model))].filter(m=>!this._shapes.has(m));
-    for(let i=0;i<want.length;i+=150){
-      const part=want.slice(i, i+150);
-      let buf;
-      try{ buf=await Engine.bytes('collision_bundle',{meshes:part.map(m=>/^meshes[\\/]/i.test(m)? m : 'meshes\\'+m)}); }
+    /* The asks go out together, a few at a time, rather than each after the last came back (Static 2027-01-02: a door "took
+       forever", the player waiting on this floor): a town past a door is several of them. Each answer is read in the order
+       asked, as before, so what is kept, and what a failure counts, is the same. */
+    const parts=[]; for(let i=0;i<want.length;i+=150) parts.push(want.slice(i, i+150));
+    const ask=part=>Engine.bytes('collision_bundle',{meshes:part.map(m=>/^meshes[\\/]/i.test(m)? m : 'meshes\\'+m)}).then(buf=>({buf}), err=>({err}));
+    const slots=parts.map(()=>{ let res; const p=new Promise(r=>{ res=r; }); return {p, res}; });
+    let next=0;
+    const worker=async()=>{ while(next<parts.length){ const k=next++; slots[k].res(await ask(parts[k])); } };
+    for(let k=0;k<Math.min(this.ASKS_AT_ONCE, parts.length);k++) worker();
+    for(let i=0;i<parts.length;i++){
+      const part=parts[i], got=await slots[i].p;
+      let buf=got.buf;
       // A failed ask is asked again at the next build, a few times: no floor for good is a fall through it.
-      catch(_){ partial=true; if(++this._fails>5) for(const m of part) this._shapes.set(m, null); continue; }
+      if(got.err){ partial=true; if(++this._fails>5) for(const m of part) this._shapes.set(m, null); continue; }
       slice=performance.now();
       const dv=new DataView(buf); let o=8; const n=dv.getUint32(4,true);
       for(let j=0;j<n;j++){
@@ -747,12 +761,12 @@ const WgWalk={
         }
         for(let gx=Math.floor(x0/C); gx<=Math.floor(x1/C); gx++)
           for(let gy=Math.floor(y0/C); gy<=Math.floor(y1/C); gy++){
-            const k=gx+','+gy; let l=grid.get(k); if(!l){ l=[]; grid.set(k, l); } l.push(t);
+            const k=this.sq(gx, gy); let l=grid.get(k); if(!l){ l=[]; grid.set(k, l); } l.push(t);
           }
         t++;
       }
     }
-    return {tris, grid, actors, count:t, space, at, reach, partial};
+    return {tris, grid, num:true, actors, count:t, space, at, reach, partial};
   },
 
   /* ---- sound ------------------------------------------------------------------------- */

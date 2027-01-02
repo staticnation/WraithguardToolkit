@@ -810,8 +810,9 @@ function boot(){
      asks through this rather than reaching for `Engine` itself - the same shape as
      `onPick` and `onFlyState` below. A browser has no shell to ask and leaves it unset,
      which is exactly what `_park` treats as "nothing to do". */
-  if(App.R && Engine.has()) App.R.onCursor=(show,x,y)=>
-    Engine.call('cursor_park',{show, x, y}).catch(()=>{});
+  // `grab` (Play's free look only) holds the pointer inside the window while the look is on (06_gl.js `_confine`).
+  if(App.R && Engine.has()) App.R.onCursor=(show,x,y,grab)=>
+    Engine.call('cursor_park',grab==null? {show, x, y} : {show, x, y, grab}).catch(()=>{});
   /* The same pick, one button earlier. Right-clicking an object is easier when you can
      see which one you are about to get — that is the whole reason this exists. */
   if(App.R) App.R.onHoverPick=hit=>{
@@ -1753,7 +1754,9 @@ function openLog(){
        drew (05_wg_perf.js) - which part of a slow scene is the page's, not the GPU's. */
     if(cpuSum){
       const PART={draw:'drawing', pose:'posing skins', mwscript:'MWScript', ai:'actors\' AI', 'lua.apply':'applying Lua\'s answers',
-                  move:'moving actors', swap:'swapping actors\' animations'};
+                  move:'moving actors', swap:'swapping actors\' animations',
+                  // Inside the AI's own time (73_wg_scripts.js), split out for where outdoors goes (Static 2027-01-02).
+                  'ai.room':'of it spacing', 'ai.head':'of it heads', 'ai.look':'of it the look'};
       const parts=cpuSum.parts.filter(x=>x.mean>=0.05 || x.worst>=1)
         .map(x=>(PART[x.name]||x.name)+' '+x.mean.toFixed(1)+(x.worst>=2*x.mean+1? ' (worst '+x.worst.toFixed(1)+')' : ''));
       const c=cpuSum.counts, cnt=[];

@@ -4005,11 +4005,22 @@ class Renderer{
     /* `at` null is "do not move it" - which is what pressing the button does, and the
        whole of round 18r's second fix. See the press handler. */
     if(at) this._lookPark={at:at.slice(), t:performance.now()};
+    /* Play's free look (`freeLook`) holds the pointer inside the window in the same call:
+       `_confine` says which, and the shell lets go before it moves and holds after. */
+    const grab=this._grabAsk; this._grabAsk=null;
     try{
-      const r=this.onCursor(show, at? Math.round(at[0]) : null, at? Math.round(at[1]) : null);
+      const r=grab==null? this.onCursor(show, at? Math.round(at[0]) : null, at? Math.round(at[1]) : null)
+        : this.onCursor(show, at? Math.round(at[0]) : null, at? Math.round(at[1]) : null, grab);
       return (r && r.then)? r.catch(()=>{}) : null;
     }catch(_){ return null; }
   }
+  /** Wraithguard (Static 2027-01-01: "its possible for the mouse to leave the app and limit mouselook"): while Play's
+   *  free look is on, the shell also holds the hidden pointer inside the window (`cursor_park`'s `grab`, Windows), so a fast flick
+   *  can't carry it out between two parks, where the page stops hearing it, the turn stops at the edge and a click lands on
+   *  another window. It is asked with the next `_park` (the look's first hide, the look's last show), and let go with the
+   *  look: Shift+Esc, a menu or conversation, another window, leaving Play. No pointer lock, so nothing is announced; in a
+   *  browser (no shell) the pointer lock does this instead (`freeLook`). */
+  _confine(on){ if(this.onCursor){ this._grabAsk=!!on; this._grabbed=!!on; } }
 
   /** Round 18q: whether the nocturnal moths are out.
    *
@@ -4199,6 +4210,12 @@ class Renderer{
     if(!n){ this._lgrid=null; return; }
     // Round 18i: the shader's reach - twice the radius, or twice OpenMW's bounds radius.
     const lm=this.lampModel();
+    /* Wraithguard (Static 2027-01-02, "hard to test at 5 fps"): the same lamps as last frame make the same grid, so it is
+       kept, and nothing is laid out or uploaded again. It is made of the lamps' places, radii, colours and falloffs
+       (`p`, `col`, `att`), the reach (`bounds`) and, only where a column overflowed, the eye's height; it was built and
+       its three textures specified anew every frame drawn. */
+    { const g0=this._lgrid, same=(a, b)=>{ if(!a || !b || a.length!==b.length) return false; for(let i=0;i<a.length;i++) if(a[i]!==b[i]) return false; return true; };
+      if(g0 && g0.n===n && g0.bounds===lm.bounds && (!g0.over || g0.ez===(eye? eye[2] : 0)) && same(g0.kp, p) && same(g0.kc, col) && same(g0.ka, att)) return; }
     const reachOf=L=>2*L.r*lm.bounds;
     let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity;
     for(const L of list){
@@ -4241,9 +4258,11 @@ class Renderer{
        spot on different floors are told apart only by how far each stands from the floor
        the viewer is on. A lamp thirty floors up ranks below one at head height. */
     const half=bin*Math.SQRT1_2, ez=eye? eye[2] : 0;
+    let over=false;
     for(let k=0;k<gw*gw;k++){
       const a=cells[k];
       if(!a || a.length<=LIGHT_BIN_MAX) continue;
+      over=true;
       const ccx=x0+(k%gw+0.5)*bin, ccy=y0+(Math.floor(k/gw)+0.5)*bin;
       const worth=i=>{ const L=list[i]; const dxy=Math.max(Math.hypot(L.p[0]-ccx, L.p[1]-ccy)-half, 0);
         return L.r/Math.max(Math.hypot(dxy, L.p[2]-ez), 1); };
@@ -4284,6 +4303,8 @@ class Renderer{
     gl.bindTexture(gl.TEXTURE_2D,null);
     g.grid=[x0,y0,bin,gw];
     g.n=n; g.total=total; g.gw=gw; g.bin=bin;
+    // What it was made of, for the next frame's look (above).
+    g.kp=p; g.kc=col; g.ka=att; g.bounds=lm.bounds; g.over=over; g.ez=ez;
   }
   /** The pivot ball's three rings — the equator and a meridian each way — as plain lines
    *  on the unit sphere.
@@ -4470,8 +4491,9 @@ class Renderer{
    *  each in a group of its own: the group's material is read off its one batch, clock
    *  and all, so nothing is lost by drawing them through the scene buffers. */
   _groupable(b){
+    // `noGroup`: runs to cull by, drawn on its own all the same (58_wg_distant_objects.js).
     return !!(b && b.n && b.part && b.mats && b.groups && b.groups.length &&
-              !b.skin && !b.moths && b.texKey==null && !b.live);
+              !b.skin && !b.moths && b.texKey==null && !b.live && !b.noGroup);
   }
   /** Wraithguard: an instance of a batch that draws on its own (`live`: the actors while the
    *  Scripts run, see 18_cellpreview.js `previewMoveRef`) moved without a rebuild - its
@@ -7978,6 +8000,8 @@ class Renderer{
     const endLook=(pointerId)=>{
       const home=look && look.home;
       if(look && look.free && document.pointerLockElement===cv) try{ document.exitPointerLock(); }catch(_){ }
+      // Play's hold on the pointer goes with the look, in the park below that brings it home (`_confine`).
+      if(this._grabbed) this._confine(false);
       look=null; this.fly.active=false;
       boost({shiftKey:false});   // 18fh: the boost is the button's; it goes with it
       // The keys let go with the button; the move eases out on its own.
@@ -8018,7 +8042,7 @@ class Renderer{
       try{ cv.focus({preventScroll:true}); }catch(_){ }
       cv.classList.add('nocursor');
       this._lookPark=null;
-      if(this.onCursor) this._park(false, mid);
+      if(this.onCursor){ this._confine(true); this._park(false, mid); }
       else if(cv.requestPointerLock) try{ const q=cv.requestPointerLock(); if(q && q.catch) q.catch(()=>{}); }catch(_){ }
       return true;
     };

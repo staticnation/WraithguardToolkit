@@ -30,6 +30,8 @@ const WgDistantObjects={
     if(this.on!=null) return !!this.on;
     return (typeof WgDistant==='object')? WgDistant.wanted() : true;
   },
+  /** Cells a side of the tiles a batch's copies are culled by (`refresh`). */
+  TILE:4,
   /** The level for a reference `d` rings past the loaded ones: 0 nearest. */
   level(d){ return d<=4? 0 : d<=12? 1 : 2; },
 
@@ -99,12 +101,21 @@ const WgDistantObjects={
     list.forEach((g,k)=>{
       const info=infos[k];
       if(!info || info.err || !info.parts || !info.parts.length) return;
+      /* By tile (TILE cells a side), each tile's copies together, with a box for each tile's run (`cellRuns`), so a pass
+         draws only the runs in its view (Static 2027-01-02, "hard to test at 5 fps"): every copy went into every pass
+         whole, the camera's, the water's reflection and each shadow cascade, behind the player too. The same picture:
+         what is left out is what the pass cannot see. They stay out of the material groups (`noGroup`), drawn one batch
+         a part as before; a tile rather than a cell keeps a batch to a few draws. */
+      const T=this.TILE*8192;
+      g.refs.sort((a,b)=>{ const ta=Math.floor(a[0]/T), tb=Math.floor(b[0]/T); return ta-tb || Math.floor(a[1]/T)-Math.floor(b[1]/T); });
       const mm=new Float32Array(g.refs.length*12);
       g.refs.forEach((r,j)=>mm.set(refMatrix([r[0]-origin[0], r[1]-origin[1], r[2]], [r[3],r[4],r[5]], r[6]), j*12));
+      const runs=(info.visAabb && typeof cellRuns==='function')?
+        cellRuns(g.refs.map(r=>({tileKey:Math.floor(r[0]/T)+','+Math.floor(r[1]/T)})), mm, info.visAabb) : [];
       for(const part of info.parts){
         if(part.skin || part.morph) continue;   // posed parts move; a far copy stands still
-        const bt=R.buildStaticBatch(part,{m:mm,n:g.refs.length},part.glTex? part.glTex.gl : null);
-        bt.distant=true;
+        const bt=R.buildStaticBatch(part,{m:mm,n:g.refs.length,groups:runs},part.glTex? part.glTex.gl : null);
+        bt.distant=true; bt.noGroup=true;
         made.push(bt);
         tris+=((part.idx? part.idx.length : 0)/3)*g.refs.length;
       }

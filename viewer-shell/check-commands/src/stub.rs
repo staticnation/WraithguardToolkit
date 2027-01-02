@@ -56,6 +56,11 @@ impl Window {
         self.note("move");
         Ok(())
     }
+    /// Play's hold on the pointer inside the window (`cursor_park`'s `grab`).
+    pub fn set_cursor_grab(&self, grab: bool) -> Result<(), String> {
+        self.note(if grab { "grab" } else { "free" });
+        Ok(())
+    }
 }
 
 /// A point in logical pixels — the units `set_cursor_position` takes.

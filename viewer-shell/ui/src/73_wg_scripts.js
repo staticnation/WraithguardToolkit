@@ -1055,6 +1055,13 @@ const WgScripts={
     const m=this.moved.get(t.key); if(m && m.pos) return m.pos.slice();
     const r=this.refOf(t); return r && r.pos? r.pos.slice() : (t.base && t.base.pos? t.base.pos.slice() : [0,0,0]);
   },
+  /** `posOf` for a quick look that changes nothing: the position itself, not a copy, where one is kept (the AI's
+   *  per-frame distance tests: 77_wg_ai.js `room`, `headFrame`). The caller must not change or keep it. */
+  posAt(t){
+    if(!t || t.player) return this.posOf(t);
+    const m=this.moved.get(t.key); if(m && m.pos) return m.pos;
+    const r=this.refOf(t); return r && r.pos? r.pos : (t.base && t.base.pos? t.base.pos : this.posOf(t));
+  },
   rotOf(t){
     // The player faces where the camera looks (its heading, clockwise from +Y, as an actor's z rotation).
     // While Play's camera swings round the player (`walkAz`, 95_wg_play.js `swingStart`), it faces where it did when the swing began.
@@ -2090,7 +2097,8 @@ const WgScripts={
       if(!A.dead && !A._moved) this.settleActor(A, W);
       if(A._moved && A._running && typeof WgCombat==='object' && WgCombat.runCost) WgCombat.runCost(A, dt);
       // Its head toward the nearest other actor or the player (77_wg_ai.js `headFrame`).
-      if(W){ try{ W.headFrame(A, dt); }catch(_){ } }
+      // Timed on its own inside the AI's part (05_wg_perf.js: the Report's page CPU line), as the spacing and the look are.
+      if(W){ const t0=performance.now(); try{ W.headFrame(A, dt); }catch(_){ } if(typeof WgPerf==='object') WgPerf.add('ai.head', performance.now()-t0); }
       // And its torso along its shot (92_wg_combat.js `torsoFrame`).
       if(typeof WgCombat==='object' && WgCombat.torsoFrame) WgCombat.torsoFrame(A);
       // The walk while it moves, at the game's rate (a follower's eased toward its leader's: `WgAI.leadOf`); its idle
@@ -2140,7 +2148,26 @@ const WgScripts={
     const sc=App._scene, cells=sc && sc.cells; if(!cells || !cells.length) return null;
     if(this._onScene===sc && this._onN===cells.length) return this._onCells;
     this._onScene=sc; this._onN=cells.length;
-    return (this._onCells=new Set(cells.map(c=>this.cellKeyOf(c))));
+    return (this._onCells=new Set(cells.map(c=>this.cellKeyOf(c)).filter(k=>this.inGameGrid(k))));
+  },
+  /** Whether a cell is one the game would have loaded: in Play outdoors, the 3x3 about the scene's centre. Options' "Wider
+   *  view" draws more about it (18_cellpreview.js `playWideRings`; Static 2027-01-02), and those cells' scripts and actors
+   *  stand still, as the game does not load them. Every cell counts without the Wider view drawing more (`wideNow`), indoors,
+   *  or with no centre, and a key that is not a grid cell's. */
+  inGameGrid(k){
+    const sc=App._scene, c=sc && sc.centre;
+    if(!this.wideNow() || !c || c.kind==='int' || !this.isGrid(k)) return true;
+    const i=String(k).indexOf(','), gx=+String(k).slice(0, i), gy=+String(k).slice(i+1);
+    return Math.abs(gx-c.gx)<=1 && Math.abs(gy-c.gy)<=1;
+  },
+  /** Whether Play draws cells past the 3x3 now (18_cellpreview.js `playWideRings`). Only then is a cell or an actor past it
+   *  left standing: with the 3x3 alone nothing changes, an actor that walked out of it among them. */
+  wideNow(){ return typeof WgPlay==='object' && !!WgPlay.on && typeof playWideRings==='function' && playWideRings()>0; },
+  /** `inGameGrid` of the grid cell a world position stands in. */
+  inGameGridAt(p){
+    const sc=App._scene, c=sc && sc.centre;
+    if(!this.wideNow() || !c || c.kind==='int' || !p) return true;
+    return Math.abs(Math.floor((+p[0]||0)/8192)-c.gx)<=1 && Math.abs(Math.floor((+p[1]||0)/8192)-c.gy)<=1;
   },
   /** The cells loaded changed (`scriptCells`, null meanwhile). A door, a teleport or travel (`jumped`, or no cell kept) stops
    *  every looping sound but the player's own: `removeSounds` 0x48c720 runs from `cellChangeToInterior` 0x489050 and
@@ -2577,7 +2604,8 @@ const WgScripts={
     const sc=App._scene; if(!B.t || !sc || !sc.centre) return true;
     const pc=this.cellOf({player:true}), k=B.t.key;
     const at=k? this.cellNow(k, this.cellOf(B.t), B.t.id) : this.cellOf(B.t);
-    return pc? at===pc : !at || this.isGrid(at);
+    // Outdoors with no cell of its own named, the grid cell it stands in (`inGameGridAt`: Options' Wider view).
+    return pc? at===pc : !at? this.inGameGridAt(this.posAt? this.posAt(B.t) : this.posOf(B.t)) : this.isGrid(at) && this.inGameGrid(at);
   },
   /** What one witness does with a crime (the witness's `processCrimes` 0x522040 into `crimeWitnessed` 0x530fb0; cs-ghidra/archive/r48_crimes.md 2).
    *  processCrimes: no creature; a crime against a creature that is not of the witness's group is no one's business; the
@@ -2961,7 +2989,8 @@ const WgScripts={
     A._scanT=(A._scanT==null? Math.random() : A._scanT)+dt;
     if(A._scanT>=1){
       A._scanT-=1;
-      const r=W && W.look? W.look(this, A) : null;
+      const t0=performance.now(), r=W && W.look? W.look(this, A) : null;
+      if(typeof WgPerf==='object') WgPerf.add('ai.look', performance.now()-t0);
       if(r){ this.react(A, r); if(r.kind!=='avoid') return; }
     }
     // Walking up to arrest the player (mode 9: `arrestStep`).
@@ -3201,7 +3230,7 @@ const WgScripts={
     let held=null;
     if(free){ this.place(t, {pos:p, rot:r}); return false; }
     if(typeof WgAI==='object' && t.key){
-      WgAI.room(t.key, p, from);
+      { const t0=performance.now(); WgAI.room(t.key, p, from); if(typeof WgPerf==='object') WgPerf.add('ai.room', performance.now()-t0); }
       /* The room's slide (or push out) is a move of its own, off the step the walls were asked about: asked of them too
          (`aiBlocked`), so sliding round another actor never carries it through a wall beside it. Held there, it stands:
          no progress, below. */

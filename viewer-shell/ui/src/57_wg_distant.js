@@ -33,6 +33,10 @@ const WgDistant={
   wanted(){
     if(this.on!=null) return !!this.on;
     const i=this.installSays();
+    /* Play goes by the game where the install does not say (Static 2027-01-02: "keep it faithful to the game"): the
+       unpatched Morrowind.exe draws no distant land, nor the objects on it (58_wg_distant_objects.js follows this).
+       An install that draws it (MGE XE, OpenMW) and the Preview's own switch still decide. */
+    if(i==null && typeof WgPlay==='object' && WgPlay.on) return false;
     return i==null? true : i;
   },
   /** Cells out from the centre: the install's draw distance, two past the rings at least. */

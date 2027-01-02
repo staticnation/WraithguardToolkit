@@ -279,6 +279,7 @@ fn dispatch(cmd: &str, a: &Val, app: &Mutex<App>) -> Result<Reply, String> {
                 a.get("show").and_then(|v| v.as_bool()),
                 a.get("x").and_then(|v| v.as_f64()),
                 a.get("y").and_then(|v| v.as_f64()),
+                a.get("grab").and_then(|v| v.as_bool()),
                 t::tauri::Window::default(),
             )?;
             Reply::Raw("true".into())

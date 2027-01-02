@@ -99,8 +99,8 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
 - **In:** the tab and its switch, the start card and form, the player as an actor (`WgScripts.actorOf({player:true})`
   with items, equipment, spells, factions and effects, so the fight, magic and scripts treat it as they treat an NPC).
   The game's 34 actions with their default keys and the registry's rebound ones (`ACTIONS`, `keymap`); Always Run; Auto
-  Run (r45_magic 4.4); the mouse looks with no button held (the shell hides and re-centres the pointer; the browser's lock
-  only without the shell) at the game's radians = counts x sensitivity, 0.002 unless the registry has the player's, with
+  Run (r45_magic 4.4); the mouse looks with no button held (the shell hides and re-centres the pointer, and on Windows holds
+  it inside the window while the look is on, 5.0.12 `cursor_park` `grab`; the browser's lock only without the shell) at the game's radians = counts x sensitivity, 0.002 unless the registry has the player's, with
   Mouse Flip Y (r52_misc 10; `lookRates`, `viewcore::winkeys::mouse`), Shift+Esc lets the pointer go (Esc is the game's, the main menu). While Play has the view the Preview's own interface hides (top bar, columns, bottom bar, the view's buttons and hints; `syncChrome`, body class `wgPlayFull`) so the game fills the window; Shift+Esc or another window brings it back, a click in the view hides it again, and the start card shows it (Static 2026-12-25). Next and Previous Weapon and
   Spell, the quick keys 1 to 10 and the Quick Menu key's quick keys window (`95_wg_play_quick.js`; their order and what a
   key does are OpenMW's until read, `TODO.md`). Movement as the Preview's walking body, with the 46 degree slope and the

@@ -126,6 +126,10 @@ const WgPlayOptions={
   /** Whether rain and snow are hidden behind what is nearer (44_wg_precip.js `depthAsGame`): not the game's rule (it draws them
    *  over walls and roofs, cs-ghidra/archive/r77_open_rows.md 7), so off at first. */
   precipDepth(){ try{ return localStorage.getItem('wgPlayPrecipDepth')==='1'; }catch(_){ return false; } },
+  /** Whether Play draws the Preview's cells pill's rings (2 or 3) about the game's 3x3 outdoors (18_cellpreview.js
+   *  `adjacentRings`; Static 2027-01-02, "Add the wider view"): not the game's, which loads the 3x3 alone, so off at first.
+   *  Drawn only: the scripts and actors of the cells past the 3x3 stand still (73_wg_scripts.js `scriptCells`, `cellHere`). */
+  wideView(){ try{ return localStorage.getItem('wgPlayWideView')==='1'; }catch(_){ return false; } },
   /** The crosshair as Options has it, and never in the third person: the game's main loop hides "Center Target" each frame
    *  then, and a change of view shows it again in the first (0x41ab9f to 0x41ac08, 0x542570; cs-ghidra/archive/r77_open_rows.md 6).
    *  Asked again whenever the view changes (95_wg_play.js `third`, `place`, `swingEnd`). */
@@ -151,6 +155,7 @@ const WgPlayOptions={
     out.videoMaster=this.videoMaster();
     out.enchantTakeOff=this.enchantTakeOff();
     out.precipDepth=this.precipDepth();
+    out.wideView=this.wideView();
     try{ out.musicShuffle=localStorage.getItem('wgPlayMusicShuffle')==='1'; }catch(_){ out.musicShuffle=false; }   // 63_wg_sound.js `musicShuffle`
     return out;
   },
@@ -176,6 +181,9 @@ const WgPlayOptions={
     if(k==='videoMaster'){ try{ localStorage.setItem('wgPlayVideoMaster', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='enchantTakeOff'){ try{ localStorage.setItem('wgPlayEnchantTakeOff', v? '1' : '0'); }catch(_){ return false; } return true; }
     if(k==='precipDepth'){ try{ localStorage.setItem('wgPlayPrecipDepth', v? '1' : '0'); }catch(_){ return false; } return true; }
+    if(k==='wideView'){ try{ localStorage.setItem('wgPlayWideView', v? '1' : '0'); }catch(_){ return false; }
+      if(typeof schedulePreview==='function') schedulePreview();   // the cells drawn change: the scene is built again
+      return true; }
     if(k==='musicShuffle'){ try{ localStorage.setItem('wgPlayMusicShuffle', v? '1' : '0'); }catch(_){ return false; } return true; }
     return false;
   },
@@ -222,7 +230,8 @@ const WgPlayOptions={
         // cs-ghidra/archive/r69_open_rows.md: the game picks each track afresh, so one can play twice in a row; off is the game's rule.
         sw('musicShuffle', 'Shuffled music', 'Not the game\'s rule: the game picks each track afresh at random, so one can play twice in a row; on, every track of the list plays once before any repeats'),
         sw('enchantTakeOff', 'Enchanting takes a worn piece off', 'Not the game\'s rule: the game leaves a worn piece used up in enchanting on its worn list, worn with nothing carried behind it; on, the piece comes off as it goes'),
-        sw('precipDepth', 'Rain and snow behind walls', 'Not the game\'s rule: the game draws its rain and snow with no depth test, over walls, roofs and ground nearer than a drop; on, what is nearer hides them')]],
+        sw('precipDepth', 'Rain and snow behind walls', 'Not the game\'s rule: the game draws its rain and snow with no depth test, over walls, roofs and ground nearer than a drop; on, what is nearer hides them'),
+        sw('wideView', 'Wider view', 'Not the game\'s: outdoors, the Preview\'s cells setting (2 or 3 rings) is drawn about the game\'s own 3x3. Drawn only: the scripts and actors of the cells past the 3x3 stand still, as the game does not load them. Off, Play loads the 3x3 alone, as the game.')]],
     };
     if(!PAGES[this._page]) this._page='prefs';
     const tabs=Object.entries(PAGES).map(([k, [name]])=>{ const b=wgEl('button', {'data-page':k, 'aria-pressed':k===this._page? 'true' : 'false'}, name); b.onclick=()=>{ this._page=k; M.undialog('MenuPrefs'); this.show(true); }; return b; });

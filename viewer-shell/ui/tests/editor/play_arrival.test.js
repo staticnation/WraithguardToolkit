@@ -105,4 +105,14 @@ module.exports = async (t) => {
   fail = true;
   const w = await W.make([{ model: 'late.nif', m: id(0, 0, 0) }], [0, 0], 0, false);
   t.ok(w.partial && !W._shapes.has('late.nif'), 'a failed ask is asked again');
+
+  // A town past a door: its asks go out together, a few at a time, and are kept as asked (Static 2027-01-02).
+  fail = false;
+  let out = 0, most = 0; const order = [], bytes = ctx.Engine.bytes;
+  ctx.Engine.bytes = async (c, a) => { out++; most = Math.max(most, out); await new Promise(r => setTimeout(r, a.meshes[0].includes('m0_') ? 20 : 5)); out--; order.push(a.meshes[0]); return bundle(a.meshes); };
+  const town = []; for (let i = 0; i < 500; i++) town.push({ model: 'm' + i + '_.nif', m: id(i * 10, 0, 0) });
+  const tw = await W.make(town, [0, 0], 0, false);
+  t.ok(most > 1 && most <= W.ASKS_AT_ONCE, 'the four asks out together, at most ' + W.ASKS_AT_ONCE + ': ' + most);
+  t.ok(!tw.partial && town.every(p => W._shapes.get(p.model)) && tw.count === 1000, 'every mesh\'s shape kept, though the first came back last: ' + tw.count + ' ' + order.join(' ').slice(0, 60));
+  ctx.Engine.bytes = bytes;
 };

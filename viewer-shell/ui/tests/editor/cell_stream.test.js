@@ -27,6 +27,18 @@ module.exports = async (t) => {
   t.ok(ctx.adjacentRings() === 1, "'game' draws the 3x3: one ring");
   ctx.App.showAdjacent = 2; t.ok(ctx.adjacentRings() === 2, 'a ring count is itself');
   ctx.App.showAdjacent = true; t.ok(ctx.adjacentRings() === 1, 'an old true is one ring');
+  // Play always builds the game's own cells (Static 2027-01-02): a pill at 3 rings is the 3x3 and its streaming in Play.
+  ctx.App.showAdjacent = 3; ctx.WgPlay = { on: true };
+  t.ok(ctx.adjacentRings() === 1 && ctx.adjacentNow() === 'game', "in Play the game's 3x3, whatever the pill says");
+  // Options' Wider view (Static 2027-01-02): the pill's rings drawn about the 3x3, which still streams as the game's.
+  ctx.WgPlayOptions = { wideView: () => true };
+  t.ok(ctx.adjacentRings() === 3 && ctx.adjacentNow() === 'game', 'Wider view in Play: the pill\'s three rings drawn, streamed as the game');
+  ctx.App.showAdjacent = 'game'; t.ok(ctx.adjacentRings() === 1, 'a pill at the game\'s own: the 3x3');
+  ctx.App.showAdjacent = 1; t.ok(ctx.adjacentRings() === 1, 'a pill at one ring: the 3x3');
+  ctx.App.showAdjacent = 3; ctx.WgPlayOptions = { wideView: () => false };
+  t.ok(ctx.adjacentRings() === 1, 'off: the 3x3'); delete ctx.WgPlayOptions;
+  ctx.WgPlay.on = false; t.ok(ctx.adjacentRings() === 3 && ctx.App.showAdjacent === 3, 'and the pill\'s own once Play is left');
+  delete ctx.WgPlay; ctx.App.showAdjacent = true;
   t.ok(ctx.adjacentSetting('game') === 'game' && ctx.adjacentSetting('3') === 3 && ctx.adjacentSetting(9) === 3
        && ctx.adjacentSetting(false) === 0 && ctx.adjacentSetting(true) === 1 && ctx.adjacentSetting('x') === 0,
        "the saved value: 'game', or a count clamped to 0..3");

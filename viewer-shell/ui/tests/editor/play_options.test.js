@@ -89,6 +89,9 @@ module.exports = async (t) => {
     'Enchanting takes a worn piece off: Play\'s fix, off (the game\'s way) at first, kept in the browser');
   t.ok(O.values().precipDepth === false && O.set('precipDepth', true) && O.precipDepth() && w.localStorage.getItem('wgPlayPrecipDepth') === '1' && O.set('precipDepth', false) && !O.precipDepth(),
     'Rain and snow behind walls: not the game\'s rule, off at first, kept in the browser (r77 7)');
+  { let asked = 0; w.schedulePreview = () => { asked++; };
+    t.ok(O.values().wideView === false && O.set('wideView', true) && O.wideView() && w.localStorage.getItem('wgPlayWideView') === '1' && asked === 1 && O.set('wideView', false) && !O.wideView(),
+      'Wider view: not the game\'s, off at first, kept in the browser, and the scene is built again when it changes'); }
   t.ok(!O.set('nothing', 1), 'an unknown setting changes nothing');
   // View Distance (the game's Video page): the install's own until moved, then 2500 to 7168, kept in the browser.
   w.WgScripts.viewDistance = () => 4000;

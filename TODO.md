@@ -11,11 +11,22 @@ not kept here, unless it is the only way an item gets closed.
 Where each part stands and what is open: `viewer-shell/PLAY_PLAN.md`, Static's answers in its section 2. `cs-ghidra/r50_*`, `r52_*`
 and `cs-ghidra/archive/r58_menus.md` hold what the game does.
 
+**A traveling actor that stood still for a frame** (CI run #731 on 44f6a40, `tests/editor/ai_routes.test.js` glide check;
+`77_wg_ai.js` travel, `73_wg_scripts.js` `place`): once, in CI only, the guard did not move on the frame after its walk
+started, so nothing was written and nothing marked for a redraw. The test now measures the first frame it steps in. Guess:
+a real hold (warming or route state) that shows in Play as a one-frame stall. To do: find what holds it, or rule it out.
+
 **The census agent's class menu** (Static 2026-12-27, `73_wg_scripts.js` `bindMissed`, `95_wg_play_menus.js` `unscripted`)
 - Not confirmed on Static's load order: walking up to Socucius did nothing and Activate gave plain dialogue, so CharGenClassNPC
   was not taking the activation. With its instance bound the chain works (`play_activate_scripted`, a stand-in script); patch 79
   starts a missed reference and says in the Log why an activation was not taken. Run the census office again and read the
   Log's "bound late" or "is not running" line; run the test against the real CharGenClassNPC text.
+
+**Mouse held in the window while Play looks** (5.0.12, `commands.rs` `cursor_park` `grab`, `06_gl.js` `_confine`)
+- Guess, not tried on Static's Windows build: Tauri's `set_cursor_grab` keeps the pointer in the client area after the
+  window is moved or resized mid-look, and lets it go when another window takes the focus. If the pointer still gets out,
+  or stays held after Alt+Tab, say how. On Linux (Steam Deck) and macOS the re-centring alone holds it; a fast flick can
+  still leave there.
 
 **Not bodies, and objects not loaded** (stack 60+, `73_wg_scripts.js` `isBody`, `call`, `bindScene`)
 - Guess: Static's invisible walls in character creation (2026-12-26) came from trigger activators kept in `WgScripts.actors`
