@@ -206,8 +206,10 @@ const WgCombat={
     const w=this.weapon(A);
     let d=sw.lo+(sw.hi-sw.lo)*s;
     if(w) d*=(0.5+this.strengthNow(A)*0.01)*this.condOf(A);
-    // Resist Normal Weapons (slot 12, cs-ghidra/archive/r40_combat.md 1.5): a weapon with no enchantment; not a fist or a creature's attack.
-    if(w && !w.enchant) d*=1-this.resist(D, 12)/100;
+    // Resist Normal Weapons (slot 12, cs-ghidra/archive/r40_combat.md 1.5): a weapon with no enchantment and no WPDT flag that
+    // ignores it (silver, dwarven, glass, ebony, daedric: `beatsNormal`, r126 1); not a fist or a creature's attack.
+    const rn=w && !this.beatsNormal(w)? this.resist(D, 12) : 0;
+    if(rn) d*=1-rn/100;
     // The Code Patch's fix 40, when switched on: a fist's damage x Strength / 40 (the unpatched damage at 40, 2.5 x at 100).
     if(sw.fist && typeof WgCodePatch==='object' && WgCodePatch.on(40)) d*=this.strengthNow(A)/40;
     // The critical strike on an unaware target, the player's only (`sw.crit`, 95_wg_play_fight.js).
@@ -228,8 +230,12 @@ const WgCombat={
     }
     // `taken`: what the armor took before the floor of 1, for the hit's sound (applyAR 0x54d820; cs-ghidra/archive/
     // r113_combat_magic_sound_animation.md 3); `absorbed` after it, for the wear.
-    return {health:d, fatigue:0, raw, absorbed:Math.max(0, before-d), taken:Math.max(0, before-pre)};
+    // `immune`: the target's Resist Normal Weapons is exactly 100 and counted, for the player's message (r126 1).
+    return {health:d, fatigue:0, raw, absorbed:Math.max(0, before-d), taken:Math.max(0, before-pre), immune:rn===100};
   },
+  /** Whether a weapon or its ammunition passes Resist Normal Weapons over: enchanted, or its WPDT flag bit 0 (0x5568f0;
+   *  cs-ghidra/archive/r126_blow_against_play.md 1). */
+  beatsNormal(w){ return !!(w && (w.enchant || w.ignores)); },
   /** Physical damage after the difficulty (`applyHealthDamage` 0x557cf0): only Play's player has one. */
   scaled(A, D, hp){ return typeof WgPlayFight==='object'? WgPlayFight.scaled(A, D, hp) : hp; },
   /** The player's miss shows the target's health bar as a hit does (`game_combatHitRoll` 0x555290; 95_wg_play.js `noteFoe`). */
@@ -521,6 +527,8 @@ const WgCombat={
       S.say(who, 'do', who+' misses '+on+' ('+sw.type+')'); return;
     }
     const x=this.damage(A, D, sw, sw.s);
+    // The player's weapon on a target whose Resist Normal Weapons is exactly 100 (0x5568f0, r126 1).
+    if(x.immune && A.key==='player' && typeof WgPlayFight==='object' && WgPlayFight.say) WgPlayFight.say(WgPlayFight.gmst('sMagicTargetResistsWeapons', 'Your weapon has no effect.'));
     if(x.fatigue>0){ D.fp=(+D.fp||0)-x.fatigue; S.say(who, 'do', who+' punches '+on+': '+Math.round(x.fatigue)+' fatigue'); }
     const down=!D.down && !D.out && x.raw>0 && this.knocks(D, x.raw);
     // Only a weapon wears the armor it hits: claws and fists take nothing off it (`applyPhysicalHit` 0x556a5f, the word it
@@ -1333,7 +1341,7 @@ const WgCombat={
    *  0.7 of its width ahead, aimed by `aim` (the lead on a moving target), at Min + (Max - Min) x s x the ammunition's
    *  speed, falling 22.5 units a second each second. It lands only on the shooter's enemies; the hit roll is made then. */
   shoot(S, A, fa, foe, sw){
-    const w=this.weapon(A), am=this.ammo(A), gr=A.fight.gear;
+    const w=this.weapon(A), am=this.ammo(A), gr=A.fight.gear, bow=gr.weapon, ammoId=gr.ammo;
     if(!w || !am) return;
     const dir=sw.dir || this.aim(S, A, fa, foe, w.kind===11, am);   // `dir`: where Play's player looks
     A.fp=Math.max(0, (+A.fp||0)-this.swingCost(A));
@@ -1350,7 +1358,7 @@ const WgCombat={
     const lo2=this.g(thrown? 'fThrownWeaponMinSpeed' : 'fProjectileMinSpeed'), hi2=this.g(thrown? 'fThrownWeaponMaxSpeed' : 'fProjectileMaxSpeed');
     const speed=(lo2+(hi2-lo2)*sw.s)*(+am.speed||1);
     A._aimSin=+dir[2]||0;   // what its torso tilts by from now on (`torsoFrame`)
-    this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, s:sw.s, ammo:gr.ammo, trail:[from.slice()], flown:0});
+    this.arrows.push({p:from, v:dir.map(x=>x*speed), shooter:A, dmg, s:sw.s, ammo:ammoId, bow:bow||ammoId, trail:[from.slice()], flown:0});
     S.say(A.id, 'do', A.id+' shoots ('+Math.round(speed)+' units a second, '+gr.ammoCount+' left)');
   },
   /** Where a shot is aimed (cs-ghidra/archive/r40_combat.md 3, the unpatched 0x572970): a unit vector. From S, the shooter's position
@@ -1439,6 +1447,9 @@ const WgCombat={
     this.shieldBurn(S, A, D);
     this.shotCast(S, A, D, a.ammo);
     let d=a.dmg;
+    // Resist Normal Weapons (0x5568f0, r126 1): it counts only when neither the bow nor the ammunition is enchanted or flagged
+    // to ignore it (a thrown weapon is both).
+    if(!this.beatsNormal(S.weapons.get(a.bow)) && !this.beatsNormal(S.weapons.get(a.ammo))) d*=1-this.resist(D, 12)/100;
     if(unaware || D.down || D.out) d*=this.g('fCombatKODamageMult');   // not for paralysis (cs-ghidra/archive/r52_misc.md 1b)
     const raw=d, ar=this.armorRating(D);
     // The armor sound's swing is the shot's own stored strength (0x573860, 0x556ac2; r113 §3).

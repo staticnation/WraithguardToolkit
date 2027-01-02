@@ -516,6 +516,11 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
     (`stepTo`).
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
+- **Resist Normal Weapons, guesses** (`viewer-shell/ui/src/92_wg_combat.js` `damage`, `arrowLands`, `beatsNormal`;
+  `cs-ghidra/archive/r126_blow_against_play.md` 1): the flag and the bow-and-arrow rule are in (H). Guesses (M): the player's
+  sMagicTargetResistsWeapons is said for a blow alone, not for a shot; the resistance is taken before the critical strike
+  and the knock-down multiplier for an arrow as for a blow. Read 0x5568f0's callers for a shot's message and the order.
+  `src/cellviewer/commands.rs` (the `weapons` table's new column) is not built in the cloud: build it on Windows.
 - **Weapon choice, left** (`viewer-shell/ui/src/92_wg_combat.js` `weaponPick`,
   `takePick`, `condNow`, `decide`, `wear`, `shoot`; `cs-ghidra/archive/r70_open_rows.md`, `cs-ghidra/combat.md` 14.2, 11.4, 15.8):
   r70 (H) says an NPC picks no ranged weapon while it is swimming or deep enough under water itself, and never a weapon

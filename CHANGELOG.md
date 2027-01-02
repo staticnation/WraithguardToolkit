@@ -11,6 +11,14 @@
 
 ### Fixed
 
+- **Combat: silver, dwarven, glass, ebony and daedric weapons get past Resist Normal Weapons, and arrows must meet it**
+  (`cs-ghidra/archive/r126_blow_against_play.md` 1). The victim's resistance is skipped for a weapon that is enchanted or
+  whose WPDT flag bit 0 ignores normal weapon resistance (0x5568f0); for a shot it counts only when neither the bow nor the
+  ammunition is enchanted or flagged. The program now sends the flag (`viewcore/src/npc.rs` `WearDef.ignores_resist`,
+  `commands.rs` `weapons` table's last column). Play cut a silver or daedric blade as it cut iron, so it did nothing to an
+  ancestor ghost, and never cut an arrow at all. The player's blow on a target at exactly 100 says
+  sMagicTargetResistsWeapons (`92_wg_combat.js` `damage`, `beatsNormal`, `resolve`, `shoot`, `arrowLands`). Tests:
+  `resist`, viewcore `npc`.
 - **The dead stop blinking: the face is set once as the death animation ends** (`18_cellpreview.js` `WgBlink.time`,
   `92_wg_combat.js` `die`; `cs-ghidra/archive/r130_animation.md` 1). As the game, a roll of rand % 100 sets the face's clock
   to Talk Stop - f x Talk Start (odd) or Blink Stop - f x Blink Start (even), f the roll over 100, and it never blinks again;

@@ -107,7 +107,7 @@ const WgPlayFight={
       const got=S.readScene(tb);
       for(const m of ['spellDefs', 'mgefInfo', 'spellBolts', 'spellEffects', 'spellFx', 'itemEnch']) for(const [k, x] of Object.entries(got[m]||{})) S[m].set(m==='mgefInfo'? +k : k, x);
     }
-    for(const r of tb.weapons||[]) if(!S.weapons.has(r[0])) S.weapons.set(r[0], {kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]});
+    for(const r of tb.weapons||[]) if(!S.weapons.has(r[0])) S.weapons.set(r[0], {kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12], ignores:!!+r[13]});
     const [base, bare]=(tb.item_rules && tb.item_rules[0])||[30, 0.0065];
     A._rules={base:+base||30, bare:+bare||0};
     for(const [id, weight, slot, skill, rating, health] of tb.item_defs||[]){

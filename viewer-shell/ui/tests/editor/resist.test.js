@@ -59,6 +59,30 @@ module.exports = async (t) => {
   B.fight.armor = []; const sw = { lo: 10, hi: 10, type: 'chop' };
   const hit = C.damage(A, B, sw, 1);
   t.ok(Math.abs(hit.raw - 10 * (0.5 + 0.6) * C.condOf(A) * 0.5) < 1e-9, 'the sword\'s damage halved by Resist Normal Weapons: ' + hit.raw);
+  // r126 1 (0x5568f0): a weapon whose WPDT flag ignores the resistance (silver, dwarven, glass, ebony, daedric) is not reduced.
+  t.ok(got.weapons['iron longsword'].ignores === false, 'the table\'s last column: no flag');
+  S.weapons.get('iron longsword').ignores = true;
+  const silver = C.damage(A, B, sw, 1);
+  t.ok(Math.abs(silver.raw - 10 * (0.5 + 0.6) * C.condOf(A)) < 1e-9 && !silver.immune, 'a flagged weapon: Resist Normal Weapons does not count: ' + silver.raw);
+  S.weapons.get('iron longsword').ignores = false;
+  {
+    const keep = B.fight.resist[12]; B.fight.resist[12] = 50; B._enchOn = false; B.fight.resist[12] = 100;
+    const nil = C.damage(A, B, sw, 1);
+    t.ok(nil.raw === 0 && nil.immune === true, 'at exactly 100: nothing, and the blow says so for the player\'s message: ' + JSON.stringify([nil.raw, nil.immune]));
+    B.fight.resist[12] = keep;
+  }
+  // An arrow (r126 1): the resistance counts only when neither the bow nor the arrow is enchanted or flagged.
+  {
+    S.weapons.set('long bow', { kind: 9, attack: [1, 10, 0, 0, 0, 0], speed: 1, reach: 1, weight: 8, health: 500, enchant: false, ignores: false });
+    S.weapons.set('iron arrow', { kind: 12, attack: [1, 5, 0, 0, 0, 0], speed: 1, reach: 1, weight: 0.1, health: 0, enchant: false, ignores: false });
+    S.weapons.set('silver arrow', { kind: 12, attack: [1, 5, 0, 0, 0, 0], speed: 1, reach: 1, weight: 0.1, health: 0, enchant: false, ignores: true });
+    const keepR = B.fight.resist[12], keepA = B.fight.armor, keepE = A.enemies;
+    B.fight.resist[12] = 50; B._enchOn = false; B.fight.armor = []; A.enemies = [tb];
+    const shot = ammo => { const hp = B.hp = 100; rolls = [0, 0.99, 0.99, 0.99, 0.99]; C.arrowLands(S, { shooter: A, dmg: 10, s: 1, ammo, bow: 'long bow', p: [0, 0, 0] }, { hit: B }); return hp - B.hp; };
+    const iron = shot('iron arrow'), silverShot = shot('silver arrow');
+    t.ok(Math.abs(iron - 5) < 0.11 && Math.abs(silverShot - 10) < 0.11, 'an iron arrow halved by Resist Normal Weapons 50, a silver one whole: ' + [iron, silverShot]);
+    B.fight.resist[12] = keepR; B.fight.armor = keepA; A.enemies = keepE; B.hp = 100; B.dead = false;
+  }
   S.combatEnd(B);
   t.ok(C.resist(B, 12) === 0, 'the fight over: the ring comes off (unpatched)');
   S.enemyAdd(B, ta); t.ok(C.resist(B, 12) === 50, 'the next fight: it is back'); S.combatEnd(B);

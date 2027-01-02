@@ -4100,8 +4100,9 @@ fn armor_rating(rules: &EquipRules, worn: &Worn, skills: &[u8; 27]) -> f32 {
 /// - `actor_skills` `u` + 27 `u`: an NPC's row and its skills (an auto-calculated NPC's worked out by `World`);
 /// - `actor_gear` `usdusi`: an NPC's row, the weapon the auto-equip pass gives it (empty for none), its armor rating,
 ///   whether it wears a shield, its ammunition (empty for none; a thrown weapon its own) and how many it carries;
-/// - `weapons` `suuuuuuudddiu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
-///   reach, weight, condition at its best, 1 when it is enchanted (Resist Normal Weapons passes it over: cs-ghidra/archive/r40_combat.md 1.5);
+/// - `weapons` `suuuuuuudddiuu`: each weapon and ammunition worn: id, type, chop, slash and thrust (least, most), speed,
+///   reach, weight, condition at its best, 1 when it is enchanted, 1 when its WPDT flag ignores normal weapon resistance
+///   (either passes Resist Normal Weapons over: cs-ghidra/archive/r40_combat.md 1.5, r126_blow_against_play.md 1);
 /// - `actor_armor` `uudiis`: an NPC's row, a slot (`ARMOR_SHARE`'s index), the piece's rating against its skill at full
 ///   condition, its condition at its best (wear, r39.md 4), and the skill its weight class is rated by (21 Light,
 ///   2 Medium, 3 Heavy, -1 for none: the sound it makes when struck, r55), and its id (Lua's `getEquipment`);
@@ -4159,13 +4160,13 @@ fn actor_fight_tables(w: &World, actors: &[SceneActor], asked: &[String], tb: &m
     ids.dedup();
     let defs: Vec<(&String, &viewcore::npc::WearDef)> = ids.into_iter().filter_map(|id| w.npc.wear.get(id).map(|d| (id, d))).collect();
     let ench = cast_enchants(w, &defs, asked);
-    tb.table("weapons", "suuuuuuudddiu", defs.len());
+    tb.table("weapons", "suuuuuuudddiuu", defs.len());
     for (id, d) in &defs {
         tb.s(id).u(d.kind as u64);
         for v in d.attack {
             tb.u(v as u64);
         }
-        tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64).u(u64::from(!d.enchant.is_empty()));
+        tb.d(d.speed as f64).d(d.reach as f64).d(w.item_weights.get(*id).copied().unwrap_or(0.0) as f64).i(d.health as i64).u(u64::from(!d.enchant.is_empty())).u(u64::from(d.ignores_resist));
     }
     // Each worn armor piece: its rating at full condition and its best condition (wear and its rating by condition).
     let mut pieces: Vec<(usize, usize, f32, i32, i32, String)> = Vec::new();

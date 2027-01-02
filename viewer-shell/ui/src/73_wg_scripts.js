@@ -4710,7 +4710,7 @@ const WgScripts={
     for(const r of tb.actor_skills||[]) if(rows[r[0]]) rows[r[0]].skills=r.slice(1, 28);
     for(const [row, weapon, ar, shield, ammo, count] of tb.actor_gear||[]) if(rows[row]) rows[row].gear={weapon:String(weapon||''), ar:+ar||0, shield:!!shield, ammo:String(ammo||''), ammoCount:count|0};
     const weapons={};
-    for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12]};
+    for(const r of tb.weapons||[]) weapons[r[0]]={kind:r[1], attack:r.slice(2, 8), speed:+r[8]||1, reach:+r[9]||1, weight:+r[10]||0, health:r[11]|0, enchant:!!+r[12], ignores:!!+r[13]};
     // Each worn armor piece {slot, rating at full condition, health, skill its weight class is rated by}; what each casts; the spells and their effects.
     for(const [row, slot, rating, health, skill, id] of tb.actor_armor||[]) if(rows[row]) (rows[row].armor=rows[row].armor||[]).push(Object.assign({slot, rating:+rating||0, health:health|0}, skill==null? {} : {skill:skill|0}, id? {id} : {}));
     for(const [row, k] of tb.actor_spells||[]) if(rows[row]) (rows[row].spells=rows[row].spells||[]).push(k);

@@ -84,7 +84,6 @@ a plugin's ZNAM (r65 §7 with r44_cells §2; see records_and_files.md 6.4).
 
 | Source | Question | Conf. | App | Pri. |
 |---|---|---|---|---|
-| r126 §1 | App: silver, dwarven, glass, ebony and daedric weapons (WPDT flag bit 0) are cut by Resist Normal Weapons as iron is; arrows are never cut by it | H | commands.rs `weapons` table, 92_wg_combat.js `damage`, `arrowLands` | H |
 | r126 §2 | App: the delay before a swing starts again out of reach, so the first blow waits up to a second; in the game it has run on and comes at once | H | 92_wg_combat.js `step` | H |
 | r126 §5 | App: one lying down, out or paralyzed, or in its down swing or cast, can block | H | 92_wg_combat.js `swingStep`, 95_wg_play_fight.js `release` | |
 | r126 §3 | App: a fist on fatigue can knock down and does not stagger; health lost to a spell does neither; a hit animation or a creature's swing does not stop a stagger | H | 92_wg_combat.js `resolve`, `arrowLands`, `statChange` | |

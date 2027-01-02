@@ -221,6 +221,9 @@ pub struct WearDef {
     pub reach: f32,
     /// A weapon's or armor piece's condition at its best (WPDT, AODT health): its wear (cs-ghidra/r39.md 4).
     pub health: i32,
+    /// WPDT flags bit 0: it ignores Resist Normal Weapons, as silver, dwarven, glass, ebony and daedric weapons do
+    /// (0x5568f0; cs-ghidra/archive/r126_blow_against_play.md 1).
+    pub ignores_resist: bool,
 }
 
 impl WearDef {
@@ -657,6 +660,9 @@ pub fn collect(raw: &mut NpcRaw, tag: Tag, body: &[u8]) {
                     w.speed = f32le(s.data, 12);
                     w.reach = f32le(s.data, 16);
                     w.attack.copy_from_slice(&s.data[22..28]);
+                }
+                if s.data.len() >= 32 {
+                    w.ignores_resist = i32le(s.data, 28) & 1 != 0;
                 }
             }
             // LIGH: weight, value, time, radius, colour, flags (2: can be carried).
@@ -1575,9 +1581,15 @@ mod tests {
         wpdt.extend(0i16.to_le_bytes());
         wpdt.extend([2u8, 12, 3, 11, 1, 7]);
         wpdt.extend(0i32.to_le_bytes());
-        collect(&mut raw, *b"WEAP", &rec(&[(b"NAME", b"steel_longsword\0".to_vec()), (b"WPDT", wpdt)]));
+        collect(&mut raw, *b"WEAP", &rec(&[(b"NAME", b"steel_longsword\0".to_vec()), (b"WPDT", wpdt.clone())]));
         let sw = &raw.tables.wear["steel_longsword"];
         assert_eq!((sw.kind, sw.rank, sw.speed, sw.reach, sw.attack, sw.attack_max(), sw.two_handed()), (1, 80, 1.25, 1.5, [2, 12, 3, 11, 1, 7], 12, false));
+        assert!(!sw.ignores_resist, "no flags: normal weapon resistance counts");
+        // WPDT flags bit 0 (r126 1): a silver weapon ignores Resist Normal Weapons.
+        let mut silver = wpdt.clone();
+        silver[28..32].copy_from_slice(&1i32.to_le_bytes());
+        collect(&mut raw, *b"WEAP", &rec(&[(b"NAME", b"silver_longsword\0".to_vec()), (b"WPDT", silver)]));
+        assert!(raw.tables.wear["silver_longsword"].ignores_resist, "flag bit 0: it ignores normal weapon resistance");
         // The bolt's speed: the average over every effect of the spell that has an MGEF (cs-ghidra/archive/r37.md 1), 1 when none has one.
         assert_eq!(raw.tables.spell_fx["sap"], vec![7, 17, 17, 14]);
         assert_eq!(bolt_speed(&raw.tables.spell_fx["fireball"], &raw.tables.mgef), 1.5, "both Fire Damage");
