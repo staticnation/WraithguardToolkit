@@ -992,6 +992,21 @@ Open questions and Static's decisions, not gaps:
 
 **Dialogue, left on 2026-12-23:** the "all topics" switch belongs in Play's options, not the dialogue window; the pressed colors of links and choices; `AF_SaveTarhielCheck` (AFFresh.esm) wrote its journal entry because `GetPos` of an object in no loaded cell answers 0 (likely; fixed only for objects a script has found once: `73_wg_scripts.js` `target`), and `Disable` on such an object, as the `Startup` script does by the dozen, is lost instead of kept for when its cell loads; clickable words in the journal; the book and scroll sounds; the barter gold's stamp and the window closing after an accepted offer (`cs-ghidra/archive/r52_services.md` 2).
 
+- Script functions with no handler in the runtime. These 68 vanilla names are in `editcore/src/mwscript/data.rs` and appear nowhere
+  in `ui/src` outside, at most, a comment (a text search; check each before fixing):
+  - AddSoulGem DropSoulGem HasSoulGem RemoveSoulGem
+  - AddToLevCreature AddToLevItem RemoveFromLevCreature RemoveFromLevItem
+  - AIEscortCell AIFollowCell
+  - BecomeWerewolf UndoWerewolf SetWereWolfAcrobatics
+  - CellUpdate CenterOnExterior COE DontSaveObject
+  - ForceJump ForceMoveJump ForceRun ForceSneak ClearForceJump ClearForceMoveJump ClearForceRun ClearForceSneak GetForceJump GetForceMoveJump
+  - DisableLevitation EnableLevitation DisablePlayerLooking EnablePlayerLooking GetPlayerFightingDisabled GetPlayerJumpingDisabled GetPlayerLookingDisabled GetPlayerMagicDisabled GetPlayerViewSwitch GetVanityModeDisabled PCForce1stPerson PCForce3rdPerson
+  - ClearInfoActor HitAttemptOnMe RepairedOnMe HurtCollidingActor HurtStandingActor
+  - GetDisposition GetFactionReaction SetFactionReaction ModFactionReaction GetReputation SetReputation ModReputation RaiseRank LowerRank
+  - GetArmorType GetWeaponType GetHealthGetRatio GetWindSpeed GetPCVisionBonus SetPCVisionBonus ModPCVisionBonus
+  - PlaceItem PlaceItemCell RemoveEffects RemoveSpellEffects SetWaterLevel ModWaterLevel TurnMoonRed TurnMoonWhite
+- Named in `ui/src` tables but with no handler found: `SetAtStart`, `HasItemEquipped`.
+
 <!-- parity:begin -->
 ## Parity findings from the ledger
 
@@ -1011,6 +1026,7 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x43f5f0` updateSunCols (differs; `viewer-shell/ui/src/25_sky.js`): Clouds Maximum Percent
 - `0x440250` GUESS_UpdateSunGlareOcclusion (differs; `viewer-shell/ui/src/25_sky.js`): 0 under water, the 0.25 cut
 - `0x440af0` GUESS_UpdateCameraUnderwaterState (not_ported; `sound.md`): the Underwater loop
+- `0x4420e0` GUESS_GetWindSpeed (not_ported; `viewer-shell/ui/src/73_wg_scripts.js`): GetWindSpeed has no handler
 - `0x445780` GUESS_ComputeMoonAlpha (differs; `viewer-shell/ui/src/25_sky.js:774`): only for ini fade hours that do not cross midnight
 - `0x446170` Weather_transition (differs; `viewer-shell/ui/src/25_sky.js:626`): pitch under water
 - `0x44a840` GUESS_UpdateRainSoundVolumes (differs; `viewer-shell/ui/src/25_sky.js:626`): pitch under water
@@ -1027,9 +1043,9 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x461690` GUESS_EffectHandlerSound (differs; `viewer-shell/ui/src/92_wg_combat.js:1455`): not in the cast chance
 - `0x461800` GUESS_EffectHandlerCalmHumanoid (differs; `viewer-shell/ui/src/93_wg_magic.js:205`): resisted Calm stops nothing
 - `0x461d40` removeCurse (differs; `viewer-shell/ui/src/93_wg_magic.js:192`): with no duration it rolls in two frames, the app in one
-- `0x461f40` GUESS_EffectHandlerRestoreAttribute (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
 - `0x462250` GUESS_EffectHandlerRestoreSkill (differs; `viewer-shell/ui/src/92_wg_combat.js:1693`): a cast or potion does nothing
 - `0x4626e0` GUESS_EffectHandlerFortifyMaximumMagicka (differs; `viewer-shell/ui/src/95_wg_play_chargen.js:72`): counted at character creation only; not from a spell, potion or worn enchantment
+- `0x462b60` absorbFatigue (differs; `viewer-shell/ui/src/92_wg_combat.js:1944`): Absorb Fatigue takes the target's fatigue below 0; the game stops it at 0
 - `0x463270` GUESS_EffectHandlerSoultrap (differs; `viewer-shell/ui/src/93_wg_magic.js:235`): no gem test
 - `0x463490` GUESS_EffectHandlerCommandCreature (differs; `viewer-shell/ui/src/93_wg_magic.js:216`): others' fights go on
 - `0x4634b0` GUESS_EffectHandlerCommandHumanoid (differs; `viewer-shell/ui/src/93_wg_magic.js:216`): others' fights go on
@@ -1039,7 +1055,6 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x466270` boundArmor (differs; `viewer-shell/ui/src/93_wg_magic.js:287`): what comes off, what goes back, stance
 - `0x46bb50` ActorAnimationData_linkAnimationSequenceToBones (differs; `viewer-shell/viewcore/src/anim.rs:106`): no all-or-nothing rule
 - `0x46f4e0` updateSoundGenEvents (differs; `viewer-shell/ui/src/91_wg_animsound.js:130`): key volume unused, pitch used, werewolf steps
-- `0x4704b0` setHead (differs; `viewer-shell/gardenfell/crates/gardenfell-nif/src/nif.rs:687`): the colon form of the keys is not read
 - `0x470780` GUESS_UpdateEyeBlinkController (differs; `viewer-shell/ui/src/18_cellpreview.js:3150`): the mouth after a voice; Talk Start after a blink
 - `0x486330` GUESS_AttachReference3D (differs; `viewer-shell/ui/src/95_wg_play_spawn.js:446`): a disabled leveled list waits until it is enabled
 - `0x489ec0` GUESS_CacheExteriorCell (differs; `viewer-shell/ui/src/95_wg_play_spawn.js:567`): newest first; the app keeps the first load's place
@@ -1050,6 +1065,7 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x49a0f0` GUESS_Inventory_sortPass (not_ported; `viewer-shell/src/cellviewer/commands.rs:4539`): the stored list is sorted by type and slot; the app keeps the record order
 - `0x49a880` GUESS_Inventory_compareStacks (not_ported; `viewer-shell/src/cellviewer/commands.rs:4539`): the order itself: weapons, clothing, armor, then by tag, each highest first
 - `0x4aa950` calcCastChance (differs; `viewer-shell/ui/src/92_wg_combat.js:1455`): no Sound term
+- `0x4ad7c0` modReaction (not_ported; `viewer-shell/ui/src/73_wg_scripts.js`): ModFactionReaction has no handler
 - `0x4af490` DialogueInfo_loadDialogueInfo (differs; `viewer-shell/editcore/src/dialogue_graph.rs:1141`): a missing name drops the condition; FFFF
 - `0x4d5df0` getModelPath_004d5df0 (differs; `viewer-shell/viewcore/src/npc.rs:920`): no werewolf first-person skeleton (Wolf_Skin.1st.nif)
 - `0x4d9a20` equipBestItems_004d9a20 (differs; `viewer-shell/src/cellviewer/commands.rs:4539`): a second ring always goes on; a bracer is rated against a gauntlet; a two-hander takes the shield off
@@ -1057,8 +1073,12 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x4dc610` resolveMovedRefs (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:2251`): a missing destination cell is made up in the app
 - `0x4dcbb0` Cell_Load (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:388`): own references take a master's over in the app
 - `0x4dd6a0` loadTempRefsSingleMod (differs; `viewer-shell/gardenfell/crates/gardenfell-world/src/world.rs:388`): own references take a master's over in the app
+- `0x4e2890` GUESS_SetCellWaterHeight (not_ported; `viewer-shell/ui/src/73_wg_scripts.js:1317`): SetWaterLevel and ModWaterLevel are not handled; only GetWaterLevel is
+- `0x4e59a0` GUESS_CopyReferenceStartingPosition (not_ported; `viewer-shell/ui/src/73_wg_scripts.js:130`): SetAtStart is in the argument table but has no handler
+- `0x4e59f0` GUESS_CopyReferenceStartingRotation (not_ported; `viewer-shell/ui/src/73_wg_scripts.js:130`): SetAtStart is in the argument table but has no handler
 - `0x4e7970` game_isItemDataStackable (differs; `viewer-shell/ui/src/95_wg_play_menus.js:29`): no script, light time or owner test
 - `0x4f40e0` loadData (differs; `viewer-shell/viewcore/src/world.rs:625`): links after one to a missing point
+- `0x4fd6f0` GUESS_FindHitAttemptRecord (not_ported; `viewer-shell/ui/src/73_wg_scripts.js`): HitAttemptOnMe has no handler
 - `0x4ff700` loadRecordSpecific_004ff700 (not_ported; `script_runtime.md`): a save's SCHD over the live script
 - `0x4ff9d0` GUESS_ReloadScriptHeader (not_ported; `script_runtime.md`): a load reloads each script and clears its locals
 - `0x5028a0` ScriptRecord_execute (differs; `viewer-shell/ui/src/73_wg_scripts.js:570`): globals are 32-bit floats of every kind
@@ -1088,7 +1108,6 @@ Every `differs` and `not_ported` row that nothing above names by address. Writte
 - `0x54d820` applyAR_0054d820 (differs; `viewer-shell/ui/src/92_wg_combat.js:1199`): taken before the floor of 1; fix 38
 - `0x5557f0` game_blockCheck (differs; `viewer-shell/ui/src/92_wg_combat.js:365`): a readied spell does not stop the block
 - `0x5567d0` isInAttackAnim (differs; `viewer-shell/ui/src/95_wg_play_body.js:136`): no lockpick or probe animation
-- `0x5568f0` applyPhysicalHit (differs; `viewer-shell/ui/src/92_wg_combat.js:205`): weapon flag not read
 - `0x556f40` combatWeaponStrike (differs; `viewer-shell/ui/src/92_wg_combat.js:492`): wear counts the critical strike
 - `0x5577f0` GUESS_ApplyNonWeaponDamage (differs; `viewer-shell/ui/src/92_wg_combat.js:1844`): no knockdown or stagger from spells
 - `0x557840` knockdownTestAndReportCrime (differs; `viewer-shell/ui/src/92_wg_combat.js:522`): no hit animation test

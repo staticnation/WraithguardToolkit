@@ -228,7 +228,7 @@ address	name	topic	wg_location	status	source	note
 0x441990	checkWeatherCycle	ghidra_project_names.md	viewer-shell/ui/src/25_sky.js:428			unread
 0x441a10	StartWeatherTransition	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:451	matches	sky_weather_and_render; r43_sky §1	
 0x441c40	SetWeatherImmediate	sky_weather_and_render.md	viewer-shell/ui/src/25_sky.js:450	guess	sky_weather_and_render; r43_sky §1	Play drops a transition under way; the notes say it retargets the next weather
-0x4420e0	GUESS_GetWindSpeed	sky_weather_and_render.md				unread
+0x4420e0	GUESS_GetWindSpeed	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js	not_ported	r43_script §3	GetWindSpeed has no handler
 0x442350	lerpPrecipitationRotationAxis	(none)				unread
 0x442460	lerpPrecipitationRotationAngle	(none)				unread
 0x4424e0	getCurrentWeatherIndex	sky_weather_and_render.md	viewer-shell/ui/src/73_wg_scripts.js:1312	matches	sky_weather_and_render; r43_script §2.2	
@@ -404,15 +404,15 @@ address	name	topic	wg_location	status	source	note
 0x462180	restoreFatigue	code_patch.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x462250	GUESS_EffectHandlerRestoreSkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1693	differs	r125 §1	a cast or potion does nothing
 0x462330	GUESS_EffectHandlerFortifyAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
-0x462410	fortifyHealth	magic.md				unread
-0x462470	fortifyMagicka	magic.md				unread
-0x462530	fortifyFatigue	magic.md				unread
+0x462410	fortifyHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1980	matches	r39_spells §3; r40_combat §5	
+0x462470	fortifyMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1980	matches	r39_spells §3; r40_combat §5	
+0x462530	fortifyFatigue	magic.md	viewer-shell/ui/src/92_wg_combat.js:1980	matches	r39_spells §3; r40_combat §5	
 0x4625f0	GUESS_EffectHandlerFortifySkill	magic.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md; r45_magic §2	
 0x4626e0	GUESS_EffectHandlerFortifyMaximumMagicka	magic.md	viewer-shell/ui/src/95_wg_play_chargen.js:72	differs	r109 §7	counted at character creation only; not from a spell, potion or worn enchantment
 0x4627f0	absorbAttribute	magic.md	viewer-shell/ui/src/92_wg_combat.js:1892	matches	magic.md 8.1; r40_combat §5	
 0x462940	absorbHealth	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
 0x462a00	absorbMagicka	magic.md	viewer-shell/ui/src/92_wg_combat.js:1714	matches	magic.md 8.1; r40_combat §5	
-0x462b60	absorbFatigue	magic.md				unread
+0x462b60	absorbFatigue	magic.md	viewer-shell/ui/src/92_wg_combat.js:1944	differs	r40_combat §5	Absorb Fatigue takes the target's fatigue below 0; the game stops it at 0
 0x462cc0	absorbSkill	ghidra_project_names.md	viewer-shell/ui/src/92_wg_combat.js:1758	matches	magic.md 8.1; r40_combat §5	
 0x462e00	resistFire	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
 0x462e60	resistFrost	magic.md	viewer-shell/ui/src/92_wg_combat.js:1599	matches	r125 §4	slot, sign and resistance
@@ -947,7 +947,7 @@ address	name	topic	wg_location	status	source	note
 0x4ad650	getHighestJoinedReaction	(none)	viewer-shell/editcore/src/dialogue_game.rs:171	matches	r91 §2	
 0x4ad6c0	getReactionTo	ghidra_project_names.md				unread
 0x4ad720	setReaction	script_runtime.md		not_ported	script_runtime; r43_script §3	SetFactionReaction and its Get and Mod are not implemented
-0x4ad7c0	modReaction	ghidra_project_names.md				unread
+0x4ad7c0	modReaction	ghidra_project_names.md	viewer-shell/ui/src/73_wg_scripts.js	not_ported	r43_script §3	ModFactionReaction has no handler
 0x4ad980	GlobalVar_ctor	records_and_files.md				unread
 0x4ad9d0	GlobalVariable_DeletingDtor	(none)				unread
 0x4ad9f0	GUESS_GlobalVariable_dtor	records_and_files.md				unread
@@ -1205,7 +1205,7 @@ address	name	topic	wg_location	status	source	note
 0x4e2680	getOrCreateActivatorsNode	ghidra_project_names.md				unread
 0x4e2790	getOrCreateLand	world_and_cells.md				unread
 0x4e2850	getPathgrid	(none)				unread
-0x4e2890	GUESS_SetCellWaterHeight	script_runtime.md				unread
+0x4e2890	GUESS_SetCellWaterHeight	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1317	not_ported	r43_script §2.2	SetWaterLevel and ModWaterLevel are not handled; only GetWaterLevel is
 0x4e28b0	GUESS_GetCellWaterHeight	code_patch.md				unread
 0x4e28d0	getRegion_004e28d0	sky_weather_and_render.md				unread
 0x4e29b0	GUESS_ProcessCellRespawnAndExpiry	world_and_cells.md	viewer-shell/ui/src/95_wg_play_spawn.js:372	matches	r65_leveled_spawns §3	
@@ -1226,19 +1226,19 @@ address	name	topic	wg_location	status	source	note
 0x4e5360	newAttachment6ItemData	(none)				unread
 0x4e5410	ItemData_deleting_dtor	(none)				unread
 0x4e5460	GUESS_GetReferenceScriptAttachmentValue	ghidra_project_names.md				unread
-0x4e5520	testActionFlag	script_runtime.md				unread
+0x4e5520	testActionFlag	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1366	matches	r43_script §3	compared: test and clear
 0x4e55a0	setActionFlag	combat.md				unread
-0x4e55e0	clearActionFlag	script_runtime.md				unread
+0x4e55e0	clearActionFlag	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1366	matches	r43_script §3	compared: test and clear
 0x4e5610	setActionReference	(none)				unread
 0x4e5650	getActionReference	ghidra_project_names.md				unread
 0x4e5750	getAttachment8Mobile	(none)				unread
 0x4e5770	setMobileActor	(none)				unread
 0x4e5850	GUESS_GetReferenceDefaultRotationBlock	(none)				unread
 0x4e58d0	getPositionFromAttachment	(none)				unread
-0x4e58f0	getAttachAOrientVec	script_runtime.md				unread
+0x4e58f0	getAttachAOrientVec	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:1304	matches	r43_script §2.2	
 0x4e5970	getOrCreateOrientationFromAttachment	code_patch.md				unread
-0x4e59a0	GUESS_CopyReferenceStartingPosition	script_runtime.md				unread
-0x4e59f0	GUESS_CopyReferenceStartingRotation	script_runtime.md				unread
+0x4e59a0	GUESS_CopyReferenceStartingPosition	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:130	not_ported	r43_script §3	SetAtStart is in the argument table but has no handler
+0x4e59f0	GUESS_CopyReferenceStartingRotation	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:130	not_ported	r43_script §3	SetAtStart is in the argument table but has no handler
 0x4e5a40	Reference_setModified	(none)				unread
 0x4e5a90	resolveInternalIDs_004e5a90	records_and_files.md				unread
 0x4e6220	loadReloadMergeBaseAnims	animation_and_nif.md	viewer-shell/viewcore/src/models.rs:182	matches	r113 §7	the creature branch
@@ -1246,7 +1246,7 @@ address	name	topic	wg_location	status	source	note
 0x4e6e20	animIdleUpdate	(none)				unread
 0x4e7020	getScriptVariables	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:530	matches	r110 §3	0 when the ref has no script block
 0x4e7050	ensureScriptDataIsInstanced	ghidra_project_names.md				unread
-0x4e7170	GUESS_RunReferenceScript	script_runtime.md				unread
+0x4e7170	GUESS_RunReferenceScript	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js:2223	matches	r22 §6	
 0x4e75b0	setReferenceData	(none)				unread
 0x4e7970	game_isItemDataStackable	(none)	viewer-shell/ui/src/95_wg_play_menus.js:29	differs	r119 §4	no script, light time or owner test
 0x4e7b80	setTravelDestination	records_and_files.md				unread
@@ -1377,7 +1377,7 @@ address	name	topic	wg_location	status	source	note
 0x4fd360	ScriptLocalData_ctor	(none)				unread
 0x4fd380	ScriptLocalData_dtor	(none)				unread
 0x4fd3f0	ScriptLocalData_save	(none)				unread
-0x4fd6f0	GUESS_FindHitAttemptRecord	script_runtime.md				unread
+0x4fd6f0	GUESS_FindHitAttemptRecord	script_runtime.md	viewer-shell/ui/src/73_wg_scripts.js	not_ported	r43_script §3	HitAttemptOnMe has no handler
 0x4fd7f0	GUESS_FindHitRecord	script_runtime.md				unread
 0x4fd830	ScriptRecord_ctor	records_and_files.md				unread
 0x4fd8c0	Script_DeletingDtor	(none)				unread
@@ -1871,7 +1871,7 @@ address	name	topic	wg_location	status	source	note
 0x565b80	GUESS_ConstructPlayerCharacter	player_and_progress.md				unread
 0x565f50	MACP_deleting_dtor	(none)				unread
 0x5662f0	MobilePlayer_Dtor	ghidra_project_names.md				unread
-0x566500	setupCameras	player_and_progress.md				unread
+0x566500	setupCameras	player_and_progress.md	viewer-shell/ui/src/95_wg_play.js:1351	matches	r58_open §8; r52_followups §6	compared: the third person pivot height
 0x566770	MACP_save	crime_and_stealth.md	viewer-shell/toolscore/src/save_ess_write.rs:127			unread
 0x567040	GUESS_LoadSaveGameData	(none)	viewer-shell/toolscore/src/save_ess_write.rs:478			unread
 0x567960	setVanityState	(none)				unread

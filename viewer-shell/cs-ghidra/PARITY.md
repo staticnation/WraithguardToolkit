@@ -10,15 +10,15 @@ Open guesses in `TODO.md`: each leaf bullet in a block whose column-0 bullet sta
 
 | Status | Rows |
 |---|---:|
-| matches | 279 |
-| differs | 183 |
+| matches | 287 |
+| differs | 184 |
 | guess | 22 |
-| not_ported | 24 |
-| unread | 3663 |
+| not_ported | 30 |
+| unread | 3648 |
 | out_of_scope | 9 |
 | **all** | 4180 |
 
-In scope: 4171. Matched: 279 (6.7%).
+In scope: 4171. Matched: 287 (6.9%).
 
 ## By topic
 
@@ -32,13 +32,13 @@ In scope: 4171. Matched: 279 (6.7%).
 | crime_and_stealth.md | 9 | 8 | 0 | 0 | 4 | 0 | 21 | 42.9% |
 | cs_editor.md | 0 | 0 | 2 | 0 | 3 | 0 | 5 | 0.0% |
 | dialogue_and_journal.md | 3 | 4 | 1 | 0 | 1 | 0 | 9 | 33.3% |
-| ghidra_project_names.md | 6 | 4 | 0 | 0 | 209 | 1 | 219 | 2.7% |
+| ghidra_project_names.md | 6 | 4 | 0 | 1 | 208 | 1 | 219 | 2.7% |
 | items_services_and_lists.md | 2 | 6 | 1 | 2 | 22 | 0 | 33 | 6.1% |
-| magic.md | 113 | 34 | 2 | 6 | 29 | 2 | 184 | 61.4% |
-| player_and_progress.md | 16 | 13 | 0 | 1 | 12 | 0 | 42 | 38.1% |
+| magic.md | 116 | 35 | 2 | 6 | 25 | 2 | 184 | 63.0% |
+| player_and_progress.md | 17 | 13 | 0 | 1 | 11 | 0 | 42 | 40.5% |
 | records_and_files.md | 1 | 3 | 2 | 0 | 186 | 4 | 192 | 0.5% |
-| script_runtime.md | 26 | 14 | 3 | 10 | 45 | 0 | 98 | 26.5% |
-| sky_weather_and_render.md | 16 | 9 | 5 | 0 | 17 | 1 | 47 | 34.0% |
+| script_runtime.md | 30 | 14 | 3 | 14 | 37 | 0 | 98 | 30.6% |
+| sky_weather_and_render.md | 16 | 9 | 5 | 1 | 16 | 1 | 47 | 34.0% |
 | sound.md | 6 | 14 | 0 | 3 | 11 | 0 | 34 | 17.6% |
 | ui_menus_and_video.md | 6 | 11 | 2 | 0 | 21 | 0 | 40 | 15.0% |
 | world_and_cells.md | 2 | 2 | 0 | 0 | 31 | 0 | 35 | 5.7% |
