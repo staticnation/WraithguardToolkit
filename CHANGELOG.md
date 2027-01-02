@@ -11,6 +11,10 @@
 
 ### Fixed
 
+- **The heads' face keys are read as the stock heads write them, with a colon** (`Talk: Start`, `Blink: Stop`; Static
+  2027-01-02, "mouth movement doesn't match the talk"; `cs-ghidra/archive/r130_animation.md` 1b). Read as `talk start` only,
+  no head's blink and talk windows were found, so no voice moved a mouth and every blink ran through the talk morph, the
+  mouth opening with the eyes. Both forms are read now (`gardenfell-nif` `face_marks`, carried as Gardenfell patch 0048).
 - **A step into the next cell builds the material groups once, not twice** (Static 2027-01-02, "hard to test at 5 fps").
   Once the scene's objects stood, the distant objects joining them (`58_wg_distant_objects.js`) built the groups again,
   every part's vertices copied and baked into the scene's buffers a second time, a stall at each step. The same grouped

@@ -746,7 +746,8 @@ mod sort_group_tests {
             flags: 8,
             stop: 1.0,
             targets: vec![crate::nif::MorphTarget { keys: vec![(0.0, 0.0), (1.0, 1.0)], offsets: vec![0.0; 9] }],
-            marks: crate::nif::face_marks(&[(0.1, "Talk Start".into()), (0.4, "Talk Stop\r\nBlink Start".into()), (0.6, "blink stop".into())]),
+            // The stock heads' own form, with the colon (cs-ghidra/archive/r130_animation.md 1b).
+            marks: crate::nif::face_marks(&[(0.1, "Talk: Start".into()), (0.4, "Talk: Stop\r\nBlink: Start".into()), (0.6, "blink: stop".into())]),
             ..Default::default()
         });
         let mut shirt = tri("shirt");

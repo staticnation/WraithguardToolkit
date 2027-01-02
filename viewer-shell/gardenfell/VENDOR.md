@@ -378,6 +378,13 @@ the series and his fixture on his full 18hu source: it builds, and his whole sui
   `tests/wraithguard_cells.rs` (0038's tests corrected, three new), `tests/round18gf.rs` (two tests state their cells, one
   takes OpenMW's rules whole). Static asked for r106's H changes (2026-12-30).
 
+- `patches/0048-nif-face-keys-with-a-colon.patch`: `face_marks` (Wraithguard's, `nif.rs`) reads a head's face keys with or
+  without a colon: every stock head writes `Talk: Start`, `Talk: Stop`, `Blink: Start`, `Blink: Stop`, which the game finds
+  (`setHead` 0x4704b0; Wraithguard `cs-ghidra/archive/r130_animation.md` 1b), and read as `talk start` only no head's times
+  were found, so no voice moved a mouth and every blink ran through the talk morph (Static 2027-01-02: "mouth movement
+  doesn't match the talk"). Tests: `nif.rs` `mod face_marks_tests` (run by CI with `-p gardenfell-nif --lib`); Wraithguard's
+  own `viewcore/src/preview.rs` face windows test now in the colon form. Not offered to Robin (the function is ours).
+
 ## File hashes (SHA-256)
 
 ```
@@ -569,7 +576,7 @@ a5451c30a237e3b980472db1d844b9b5dfc72ba9daa425e902c0fa8ba77bb8cb  ./crates/garde
 631fe77c23bc218ffd55b172d51dcad93065b4af9b9b846dd611a934dbc78264  ./crates/gardenfell-nif/src/netimmerse/types/nizbufferproperty.rs
 7c416f4d3a3f2c152e4418e8b7b931b5b6a529f6e44b66442aff4aeb8e4abdd2  ./crates/gardenfell-nif/src/netimmerse/types/rootcollisionnode.rs
 ffb45c6a7f7fadae0287c28c9660b497be064ab0a3f19794482917531c1b9662  ./crates/gardenfell-nif/src/netimmerse/types/tes3objectextradata.rs
-a77b847003c585b0ddd1e1d0e0a17516aee5513d0bcc97bcb1d8dd7b1389870c  ./crates/gardenfell-nif/src/nif.rs
+ca362658baed045807c851dd1f71bcfb93f5fb20e5996d57133dd2848c413284  ./crates/gardenfell-nif/src/nif.rs
 7096a108440f5c3117a7475124e9d4a75c3cd689ba02e962bfcba5ae855d1ab0  ./crates/gardenfell-nif/src/nif/skeleton.rs
 5ef8f43ff3be1203ef63c9cfcc246da03fde1ac92d5da68ecb35db798d9c4117  ./crates/gardenfell-nif/src/triorder.rs
 0eb8ecaec46a7b673e18ed7c4ac2993993d33874632e9c6bfcb87f59866428b3  ./crates/gardenfell-nif/tests/colrules.rs

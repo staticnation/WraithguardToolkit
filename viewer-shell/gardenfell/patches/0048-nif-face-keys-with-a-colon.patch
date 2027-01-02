@@ -1,0 +1,48 @@
+diff --git a/crates/gardenfell-nif/src/nif.rs b/crates/gardenfell-nif/src/nif.rs
+index c4107a54..4ce0f9e8 100644
+--- a/crates/gardenfell-nif/src/nif.rs
++++ b/crates/gardenfell-nif/src/nif.rs
+@@ -684,11 +684,14 @@ pub struct MorphAnim {
+ }
+ 
+ /// The blink and talk windows a file's text keys mark (see [`MorphAnim::marks`]). Case-insensitive, one marker a line.
++/// Wraithguard: with or without a colon - every stock head writes `Talk: Start`, `Blink: Stop` (the game finds them so,
++/// `setHead` 0x4704b0; cs-ghidra/archive/r130_animation.md 1b), and read as `talk start` only, no head's four times were
++/// found, no voice moved a mouth and a blink ran through the talk morph.
+ pub fn face_marks(keys: &[(f32, String)]) -> [f32; 4] {
+     let mut out = [f32::NAN; 4];
+     for (t, k) in keys {
+         for l in k.lines() {
+-            let l = l.trim().to_ascii_lowercase();
++            let l = l.to_ascii_lowercase().replace(':', " ").split_whitespace().collect::<Vec<_>>().join(" ");
+             let at = match l.as_str() {
+                 "blink start" => 0,
+                 "blink stop" => 1,
+@@ -4677,6 +4680,27 @@ fn half_box((mn, mx): &([f32; 3], [f32; 3])) -> Vec<[f32; 3]> {
+ pub mod skeleton;
+ 
+ /// Wraithguard (0022): which controllers have a clock of their own, read off real files.
++#[cfg(test)]
++mod face_marks_tests {
++    use super::face_marks;
++
++    #[test]
++    fn the_stock_heads_colon_form_is_read() {
++        // As every head in Morrowind.bsa writes them (cs-ghidra/archive/r130_animation.md 1b): Talk 0 to 1.333, Blink 1.4 to 2.0.
++        let m = face_marks(&[(0.0, "Talk: Start".into()), (1.333, "Talk: Stop".into()), (1.4, "Blink: Start".into()), (2.0, "Blink: Stop".into())]);
++        assert_eq!(m, [1.4, 2.0, 0.0, 1.333]);
++    }
++
++    #[test]
++    fn the_plain_form_still_is_and_one_marker_a_line() {
++        let m = face_marks(&[(0.1, "Talk Start".into()), (0.4, "Talk Stop\r\nBLINK:  start".into()), (0.6, "blink stop".into())]);
++        assert_eq!(m, [0.4, 0.6, 0.1, 0.4]);
++        // Anything else on a line is another key, and the first of each is kept.
++        let n = face_marks(&[(0.2, "Idle: Start".into()), (0.3, "talk: start".into()), (0.5, "Talk: Start".into())]);
++        assert!(n[0].is_nan() && n[1].is_nan() && n[2] == 0.3 && n[3].is_nan());
++    }
++}
++
+ #[cfg(test)]
+ mod autoplay_tests {
+     use super::*;
