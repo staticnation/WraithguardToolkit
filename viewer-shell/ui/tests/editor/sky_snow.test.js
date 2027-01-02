@@ -100,15 +100,18 @@ module.exports = async (t) => {
   }
   t.ok(S.alive === 600 && inside, 'round the player\'s position, not the eye');
 
-  // 7. The entrance (0x4502a0): with a chance of (wanted - falling) / wanted, at least one, up to (wanted - falling) x dt / Snow Entrance Speed.
+  // 7. The entrance (0x4502a0): with a chance of (wanted - falling) / wanted, (wanted - falling) x dt / Snow Entrance Speed rounded up.
   S = {};
   rr._snowStep(S, want, eye, 1, false);
   t.ok(S.alive === 120, 'one second from none: chance 1, 600 x 1 / 5 = 120 at once: ' + S.alive);
-  t.ok(rr._snowSpawnCount(300, 600, 1, 5) === 0, 'half there: a chance of a half, and a roll of a half does not pass');
-  t.ok(rr._snowSpawnCount(301, 600, 1, 5) === 60, 'just over half short: it passes, floor(301 / 5) = 60');
-  t.ok(rr._snowSpawnCount(600, 600, 0.001, 5) === 1, 'a short frame: at least one');
+  // r115 1 (H): the roll passes at or under the chance, and the count is rounded up.
+  t.ok(rr._snowSpawnCount(300, 600, 1, 5) === 60, 'half there: a chance of a half, and a roll of a half passes (at or under): 300 / 5 = 60');
+  t.ok(rr._snowSpawnCount(301, 600, 1, 5) === 61, 'just over half short: 301 / 5 rounded up = 61');
+  t.ok(rr._snowSpawnCount(600, 600, 0.001, 5) === 1, 'a short frame: 0.12 rounded up, one');
   t.ok(rr._snowSpawnCount(3, 600, 0.001, 5) === 0 && rr._snowSpawnCount(0, 600, 1, 5) === 0 && rr._snowSpawnCount(5, 0, 1, 5) === 0,
        'none with a small chance under the roll, none with no room, none with none wanted');
+  // r120 4 (H): more falling than wanted, the difference without its sign: one more a frame until the pool is used up.
+  t.ok(rr._snowSpawnCount(-20, 600, 1, 5, 7) === 1 && rr._snowSpawnCount(-20, 600, 1, 5, 0) === 0, 'more falling than wanted: one more, none with the pool full');
   t.ok(rr._snowSpawnCount(4, 4, 10, 1) === 4, 'never more than the room');
   let started = true;
   for (let i = 0; i < S.n; i++) { const k = i * 4; if (S.p[k + 3] && (S.p[k + 2] - eye[2] < 400 - 75 || S.p[k + 2] - eye[2] > 500)) started = false; }
@@ -142,7 +145,7 @@ module.exports = async (t) => {
   // Its life: at the end it leaves only while the snow is the current weather and a change is under way; else topped up.
   S = { p: new Float32Array([eye[0], eye[1], eye[2] + 100, 1]), t: new Float32Array([0.5]), n: 1 };
   rr._snowStep(S, Object.assign({}, one, { wanted: 0 }), eye, 1, false);
-  t.ok(S.alive === 1 && S.t[0] >= 7.5 && S.t[0] <= 30, 'its time out with no change under way: topped up, 7.5 to 30 s: ' + S.t[0]);
+  t.ok(S.alive === 1 && near(S.t[0], 14.5), 'its time out with no change under way: 15 s more (r115 1): ' + S.t[0]);
   S.t[0] = 0.5;
   rr._snowStep(S, Object.assign({}, one, { wanted: 0, ending: true }), eye, 1, false);
   t.ok(S.alive === 0 && S.p[3] === 0, 'its time out while the snow gives way: it leaves');
@@ -203,7 +206,10 @@ module.exports = async (t) => {
     const T0 = rr._snowTilt({ wind: [0, 0] });
     t.ok(near(T0[0], 1) && near(T0[4], 1) && near(T0[8], 1) && near(T0[5], 0), 'no wind: no tilt');
     const T1 = rr._snowTilt({ wind: [0, 50] }), a = Math.atan(1);
-    t.ok(near(T1[4], Math.cos(a)) && near(T1[5], Math.sin(a)) && near(T1[7], -Math.sin(a)) && near(T1[0], 1), 'wind 50: tilted 45 degrees about X');
+    // r120 4 (H): a positive angle leans the top toward +Y, downwind: the up axis (column 3) goes to (0, sin, cos).
+    t.ok(near(T1[4], Math.cos(a)) && near(T1[5], -Math.sin(a)) && near(T1[7], Math.sin(a)) && near(T1[8], Math.cos(a)) && near(T1[0], 1), 'wind 50: tilted 45 degrees about X, the top downwind');
+    const TB = rr._snowTilt({ wind: [0, 50] }, true);
+    t.ok(near(TB[4], 1) && near(TB[7], 0) && near(TB[8], 1), 'a billboard flake (the retail one): the tilt does nothing');
   }
   t.ok(rr._snowPack(S, F, 1, null) === 2, 'with no water both are drawn');
 
@@ -213,7 +219,7 @@ module.exports = async (t) => {
   rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.alive === 600 && !rr.snowFlakesDrawn, 'the first frame: all at once');
   rr._snow.p.fill(0); rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
-  t.ok(rr._snow.alive === 1, 'no snap, a frame of no time: the chance passes and the one at least comes in: ' + rr._snow.alive);
+  t.ok(rr._snow.alive === 0, 'no snap, a frame of no time: 600 x 0 / the speed, rounded up, is 0, so none comes in (r115 1; Play let one in): ' + rr._snow.alive);
   Sky.setImmediate(8); rr._drawSnow(null, eye, () => {}, [0, 0, 1], null, 0);
   t.ok(rr._snow.alive === 600, 'an immediate switch: all at once again');
   rr._snow.p.fill(0); rr._drawSnow(null, [eye[0] + 8192, eye[1], eye[2]], () => {}, [0, 0, 1], null, 0);

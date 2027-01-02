@@ -457,8 +457,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   6.2): r70 and r74 (H) settle the test (the feet + the box's 133 x the race's height, +0x366, 0x5299f0; a sneak changes
   nothing), the damage (fSuffocationDamage x the frame's time every frame, 0x567cb0 at 0x568112), the whole refill on
   surfacing or under Water Breathing, and fatigue *under* 0 emptying it. Left:
-  - Still to do (r87 5, H, low): the breath window's frame is the game's fixed frame art (`ui_createFixedFrame`), not a plain
-    border. Its red, sine and label color are settled (r87 5, r104 4), and the HUD builds no breath bar (r104 4).
+  - The breath window's frame is the fixed frame's art (r87 5); its red, sine and label color are settled (r87 5, r104 4),
+    and the HUD builds no breath bar (r104 4). Guess (M): the layout's "border 5" is the inset inside the 4-thick frame, as
+    the message box's text has it (`95_wg_play.js` `.breath` style).
   - The player only: Play's NPCs do not swim. The update is every actor's; once NPCs swim, give them breath too.
   - A door, a travel or a load starts with the head out of the water and the breath full (`06_gl.js` arrival branch,
     `95_wg_play_save.js` `wipe`). r89 9 (H): the breath is the actor's own, saved (ACDT) and brought back; going into or out
@@ -475,8 +476,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - The player's box turns with the look (or with `walkAz` during Play's camera swing). r89 1 (H): the box turns with the
     actor's own drawn body, the player's too; check that Play's heading is the drawn body's.
   - Still to do (r89 2, H): the slope test is on the normal of whichever ray won, a corner's too (rising under 64 on a
-    walkable slope lifts, on a steep one does nothing that frame; dropping under 64 stays grounded); the land is asked once,
-    under the middle, not at the corners.
+    walkable slope lifts, on a steep one does nothing that frame; dropping under 64 stays grounded). The land asked once,
+    under the middle, not at the corners, is in (`71_wg_walk.js` `aiFloor`, `06_gl.js` `_bodyFloorAt`).
   - Only a walking body's floor (an NPC's step, the player's walk and landing) uses the corners; a spot looked for
     something else (a summon's place, arrivals, the probe ahead in `stepUp`) is still one point. Read whether the game's
     drop point (`FindDropPoint`) uses the corners too.
@@ -486,9 +487,8 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   GetLineOfSight, `cs-ghidra/combat.md` line of sight): r71 (H) says the sight ray (`HasLineOfSight` 0x53b200) runs from
   head to head against the collision shapes; r74 (H) settled the heights (5 over +0x2c: 138 for people, a creature's box,
   no scale), the land blocking out of doors before statics and activators, and no slack at the ends. Guesses (M):
-  - Still to do (`cs-ghidra/archive/r89_play_guesses.md` 4, H, low): the land is sampled every 128 from the observer, then at
-    the target, and a sample with no land ends the land test (`LAND_STEP` is 64, so Play can see a ridge the game misses).
-    Both faces of a wall block, as here (r89 4).
+  - The land is sampled as r89 4 has it (H); both faces of a wall block. Guess (M): the 128 steps are along the ray in 3D
+    and the first sample is at the observer itself (`73_wg_scripts.js` `landIn`).
   - Combat's ranged and target-spell modes (2, 5) aim from the shooter's 0.7 of its height to the target's 0.05
     (combat.md, r39_ranged 1): Play's combat still asks the head-to-head ray for every mode. Confirm and give `los`
     those heights for them.
@@ -510,11 +510,10 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   - Still to do (`cs-ghidra/archive/r89_play_guesses.md` 5, H, low): with no duration the magnitude is added whole in its first
     frame and the effect runs once more in the next frame to end it, rolling again then (two rolls); a magnitude that rolls 0
     adds nothing and still rolls. The frame time is the whole frame's, as here.
-  - Still to do (r89 2, H), the edge stop (`edgeStop`, `edgeFree`): no floor at all under the middle is no edge stop (the actor
-    is simply placed); the drop is measured from the new height (floor + 2) to the middle's floor, against max(64, the larger
-    of the box's x and y sizes), and only when the winning floor is an object. Exempt: the player, AI state 6, and an active
-    package that is Follow, or uses the path planner and is not Wander, unless the actor is in combat and making an arrest;
-    so an escort is exempt only while on a path. A stop gives the actor a collision away from the edge, met like a wall.
+  - The edge stop is as r89 2 (H), in the walk's guesses above (`71_wg_walk.js` `edgeStop`, `73_wg_scripts.js` `edgeFree`).
+    Guesses (M): the box's "sizes" are its half-widths (29.28, 28.48, scaled); AI state 6 and the "in combat and making an
+    arrest" exception are not kept in Play; a stop leaves the actor where it was, not with a collision away from the edge
+    (`stepTo`).
   - Patched (fix 21): one try at the rolled magnitude, the number cleared, nothing kept for a duration. Read what
     0x461cc0's patched path passes as the chance.
 - **Weapon choice, left** (`viewer-shell/ui/src/92_wg_combat.js` `weaponPick`,
@@ -836,15 +835,12 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
 - Snow (r52_sky 8, r73_reading_list 6.3; `25_sky.js` `SNOW_DEFAULTS`, `snowNow`, `44_wg_precip.js` `_snowStep`, `_drawSnow`):
   the flake pool follows the game's spawn chance, start over the player, wrap and life, and unlit clones of the flake's shape.
   r115 1 and r120 4 (H) settled the life (7.5 to 30 s, even), the leaving test, the wrap round the player, the flakes put
-  away under the threshold, and the alpha. Still to do (`cs-ghidra/archive/r115_todo_guesses_2.md` 1,
-  `r120_sky_and_weather.md` 4, H):
-  - How many come in a frame (`_snowSpawnCount`): (wanted - falling) x dt / Entrance Speed rounded up, and the roll passes
-    at or under the chance (Play: rounded down, at least 1, strictly under). While more fall than are wanted, one more
-    comes in every frame until the pool is used up (Play adds none).
-  - A flake's life at its end, unless the snow is leaving, gets 15 s more (Play rolls a new life).
-  - The flake faces the eye: `BM_Snow_01.nif`'s root is a NiBillboardNode kept by every clone, so the wind's tilt does
-    nothing on the retail flake (`_snowFlakeGeo`, `_snowTilt`). A mod's flake with a plain root leans downwind: a positive
-    angle about X puts the top toward +Y (Play leans it upwind).
+  away under the threshold, and the alpha; how many come in a frame, 15 s more at a life's end, the tilt's way and no tilt on
+  a billboard flake are in (`_snowSpawnCount`, `_snowStep`, `_snowTilt`). Still to do (`cs-ghidra/archive/r120_sky_and_weather.md`
+  4, H):
+  - The flake faces the eye: `BM_Snow_01.nif`'s root is a NiBillboardNode kept by every clone, so the retail flake is a
+    flat square turned to the camera at every draw. Play draws it in its file's own frame, not turned to the eye
+    (`_snowFlakeGeo`; the shader's `uTilt` would take the camera's axes).
   - Snow Ripples, to change (`44_wg_precip.js` `_snowStep`, `43_wg_rain.js` `rainHit`;
     `cs-ghidra/archive/r95_would_attack_music_ripples_drain.md` 3, H): a flake under the water makes Ripples Per Flake rings
     each frame, each at a random place within Snow Ripple Radius of the flake on each axis, only where the land is at 0 or

@@ -243,9 +243,11 @@ Each part: what is in, the notes behind it, and what is open. "Open" here is the
   (`44_wg_precip.js` `_snowStep`); the music and ripple rest is guessed, TODO.md "Music, region sounds and snow ripples".
   Rain and snow drawn with no depth test, over nearer walls and roofs (r77 7; 5.0.11: `depthAsGame`, the old look behind Options'
   "Rain and snow behind walls"; the look itself is inferred, TODO.md "rain and snow over walls").
-  Snow's flakes as the game's (r73 6.3; 5.0.11): the spawn chance with at least one, the start over the player (Low Kill to
-  High Kill at a snap), the wrap past Low Kill always, leaving only by age while snow gives way, and unlit clones of the
-  flake's shape tilted with the wind, not turned to the eye (`_snowStep`, `_drawSnow`; guesses TODO.md "Snow").
+  Snow's flakes as the game's (r73 6.3; 5.0.11; r115 1 and r120 4 in 5.0.12): the spawn chance at or under, the count
+  rounded up and one more a frame while more fall than are wanted, the start over the player (Low Kill to High Kill at a
+  snap), the wrap past Low Kill always, 15 s more at a life's end, leaving only by age while snow gives way, and unlit
+  clones of the flake's shape, tilted downwind unless the flake is a billboard (the retail one is); not yet turned to the
+  eye (`_snowStep`, `_snowTilt`, `_drawSnow`; TODO.md "Snow").
 - **Open:**
   - The inventory figure as the game draws it: its pose, camera and light (r63_paper_doll 8). Drag on to wear is in.
   - Click the figure to take off: in (stack 76); the item onto the cursor and its sound are left (TODO.md).

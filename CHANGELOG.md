@@ -11,6 +11,14 @@
 
 ### Fixed
 
+- **Snow: the flakes come in and last as the game's do** (`cs-ghidra/archive/r115_todo_guesses_2.md` 1,
+  `r120_sky_and_weather.md` 4). A frame lets flakes in when its roll is at or under (wanted - falling) / wanted, and
+  (wanted - falling) x dt / Snow Entrance Speed of them, rounded up (Play: rounded down, at least one, strictly under);
+  while more fall than are wanted, one more comes in every frame until the pool is used up (0x4502a0; Play: none). A
+  flake's life at its end, unless the snow is leaving, gets 15 s more (Play rolled a new life). The wind's tilt leans a
+  flake's top downwind, the engine turning the other way from the usual right hand, and does nothing on a flake whose root
+  is a NiBillboardNode, as the retail `BM_Snow_01.nif`'s is (Play leaned every flake upwind) (`44_wg_precip.js`
+  `_snowSpawnCount`, `_snowStep`, `_snowTilt`). Test: `sky_snow`.
 - **The heads' face keys are read as the stock heads write them, with a colon** (`Talk: Start`, `Blink: Stop`; Static
   2027-01-02, "mouth movement doesn't match the talk"; `cs-ghidra/archive/r130_animation.md` 1b). Read as `talk start` only,
   no head's blink and talk windows were found, so no voice moved a mouth and every blink ran through the talk morph, the
@@ -558,6 +566,22 @@
 
 ### Fixed
 
+- **Walking: the edge stop and the body's corners as the game has them** (`cs-ghidra/archive/r89_play_guesses.md` 2). The
+  land is asked once, under the middle; a body's corners ask the objects alone, the player's too (`71_wg_walk.js`
+  `aiFloor`, `06_gl.js` `_bodyFloorAt`). The edge stop (0x552290): no floor at all under the middle is no stop (the actor is
+  placed); the drop is measured from the new height (the corner's floor + 2) to the middle's floor, against max(64, the
+  larger of the box's sizes); exempt are the player, Follow, and a package that uses the path planner and is not Wander, so
+  an escort only while on a path (`edgeStop`, `73_wg_scripts.js` `edgeFree`). Play stopped an actor with nothing under
+  its middle, measured from its feet against the box's width, and exempted an escort and a wander on a path always. Test:
+  `walls_slopes_steps_r71`.
+- **Line of sight: the land as the game samples it** (`cs-ghidra/archive/r89_play_guesses.md` 4). The sight ray's land test
+  (0x53b200) takes the land's height every 128 units from the observer, then at the target, and a sample with no land
+  ends it; Play sampled every 64 in even steps to the end and went on past a square with no land, so it could see a ridge
+  the game misses and the other way round (`73_wg_scripts.js` `landIn`, `LAND_STEP`). Test: `walls_slopes_steps_r71`.
+- **Play's breath window: the game's frame** (`cs-ghidra/archive/r87_storm_breath_witnesses.md` 5). The window under water
+  is a fixed frame (`ui_createFixedFrame`), so once the game's menu art is read it wears menu_thick_border (4) as the other
+  fixed frames do, with the layout's border 5 inside it; a plain line stands in until then (`95_wg_play.js` HUD styles,
+  `drawBreath`). Test: `play_breath`.
 - **Play: a light's time left** (`cs-ghidra/archive/r104_held_actors_dead_saves_placed_items.md` 3). A placed light's INTV is
   its time left and reaches the copy taken; a copy is as new at its record's light time (LHDT), is priced trunc(time left /
   light time x value) as the game's tile value does (0x5a46e0), and the .ess export writes its time left. Play read a

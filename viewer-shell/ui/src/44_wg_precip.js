@@ -270,7 +270,7 @@ Object.assign(Renderer.prototype,{
     loadMeshes(['Meshes\\BM_Snow_01.nif']).then(([info])=>{
       const part=info && !info.err && (info.parts||[]).find(p=>p && p.pos && p.pos.length>=3);
       if(!part){ F.failed=true; this.dirty=true; return; }
-      F.geo=this._snowFlakeGeo(part);
+      F.geo=this._snowFlakeGeo(part); F.billboard=!!part.billboard;
       F.half=F.geo.half;
       // The NiAlphaProperty's blend (bit 0 on, then the four-bit source and destination codes).
       const af=part.alphaFlags|0;
@@ -304,26 +304,33 @@ Object.assign(Renderer.prototype,{
             idx:new Uint16Array([0,1,2, 0,2,3]), half};
   },
   /** The wind's tilt on every flake: about X by atan(wind speed x 0.02), positive for snow
-   *  (r52_sky 3), as a column-major 3 x 3 for the shader. GUESS: which way positive leans
-   *  under Gamebryo's matrix convention is not read; taken as the usual right-hand turn, the
-   *  top toward -Y, upwind of the +Y wind (TODO.md "Snow ... the wind's tilt"). */
-  _snowTilt(want){
+   *  (r52_sky 3), as a column-major 3 x 3 for the shader. The engine turns the other way from the
+   *  usual right hand, so a positive angle leans the top toward +Y, downwind
+   *  (cs-ghidra/archive/r120_sky_and_weather.md 4, H). A flake whose root is a NiBillboardNode
+   *  (`billboard`, as the retail `BM_Snow_01.nif`'s is) has its rotation set to the camera's at
+   *  every draw, so the tilt does nothing on it: no tilt. */
+  _snowTilt(want, billboard){
+    if(billboard) return new Float32Array([1,0,0, 0,1,0, 0,0,1]);
     const v=(want && want.wind)||[0,0], a=Math.atan(Math.hypot(v[0]||0, v[1]||0)*0.02), c=Math.cos(a), s=Math.sin(a);
-    return new Float32Array([1,0,0, 0,c,s, 0,-s,c]);
+    return new Float32Array([1,0,0, 0,c,-s, 0,s,c]);
   },
-  /** The flakes added this frame (0x4502a0, r73_reading_list 6.3): with a chance of `room` /
-   *  `wanted` (the falling flakes short of the wanted count, over it), at least one and up to
-   *  `room` x dt / Snow Entrance Speed. GUESS: the count rounded down, the roll taken as
-   *  passing below the chance (TODO.md "Snow ... how many come in a frame"). */
-  _snowSpawnCount(room, wanted, dt, entrance){
-    if(!(room>0) || !(wanted>0)) return 0;
+  /** The flakes added this frame (0x4502a0; cs-ghidra/archive/r115_todo_guesses_2.md 1, r120_sky_and_weather.md 4, H): with
+   *  the roll at or under `room` / `wanted` (the falling flakes short of the wanted count, over it), `room` x dt / Snow
+   *  Entrance Speed rounded up. While more fall than are wanted (`room` under 0: the difference taken without its sign),
+   *  one more comes in every frame until the pool is used up (`free`, the pool's unused places). */
+  _snowSpawnCount(room, wanted, dt, entrance, free){
+    if(!(wanted>0)) return 0;
+    if(room<0) return free>0? 1 : 0;
+    if(!(room>0)) return 0;
     const r=(typeof Sky==='object' && Sky.rand)? Sky.rand() : Math.random();
-    if(!(r<room/wanted)) return 0;
-    return Math.min(room, Math.max(1, Math.floor(room*(dt>0? dt : 0)/Math.max(1e-3, entrance||5))));
+    if(!(r<=room/wanted)) return 0;
+    return Math.min(room, Math.ceil(room*(dt>0? dt : 0)/Math.max(1e-3, entrance||5)));
   },
   /** A new flake's life: 7.5 to 30 s (0x452300, r69_open_rows 6). GUESS: an even spread over
    *  that range (TODO.md "Snow ... a flake's life"). */
   _snowLife(){ return 7.5+Math.random()*22.5; },
+  /** What a flake's life gets at its end while the snow is not leaving (r115 1, H). */
+  SNOW_MORE:15,
   /** Moves the flakes on by `dt`: a pool of Max Snowflakes (`S.p`: x, y, z, alive; `S.t`: the
    *  time each has left), of which `S.alive` are falling, round `at`, the player's position
    *  (`_snowAt`; the eye where there is no player). New ones come in by `_snowSpawnCount`,
@@ -362,8 +369,8 @@ Object.assign(Renderer.prototype,{
       S.t[i]=this._snowLife();
     };
     let live=0; for(let i=0;i<S.n;i++) if(S.p[i*4+3]) live++;
-    const room=Math.max(0, want.wanted-live);
-    let add=snap? room : this._snowSpawnCount(room, want.wanted, dt, want.entrance);
+    const room=want.wanted-live;
+    let add=snap? Math.max(0, room) : this._snowSpawnCount(room, want.wanted, dt, want.entrance, S.n-live);
     for(let i=0;i<S.n && add>0;i++) if(!S.p[i*4+3]){ put(i, snap); add--; live++; }
     const w=want.wind||[0,0], mx=w[0]*dt, my=w[1]*dt, mz=-(want.fall||0)*dt;
     for(let i=0;i<S.n;i++){
@@ -372,8 +379,8 @@ Object.assign(Renderer.prototype,{
       S.t[i]-=dt;
       if(S.t[i]<=0){
         if(want.ending){ S.p[k+3]=0; live--; continue; }
-        // GUESS: "topped up" taken as a new life of 7.5 to 30 s (TODO.md "Snow ... a flake's life").
-        S.t[i]=this._snowLife();
+        // 15 s more (cs-ghidra/archive/r115_todo_guesses_2.md 1, H).
+        S.t[i]+=this.SNOW_MORE;
       }
       S.p[k]+=mx; S.p[k+1]+=my; S.p[k+2]+=mz;
       if(rip && S.p[k+2]<waterZ && Math.hypot(S.p[k]-eye[0], S.p[k+1]-eye[1])<=rip.rippleRadius)
@@ -465,7 +472,7 @@ Object.assign(Renderer.prototype,{
     const gl=this.gl, o=this.opts, G=this._snowFlakeGL(F), pr=G.prog;
     gl.useProgram(pr.p);
     gl.uniformMatrix4fv(pr.u.uVP,false,VP);
-    gl.uniformMatrix3fv(pr.u.uTilt,false,this._snowTilt(want));
+    gl.uniformMatrix3fv(pr.u.uTilt,false,this._snowTilt(want, !!F.billboard));
     if(pr.u.uEye) gl.uniform3fv(pr.u.uEye,eye);
     if(pr.u.uSun) gl.uniform3fv(pr.u.uSun,sun);
     gl.uniform1f(pr.u.uBright, o.bright==null?1.0:o.bright);
