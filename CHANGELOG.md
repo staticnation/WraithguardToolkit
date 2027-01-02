@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- **The mouth moves as the game's between words and blinks** (`18_cellpreview.js` `WgBlink.time`;
+  `cs-ghidra/archive/r115_todo_guesses_2.md` 3). When the voice ends the mouth keeps its last pose until the next blink
+  starts, and after a blink the face goes back to Talk Start, the closed mouth; Play went to Blink Start at once after both.
 - **Snow: the flakes come in and last as the game's do** (`cs-ghidra/archive/r115_todo_guesses_2.md` 1,
   `r120_sky_and_weather.md` 4). A frame lets flakes in when its roll is at or under (wanted - falling) / wanted, and
   (wanted - falling) x dt / Snow Entrance Speed of them, rounded up (Play: rounded down, at least one, strictly under);

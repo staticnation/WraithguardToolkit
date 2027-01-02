@@ -3168,20 +3168,24 @@ const WgBlink={
   time(c, secs){
     const b=c.blink, fc=c.face||null, num=(v, d)=>Number.isFinite(v)? v : d, f=c.freq==null? 1 : +c.freq;
     const start=fc? num(fc[0], +c.start||0) : +c.start||0, stop=fc? num(fc[1], +c.stop||0) : +c.stop||0;
+    /* The face between blinks (cs-ghidra/archive/r115_todo_guesses_2.md 3, H): after a blink the clock goes to Talk Start,
+       not Blink Start; and when the voice ends the mouth keeps its last pose until the next blink starts (`b.held`). A
+       file with no Talk Start rests at the controller's start, as before. */
+    const rest=fc? num(fc[2], +c.start||0) : +c.start||0;
     const lv=this.level(b);
     if(lv>0 && fc && Number.isFinite(fc[2]) && Number.isFinite(fc[3])){
       b.from=null; if(b.until==null || b.until<secs+0.1) b.until=secs+0.1;
-      return (fc[3]-fc[2])*Math.min(1, lv);
+      return (b.held=(fc[3]-fc[2])*Math.min(1, lv));
     }
     if(b.until==null) b.until=secs+this.pause(b.rand);
     if(b.from==null){
-      if(secs<b.until) return start;
-      b.from=b.until;
+      if(secs<b.until) return b.held!=null? b.held : rest;
+      b.from=b.until; b.held=null;
     }
     const t=start+Math.max(0, secs-b.from)*f;
     if(t<stop && stop>start) return t;
     b.from=null; b.until=secs+this.pause(b.rand);
-    return start;
+    return rest;
   },
 };
 

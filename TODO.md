@@ -783,9 +783,9 @@ Found in `TES Construction Set.exe` and `Morrowind.exe` in Ghidra: notes with ev
   kept).
 - Text keys: `anim.rs` `released_at` and `bad_notes` are not used yet by playback or Verify; a creature attack's
   release keys were not read. The blink and talk windows are the head mesh's text keys now (`WgBlink`, stack 76); the
-  clock while speaking is as the game's (`cs-ghidra/archive/r115_todo_guesses_2.md` 3). Still to do (r115 3, H): when the
-  voice ends the mouth keeps its last pose until the next blink starts (Play goes to Blink Start at once), and after a
-  blink the clock goes to Talk Start, not Blink Start.
+  clock while speaking, after the voice and after a blink is as the game's (`cs-ghidra/archive/r115_todo_guesses_2.md` 3,
+  stack 220). Guess: the face before the first blink is Talk Start too (r115 read only what follows a blink); check the
+  head morph clock's first value (+0x2f4) where `setHead` 0x4704b0 sets it.
 
 ## Cells against the game (`cs-ghidra/archive/r44_cells.md`, ranked at its end)
 

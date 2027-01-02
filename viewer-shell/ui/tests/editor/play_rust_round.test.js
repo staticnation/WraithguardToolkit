@@ -23,16 +23,21 @@ module.exports = async (t) => {
     const B = ctx.WgBlink;
     const c = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 2, face: [1.0, 1.25, 0.0, 0.8], targets: [] }, () => 0, 'k1');
     t.ok(c.blink.key === 'k1', 'the face morph knows whose voice moves it');
-    t.ok(B.time(c, 0) === 1.0 && B.time(c, 1.9) === 1.0, 'held open at the head\'s Blink Start, not the controller\'s start');
+    // The face between blinks is Talk Start's (cs-ghidra/archive/r115_todo_guesses_2.md 3): the head's own, not the controller's start.
+    c.face[2] = 0.05;
+    t.ok(B.time(c, 0) === 0.05 && B.time(c, 1.9) === 0.05, 'held at the head\'s Talk Start between blinks');
     t.ok(Math.abs(B.time(c, 2.1) - 1.1) < 1e-9, 'the blink runs from Blink Start');
-    t.ok(B.time(c, 2.3) === 1.0, 'and ends at Blink Stop (1.25), back to the open eye');
+    t.ok(B.time(c, 2.3) === 0.05, 'and ends at Blink Stop (1.25), back to Talk Start, not Blink Start (r115 3)');
+    c.face[2] = 0.0;
     ctx.WgTalk.lv = 0.5;
     t.ok(Math.abs(B.time(c, 10) - 0.4) < 1e-9, 'speaking: (Talk Stop - Talk Start) x the level: ' + B.time(c, 10));
     t.ok(c.blink.from === null && c.blink.until >= 10.1, 'no blink while it speaks: one due waits 0.1 s');
     ctx.WgTalk.lv = 2;
     t.ok(Math.abs(B.time(c, 10.05) - 0.8) < 1e-9, 'the level is at most 1');
     ctx.WgTalk.lv = -1;
-    t.ok(B.time(c, 10.06) === 1.0, 'silent again: the open eye');
+    t.ok(Math.abs(B.time(c, 10.06) - 0.8) < 1e-9 && Math.abs(B.time(c, 10.14) - 0.8) < 1e-9, 'silent again: the mouth keeps its last pose until the next blink (r115 3)');
+    t.ok(Math.abs(B.time(c, 10.16) - 1.01) < 1e-6, 'the blink starts from Blink Start: ' + B.time(c, 10.16));
+    t.ok(B.time(c, 10.5) === 0.0, 'and after it Talk Start: the mouth closed');
     const other = B.attach({ flags: 8, freq: 1, phase: 0, start: 0, stop: 0.3, targets: [] }, () => 0, 'k2');
     t.ok(B.time(other, 1) === 0, 'a head with no text keys keeps the controller\'s window and is not moved by another\'s voice');
   }
