@@ -1516,10 +1516,17 @@ const WgAI={
   /** A rate on the Preview's steps of 0.05 (each rate of a built walk is a mesh of its own): at least one step. */
   rateStep(r){ return Math.max(0.05, Math.round((+r||0)*20)/20); },
   /** The leader a following actor eases its rate toward (`followRate`): {rate, dist} when it follows (AiFollow) an
-   *  actor whose walk or run the AI plays, else null. The player has no body in the Preview, so it leads no rate. */
+   *  actor whose walk or run the AI plays, else null. The player leads by its body's rate in Play (95_wg_play_body.js
+   *  `leadRate`; cs-ghidra/archive/r130_animation.md 2, H: the leader is the package's target, the player too, its rate read
+   *  from its own animation), and by none where no body is shown. */
   leadOf(A){
     const S=WgScripts, ai=A && A.ai;
-    if(!ai || ai.done || ai.kind!=='follow' || !ai.who || ai.who.player || !ai.who.key) return null;
+    if(!ai || ai.done || ai.kind!=='follow' || !ai.who) return null;
+    if(ai.who.player){
+      const r=typeof WgPlayBody==='object' && WgPlayBody.leadRate? WgPlayBody.leadRate() : null;
+      return r>0? {rate:r, dist:S.dist(A.t, ai.who)} : null;
+    }
+    if(!ai.who.key) return null;
     const own=this.own(ai.who.key);
     if(!own || this.rateKind(own.group)!=='move' || !(own.speed>0)) return null;
     return {rate:own.speed, dist:S.dist(A.t, ai.who)};

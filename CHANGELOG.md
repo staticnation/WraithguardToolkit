@@ -11,6 +11,11 @@
 
 ### Fixed
 
+- **A follower of the player eases its legs toward the player's, and a werewolf's run plays faster**
+  (`cs-ghidra/archive/r130_animation.md` 2, 3). The game eases a follower's walk or run rate toward its leader's within 600
+  units when the leader's is lower, the player too, its rate read from its own animation; Play's player led none
+  (`77_wg_ai.js` `leadOf`, from `95_wg_play_body.js` `leadRate`). Running as a werewolf with no weapon drawn, the body's
+  run is played x fWereWolfRunMult (1.5); the pace is not changed (`pose` passes `werewolfRun` to `playRate`).
 - **Combat: silver, dwarven, glass, ebony and daedric weapons get past Resist Normal Weapons, and arrows must meet it**
   (`cs-ghidra/archive/r126_blow_against_play.md` 1). The victim's resistance is skipped for a weapon that is enchanted or
   whose WPDT flag bit 0 ignores normal weapon resistance (0x5568f0); for a shot it counts only when neither the bow nor the

@@ -104,7 +104,13 @@ module.exports = async (t) => {
     const L = W.leadOf(f({ key: 'lead' }));
     t.ok(L && L.rate === 1.2 && L.dist === 300 && W.leadOf(f({ player: true })) === null && W.leadOf(f({ key: 'still' })) === null
       && W.leadOf({ t: { key: 'e' }, ai: { kind: 'escort', done: false, who: { key: 'lead' } } }) === null,
-      'leadOf: an AiFollow of an actor the AI walks; the player (no body), a standing leader and an escort lead none');
+      'leadOf: an AiFollow of an actor the AI walks; the player with no body shown, a standing leader and an escort lead none');
+    // The player leads by its shown body's walk or run in Play (cs-ghidra/archive/r130_animation.md 2).
+    ctx.WgPlayBody = { leadRate: () => 0.9 };
+    const P = W.leadOf(f({ player: true }));
+    t.ok(P && P.rate === 0.9 && P.dist === 300, 'the player leads by its body\'s rate: ' + JSON.stringify(P));
+    ctx.WgPlayBody.leadRate = () => null; t.ok(W.leadOf(f({ player: true })) === null, 'and none while it stands');
+    delete ctx.WgPlayBody;
     W.own = was.own; S.dist = was.dist;
   }
 

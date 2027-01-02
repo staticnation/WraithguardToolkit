@@ -49,6 +49,15 @@ module.exports = async (t) => {
     t.ok(pose([0, 0], cast).join() === 'SpellCast,SpellCast,SpellCast,SpellCast' && pose([100, 0], cast)[0] === 'WalkForward', 'a cast likewise');
     t.ok(pose([0, 0], draw)[0] === 'WeaponOneHand' && pose([100, 0], draw).join() === 'WalkForward,WeaponOneHand,WeaponOneHand,WeaponOneHand', 'a draw likewise');
     t.ok(pose([0, 0], {}).join() === 'Idle,Idle,Idle,Idle', 'nothing playing: the idle');
+    // The rate a follower eases toward, and a werewolf's run played faster (cs-ghidra/archive/r130_animation.md 2, 3).
+    { const got = [];
+      w.WgAI = { rateKind: g => /Walk|Run/.test(g) ? 'move' : 'idle', playRate: (n, g, p, st, o) => { got.push(o || {}); return 1.3; }, playerWerewolf: false };
+      lib.runforward = [1]; w.WgPlay.walking = () => false; const shown = B._shown; B._shown = {};
+      pose([300, 0], {}); t.ok(B.leadRate() === 1.3 && got.pop().werewolfRun === false, 'running: its rate led, not a werewolf');
+      w.WgAI.playerWerewolf = true; pose([301, 0], {}); t.ok(got.pop().werewolfRun === true, 'a werewolf\'s run: werewolfRun asked');
+      pose([302, 0], { drawn: true }); t.ok(got.pop().werewolfRun === false, 'not with a weapon drawn');
+      pose([0, 0], {}); t.ok(B.leadRate() === null, 'standing: no rate to lead');
+      w.WgPlay.walking = () => true; delete w.WgAI; B._shown = shown; }
     B.player = was; delete w.App; delete w.WgPlay; delete w.WgAnimPool;
   }
 

@@ -236,6 +236,8 @@ const WgPlayBody={
     A._bodyAct={group, hold:!!hold, left:group==='Shield', at:now, until:now+(+g[0]||0)};
     return true;
   },
+  /** The rate the shown body's walk or run plays at, for a follower of the player to ease toward (77_wg_ai.js `leadOf`); null standing. */
+  leadRate(){ return this._shown && this._leadRate>0? this._leadRate : null; },
   /** How long a group of the shown body is, or 0. */
   length(group){ const b=this._shown, g=b && b.lib && b.lib[String(group).toLowerCase()]; return g? +g[0]||0 : 0; },
   pose(b){
@@ -248,7 +250,12 @@ const WgPlayBody={
     if(!low){
       const s={crossbow:!!st.drawn && k.group==='Crossbow', sneak, swim, spell, sfx, has};
       low=W && W.chooseIdle? W.chooseIdle(0, false, s) : has('Idle'+sfx)? 'Idle'+sfx : 'Idle';
-    }else if(W && W.playRate && W.rateKind(low)==='move') rate=W.playRate(b.name, low, Math.hypot(b.v[0], b.v[1]), 1);
+    }else if(W && W.playRate && W.rateKind(low)==='move'){
+      // A werewolf's run is played x fWereWolfRunMult, with no weapon drawn (cs-ghidra/archive/r130_animation.md 3, H); the pace is not.
+      rate=W.playRate(b.name, low, Math.hypot(b.v[0], b.v[1]), 1, {werewolfRun:run && !!W.playerWerewolf && !st.drawn});
+    }
+    // What a follower of the player eases its legs toward (77_wg_ai.js `leadOf`; r130 2): the shown body's walk or run.
+    this._leadRate=(low && W && W.rateKind && W.rateKind(low)==='move' && rate>0)? rate : null;
     if(!has(low)) low='Idle';
     if(!has(low)) return;
     const act=this.act(A, st, now), on=act && has(act.group)? act : null;
